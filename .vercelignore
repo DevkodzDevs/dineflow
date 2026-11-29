@@ -17,6 +17,10 @@ node_modules
 **/node_modules
 .next
 **/.next
+# every private build folder another session makes (.next-dev*, .next-build*, .next-sweep*…): their generated types
+# name pages that may not exist in this upload, and the build type-checks them (2026-11-29: "Cannot find module …/page.js")
+.next-*
+**/.next-*
 .vercel
 .git
 
