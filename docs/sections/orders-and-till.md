@@ -296,8 +296,11 @@ node fit.mjs             # nine dishes on the ticket at 7 real screen sizes (not
   recommendations (Goes well with), voice, courses, offline sending and station printing, so what was
   added is what was missing: compact photo tiles, initials search with Enter-to-add, Popular, line
   request chips and keyboard sending. Probe: `tillnew.mjs` (13 — places no order; restores photos).
-- **The order page's per-line "cancel" is 44px to the thumb** (`h-10`, 44 on touch, `-my-2.5` so the
-  line does not grow) while staying small text. It was 16px tall after the reason dialog landed.
+- **The order page's per-line "cancel" is 44px to the thumb** (`h-10`, 44 on touch) while staying small text. It was 16px
+  tall after the reason dialog landed. **The line is as tall as its button** (`min-h-10`, 44 on touch, centred — 2026-11-29
+  sweep): it used `-my-2.5` so the line would not grow, but the lines were ~26px apart, so each 40–44px cancel overlapped
+  the next line's and a tap meant for one dish could cancel the dish under it. Split mode's − / + are 36px (44 on touch);
+  they were 24.
 - **The order screen's live channel refreshes calmly and signed in** (2026-10-18): it called `router.refresh()` on every
   `order_items` event — three dishes, three renders, each able to cancel the action's own answer — and joined without the
   signed-in token. It goes through `calmRefresher` (lib/liveRefresh.ts) and sets the token before joining.

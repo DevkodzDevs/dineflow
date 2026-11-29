@@ -53,7 +53,7 @@ export function BillingBoard({ open, bills, names, cashier, me }: { open: OpenOr
   const needle = q.trim().toLowerCase();
   const shown = bills.filter((b) => (state === "all" || b.status === state) && (!needle || [`#${b.bill_no}`, String(b.bill_no), `${b.orders?.order_no ?? ""}`, whereOf(b.orders), b.orders?.customer_name ?? "", names[b.created_by ?? ""] ?? ""].some((x) => x.toLowerCase().includes(needle))));
 
-  const chip = (on: boolean) => cn("h-9 px-3 rounded-full text-[12.5px] font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap", on ? "bg-[var(--color-label)] text-[var(--color-on-label)]" : "bg-[var(--color-fill)] hover:bg-[var(--color-fill-2)] text-[var(--color-label)]");
+  const chip = (on: boolean) => cn("h-9 px-3 min-w-11 justify-center rounded-full text-[12.5px] font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap", on ? "bg-[var(--color-label)] text-[var(--color-on-label)]" : "bg-[var(--color-fill)] hover:bg-[var(--color-fill-2)] text-[var(--color-label)]");
 
   return (
     <div className="space-y-5" data-billing-board>

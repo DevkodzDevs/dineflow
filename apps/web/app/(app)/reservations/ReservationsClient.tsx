@@ -154,9 +154,9 @@ export function ReservationsClient({ day, today, days, list, tables, reviews, mo
             <CalendarDays size={17} className="shrink-0 text-steel" aria-hidden /><span className="truncate">{monthLabel}</span>
           </div>
           <div className="shrink-0 flex items-center rounded-[14px] bg-[var(--color-fill)] p-0.5" data-day-arrows>
-            <Link href={move(-1)} aria-label="Previous day" className="h-10 w-11 grid place-items-center rounded-[12px] hover:bg-[var(--color-fill-2)]"><ChevronLeft size={19} /></Link>
+            <Link href={move(-1)} aria-label="Previous day" className="h-10 w-11 [@media(pointer:coarse)]:h-11 grid place-items-center rounded-[12px] hover:bg-[var(--color-fill-2)]"><ChevronLeft size={19} /></Link>
             <span className="h-5 w-px bg-[var(--color-separator)]" aria-hidden />
-            <Link href={move(1)} aria-label="Next day" className="h-10 w-11 grid place-items-center rounded-[12px] hover:bg-[var(--color-fill-2)]"><ChevronRight size={19} /></Link>
+            <Link href={move(1)} aria-label="Next day" className="h-10 w-11 [@media(pointer:coarse)]:h-11 grid place-items-center rounded-[12px] hover:bg-[var(--color-fill-2)]"><ChevronRight size={19} /></Link>
           </div>
         </div>
         <div className="mt-1.5 flex items-center gap-2 min-w-0">

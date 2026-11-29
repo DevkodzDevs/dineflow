@@ -26,7 +26,8 @@ bottom:
 
 1. header — greeting, property, and on the right the weekday over the date beside an analog
    `AnalogClock` (64px on a phone, 76 from `md`, `[data-clock]`); it was "SAT, 10 OCT" over "12:09"
-2. `.flip-row` — three split-flap tiles, the numbers readable from across a kitchen
+2. `.flip-row` — three split-flap tiles, the numbers readable from across a kitchen; `.flip-row-spread` (2026-11-29) spreads
+   them across the row from 641px up — left-aligned they filled only the left half at iPad and laptop widths
 3. `.stat-grid` — every stat tile in one row, count-aware tracks
 4. band: **On now** (2/3) beside **Where it came from** over **This week** (1/3)
 5. `.board-row`: **Selling today** · **Settled** · **On the rota**

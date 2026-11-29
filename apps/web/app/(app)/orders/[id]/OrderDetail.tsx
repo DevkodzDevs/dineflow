@@ -72,16 +72,16 @@ export function OrderDetail({ order, tables = [], open = [] }: { order: Order; t
   const orphans = order.order_items.filter((i) => !i.kot_id || !kotIds.has(i.kot_id));
 
   const Line = ({ i }: { i: Item }) => (
-    <div key={i.id} className="flex items-start gap-2 text-sm">
+    <div key={i.id} className="flex items-center gap-2 text-sm min-h-10 [@media(pointer:coarse)]:min-h-11">
       {mode === "split" && i.status !== "cancelled" && isOpen ? (
         <span className="flex items-center gap-1 shrink-0">
-          <button type="button" aria-label="Fewer to the new bill" onClick={() => setPick({ ...pick, [i.id]: Math.max(0, (pick[i.id] ?? 0) - 1) })} className="h-6 w-6 rounded-md border border-line text-xs">−</button>
+          <button type="button" aria-label="Fewer to the new bill" onClick={() => setPick({ ...pick, [i.id]: Math.max(0, (pick[i.id] ?? 0) - 1) })} className="h-9 w-9 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 rounded-lg border border-line text-sm">−</button>
           <span className={cn("num w-9 text-center text-xs font-semibold", (pick[i.id] ?? 0) > 0 && "text-saffron")}>{pick[i.id] ?? 0}/{i.qty}</span>
-          <button type="button" aria-label="More to the new bill" onClick={() => setPick({ ...pick, [i.id]: Math.min(i.qty, (pick[i.id] ?? 0) + 1) })} className="h-6 w-6 rounded-md border border-line text-xs">+</button>
+          <button type="button" aria-label="More to the new bill" onClick={() => setPick({ ...pick, [i.id]: Math.min(i.qty, (pick[i.id] ?? 0) + 1) })} className="h-9 w-9 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 rounded-lg border border-line text-sm">+</button>
         </span>
       ) : <span className="num w-7 font-semibold">{i.qty}×</span>}
       <span className={i.status === "cancelled" ? "line-through text-steel flex-1" : "flex-1"}>{i.name_snapshot}{lineExtras(i).map((x, j) => <span key={j} className="block text-xs text-steel">{x}</span>)}{i.notes && <span className="block text-xs text-steel">{i.notes}</span>}</span>
-      {isOpen && ["pending", "preparing", "ready"].includes(i.status) && mode !== "split" && <button type="button" className="text-xs text-steel hover:text-chili !min-h-0 h-10 [@media(pointer:coarse)]:h-11 -my-2.5 px-2 inline-flex items-center rounded-lg" disabled={pending} onClick={() => setCancelling({ kind: "line", item: i })} data-cancel-line>cancel</button>}
+      {isOpen && ["pending", "preparing", "ready"].includes(i.status) && mode !== "split" && <button type="button" className="text-xs text-steel hover:text-chili !min-h-0 h-10 [@media(pointer:coarse)]:h-11 min-w-11 justify-center px-2 inline-flex items-center rounded-lg" disabled={pending} onClick={() => setCancelling({ kind: "line", item: i })} data-cancel-line>cancel</button>}
       {i.status !== "pending" && <Pill tone={tone(i.status)}>{i.status}</Pill>}
     </div>
   );

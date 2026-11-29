@@ -334,7 +334,7 @@ export function Overview({
           does, and it is the one piece of this app that is unmistakably this app. */}
       {/* 2026-10-20 flap numbers: each counter shuffles and settles when it changes; a resort's "% full" counts up
           to its percentage over a filling bar (components/ui/Flap.tsx) */}
-      <div className="flip-row">
+      <div className="flip-row flip-row-spread">
         {flaps.map((f) => (
           <Link key={f.label} href={f.href} className="rounded-2xl focus-visible:outline-none">
             {f.label === "% full"
