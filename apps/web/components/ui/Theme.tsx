@@ -3,13 +3,17 @@ import { Moon, Sun, MonitorSmartphone, Crown, Flame, Check } from "lucide-react"
 import { useEffect, useRef, useState } from "react";
 import { cn, tap } from "./index";
 import { saveTheme } from "@/lib/themeAction";
-import { lookFor, readThemeCookie, type ThemeChoice } from "@/lib/themeLook";
+import { DEFAULT_THEME, lookFor, readThemeChoice, readThemeCookie, readThemeMark, settleTheme, THEME_MARK_COOKIE, type ThemeChoice } from "@/lib/themeLook";
 
 /** Four themes: "dark" (the board), "paper" (a bright room), "royal" (navy, burgundy and gold on ivory, solid colours,
  *  0119), "ember" (a walnut side menu, graphite cards and orange light, 0186) — or "system" (follow the device — dark or
  *  paper, whichever it asks for). The choice is kept in a cookie on the device and on the person's login (user_prefs,
- *  0078); until someone chooses, the app follows the device. The two colourful themes of 0117/0118 were retired on
- *  2026-11-16 (0186): an old cookie or saved value carrying one reads as "system".
+ *  0078). **Until someone chooses, the app is dark** (2026-11-29, the owner: "dark by default; what the client chooses stays
+ *  permanently until they change it again") — it followed the device before, so a phone in light mode opened light.
+ *  A choice never jumps back: `settleTheme` (lib/themeLook.ts, tested) decides, with a second cookie remembering what this
+ *  device last saved to the login, and both cookies are renewed on every visit so a year of not choosing again never
+ *  expires them. The two colourful themes of 0117/0118 were retired on 2026-11-16 (0186): an old cookie carrying one reads
+ *  as the default.
  *
  *  "royal" is drawn as the paper theme with a palette on top — <html data-theme="paper" data-palette="royal">
  *  — so every rule written for dark text on a light surface stays right without being repeated; "ember" the same way
@@ -32,14 +36,23 @@ export function applyTheme(mode: ThemeMode) {
   const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.setAttribute("content", BAR[mode === "system" ? look(mode).theme : mode] ?? BAR.dark);
 }
 export function readTheme(): ThemeMode { return readThemeCookie(document.cookie); }
-/** Runs before paint so a light-mode user never sees a dark flash (and vice versa). */
-export const THEME_BOOT = `(function(){try{var m=(document.cookie.match(/(?:^|; )df-theme=(dark|paper|royal|ember|system)/)||[])[1]||"system";var h=document.documentElement;var p=m==="royal";var k=m==="ember";var r=m==="system"?(matchMedia("(prefers-color-scheme: light)").matches?"paper":"dark"):p?"paper":k?"dark":m;h.setAttribute("data-theme",r);if(p||k)h.setAttribute("data-palette",m);}catch(e){}})();`;
+/** The theme this device last saved to the login — written only when a save landed (lib/themeAction.ts says ok). */
+const markSaved = (mode: ThemeMode) => { document.cookie = `${THEME_MARK_COOKIE}=${mode}; path=/; max-age=31536000; samesite=lax`; };
+/** Save a choice to the login, and mark it saved only if it really was; a failed save is retried by ThemeSync. */
+const saveToLogin = (mode: ThemeMode) => { void saveTheme(mode).then((r) => { if (r?.ok) markSaved(mode); }).catch(() => { /* retried on the next page */ }); };
+/** Runs before paint so the page never flashes the wrong theme. No choice on this device → dark (the default). */
+export const THEME_BOOT = `(function(){try{var m=(document.cookie.match(/(?:^|; )df-theme=(dark|paper|royal|ember|system)(?:;|$)/)||[])[1]||"${DEFAULT_THEME}";var h=document.documentElement;var p=m==="royal";var k=m==="ember";var r=m==="system"?(matchMedia("(prefers-color-scheme: light)").matches?"paper":"dark"):p?"paper":k?"dark":m;h.setAttribute("data-theme",r);if(p||k)h.setAttribute("data-palette",m);else h.removeAttribute("data-palette");}catch(e){}})();`;
 
 export function useTheme() {
-  const [mode, setMode] = useState<ThemeMode>("system");
+  const [mode, setMode] = useState<ThemeMode>(DEFAULT_THEME);
   useEffect(() => { setMode(readTheme()); const mq = matchMedia("(prefers-color-scheme: light)"); const f = () => { if (readTheme() === "system") applyTheme("system"); }; mq.addEventListener("change", f); return () => mq.removeEventListener("change", f); }, []);
-  // a choice made here is the person's choice: applied now, and saved to their login for every device
-  return { mode, set: (m: ThemeMode) => { setMode(m); applyTheme(m); tap(); void saveTheme(m); } };
+  // a choice made here is the person's choice: applied now, kept on this device, and saved to their login for every device.
+  // If this device has never saved anything, mark what it wore until now first — so a save that fails cannot let the
+  // login's older theme take the page back (settleTheme keeps a choice that differs from the last save).
+  return { mode, set: (m: ThemeMode) => {
+    if (readThemeMark(document.cookie) === null) markSaved(readThemeChoice(document.cookie) ?? DEFAULT_THEME);
+    setMode(m); applyTheme(m); tap(); saveToLogin(m);
+  } };
 }
 
 const OPTIONS: { v: ThemeMode; label: string; Icon: typeof Moon; hint: string }[] = [
@@ -124,6 +137,9 @@ export function ThemeKeeper() {
     // a TV page (app/screen, 0179) pins dark whatever the cookie says: it marks <html data-screen-dark> and this keeps dark for it
     const fix = () => wear(html, html.hasAttribute("data-screen-dark") ? { theme: "dark", palette: null } : resolved());
     fix();
+    // a choice is for good: renew both cookies' year on every visit, so a device that keeps its theme a year never loses it
+    const chosen = readThemeChoice(document.cookie); if (chosen) document.cookie = `${KEY}=${chosen}; path=/; max-age=31536000; samesite=lax`;
+    const saved = readThemeMark(document.cookie); if (saved) markSaved(saved);
     const mo = new MutationObserver(fix); mo.observe(html, { attributes: true, attributeFilter: ["data-theme", "data-palette"] });
     const mq = matchMedia("(prefers-color-scheme: light)"); const sys = () => { if (readTheme() === "system") fix(); };
     mq.addEventListener("change", sys);
@@ -133,11 +149,19 @@ export function ThemeKeeper() {
 }
 
 /**
- * Adopts the theme saved on the signed-in person's login. Rendered by the app layout with the value
- * session_bundle carried, so a phone that has never seen this person still opens in their theme.
- * Nothing saved yet → leave the device's own setting alone.
+ * Squares this device with the theme saved on the signed-in person's login (session_bundle carries it), by
+ * `settleTheme`: a device that never chose takes the person's theme (a new phone opens in it); a device that chose since
+ * its last save keeps its choice and saves it again; a device still on its last save follows a newer choice made on
+ * another device. Before 2026-11-29 the login's value always won — so a choice whose save failed, or had not landed
+ * before the next page, was put straight back to the old theme.
  */
 export function ThemeSync({ pref }: { pref: ThemeMode | null | undefined }) {
-  useEffect(() => { if (pref && pref !== readTheme()) applyTheme(pref); }, [pref]);
+  useEffect(() => {
+    const device = readThemeChoice(document.cookie);
+    const { wear: want, save } = settleTheme(device, readThemeMark(document.cookie), pref ?? null);
+    if (save && device) { saveToLogin(device); return; }
+    if (device !== want && (device !== null || pref)) applyTheme(want);   // a never-chosen device with nothing saved stays on the default, unmarked
+    if (pref && want === pref) markSaved(pref);                             // this device and the login now agree
+  }, [pref]);
   return null;
 }

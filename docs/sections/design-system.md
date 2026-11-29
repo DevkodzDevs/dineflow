@@ -65,6 +65,30 @@ cookie or the OS says, so `app/screen/ForceDark.tsx` marks `<html data-screen-da
 resolves to `{ theme: "dark", palette: null }` while the mark is there. Do not add a second observer for this — two keepers
 fighting over the attribute hang the page (measured 2026-11-10, the first attempt).
 
+## Dark by default; a chosen theme stays (2026-11-29)
+
+The owner: "dark should be the default; whatever the client chooses must stay — until they change it again it should be the one
+they chose." Two things were wrong. **No choice meant "system"**, so a phone or iPad in light mode opened light. And **a choice
+could jump back**: `saveTheme` answered ok whatever happened (`rpc` returns its error, it does not throw), and `ThemeSync` put
+the login's saved theme back whenever it differed from the device — so a choice whose save failed (offline, a slow database)
+or had not landed before the next page reverted to the old theme.
+- **Default dark** (`DEFAULT_THEME`, lib/themeLook.ts): `THEME_BOOT`, `readThemeCookie` and `useTheme` fall back to dark; a
+  retired or broken cookie reads dark. *Follow device* is still a choice, only never the default.
+- **`settleTheme(device, mark, login)`** (lib/themeLook.ts, 6 tests) is the one rule, used by `ThemeSync` and by the `(app)`
+  layout's first-paint Ember check: never chosen → the login's theme, else dark; device = login → nothing; nothing saved on the
+  login → keep the device's choice and save it; **the device's choice differs from what it last saved → it was chosen since:
+  keep it and save it again**; otherwise (the device is still on its last save) → follow the login, a newer choice made on
+  another device.
+- **`df-theme-saved`** remembers what this device last saved to the login — written only when `saveTheme` says `ok: true`, and
+  before a pick on a device that has none (set to what it wore), so a failed first save cannot lose to the login. `/logout`
+  deletes it (the next person's saved theme is then taken); `df-theme` stays, so the sign-in page keeps the device's look.
+- **Both cookies are renewed for a year on every visit** (`ThemeKeeper`), so a theme kept for a year never expires.
+- No database change: `user_prefs` / `set_my_theme` / `session_bundle` as 0078 / 0186.
+Probe `theme84.mjs` (scratchpad): 21/21 — a light-mode device opens dark signed out and signed in; Light picked from the top bar
+is kept, saved and marked, and stays across Orders, Menu and a reload; an unsaved newer choice (device ember, login paper) is
+kept and saved by itself; a second device opens in the saved theme; Royal picked there is followed by the first device; sign-out
+forgets the mark and keeps the look. One throwaway demo, deleted.
+
 ## Flap numbers (2026-10-20)
 
 The owner picked six split-flap designs (first shown as loaders) and approved them for the numbers people watch all

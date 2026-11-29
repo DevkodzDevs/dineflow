@@ -20,6 +20,7 @@ import { OfflineProvider } from "@/lib/offline/OfflineProvider";
 import { MasterBanner } from "@/components/shell/MasterBanner";
 import { ToastProvider } from "@/components/ui";
 import { ThemeSync } from "@/components/ui/Theme";
+import { readThemeChoice, readThemeMark, settleTheme } from "@/lib/themeLook";
 import { SayProvider } from "@/components/ui/Say";
 import { readLang, LANG_COOKIE } from "@/lib/say";
 import { AssistLazy as Assist } from "@/components/assist/AssistLazy";
@@ -100,7 +101,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const lang = readLang(jar.get(LANG_COOKIE)?.value);
   /* Ember (0186) changes the menu's shape (drop-downs, a clock, a greeting), which React draws — so the first paint needs
      the cookie's answer here; the saved login theme (ThemeSync) or the theme menu correct it on the client (useEmber) */
-  const ember = (s.theme ?? jar.get("df-theme")?.value) === "ember";
+  const ember = settleTheme(readThemeChoice(jar.toString()), readThemeMark(jar.toString()), s.theme ?? null).wear === "ember";   // the same rule ThemeSync applies (lib/themeLook.ts)
   /* Display lock (0141): this device pinned to one page. The lock holds only while the property still allows that page in
      that kind; otherwise it is stale — forgotten by StaleLock, and the device carries on unlocked. */
   const held = parseLock(jar.get(LOCK_COOKIE)?.value);
@@ -123,7 +124,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
    {/* new orders, bookings and tickets: a tone, a toast and the bell's list, on every screen */}
    <NotifierProvider modules={mods} propertyType={s.restaurant.property_type} me={s.profile.id} role={s.profile.role} dept={s.profile.department ?? null} position={s.profile.position ?? null}>
    <SayProvider initial={lang}>
-    {/* the theme saved on this person's login wins over whatever this device last used */}
+    {/* the device and the login's saved theme are squared by settleTheme: the newest choice wins and is never put back */}
     <ThemeSync pref={s.theme} />
     <div className="flex min-h-dvh deck" style={s.restaurant.brand_colour ? { ["--color-tint" as string]: s.restaurant.brand_colour } : undefined}>
       {!lock && <Sidebar name={s.profile.full_name} role={s.profile.role} dept={dept} restaurant={s.restaurant.name} type={s.restaurant.property_type} membership={s.membership} daysLeft={dl} isAdmin={s.isAdmin} grants={s.profile.grants ?? null} features={s.features} enabled={s.restaurant.enabled_modules ?? null} allowed={s.profile.allowed_modules ?? null} logo={s.restaurant.logo_url ?? null} accountHref={accountHref} attend={attend} ember={ember} />}

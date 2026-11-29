@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui";
 import { getClient } from "@/lib/supabase/lazy";
+import { mfaMessage } from "@/components/security/mfaError";
 
 /** Enter the authenticator app's code; then a full load into the app (the session cookie now says aal2). */
 export function VerifyClient({ next }: { next: string }) {
@@ -19,7 +20,7 @@ export function VerifyClient({ next }: { next: string }) {
     const f = (data?.totp ?? []).find((x) => x.status === "verified");
     if (!f) { location.replace(next); return; }                 // two-step was turned off meanwhile: nothing to ask
     const { error } = await c.auth.mfa.challengeAndVerify({ factorId: f.id, code });
-    if (error) { setCode(""); box.current?.focus(); return void setErr("That code did not match — use the newest code in the app"); }
+    if (error) { setCode(""); box.current?.focus(); return void setErr(mfaMessage(error, false)); }
     location.replace(next);
   });
   const signOut = () => start(async () => { const c = await getClient(); await c.auth.signOut(); location.replace("/login"); });
