@@ -9,7 +9,7 @@
  */
 import { positionByKey } from "@dineflow/shared";
 
-export type NotifyKind = "online" | "reservation" | "booking" | "kot" | "ready" | "housekeeping" | "call" | "feedback" | "clean" | "assigned" | "roomdone" | "job" | "jobdone" | "taken" | "voice" | "leave";
+export type NotifyKind = "online" | "reservation" | "booking" | "kot" | "ready" | "housekeeping" | "call" | "feedback" | "clean" | "assigned" | "roomdone" | "job" | "jobdone" | "taken" | "voice" | "leave" | "security";
 export type ToneId = "chime" | "bell" | "ticket" | "pop" | "marimba" | "rush";
 export type StationId = "front" | "kitchen" | "till" | "phone" | "cleaning" | "custom";
 
@@ -43,6 +43,8 @@ export const KINDS: { kind: NotifyKind; label: string; hint: string; href: strin
   { kind: "voice", label: "Feedback & complaints", hint: "Staff messages to the owner, and the owner's replies", href: "/voice", module: "" },
   // 0127: a leave request for whoever decides it, and the decision for the person who asked
   { kind: "leave", label: "Leave", hint: "A leave request to decide, or the answer to yours", href: "/home", module: "" },
+  // 0203: the Security Guard — the owner and managers hear what the database flagged (UPI changed, voids, failed sign-ins…)
+  { kind: "security", label: "Security alerts", hint: "The UPI ID changed, many voids or discounts, failed sign-ins", href: "/security", module: "" },
 ];
 
 /**
@@ -120,8 +122,8 @@ export const TONES: { id: ToneId; label: string; hint: string }[] = [
   { id: "rush", label: "Rush", hint: "Three rising beeps, hard to miss" },
 ];
 
-const ALL: Record<NotifyKind, boolean> = { online: true, reservation: true, booking: true, kot: true, ready: true, housekeeping: true, call: true, feedback: true, clean: true, assigned: true, roomdone: true, job: true, jobdone: true, taken: true, voice: true, leave: true };
-const NONE: Record<NotifyKind, boolean> = { online: false, reservation: false, booking: false, kot: false, ready: false, housekeeping: false, call: false, feedback: false, clean: false, assigned: false, roomdone: false, job: false, jobdone: false, taken: false, voice: false, leave: false };
+const ALL: Record<NotifyKind, boolean> = { online: true, reservation: true, booking: true, kot: true, ready: true, housekeeping: true, call: true, feedback: true, clean: true, assigned: true, roomdone: true, job: true, jobdone: true, taken: true, voice: true, leave: true, security: true };
+const NONE: Record<NotifyKind, boolean> = { online: false, reservation: false, booking: false, kot: false, ready: false, housekeeping: false, call: false, feedback: false, clean: false, assigned: false, roomdone: false, job: false, jobdone: false, taken: false, voice: false, leave: false, security: false };
 
 /** A station is a sensible starting point for a kind of machine; changing anything makes it Custom. */
 export const STATIONS: { id: StationId; label: string; hint: string; tone: ToneId; kinds: Record<NotifyKind, boolean> }[] = [

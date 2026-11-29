@@ -82,7 +82,7 @@ export function OnlineClient({ orders, channels, menu, ai = false, deliveries = 
                 <div className={cn("flex items-center gap-2 px-4 min-h-[60px]", BAND[kind] ?? BAND.other)}>
                   <span className="font-display text-[24px] leading-none truncate">{o.order_channels?.label ?? "Online"}</span>
                   <span className="num text-[15px] font-bold opacity-85 truncate">#{o.display_id ?? o.external_id}</span>
-                  <span className="ml-auto shrink-0 inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-black/20 text-[15px] font-extrabold num"><Clock size={15} aria-hidden />{fmtSince(o.placed_at)}</span>
+                  <span className="ml-auto shrink-0 inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-black/20 text-[15px] font-extrabold num" suppressHydrationWarning><Clock size={15} aria-hidden />{fmtSince(o.placed_at)}</span>
                 </div>
                 <div className="p-4 flex flex-col gap-3 flex-1 min-w-0">
                   <div className="flex items-center gap-2 min-w-0">
@@ -108,7 +108,7 @@ export function OnlineClient({ orders, channels, menu, ai = false, deliveries = 
                       <div className="text-[13.5px] font-bold text-[var(--color-red)]"><span className="num">{o.unmatched.length}</span> {o.unmatched.length === 1 ? "dish" : "dishes"} not on menu</div>
                       <div className="text-[12px] text-[var(--color-label-2)] mt-0.5">Map {o.unmatched.length === 1 ? "it" : "them"} for ticket, stock</div>
                     </div>
-                    <button type="button" onClick={() => setFix({ order: o, line: o.unmatched[0] })} className="shrink-0 !min-h-10 h-10 px-3.5 rounded-full inline-flex items-center gap-1.5 text-[13px] font-bold bg-[var(--color-red)] text-white active:scale-[.97] transition" data-map-now><Link2 size={15} aria-hidden />Map now</button>
+                    <button type="button" onClick={() => setFix({ order: o, line: o.unmatched[0] })} className="shrink-0 !min-h-10 [@media(pointer:coarse)]:!min-h-11 h-10 [@media(pointer:coarse)]:h-11 px-3.5 rounded-full inline-flex items-center gap-1.5 text-[13px] font-bold bg-[var(--color-red)] text-white active:scale-[.97] transition" data-map-now><Link2 size={15} aria-hidden />Map now</button>
                   </div>}
                   {/* what the guest paid big; what the aggregator kept and what arrives under it */}
                   <div className="mt-auto pt-3 border-t border-line flex items-end gap-3">

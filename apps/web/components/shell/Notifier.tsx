@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import { AnimatePresence, motion } from "framer-motion";
-import { Bell, BellOff, BellRing, Bike, CalendarCheck, BedDouble, ChefHat, UtensilsCrossed, Sparkles, Play, Volume2, Monitor, Smartphone, ConciergeBell, Flame, CheckCheck, Settings2, Clock, HandPlatter, Star, SprayCan, UserCheck, CircleCheck, ListTodo, ClipboardCheck, MessagesSquare, X } from "lucide-react";
+import { Bell, BellOff, BellRing, Bike, CalendarCheck, BedDouble, ChefHat, UtensilsCrossed, Sparkles, Play, Volume2, Monitor, Smartphone, ConciergeBell, Flame, CheckCheck, Settings2, Clock, HandPlatter, Star, SprayCan, UserCheck, CircleCheck, ListTodo, ClipboardCheck, MessagesSquare, ShieldAlert, X } from "lucide-react";
 import { DEPARTMENTS } from "@dineflow/shared";
 import { getClient } from "@/lib/supabase/lazy";
 import { formatINR, todayIST } from "@/lib/format";
@@ -23,7 +23,7 @@ type Ctx = {
 const NotifyCtx = createContext<Ctx | null>(null);
 export const useNotify = () => useContext(NotifyCtx);
 
-const KIND_ICON: Record<NotifyKind, typeof Bell> = { online: Bike, reservation: CalendarCheck, booking: BedDouble, kot: ChefHat, ready: UtensilsCrossed, housekeeping: Sparkles, call: HandPlatter, feedback: Star, clean: SprayCan, assigned: UserCheck, roomdone: CircleCheck, job: ListTodo, jobdone: ClipboardCheck, taken: UserCheck, voice: MessagesSquare, leave: CalendarCheck };
+const KIND_ICON: Record<NotifyKind, typeof Bell> = { online: Bike, reservation: CalendarCheck, booking: BedDouble, kot: ChefHat, ready: UtensilsCrossed, housekeeping: Sparkles, call: HandPlatter, feedback: Star, clean: SprayCan, assigned: UserCheck, roomdone: CircleCheck, job: ListTodo, jobdone: ClipboardCheck, taken: UserCheck, voice: MessagesSquare, leave: CalendarCheck, security: ShieldAlert };
 const KIND_TONE: Record<NotifyKind, string> = {
   online: "bg-[color-mix(in_srgb,var(--color-orange)_16%,transparent)] text-[var(--color-orange)]",
   reservation: "bg-[var(--color-blue-2)] text-[var(--color-blue)]",
@@ -41,6 +41,7 @@ const KIND_TONE: Record<NotifyKind, string> = {
   taken: "bg-[var(--color-cyan-2)] text-[var(--color-cyan)]",
   voice: "bg-[var(--color-violet-2)] text-[var(--color-violet)]",
   leave: "bg-[var(--color-cyan-2)] text-[var(--color-cyan)]",
+  security: "bg-[var(--color-red-2)] text-[var(--color-red)]",
 };
 const hm = (v: unknown) => (v ? new Date(str(v)).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "");
 const mins = (a: unknown, b: unknown) => (a && b ? Math.max(1, Math.round((new Date(str(b)).getTime() - new Date(str(a)).getTime()) / 60000)) : null);
@@ -88,6 +89,7 @@ function describe(kind: NotifyKind, r: Row): { title: string; sub: string } {
       return { title: "Update from the owner", sub: `${str(r.subject)} — ${where}` };
     }
     // 0127: `ev` "ask" reaches whoever decides (RLS narrows the rows to them), "answer" the person who asked
+    case "security": return { title: str(r.title) || "Security alert", sub: r.severity === "high" ? "Urgent — open the Audit trail" : "Open the Audit trail" };
     case "leave": {
       const days = Number(r.days ?? 0); const span = `${str(r.from_date)}${r.to_date !== r.from_date ? ` → ${str(r.to_date)}` : ""} · ${days} day${days === 1 ? "" : "s"}`;
       if (r.ev === "ask") return { title: `${str(r.who) || "Someone"} asks for ${str(r.kind)} leave`, sub: span };
@@ -273,6 +275,8 @@ export function NotifierProvider({ modules, propertyType, me, role = "", dept = 
       }
       /* Leave (0127): whoever may decide hears a new request (RLS hands them only the ones they may see, never their own
          read as someone else's); the person who asked hears the decision. */
+      // 0203: the Security Guard's alerts — RLS hands them only to the property's owner and managers (and the master)
+      if (kinds.includes("security") && ["owner", "manager"].includes(role ?? "")) on("security_alerts", "INSERT", (r) => announce("security", r));
       if (kinds.includes("leave")) {
         on("staff_leave", "INSERT", (r) => { if (r.profile_id !== me && ["owner", "manager", "supervisor", "supervisor_2"].includes(role ?? "")) void nameOf(r.profile_id).then((who) => announce("leave", { ...r, ev: "ask", who })); });
         on("staff_leave", "UPDATE", (r) => { if (r.profile_id === me && (r.status === "approved" || r.status === "rejected") && !!r.decided_at && Date.now() - new Date(str(r.decided_at)).getTime() < 60_000) announce("leave", { ...r, id: `${str(r.id)}:${str(r.status)}`, ev: "answer" }); });

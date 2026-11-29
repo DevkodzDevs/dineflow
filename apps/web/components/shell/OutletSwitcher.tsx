@@ -33,7 +33,7 @@ export function OutletSwitcher({ outlets, className }: { outlets: Outlet[]; clas
   return (
     <div ref={box} className={cn("relative min-w-0 max-w-[16rem]", className)} data-outlet-switcher>
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-haspopup="listbox" title="Switch outlet"
-        className="!min-h-10 max-w-full rounded-xl pl-2.5 pr-2 inline-flex items-center gap-1.5 bg-[var(--color-fill)] hover:bg-[var(--color-fill-2)] text-[13.5px] font-bold" data-outlet-current>
+        className="!min-h-10 [@media(pointer:coarse)]:!min-h-11 max-w-full rounded-xl pl-2.5 pr-2 inline-flex items-center gap-1.5 bg-[var(--color-fill)] hover:bg-[var(--color-fill-2)] text-[13.5px] font-bold" data-outlet-current>
         {pending ? <Loader2 size={16} className="animate-spin shrink-0" /> : <Store size={16} className="shrink-0" aria-hidden />}
         <span className="truncate min-w-0">{cur.name}</span><ChevronDown size={15} className={cn("shrink-0 transition-transform", open && "rotate-180")} aria-hidden />
       </button>

@@ -56,7 +56,7 @@ describe("add-ons (0175)", () => {
     expect(off).not.toContain("tables"); expect(off).not.toContain("connections");
     expect(off).toEqual(all.filter((k) => k !== "tables" && k !== "connections"));   // modules untouched
     expect(freshFor("owner", null, null).map((i) => i.key)).toContain("intelligence");
-    expect(freshFor("owner", null, ["controls"]).map((i) => i.key)).toEqual(["controls", "work"]);   // Work is no add-on: always
+    expect(freshFor("owner", null, ["controls"]).map((i) => i.key)).toEqual(["controls", "security", "work"]);   // Work and Security (0203) are no add-ons: always
     expect(seesFresh("intelligence", "owner", null, ["controls"])).toBe(false);
     expect(seesFresh("work", "owner", null, [])).toBe(true);
     expect(endFor("waiter", []).map((i) => i.key)).toEqual(["me"]);

@@ -106,9 +106,9 @@ export function TablesClient({ tables, open, paid, booked, cleaning, names, slug
       </div>
       <div className="max-md:hidden flex flex-wrap items-center gap-2" data-tables-filter>
         {(["all", "free", "use", "bill", "reserved", "clean"] as const).map((k) => { const n = k === "all" ? tables.length : counts[k] ?? 0; if (k !== "all" && k !== "free" && !n) return null; const on = filter === k; return (
-          <button key={k} type="button" onClick={() => setFilter(k)} aria-pressed={on} className={cn("!min-h-10 h-10 px-3.5 rounded-full inline-flex items-center gap-2 text-[13px] font-bold transition-colors", on ? "bg-[var(--color-label)] text-[var(--color-on-label)]" : "bg-[var(--color-fill)] hover:bg-[var(--color-fill-2)]")}>
+          <button key={k} type="button" onClick={() => setFilter(k)} aria-pressed={on} className={cn("!min-h-10 [@media(pointer:coarse)]:!min-h-11 h-10 [@media(pointer:coarse)]:h-11 px-3.5 rounded-full inline-flex items-center gap-2 text-[13px] font-bold transition-colors", on ? "bg-[var(--color-label)] text-[var(--color-on-label)]" : "bg-[var(--color-fill)] hover:bg-[var(--color-fill-2)]")}>
             {k !== "all" && <span className="h-2 w-2 rounded-full" style={{ background: `var(${ST[k].hue})` }} aria-hidden />}{k === "all" ? "All" : ST[k].label}<span className={cn("num text-[11.5px] min-w-5 h-5 px-1.5 rounded-full grid place-items-center", on ? "bg-[color-mix(in_srgb,var(--color-on-label)_18%,transparent)]" : "bg-[var(--color-fill-2)]")}>{n}</span></button>); })}
-        {zones.length > 1 && <select value={zone} onChange={(e) => setZone(e.target.value)} aria-label="Zone" className="!w-auto !h-10 !min-h-10 ml-auto text-[13px] font-semibold"><option value="all">Every zone</option>{zones.map((z) => <option key={z} value={z}>{z}</option>)}</select>}
+        {zones.length > 1 && <select value={zone} onChange={(e) => setZone(e.target.value)} aria-label="Zone" className="!w-auto !h-10 [@media(pointer:coarse)]:!h-11 !min-h-10 [@media(pointer:coarse)]:!min-h-11 ml-auto text-[13px] font-semibold"><option value="all">Every zone</option>{zones.map((z) => <option key={z} value={z}>{z}</option>)}</select>}
       </div>
 
       {/* no tables at all (2026-10-30, the owner: "compare the other empty sections and upgrade it"): the kit's empty state, with
@@ -139,7 +139,7 @@ export function TablesClient({ tables, open, paid, booked, cleaning, names, slug
                     <span className="ml-1 text-[11.5px] font-semibold text-steel num">{tb.capacity > 8 ? `+${tb.capacity - 8} · ` : ""}{tb.capacity} seats</span>
                   </div>
                   <div className="tcard-main min-w-0" suppressHydrationWarning>
-                    {o ? <><b className="font-display num text-[22px] leading-none">{formatINR(amountOf(o), { whole: true })}</b><span className="truncate">{items} item{items === 1 ? "" : "s"} · {fmtSince(o.created_at)}</span></>
+                    {o ? <><b className="font-display num text-[22px] leading-none">{formatINR(amountOf(o), { whole: true })}</b><span className="truncate" suppressHydrationWarning>{items} item{items === 1 ? "" : "s"} · {fmtSince(o.created_at)}</span></>
                       : c ? <><b className="truncate">{c.taken_by ? `${(names[c.taken_by] ?? "Someone").split(" ")[0]} on it` : "Waiting"}</b><span className="shrink-0 num">{fmtSince(c.created_at)}</span></>
                       : nb ? <><b className="num shrink-0">{clock(nb.at_time)}</b><span className="truncate">{nb.guest_name} · {nb.party_size}</span></>
                       : <b>Ready to seat</b>}

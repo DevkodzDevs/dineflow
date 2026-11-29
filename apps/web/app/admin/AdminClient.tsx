@@ -1,4 +1,5 @@
 "use client";
+import { MasterTwoStep } from "@/components/security/MasterTwoStep";
 import { useEffect, useMemo, useRef, useState, useTransition, type CSSProperties, type FocusEvent, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { Building2, Palmtree, UtensilsCrossed, KeyRound, Copy, Pause, Play, Clock, Search, MoreHorizontal } from "lucide-react";
@@ -132,6 +133,8 @@ export function AdminClient({ tenants, keys, log, tab, boxes = [], access = [], 
           <Button className="min-h-11 w-full sm:w-auto shrink-0" onClick={() => { setErr(null); setSheet("password"); }}><KeyIcon size={15} /> Change master password</Button>
         </div>
       )}
+      {/* 0204: two-step sign-in for the master login, until it is on */}
+      <MasterTwoStep />
       <div className="aurora"><div className="text-xs font-semibold uppercase tracking-[0.16em] text-steel">Platform</div><h1 className="text-4xl">{tenants.length} properties <em>under control</em></h1></div>
       <div className={styles.stats} data-admin-stats>
         <StatTile label="Active memberships" value={String(tenants.filter((t) => t.membership === "active").length)} tone="good" />

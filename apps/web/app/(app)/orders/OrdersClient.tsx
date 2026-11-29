@@ -222,7 +222,7 @@ export function OrdersClient({ tables, orders: fromServer, calls = [], qrOrders 
           {/* taken on this device and not sent yet (2026-11-22): said on the card, in the label colours that read in every theme */}
           {o && isLocal(o.id) && <div className="mt-1.5 self-start max-w-full h-7 px-2.5 rounded-full inline-flex items-center gap-1 text-[12.5px] font-bold bg-[var(--color-label)] text-[var(--color-on-label)]" data-local-tag title="Taken on this device · sends when online"><CloudOff size={13} aria-hidden className="shrink-0" /><span className="truncate">On this device</span></div>}
           <div className="mt-auto pt-2 flex items-end gap-2 font-bold min-w-0">
-            {o ? <><span className={cn("flex items-center gap-1 text-[14px] shrink-0", Date.now() - new Date(o.created_at).getTime() > STALE_MS ? "text-[var(--color-orange)]" : "text-[var(--color-label-2)]")}><Clock size={15} aria-hidden />{fmtSince(o.created_at)}</span>
+            {o ? <><span className={cn("flex items-center gap-1 text-[14px] shrink-0", Date.now() - new Date(o.created_at).getTime() > STALE_MS ? "text-[var(--color-orange)]" : "text-[var(--color-label-2)]")} suppressHydrationWarning><Clock size={15} aria-hidden />{fmtSince(o.created_at)}</span>
               <span className="ml-auto font-display num text-[21px] leading-none truncate">{formatINR(totalOf(o), { whole: true })}</span></>
               : <span className="text-[13px] text-[var(--color-label-2)]">Tap to order</span>}
           </div>
@@ -241,7 +241,7 @@ export function OrdersClient({ tables, orders: fromServer, calls = [], qrOrders 
           <div className="flex items-center gap-2 min-w-0"><k.Icon size={22} aria-hidden className="shrink-0" /><span className="tname !text-[28px]">{o.token_no ? <>Token {o.token_no}</> : <>{noOf(o)}</>}</span></div>
           <div className="mt-1 text-[13px] font-semibold text-[var(--color-label-2)] truncate"><Say w={k.word} start />{o.customer_name ? ` · ${o.customer_name}` : ""}</div>
           <div className="tstate"><I size={19} aria-hidden className={cn(s === "ready" && "animate-pulse")} /><Say w={SVC_WORD[s]} start /></div>
-          <div className="mt-auto pt-2 flex items-end gap-2 font-bold"><span className="flex items-center gap-1 text-[14px] text-[var(--color-label-2)] shrink-0"><Clock size={15} aria-hidden />{fmtSince(o.created_at)}</span>
+          <div className="mt-auto pt-2 flex items-end gap-2 font-bold"><span className="flex items-center gap-1 text-[14px] text-[var(--color-label-2)] shrink-0" suppressHydrationWarning><Clock size={15} aria-hidden />{fmtSince(o.created_at)}</span>
             <span className="ml-auto font-display num text-[21px] leading-none truncate">{formatINR(totalOf(o), { whole: true })}</span></div>
           {late && <span className="late-tag"><SVC_ICON.late size={13} aria-hidden /> LATE</span>}
         </Link>
@@ -316,7 +316,7 @@ export function OrdersClient({ tables, orders: fromServer, calls = [], qrOrders 
                           <div className="text-[16px] font-bold truncate" data-title>{tbl ? `Table ${[tbl.name, ...mergedNames(o)].join(" + ")}` : <Say w={k.word} start />}</div>
                           <div className="mt-0.5 flex items-center gap-1.5 text-[13px] text-steel num min-w-0">
                             <span className="shrink-0">{noOf(o)}</span><span aria-hidden>·</span><span className="shrink-0">{plates} item{plates === 1 ? "" : "s"}</span><span aria-hidden>·</span>
-                            <span className={cn("inline-flex items-center gap-1 shrink-0", Date.now() - new Date(o.created_at).getTime() > STALE_MS && "text-[var(--color-orange)] font-semibold")} data-age><Clock size={12} />{fmtSince(o.created_at)}</span>
+                            <span className={cn("inline-flex items-center gap-1 shrink-0", Date.now() - new Date(o.created_at).getTime() > STALE_MS && "text-[var(--color-orange)] font-semibold")} data-age suppressHydrationWarning><Clock size={12} />{fmtSince(o.created_at)}</span>
                           </div>
                           {o.customer_name && <div className="mt-0.5 text-[13px] truncate">{o.customer_name}</div>}
                         </div>

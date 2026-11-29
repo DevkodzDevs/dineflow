@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Building2, KeyRound, ShieldCheck, FlaskConical, LifeBuoy, PackageOpen, Workflow, Database, FolderOpen } from "lucide-react";
+import { Building2, KeyRound, ShieldCheck, FlaskConical, LifeBuoy, PackageOpen, Workflow, Database, FolderOpen, ShieldAlert } from "lucide-react";
 import { cn } from "@/components/ui";
 
 /**
@@ -18,6 +18,7 @@ export function AdminNav({ support = 0 }: { support?: number }) {
     { key: "compliance", href: "/admin/compliance", label: "Compliance", Icon: ShieldCheck },
     { key: "support", href: "/admin/support", label: "Support", Icon: LifeBuoy },
     { key: "testing", href: "/admin/testing", label: "Testing", Icon: FlaskConical },
+    { key: "security", href: "/admin/security", label: "Security", Icon: ShieldAlert },
     // 2026-11-02: the testing flow run by itself — the whole app, a menu heading, a flow or one page (lib/flowtest)
     { key: "flow-tests", href: "/admin/flow-tests", label: "Flow tests", Icon: Workflow },
     // 0128: the Android and Windows app files every install screen offers — uploaded here, no deploy

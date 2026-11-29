@@ -183,6 +183,16 @@ async function gate(req: NextRequest): Promise<NextResponse> {
   // land on sign-in, as it always did — it says who it is in its user agent (apps/desktop/main.cjs)
   if (!user && path === "/" && (req.headers.get("user-agent") ?? "").includes("DineFlowDesktop/")) return finish(NextResponse.redirect(new URL("/login", req.url)));
   if (user) {
+    /* 0204 · two-step sign-in: a session whose person turned it on and has not entered the code goes to the code first (the
+       database refuses it everything else meanwhile). Read from the session itself — no call to the auth server. A token that
+       already says aal2 needs no look at all. The factor list comes from the session cookie: getClaims() above has verified the
+       token, and the list only decides where to send the person — the database gate reads auth.mfa_factors itself — so the
+       library's "user from getSession() may not be authentic" warning (once per request in the log) is answered and silenced. */
+    if (claims?.claims.aal !== "aal2" && !path.startsWith("/login/verify") && path !== "/logout") {
+      (supabase.auth as unknown as { suppressGetSessionWarning: boolean }).suppressGetSessionWarning = true;
+      const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (aal && aal.nextLevel === "aal2" && aal.currentLevel !== "aal2") return finish(NextResponse.redirect(new URL(`/login/verify?next=${encodeURIComponent(path + req.nextUrl.search)}`, req.url)));
+    }
     // A signed-in user on /login, /signup or / is sent where they belong.
     // But NOT if they are on a page they must always be able to reach (password change, sign out).
     const reachable = ALWAYS_REACHABLE.some((p) => path.startsWith(p));

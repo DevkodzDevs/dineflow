@@ -11,6 +11,7 @@ import { NotificationSettings } from "@/components/shell/Notifier";
 import { DeptIcon, deptHue } from "../staff/StaffPositions";
 import { saveMyProfile, sendMyCode, verifyMyCode, signOutOthers, type MyDetails } from "./actions";
 import { SidebarPicker } from "@/components/shell/SidebarPicker";
+import { TwoStep } from "@/components/security/TwoStep";
 
 export type Me = {
   full_name: string; login: string; role: string; roleKey: string; title: string | null; dept: string | null; deptLabel: string | null;
@@ -283,7 +284,9 @@ function Security({ me }: { me: Me }) {
           <ChevronRight size={18} className="shrink-0 text-[var(--color-label-3)]" aria-hidden />
         </button>
       </div>
-      <div className="mt-3 text-[12.5px] text-steel">Forgot it? <Link href="/forgot" className="tap font-semibold text-[var(--color-label)] underline underline-offset-2">Reset</Link></div>
+      {/* 0204: two-step sign-in — an authenticator app's code after the password */}
+      <TwoStep />
+      <div className="mt-3 text-[12.5px] text-steel">Forgot it? <Link href="/forgot" className="tap min-w-11 justify-center font-semibold text-[var(--color-label)] underline underline-offset-2">Reset</Link></div>
       <Sheet open={ask} onClose={() => setAsk(false)} title="Sign out other devices?">
         <div className="space-y-4" data-me-signout-ask>
           <p className="text-[14px] text-steel">This device stays in</p>

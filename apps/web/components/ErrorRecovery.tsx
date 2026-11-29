@@ -126,7 +126,7 @@ export function ErrorRecovery({ error, reset, inline = false }: { error: Error &
         {/* straight to Help & support with the form set to a problem on this page (a plain link: it works
             even when the page's own scripts are what failed) */}
         <a href={`/help?kind=problem&from=${encodeURIComponent(typeof location === "undefined" ? "" : location.pathname)}`} data-report
-          className="mt-3 inline-flex items-center justify-center gap-1.5 min-h-10 px-3 rounded-xl text-[13px] font-semibold text-[var(--color-label-2)] hover:text-[var(--color-label)] hover:bg-[var(--color-fill)] transition-colors">
+          className="mt-3 inline-flex items-center justify-center gap-1.5 min-h-10 [@media(pointer:coarse)]:min-h-11 px-3 rounded-xl text-[13px] font-semibold text-[var(--color-label-2)] hover:text-[var(--color-label)] hover:bg-[var(--color-fill)] transition-colors">
           <LifeBuoy size={15} /> Report this problem
         </a>
       </div>

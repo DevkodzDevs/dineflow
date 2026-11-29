@@ -1,4 +1,4 @@
-import { Plug, Armchair, HeartHandshake, Landmark, LayoutDashboard, ClipboardList, Flame, Receipt, UtensilsCrossed, Boxes, BarChart3, Users, Settings, BedDouble, ConciergeBell, Sparkles, Contact, Waves, ScanLine, FileText, HardHat, Bike, Radio, Sun, Users2, BadgeCheck, CalendarCheck, Activity, BrainCircuit, Wallet, ScrollText, IndianRupee, ListChecks, Store, HandCoins, SprayCan, ListTodo, ClipboardCheck, QrCode, Tv, MessagesSquare, UserRoundCog, LifeBuoy, MonitorSmartphone, FolderOpen, type LucideIcon } from "lucide-react";
+import { ShieldAlert, Plug, Armchair, HeartHandshake, Landmark, LayoutDashboard, ClipboardList, Flame, Receipt, UtensilsCrossed, Boxes, BarChart3, Users, Settings, BedDouble, ConciergeBell, Sparkles, Contact, Waves, ScanLine, FileText, HardHat, Bike, Radio, Sun, Users2, BadgeCheck, CalendarCheck, Activity, BrainCircuit, Wallet, ScrollText, IndianRupee, ListChecks, Store, HandCoins, SprayCan, ListTodo, ClipboardCheck, QrCode, Tv, MessagesSquare, UserRoundCog, LifeBuoy, MonitorSmartphone, FolderOpen, type LucideIcon } from "lucide-react";
 import { positionByKey, featureByKey, hasFeature, type Role } from "@dineflow/shared";
 
 /** A menu row. `key` names it (React, the phone bar's pins); `mod` is the module whose tick opens it when that is
@@ -80,6 +80,8 @@ const FRESH: Fresh[] = [
   { key: "intelligence", href: "/intelligence", label: "Intelligence", Icon: BrainCircuit, roles: ["owner", "manager"] },
   { key: "controls", href: "/controls", label: "Cash & controls", Icon: Wallet, roles: ["owner", "manager", "supervisor", "cashier"], depts: MONEY },
   { key: "audit", href: "/audit", label: "Audit trail", Icon: ScrollText, roles: ["owner", "manager"] },
+  // 0203: the Security Guard's alerts (UPI changed, voids, failed sign-ins…) — every property's, not an add-on
+  { key: "security", href: "/security", label: "Security", Icon: ShieldAlert, roles: ["owner", "manager"] },
   // 0106: every outlet at once (opening a second one starts here), and the month's pay
   { key: "chain", href: "/chain", label: "Outlets", Icon: Store, roles: ["owner", "manager"] },
   { key: "payroll", href: "/payroll", label: "Payroll", Icon: HandCoins, roles: ["owner", "manager"] },
@@ -149,7 +151,7 @@ export const MENU_GROUPS: { title: string | null; keys: string[] }[] = [
   { title: "Menu & stock", keys: ["menu", "inventory"] },
   { title: "Team & work", keys: ["staff", "tasks", "cleaning", "work", "work-records", "labour", "payroll"] },
   { title: "Money", keys: ["invoices", "expenses", "controls", "tax"] },
-  { title: "Reports & insights", keys: ["reports", "intelligence", "audit"] },
+  { title: "Reports & insights", keys: ["reports", "intelligence", "audit", "security"] },
   { title: "Business & growth", keys: ["chain", "connections", "channels", "proof", "neighbours", "files"] },
   { title: "Devices", keys: ["lock"] },
 ];

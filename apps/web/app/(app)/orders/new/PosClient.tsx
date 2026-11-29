@@ -803,7 +803,7 @@ export function PosClient({ categories, items, tables, initialTable, initialType
           </button>
           {/* the count always; the total only with prices shown — a tap here shows or hides it, the same switch as the head's ₹ */}
           <button type="button" onClick={togglePrices} aria-pressed={showPrices} aria-label={showPrices ? "Hide total" : "Show total"} data-total-toggle
-            className="ml-auto text-right shrink-0 !min-h-10 rounded-xl px-1.5 -mr-1.5 hover:bg-[var(--color-fill)] transition-colors">
+            className="ml-auto text-right shrink-0 !min-h-10 [@media(pointer:coarse)]:!min-h-11 rounded-xl px-1.5 -mr-1.5 hover:bg-[var(--color-fill)] transition-colors">
             <span className={cn("block font-bold num", showPrices ? "text-[13px] text-steel" : "text-[17px] text-[var(--color-label)]")}>{count} dish{count === 1 ? "" : "es"}</span>
             {showPrices
               ? <span className="block font-display num text-[32px] leading-none mt-0.5" data-total>{formatINR(grand)}</span>

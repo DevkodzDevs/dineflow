@@ -948,3 +948,26 @@ so **no screen has to remember a spinner**.
 - **`Field` ties its label to a `PhoneInput`** as to a plain input (a `fieldControl` mark on the component).
 - An existing number stored as "+91 98430 22118" shows as 9843022118 in the box and is saved that way the next time the form is saved.
 - `lib/phone.test.ts` (5).
+
+## 2026-11-29 — the demo sweep: every screen, both property kinds, five widths (the owner: "iPad, tablet, laptop, mobile — no screen may break, no unwanted space")
+`sweep84.mjs` (scratchpad — testing-and-gates.md): two throwaway demos (resort, restaurant, every section on), all 64 in-app routes
+plus an order, a bill, an invoice, a booking and a help page, at 1920 / 1440 / 1194 / 834 / 412, dark, then Ember at 1194 / 834 / 412.
+**The iPad widths must emulate a mobile device** (`mobile: true` + touch) or Chrome keeps `pointer: fine` and every touch floor below
+reads 40 — the first run's iPad "small" list was that. Measured per page: error card, console errors, failed requests, sideways
+scroll, anything past the screen edge outside its own scroller, text drawn over text (on the visible, unclipped part only), blank
+bands, mostly-empty panels, page tail, and touch targets under 44. Fixed:
+- **`.table-wrap table` 640px floor yields to a table's own `min-w-[…]`** — it outranked the utility, so Reports' Stock consumption
+  (4 columns, a 530px card at 1440) scrolled sideways with its Cost column hidden; Night audit's 560 table likewise.
+- **Toolbars are 44 on touch** (`.toolbar-group > .btn/.chip/select/input/.segmented`) — their fixed 40 outranked the `.btn` and
+  `.chip` touch floors (Rooms, Housekeeping, Labour, Tables, Staff).
+- **Card-title links are 44 tall on touch**, not only 44 wide ("Print labels", "Returns →"); **`.dt-search`** and **`input[type=range]`**
+  are 44 tall on touch; **`button.svc-chip`** (the Orders filter) 44 on touch.
+- Controls with a forced `!min-h-10` / `!h-10` and no touch override got `[@media(pointer:coarse)]:` 44 (Online orders' Map now, the
+  till's total, Payroll, Staff's Group by job, Tables' filters and zone, the outlet switcher); Housekeeping's Pass / Fail / Dirty;
+  Billing's All chip, Reservations' day arrows, the Tax "Add", Connections "Staff →", My profile "Reset" and Pulse links.
+- **The control room's three flip tiles span the row** from 641px (`.flip-row-spread`, dashboard.md); **an order's lines are as
+  tall as their cancel** (orders-and-till.md).
+Left as designed, and why: the kitchen's empty columns (centred empty states on a 60dvh board), the TV order board, empty report
+cards on a demo with no paid bills, the camera frame on Scan, a checkbox whose `<label>` carries the 44 (Cleaning, Night audit,
+Booking page, Storefront), the date boxes on Work records (inside a 58px label), and the "section isn't switched on" notice
+wrapping on a phone (two inline boxes, not an overlap).

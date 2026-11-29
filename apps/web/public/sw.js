@@ -6,7 +6,7 @@
  *   everything else GET → stale-while-revalidate
  * Writes are never touched here; they go through the IndexedDB outbox so they survive a reload.
  */
-const V = "dineflow-v24";   // v24 (2026-11-27, 0199) keeps /billing/manual, /cleaning, /work, /expenses, /controls — they save offline now; v23 (2026-11-22) keeps /billing/local, the bill with no line (one copy serves every order: the order is in the query); v22 (2026-11-03) an offline page with a query falls back to its page without one (copy); v21 (2026-11-02) the launch loader's sky reaches the foot of an installed iPad (no band); v17 dropped redirected copies; v18 kept /login and the reconnect page; v19 adds the launch loader (boot); v20 serves a kept page only with its build (whole) and drops every older copy
+const V = "dineflow-v25";   // v25 (2026-11-29) the loader waits 2.5 s, not 0.9 s; v24 (2026-11-27, 0199) keeps /billing/manual, /cleaning, /work, /expenses, /controls — they save offline now; v23 (2026-11-22) keeps /billing/local, the bill with no line (one copy serves every order: the order is in the query); v22 (2026-11-03) an offline page with a query falls back to its page without one (copy); v21 (2026-11-02) the launch loader's sky reaches the foot of an installed iPad (no band); v17 dropped redirected copies; v18 kept /login and the reconnect page; v19 adds the launch loader (boot); v20 serves a kept page only with its build (whole) and drops every older copy
 const SHELL = ["/", "/icon-192.png", "/dashboard", "/orders", "/orders/new", "/kitchen", "/billing", "/billing/local", "/billing/manual", "/cleaning", "/work", "/expenses", "/controls", "/pulse", "/rooms", "/frontdesk", "/housekeeping", "/scan", "/tomorrow", "/inventory", "/menu", "/login", "/offline"];
 
 /* Install and activate never fail on storage. When the browser cannot open its cache (low space,
@@ -127,7 +127,10 @@ wait();
    straight away, so nothing is fetched twice. A failure or a slow minute falls back to the copy / reconnect page as
    before. Brand emerald, never black; endless motion only on transform and opacity. */
 const waiting = new Map();   // page URL → { p: Promise<Response>, at }
-const BOOT_AFTER = 900;
+/* 2500 (2026-11-29, measured): at 900 ms a slow-but-working line (slow 4G: ~1 s to the first byte on the live site) took the
+   loader detour on almost every page — the loader, its ready check, a reload, then the page — and the till took 8.8 s to
+   be usable instead of ~3.4 s. The loader is for a server that is waking, not for a line that is merely slow. */
+const BOOT_AFTER = 2500;
 const boot = () => new Response(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b4a35"><meta name="robots" content="noindex"><title>DineFlow</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#0b4a35;color:#f2fbf6;font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}

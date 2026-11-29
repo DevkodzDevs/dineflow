@@ -104,7 +104,7 @@ function Overview({ r, scheme, lab, summary, month, overdue, upcoming, expiring,
           <dt className="text-[var(--color-label-2)]">CA</dt>
           <dd className="min-w-0">{r.ca_name ? <><span className="block">{r.ca_name}{r.ca_firm && <span className="text-[var(--color-label-2)]">, {r.ca_firm}</span>}</span>{r.ca_phone && <a href={`tel:${r.ca_phone.replace(/\s/g, "")}`} className="num text-[var(--color-label-2)] hover:text-[var(--color-label)]">{r.ca_phone}</a>}</> : <span className="text-[var(--color-label-3)]">—</span>}</dd>
         </dl>
-        {missing.length > 0 && <p className="text-sm mt-4 text-[var(--color-orange)]">Missing: {missing.join(", ")} · <Link href="/tax?tab=profile" className="underline">Add</Link></p>}
+        {missing.length > 0 && <p className="text-sm mt-4 text-[var(--color-orange)]">Missing: {missing.join(", ")} · <Link href="/tax?tab=profile" className="underline inline-flex items-center justify-center min-h-11 min-w-11 -my-3">Add</Link></p>}
         {!r.gstin?.trim() && <p className="text-xs mt-3 text-[var(--color-orange)]">No GSTIN — no GST billed</p>}
         {r.gst_scheme === "composition" && <p className="text-xs mt-3 text-[var(--color-label-2)]">Composition: pay via CMP-08</p>}
       </Card>

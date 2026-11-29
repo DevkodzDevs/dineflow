@@ -23,7 +23,7 @@ export const LOCK_PAGES: Record<string, string> = {
   "pulse-qr": "/pulse/qr", orders: "/orders", "online-orders": "/online-orders", customers: "/customers", kitchen: "/kitchen",
   "order-board": "/kitchen/board", billing: "/billing", invoices: "/invoices", menu: "/menu", inventory: "/inventory",
   labour: "/labour", proof: "/proof", neighbours: "/neighbours", channels: "/channels", reports: "/reports", tax: "/tax",
-  staff: "/staff", tables: "/tables", intelligence: "/intelligence", controls: "/controls", audit: "/audit", chain: "/chain",
+  staff: "/staff", tables: "/tables", intelligence: "/intelligence", controls: "/controls", audit: "/audit", security: "/security", chain: "/chain",
   payroll: "/payroll", expenses: "/expenses", tasks: "/tasks", cleaning: "/cleaning", work: "/work", "work-records": "/work-records",
   home: "/home", files: "/files",   // 0192: the File Manager — a reception screen may be pinned to the property's folders
 };

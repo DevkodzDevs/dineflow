@@ -409,7 +409,7 @@ export function PulseClient({ pulse, queue, booked = [], slug, base, listed, res
         </motion.div>
       </Card>
       {/* Join by QR moved to its own screen (/pulse/qr, 2026-10-20); `listed` stays a prop for the link's wording */}
-      {!listed && <p className="mt-6 text-[12.5px] text-steel">Join by QR is off — <Link href="/pulse/qr" className="font-semibold text-[var(--color-tint)] inline-flex min-h-11 items-center -my-3">turn on</Link></p>}
+      {!listed && <p className="mt-6 text-[12.5px] text-steel">Join by QR is off — <Link href="/pulse/qr" className="font-semibold text-[var(--color-tint)] inline-flex min-h-11 min-w-11 items-center -my-3">turn on</Link></p>}
     </div>
   );
 }

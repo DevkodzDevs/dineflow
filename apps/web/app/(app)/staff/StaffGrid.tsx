@@ -109,7 +109,7 @@ export function StaffGrid<P extends GridPerson>({ people, everyone, type, me, du
       <div className="flex items-center gap-3 px-4 py-3 border-b border-[var(--color-separator)]">
         <span className="text-[13px] font-bold text-steel flex-1 min-w-0 truncate">{people.length} {people.length === 1 ? "person" : "people"}{group && groups.length > 1 ? ` · ${groups.length} departments` : ""}</span>
         <button type="button" onClick={() => setGroup((g) => !g)} aria-pressed={group} data-staff-group-toggle
-          className={cn("shrink-0 !min-h-10 h-10 px-3.5 rounded-full inline-flex items-center gap-2 text-[13px] font-bold border transition-colors", group ? "bg-[var(--color-label)] text-[var(--color-on-label)] border-transparent" : "bg-[var(--color-bg-2)] border-[var(--color-separator)] hover:bg-[var(--color-fill)]")}>
+          className={cn("shrink-0 !min-h-10 [@media(pointer:coarse)]:!min-h-11 h-10 [@media(pointer:coarse)]:h-11 px-3.5 rounded-full inline-flex items-center gap-2 text-[13px] font-bold border transition-colors", group ? "bg-[var(--color-label)] text-[var(--color-on-label)] border-transparent" : "bg-[var(--color-bg-2)] border-[var(--color-separator)] hover:bg-[var(--color-fill)]")}>
           <Layers size={15} aria-hidden />Group by job</button>
       </div>
       <div className="@container overflow-x-auto">

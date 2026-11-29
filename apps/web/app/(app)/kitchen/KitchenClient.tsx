@@ -331,7 +331,7 @@ export function KitchenClient({ initial: raw, needs, stale = 0, bumped = [], sta
                       {bumpedLive.map((b) => (
                         <li key={b.id} className="flex items-center gap-2 text-[14px]">
                           <span className="num text-steel">#{b.kot_no}</span><span className="flex-1 truncate font-semibold">{where(b)}</span>
-                          <span className="text-[12px] text-steel num">{fmtSince(b.served_at)} ago</span>
+                          <span className="text-[12px] text-steel num" suppressHydrationWarning>{fmtSince(b.served_at)} ago</span>
                           <button type="button" onClick={() => recall(b.id)} className="h-10 px-3 rounded-full text-[13px] font-bold bg-[var(--color-fill)] hover:bg-[var(--color-fill-2)]">Recall</button>
                         </li>
                       ))}

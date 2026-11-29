@@ -1281,6 +1281,9 @@ html[data-palette="royal"] .nav-head::after { background: rgb(201 165 74 / .3); 
 .dt-shell { background: var(--color-bg-2); border: .5px solid var(--color-separator); border-radius: var(--radius-lg); box-shadow: var(--shadow-inset-top), var(--shadow-card); overflow: hidden; }
 .dt-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 14px; border-bottom: .5px solid var(--color-separator); }
 .dt-search { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px 0 12px; border-radius: 12px; background: var(--color-bg-3); color: var(--color-label-2); min-width: 220px; flex: 1 1 220px; max-width: 360px; }
+/* on a finger the search box and a slider are 44 tall (2026-11-29 sweep: the table search was 40, Settings' volume slider 6) — a
+   native range input keeps its thumb and track, only the box you can press grows */
+@media (pointer: coarse) { .dt-search { height: 44px; } input[type="range"] { height: 44px; } }
 .dt-search input { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; min-height: 0 !important; height: 100%; font-size: 14px; color: var(--color-label); }
 .dt-count { margin-left: auto; font-size: 12px; color: var(--color-label-2); white-space: nowrap; }
 .dt-wrap { border-radius: 0; }
