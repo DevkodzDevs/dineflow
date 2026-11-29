@@ -305,3 +305,83 @@ button.hcell:hover { color: var(--color-label); background: var(--color-fill); }
   .empty { margin: 10px; padding: 36px 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .menu, .sel, .jobs, .dropZone { animation: none; } .card:hover { transform: none; } }
+
+/* ═══ THE LOOK, 2026-11-29 — the owner: "more modern, unique, mass level" ═══════════════════════════════════════════════
+   On top of the 2026-11-25 window (nothing above is removed; every hook and size stays): one floating command bar, folders
+   drawn (a back panel with its tab and a front flap in the folder's hue), files as glossy tiles in their kind's colour,
+   storage as a ring, a lit edge on the row under the hand and on the chosen ones, folder cards tall with the big art, and
+   the folder you are in named large in the path bar. Still tokens and solid colours only (Royal: no gradients) — depth
+   comes from shadows and color-mix washes; 44px on a coarse pointer. */
+
+/* the command bar: the actions and the finder in one floating strip */
+.bar { padding: 8px; border-radius: 24px; background: var(--color-bg-2); border: .5px solid var(--color-separator);
+  box-shadow: var(--shadow-inset-top), 0 18px 40px -26px rgb(0 0 0 / .55); }
+.finder { padding-left: 10px; border-left: .5px solid var(--color-separator); }
+.tool, .seg, .fm .sort select, .search > input { border-color: transparent !important; }
+.tool.primary { padding: 0 20px; box-shadow: inset 0 1px 0 rgb(255 255 255 / .25), 0 12px 26px -12px color-mix(in srgb, var(--color-tint) 90%, transparent); }
+@media (max-width: 640px) { .finder { padding-left: 0; border-left: 0; padding-top: 8px; border-top: .5px solid var(--color-separator); } }
+
+/* folders, drawn: the back panel and its tab, the front flap; open = the flap tipped forward */
+.folderIco { --s: 38px; background: transparent !important; box-shadow: none !important; }
+.folderIco.lg { --s: 68px; }
+.fBack, .fFront { position: absolute; left: 9%; right: 9%; border-radius: calc(var(--s) * .14); }
+.fBack { top: 20%; bottom: 14%; background: color-mix(in srgb, var(--k) 50%, var(--color-bg-2)); }
+.fBack::before { content: ""; position: absolute; left: 0; top: calc(var(--s) * -.08); width: 44%; height: calc(var(--s) * .2); border-radius: calc(var(--s) * .1) calc(var(--s) * .1) 0 0; background: inherit; }
+.fFront { top: 34%; bottom: 14%; background: var(--k); box-shadow: inset 0 1px 0 rgb(255 255 255 / .35), 0 calc(var(--s) * .12) calc(var(--s) * .3) calc(var(--s) * -.14) var(--k);
+  transform-origin: bottom center; transition: transform var(--dur) var(--ease-spring); }
+.folderIco[data-open] .fFront, .row:hover .folderIco .fFront, .fcard:hover .folderIco .fFront { transform: perspective(120px) rotateX(-14deg); }
+.folderIco .badge { z-index: 1; }
+
+/* files: a glossy tile in the kind's colour, a soft glow under it */
+.ico:not(.folderIco) { background: color-mix(in srgb, var(--k) 16%, var(--color-bg-2)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .08), inset 0 0 0 1px color-mix(in srgb, var(--k) 24%, transparent), 0 10px 20px -14px var(--k); }
+.ico.lg:not(.folderIco) { box-shadow: inset 0 1px 0 rgb(255 255 255 / .1), inset 0 0 0 1px color-mix(in srgb, var(--k) 26%, transparent), 0 16px 30px -18px var(--k); }
+
+/* storage: the ring */
+.store { padding: 16px; gap: 12px; border-radius: 18px; }
+.storeRow { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.store { --lvl: var(--color-tint); }
+.store[data-level="high"] { --lvl: var(--color-orange); }
+.store[data-level="full"] { --lvl: var(--color-red); }
+.ring { position: relative; width: 72px; height: 72px; flex: none; display: grid; place-items: center; }
+.ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.ringTrack { fill: none; stroke: var(--color-fill-2); stroke-width: 7; }
+.ringFill { fill: none; stroke: var(--lvl); stroke-width: 7; stroke-linecap: round; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--lvl) 55%, transparent)); transition: stroke-dasharray var(--dur-slow) var(--ease-out); }
+.ring em { position: relative; font-style: normal; font-family: var(--font-display); font-size: 20px; font-weight: 600; line-height: 1; color: var(--color-label); font-variant-numeric: tabular-nums; }
+.ring em small { font-size: 11px; color: var(--color-label-2); margin-left: 1px; }
+.storeBig { display: grid; gap: 3px; align-items: start; }
+.storeBig b { font-size: 30px; }
+.storeIco { color: var(--lvl); background: color-mix(in srgb, var(--lvl) 14%, transparent); }
+
+/* the pane's path bar: the folder you are in, named large */
+.pathBar { min-height: 70px; padding: 10px 14px 10px 12px; background: color-mix(in srgb, var(--color-label) 2%, var(--color-bg-2)); border-radius: var(--fm-r) var(--fm-r) 0 0; }
+.crumb[aria-current="page"] { font-family: var(--font-display); font-size: 21px; font-weight: 600; letter-spacing: .01em; }
+.back { border-radius: 14px; }
+
+/* rows: a lit edge under the hand and on the chosen, the folder's flap tipping open, a gentle lift */
+.list { gap: 4px; padding: 8px 10px 12px; }
+.row { min-height: 64px; border-radius: 16px; transition: background var(--dur-fast) var(--ease-out), box-shadow var(--dur) var(--ease-out); }
+.row::before { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: 0 3px 3px 0; background: var(--color-tint); opacity: 0; transform: scaleY(.4); transition: opacity var(--dur-fast), transform var(--dur) var(--ease-spring); }
+.row:hover::before, .row[aria-selected="true"]::before { opacity: 1; transform: none; }
+.row:hover { box-shadow: 0 10px 24px -20px rgb(0 0 0 / .7); }
+.row[aria-selected="true"] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-tint) 30%, transparent); }
+.name { gap: 14px; }
+.nameMain { font-size: 14.5px; }
+.chip { height: 26px; padding: 0 11px 0 9px; gap: 6px; }
+.chip::before { content: ""; width: 6px; height: 6px; border-radius: 99px; background: var(--k); flex: none; }
+
+/* grid: folder cards tall, the big folder art over the name */
+.folderGrid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.fcard { min-height: 150px; padding: 0; align-items: stretch; border-radius: 20px; }
+.fcard:hover { transform: translateY(-3px); box-shadow: 0 18px 34px -24px rgb(0 0 0 / .75); }
+.fcardMain { flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 12px; padding: 18px 16px 14px; min-height: 150px; }
+.fcard .check { position: absolute; top: 6px; left: 6px; }
+.fcard .more { position: absolute; top: 6px; right: 6px; }
+.fileGrid { gap: 14px; }
+.card { border-radius: 20px; }
+.card:hover { transform: translateY(-3px); box-shadow: 0 18px 34px -24px rgb(0 0 0 / .75); }
+
+/* the foot */
+.status { padding: 12px 18px; }
+
+@media (prefers-reduced-motion: reduce) { .fcard:hover, .card:hover { transform: none; } .fFront { transition: none; } }
+@media (max-width: 640px) { .folderGrid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } .fcard, .fcardMain { min-height: 128px; } .crumb[aria-current="page"] { font-size: 18px; } }

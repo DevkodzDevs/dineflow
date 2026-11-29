@@ -1272,6 +1272,48 @@ html[data-palette="royal"] .nav-head::after { background: rgb(201 165 74 / .3); 
   html[data-sidebar="floating"] aside.ink-panel { width: 248px !important; }
 }
 /* the fold key and the Menu style key left the menu foot (2026-10-30): folding is a switch in SidebarPicker (Settings, My profile) */
+/* ── the collapse key (2026-11-29, the owner: "a collapse option and an open option on the left bar") ──
+   Nav.tsx's .nav-collapse runs toggleFold (the same stored look as the Settings switch). On the open looks it is a small glass
+   key at the end of the property's row — the name stops before it — level with the row's centre and with the menu rows' right
+   edge. Folded on a laptop or desktop (1280 and up) it becomes the open key at the top of the rail, in the hamburger's place:
+   one click brings the whole menu back, pushing the page as the full menu always has. Tablets (768–1279) keep the hamburger
+   and its drawer, as before. Shown only from 768: a phone has the bottom bar. */
+.nav-collapse { display: none; }
+.nav-collapse .nc-open { display: none; }
+@media (min-width: 768px) {
+  .nav-collapse { display: grid; place-items: center; position: absolute; z-index: 2; top: 26px; right: 16px; width: 36px; height: 36px; min-height: 0; border-radius: 11px;
+    color: rgb(255 255 255 / .55); background: rgb(255 255 255 / .05); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .08);
+    transition: background-color var(--dur) var(--ease-out), color var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease-out), transform .15s var(--ease-out); }
+  .nav-collapse:hover { color: #fff; background: rgb(255 255 255 / .11); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .14); }
+  /* drawn at 36, taken at 40: the app-wide 40px least target (":where(button) { min-height: 40px }") would stretch the key into a
+     36 × 40 slab sitting below the row’s centre, so the box is 36 square and an invisible ring makes the target 40 */
+  .nav-collapse::before { content: ""; position: absolute; inset: -2px; border-radius: inherit; }
+  .nav-collapse:active { transform: scale(.92); }
+  .nav-collapse:focus-visible { outline: 2px solid color-mix(in srgb, var(--color-tint) 70%, transparent); outline-offset: 2px; }
+  html:not(:is([data-sidebar="rail"], [data-sidebar="dock"], [data-sidebar="float-rail"])) aside.ink-panel > .nav-collapse ~ .nav-brand { padding-right: 44px; }
+  html[data-sidebar="compact"] aside.ink-panel > .nav-collapse { right: 12px; }
+  /* the icon looks under 1280: the hamburger and its drawer, no collapse key */
+  html:is([data-sidebar="rail"], [data-sidebar="dock"], [data-sidebar="float-rail"]) aside.ink-panel > .nav-collapse { display: none; }
+}
+@media (min-width: 768px) and (pointer: coarse) {
+  .nav-collapse { width: 44px; height: 44px; top: 22px; border-radius: 12px; }
+  html:not(:is([data-sidebar="rail"], [data-sidebar="dock"], [data-sidebar="float-rail"])) aside.ink-panel > .nav-collapse ~ .nav-brand { padding-right: 56px; }
+}
+@media (min-width: 1280px) {
+  /* folded: the open key in the hamburger's place, the rail's own 44 × 44 key — in the flow but positioned (relative): its
+     invisible 40px ring (::before) would otherwise size itself to the whole sticky panel and swallow every click on the rail */
+  html:is([data-sidebar="rail"], [data-sidebar="dock"], [data-sidebar="float-rail"]) aside.ink-panel:not([data-open]) > .nav-collapse {
+    display: grid; position: relative; top: auto; right: auto; flex-shrink: 0; margin: 0 auto 16px; width: 44px; height: 44px; border-radius: 12px; color: rgb(255 255 255 / .75); background: rgb(255 255 255 / .06); box-shadow: none; }
+  html:is([data-sidebar="rail"], [data-sidebar="dock"], [data-sidebar="float-rail"]) aside.ink-panel:not([data-open]) > .nav-collapse:hover { color: #fff; background: rgb(255 255 255 / .1); }
+  html:is([data-sidebar="rail"], [data-sidebar="dock"], [data-sidebar="float-rail"]) aside.ink-panel:not([data-open]) > .nav-collapse .nc-shut { display: none; }
+  html:is([data-sidebar="rail"], [data-sidebar="dock"], [data-sidebar="float-rail"]) aside.ink-panel:not([data-open]) > .nav-collapse .nc-open { display: block; }
+  html:is([data-sidebar="rail"], [data-sidebar="dock"], [data-sidebar="float-rail"]) aside.ink-panel:not([data-open]) > [data-menu-toggle] { display: none; }
+}
+/* Master control on the icon looks: the shield alone, a key the size of the rail's rows (it used to vanish when folded) */
+@media (min-width: 768px) {
+  html:is([data-sidebar="rail"], [data-sidebar="dock"], [data-sidebar="float-rail"]) aside.ink-panel:not([data-open]) .nav-master { justify-content: center; padding: 0; height: 44px; border-radius: 12px; }
+  html:is([data-sidebar="rail"], [data-sidebar="dock"], [data-sidebar="float-rail"]) aside.ink-panel:not([data-open]) .nav-master > svg { width: 18px; height: 18px; }
+}
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 /* ═══ TABLES ════════════════════════════════════════════════════════════
    One look for every table: a quiet header that sticks, hairline rows, numbers right and tabular,
@@ -2506,6 +2548,21 @@ html[data-palette="ember"]:is([data-sidebar="rail"], [data-sidebar="dock"], [dat
 html[data-palette="ember"]:is([data-sidebar="rail"], [data-sidebar="dock"], [data-sidebar="float-rail"]) .deck > aside.ink-panel[data-open] [data-menu-toggle]:focus-visible { outline: 2px solid color-mix(in srgb, var(--color-tint) 70%, transparent); outline-offset: 2px; }
 html[data-palette="ember"]:is([data-sidebar="rail"], [data-sidebar="dock"], [data-sidebar="float-rail"]) .deck > aside.ink-panel[data-open] [data-menu-toggle] > span { transform: scale(.86); }
 @media (pointer: coarse) { html[data-palette="ember"]:is([data-sidebar="rail"], [data-sidebar="dock"], [data-sidebar="float-rail"]) .deck > aside.ink-panel[data-open] [data-menu-toggle] { --k: 44px; } }
+/* the collapse key on Ember (2026-11-29): a graphite key inside the property's card like the drawer's ✕ — 10px in from the
+   card's right (the panel's 12px padding + 10), centred on the card's 70px from the panel's 14px top; the name stops 6px before
+   it (34px: at 36 a name as short as "Demo Resort" was already cut) */
+@media (min-width: 768px) {
+  html[data-palette="ember"] .deck > aside.ink-panel > .nav-collapse {
+    --k: 34px; width: var(--k); height: var(--k); right: 22px; top: calc(14px + 35px - var(--k) / 2); border-radius: 11px;
+    color: #d9d7d1; background: linear-gradient(180deg, #2e2f37, #1b1c21); border: 1px solid rgb(0 0 0 / .75);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / .09), inset 0 -1px 0 rgb(0 0 0 / .45), 0 6px 14px -8px rgb(0 0 0 / .8); }
+  html[data-palette="ember"] .deck > aside.ink-panel > .nav-collapse:hover { color: #fff; background: linear-gradient(180deg, #363741, #202127); }
+  html[data-palette="ember"] .deck > aside.ink-panel > .nav-collapse ~ a:first-of-type { padding-right: 50px; }
+}
+@media (min-width: 768px) and (pointer: coarse) { html[data-palette="ember"] .deck > aside.ink-panel > .nav-collapse { --k: 44px; } html[data-palette="ember"] .deck > aside.ink-panel > .nav-collapse ~ a:first-of-type { padding-right: 66px; } }
+@media (min-width: 1280px) {
+  html[data-palette="ember"]:is([data-sidebar="rail"], [data-sidebar="dock"], [data-sidebar="float-rail"]) .deck > aside.ink-panel:not([data-open]) > .nav-collapse { --k: 44px; position: relative; top: auto; right: auto; margin: 0 auto 10px; border-radius: 12px; }
+}
 html[data-palette="ember"] .deck > aside.ink-panel .sidebar-scroll { margin-top: 4px; }
 /* the menu's scroll window has the trays' own corners (2026-11-26, the owner's screenshot circling four corners): a tray the
    menu scrolled under was cut square at the window's top, and at its foot the "there is more" fade every theme uses melted

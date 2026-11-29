@@ -3,8 +3,8 @@ import Link from "next/link";
 import { useNavPath } from "./useNavPath";
 import { ProfileCard } from "./ProfileCard";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { LogOut, ShieldCheck, Menu, Fingerprint, ChevronDown, type LucideIcon } from "lucide-react";
-import { ICON_LOOKS, chosenSidebar, currentSidebar, defaultSidebar } from "@/lib/sidebar";
+import { LogOut, ShieldCheck, Menu, Fingerprint, ChevronDown, PanelLeftClose, PanelLeftOpen, type LucideIcon } from "lucide-react";
+import { ICON_LOOKS, chosenSidebar, currentSidebar, defaultSidebar, toggleFold } from "@/lib/sidebar";
 import { cn, Sheet, FlapMini } from "../ui";
 import type { Role, PropertyType, Membership } from "@dineflow/shared";
 import { ROLE_LABEL, PROPERTY_LABEL, modulesFor } from "@dineflow/shared";
@@ -118,6 +118,15 @@ function useKeepMenuInPlace(path: string) {
   return ref;
 }
 
+/** Fold or open the menu (2026-11-29, the owner: "a collapse option and an open option on the left bar"): the same toggleFold
+ *  and stored look as the switch in Settings → Appearance, so the two never disagree. A cross-fade carries the change where the
+ *  browser can (view transitions; people who ask for less motion get none — the reduced-motion block in globals.css). */
+function foldMenu() {
+  const d = document as Document & { startViewTransition?: (change: () => void) => unknown };
+  if (typeof d.startViewTransition === "function" && !matchMedia("(prefers-reduced-motion: reduce)").matches) d.startViewTransition(() => toggleFold());
+  else toggleFold();
+}
+
 type Props = { name: string; role: Role; dept?: string | null; restaurant: string; type: PropertyType; membership: Membership | "none"; daysLeft: number; isAdmin: boolean; enabled?: string[] | null; allowed?: string[] | null; logo?: string | null; accountHref?: string | null; attend?: boolean; grants?: string[] | null; features?: readonly string[] | null; ember?: boolean };
 
 export function Sidebar({ name, role, dept = null, restaurant, type, membership, daysLeft, isAdmin, enabled, allowed: personal, logo, accountHref, attend, grants = null, features = null, ember: emberAtFirst = false }: Props) {
@@ -147,11 +156,28 @@ export function Sidebar({ name, role, dept = null, restaurant, type, membership,
   /* The look (lib/sidebar.ts). With no choice on this device the default follows the width — rail under 1280, the full
      menu from 1280 — so a window dragged across 1280, or an iPad turned, still gets its own; a choice holds at any width.
      The fold and Menu style keys left the sidebar (2026-10-30, the owner: "remove the Expand menu section — only in
-     Settings"): both live in SidebarPicker (Settings → Appearance, My profile → This device). */
+     Settings"): both live in SidebarPicker (Settings → Appearance, My profile → This device). The fold came back on
+     2026-11-29 as the collapse key in the menu's head (not a row of its own) — the owner: "a collapse option and an open
+     option on the left bar"; the Menu style picker stays in Settings. */
   useEffect(() => {
     const sync = () => { if (!chosenSidebar()) document.documentElement.setAttribute("data-sidebar", defaultSidebar(window.innerWidth)); };
     sync(); window.addEventListener("resize", sync); window.addEventListener("df-sidebar", sync);
     return () => { window.removeEventListener("resize", sync); window.removeEventListener("df-sidebar", sync); };
+  }, []);
+  /* folded or not: names the key for a screen reader (which icon shows is CSS, from html[data-sidebar], so the first paint is
+     right before this runs). Ctrl/⌘ B folds and opens it from anywhere but a text field. */
+  const [folded, setFolded] = useState(false);
+  useEffect(() => {
+    const read = () => setFolded(ICON_LOOKS.includes(currentSidebar()));
+    const key = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "b") return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      if (!matchMedia("(min-width: 768px)").matches) return;   // a phone has no sidebar
+      e.preventDefault(); foldMenu();
+    };
+    read(); window.addEventListener("df-sidebar", read); window.addEventListener("resize", read); window.addEventListener("keydown", key);
+    return () => { window.removeEventListener("df-sidebar", read); window.removeEventListener("resize", read); window.removeEventListener("keydown", key); };
   }, []);
   const mods = modulesFor(type, role, enabled, personal);
   const allowed = rowsFor(mods, role, grants, features);
@@ -198,7 +224,17 @@ export function Sidebar({ name, role, dept = null, restaurant, type, membership,
           <span className={cn("absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-current transition-transform duration-300 ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none", open && "-translate-y-[6px] -rotate-45")} />
         </span>
       </button>
-      <Link prefetch={false} href={myDayFor(role) ? "/home" : "/dashboard"} className={cn("px-2 flex items-center gap-2.5 min-w-0 min-h-10 [@media(pointer:coarse)]:min-h-11", open && "pr-14")}>
+      {/* the collapse key (2026-11-29): at the end of the property row on the open looks; on a folded laptop or desktop
+          (1280 and up) the open key tops the rail in the hamburger's place. Tablets keep the hamburger and its drawer. Where it
+          shows, which icon, and its size are all CSS (globals.css, "the collapse key"). */}
+      {!open && (
+        <button type="button" onClick={foldMenu} className="nav-collapse" data-nav-collapse aria-expanded={!folded} aria-keyshortcuts="Control+B"
+          aria-label={folded ? "Open the menu" : "Collapse the menu"} title={folded ? "Open the menu (Ctrl B)" : "Collapse the menu (Ctrl B)"}>
+          <PanelLeftClose size={17} strokeWidth={1.9} className="nc-shut" aria-hidden />
+          <PanelLeftOpen size={20} strokeWidth={1.9} className="nc-open" aria-hidden />
+        </button>
+      )}
+      <Link prefetch={false} href={myDayFor(role) ? "/home" : "/dashboard"} className={cn("nav-brand px-2 flex items-center gap-2.5 min-w-0 min-h-10 [@media(pointer:coarse)]:min-h-11", open && "pr-14")}>
         {/* Ember (0186): the letter is a bigger orange key, sized by the theme's CSS (.ember-key), so it carries none of the
             !important utilities — an important utility in Tailwind's layer outranks an important rule outside it */}
         {logo ? <img src={logo} alt="" className="h-9 w-9 shrink-0 object-contain" /> : <span className={ember ? "flip xs ember-key shrink-0" : "flip xs !min-w-9 !h-9 !text-[19px] !rounded-[10px] shrink-0"}><span className="flip-face">{restaurant.slice(0, 1)}</span></span>}
@@ -219,7 +255,8 @@ export function Sidebar({ name, role, dept = null, restaurant, type, membership,
       <div className="mt-auto pt-3">
         {/* only when the owner has turned on a way to punch from one's own phone (fingerprint or selfie) */}
         {attend && <Link prefetch={false} href="/attendance" title="My attendance" className={cn("mb-2 flex items-center gap-3 h-[42px] [@media(pointer:coarse)]:h-11 px-3 rounded-[12px] text-[14px] font-medium transition-colors", path.startsWith("/attendance") ? "bg-white/[.12] text-white" : "text-white/60 hover:bg-white/[.06] hover:text-white")}><Fingerprint size={17} className="shrink-0" /><span className="rail-hide">My attendance</span></Link>}
-        {isAdmin && <Link prefetch={false} href="/admin" className="rail-hide mb-2 flex items-center gap-2 h-9 px-3 rounded-xl bg-white/[.06] text-[12px] font-semibold text-white/80 hover:bg-white/10 hover:text-white transition"><ShieldCheck size={14} /> Master control</Link>}
+        {/* on the icon looks it stays, as a key with the shield (2026-11-29: folded, the master had no way back to Master control) */}
+        {isAdmin && <Link prefetch={false} href="/admin" title="Master control" className="nav-master mb-2 flex items-center gap-2 h-9 px-3 rounded-xl bg-white/[.06] text-[12px] font-semibold text-white/80 hover:bg-white/10 hover:text-white transition"><ShieldCheck size={14} className="shrink-0" /><span className="rail-hide">Master control</span></Link>}
         {/* p-[7px] plus the 1px border puts the card at exactly 52px across — the width the rail
             leaves once it collapses, so the avatar alone still sits square inside it */}
         <div className="flex items-center gap-2.5 rounded-2xl border border-white/10 bg-white/[.04] p-[7px]">

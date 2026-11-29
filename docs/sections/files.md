@@ -107,6 +107,20 @@ saved in folders". Two kept (locked) folders at the top of a property's space, b
   bar (`--tabbar`); the selection's words go under 640px, its keys stay 44px. **Keys:** `/` search, Esc clears, Delete
   deletes the selection (through `ask`), Ctrl+A picks the folder — never while a field, a sheet or `ask` has the keys.
   The selected wash is `color-mix(tint)`, not `--color-green-2`: on Ember that put orange words on a green wash.
+- **The look, 2026-11-29 (the owner: "more modern, unique — mass level")** is a block at the end of `FileManager.module.css`,
+  on top of the 2026-11-25 window (nothing above it removed; every hook, size and behaviour kept): the toolbar is **one
+  floating command bar** (actions | finder, a hairline between); **folders are drawn**, not icons — `Icon` returns
+  `.folderIco` (a back panel with its tab, a front flap in the folder's hue; `data-open` and a hovered row or card tip the
+  flap forward) and folder cards in the grid are tall with the `lg` art; **files are glossy tiles** in their kind's hue (a
+  ring of the hue, a glow under); **storage is a ring** (an SVG circle, `pathLength=100`, the % in its middle, the size
+  beside it; `data-level` ok / high ≥ 75% / full ≥ 90% → tint / amber / red; no ring without a cap — Master control); the
+  folder you are in is named large (Oswald 21px) in the path bar; rows are 64px with a **lit tint edge** on hover and when
+  chosen; type chips carry a dot of the kind's hue. Tokens and solid colours only (Royal), 44px on touch. The rows being
+  taller, a 12-item folder is now longer than a 900px screen — the sidebar is then screen-tall and sticky and meets the
+  pane's foot at the end of the scroll, as below. Probe `fm84.mjs` (scratchpad, a temporary `/dine-fm84` page rendering the
+  real FileManager with sample data, no database): 39/39 — the four themes at 1440 list and grid, the five folders drawn,
+  the ring 37 / 84 / 94% and its levels, none for Master control, the sidebar's top and its foot at the end, the hover
+  quick keys, the empty drop zone, 1194 / 834 / 412 with every target 44 and nothing sideways.
 - **The row menu hangs in the pane in the pane's own coordinates, anchored by its right edge** under its ⋯. Before
   2026-11-25 it was given the screen's coordinates while positioned inside the pane, so it opened offset by the pane's corner.
   The pane is `overflow: visible` (the menu near the foot was cut off); the path bar and the foot round their own corners.

@@ -43,11 +43,19 @@ const GLYPH: Record<Kind, LucideIcon> = { folder: Folder, image: FileImage, pdf:
 /** The kind's icon in its own colour (`data-k` picks the hue in the CSS), filled faintly — duotone, as Drive and Finder draw them. A kept node wears a lock badge. */
 const Icon = ({ n, open, size = "md" }: { n: FileNode; open?: boolean; size?: "md" | "lg" }) => {
   const k = kindOf(n);
-  const I = k === "folder" && open ? FolderOpen : GLYPH[k];
+  const I = GLYPH[k];
+  const lock = n.locked && <span className={s.badge} title="Kept by DineFlow"><Lock size={size === "lg" ? 11 : 9} strokeWidth={2.6} /></span>;
+  /* a folder is drawn, not an icon (2026-11-29, the owner: "more modern, unique — mass"): a back panel with its tab and a
+     front flap in the folder's hue, the flap tipped open when it is the folder you are in */
+  if (k === "folder") return (
+    <span className={cn(s.ico, s.folderIco, size === "lg" && s.lg)} data-k="folder" data-open={open || undefined}>
+      <span className={s.fBack} aria-hidden /><span className={s.fFront} aria-hidden />{lock}
+    </span>
+  );
   return (
     <span className={cn(s.ico, size === "lg" && s.lg)} data-k={k}>
       <I size={size === "lg" ? 30 : 18} strokeWidth={1.8} fill="currentColor" fillOpacity={0.16} />
-      {n.locked && <span className={s.badge} title="Kept by DineFlow"><Lock size={size === "lg" ? 11 : 9} strokeWidth={2.6} /></span>}
+      {lock}
     </span>
   );
 };
@@ -303,10 +311,18 @@ export function FileManager({ master, initial }: FileManagerProps) {
               onDragOver={(e) => { if (canDropOn(e)) { e.preventDefault(); setOver(""); } }} onDragLeave={() => setOver((o) => (o === "" ? null : o))} onDrop={(e) => void dropOn(e, null)}><span className={s.leafIco} data-k="home"><Home size={16} /></span><span className={s.leafName}>{title}</span></button></div>
             <Tree parent={null} depth={0} />
           </div>
-          <div className={s.store} data-fm-storage>
-            <div className={s.storeHead}><span className={s.storeIco}><HardDrive size={16} /></span><span>Storage</span>{cap ? <em>{Math.round(pct)}%</em> : null}</div>
-            <div className={s.storeBig}><b>{fmtBytes(used)}</b><span>{cap ? ` of ${fmtBytes(cap)}` : " in use"}</span></div>
-            {cap ? <span className={s.meter}><i style={{ width: `${Math.max(pct, used > 0 ? 2 : 0)}%` }} /></span> : null}
+          {/* storage as a ring (2026-11-29): the share used round a dial, the % in its middle, the size beside it — tint, then
+              amber from 75%, red from 90%. A space with no cap (Master control's) has no ring: a full one read as "full". */}
+          <div className={s.store} data-fm-storage data-level={!cap ? undefined : pct >= 90 ? "full" : pct >= 75 ? "high" : "ok"}>
+            <div className={s.storeHead}><span className={s.storeIco}><HardDrive size={16} /></span><span>Storage</span></div>
+            <div className={s.storeRow}>
+              {cap ? (
+                <span className={s.ring} role="img" aria-label={`${Math.round(pct)}% used`}>
+                  <svg viewBox="0 0 64 64" aria-hidden><circle className={s.ringTrack} cx="32" cy="32" r="26" /><circle className={s.ringFill} cx="32" cy="32" r="26" pathLength={100} strokeDasharray={`${Math.max(pct, used > 0 ? 2 : 0)} 100`} /></svg>
+                  <em>{Math.round(pct)}<small>%</small></em>
+                </span>) : null}
+              <div className={s.storeBig}><b>{fmtBytes(used)}</b><span>{cap ? `of ${fmtBytes(cap)}` : "in use"}</span></div>
+            </div>
             <small>{plural(listing?.files ?? 0, "file")} · {plural(listing?.folders ?? 0, "folder")}</small>
           </div>
         </nav>
@@ -359,7 +375,7 @@ export function FileManager({ master, initial }: FileManagerProps) {
                   {folderItems.map((n) => (
                     <div key={n.id} className={cn(s.fcard, over === n.id && s.over)} role="row" aria-selected={sel.has(n.id)} data-fm-row={n.id} data-kind={n.kind} data-name={n.name} {...dragProps(n)}>
                       {checkBtn(n)}
-                      <button type="button" className={s.fcardMain} onClick={() => void openNode(n)} data-fm-open><Icon n={n} /><span className={s.nameText}><span className={s.nameMain}>{n.name}</span><small>{plural(n.children ?? 0, "item")}</small></span></button>
+                      <button type="button" className={s.fcardMain} onClick={() => void openNode(n)} data-fm-open><Icon n={n} size="lg" /><span className={s.nameText}><span className={s.nameMain}>{n.name}</span><small>{plural(n.children ?? 0, "item")}</small></span></button>
                       {moreBtn(n)}
                     </div>))}
                 </div>

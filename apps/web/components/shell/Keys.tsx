@@ -173,7 +173,7 @@ export function Keys({ modules, role, dept = null, grants = null, features = nul
     <Sheet open={help} onClose={() => setHelp(false)} title="Keyboard shortcuts">
       <div className="space-y-5" data-keys-help>
         {screen?.hints && <KeyList title={`On ${screen.title}`} rows={screen.hints} />}
-        <KeyList title="Everywhere" rows={[["Ctrl K", "go to any section"], ...(orders ? [["N", "new order"] as [string, string]] : []), ["A", "add / new on this screen"], ["/", "search this screen"], ["Ctrl Enter", "the main button"], ["?", "this list"], ["Esc", "close, let go, or back"]]} />
+        <KeyList title="Everywhere" rows={[["Ctrl K", "go to any section"], ...(orders ? [["N", "new order"] as [string, string]] : []), ["A", "add / new on this screen"], ["/", "search this screen"], ["Ctrl Enter", "the main button"], ["Ctrl B", "fold or open the menu"], ["?", "this list"], ["Esc", "close, let go, or back"]]} />
         <KeyList title="Billing keys" rows={fkeys.map((f) => [f.key, f.what])} cols />
         <KeyList title="Go to — press G, then" rows={go.map((g) => [g.key.toUpperCase(), g.label])} cols />
       </div>

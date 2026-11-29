@@ -117,7 +117,27 @@ survive each move — phone tab bar, More tiles, Back; tablet rail (touch); lapt
 | --- | --- |
 | < 768 | no sidebar; `BottomNav`: four sections and **More** (a `Sheet` with every section, the account, Master control and Sign out) |
 | 768–1279 (every iPad, both orientations, and tablets) | a 76px **icon rail** with a **hamburger** on top |
-| ≥ 1280 | the full 256px menu, always out; no hamburger |
+| ≥ 1280 | the full 256px menu with a **collapse key**; folded, the 76px rail with an **open key** in the hamburger's place |
+
+**Collapse and open (2026-11-29, the owner: "a collapse option and an open option on the left bar").** `.nav-collapse`
+(`[data-nav-collapse]`, Nav.tsx) runs `toggleFold()` (lib/sidebar.ts) — the same stored look (`df-sidebar`,
+`df-sidebar-was`) as the switch in Settings → Appearance, so the two never disagree; it is remembered per device and
+survives a reload. **Ctrl/⌘ B** does the same from anywhere but a text field. Where browsers allow, the change cross-fades
+(`document.startViewTransition`; none under reduced motion). Where it shows — all CSS, globals.css "the collapse key":
+- the open looks (Classic, Compact, Floating), from 768: a 36 × 36 glass key at the right end of the property row, level
+  with its centre and with the menu rows' right edge; the name stops before it (`.nav-brand` padding). Its 40px target is an
+  invisible `::before` ring — `:where(button) { min-height: 40px }` had stretched it into a 32 × 40 slab below the centre.
+  **The key must stay positioned** (absolute, or relative on the rail): unpositioned, the ring sized itself to the whole
+  sticky panel and swallowed every click on the rail (caught by the probe).
+- folded at 1280 and up: a 44 × 44 open key tops the rail and the hamburger is hidden — one click brings the full menu back,
+  pushing the page as it always did (not the drawer).
+- the icon looks under 1280 (every iPad): no collapse key — the hamburger and its drawer, as before; the open drawer has
+  its ✕ and no collapse key.
+- Ember: a graphite 34px key inside the property's card, 10px from its right, centred on its 70px (at 36 even "Demo Resort"
+  was cut).
+- **Master control on the rail** (admins): the shield alone as a 44px key — it used to vanish when folded.
+Probe `navfold.mjs`: four themes × 1440 (fold, reload, Ctrl B, a rail icon opens its screen), 1920, 1194, 834 touch —
+73/73 on 2026-11-29.
 
 The hamburger opens the whole menu as a **drawer over the page**: `Sidebar` holds `open`, the aside
 gets `data-open`, and CSS (globals.css, "the sidebar" block) makes it `position: fixed` at its own
@@ -134,7 +154,7 @@ owner reads the same screen as "Staff feedback"), and **Help & support, for the 
 "Help & support only in the owner's menu; the staff get a feedback-or-complaints section to the owner instead";
 `/help` sends anyone else to `/voice`). It follows *Insights & control* directly and scrolls with the rest
 of the menu (the owner asked for that over a first version that pinned it to the foot of the menu). **The sidebar's foot is now only *My attendance* (when on), *Master control* (admins, full
-menu only — the collapsed rail hides it as it always did) and the account card: 68px, 112px with Master
+a shield key on the rail since 2026-11-29) and the account card: 68px, 112px with Master
 control** (`navfoot.mjs`). Installing moved to the top bar's button, now at every width. None of the last group is a
 module: no `ROUTE_MODULE` entry, no tick in Staff → Access. On a phone they are rows in the More sheet's account block
 (`[data-end=me|voice|help]`) — less whichever one the account row already is: the avatar opens `/settings` for the owner
