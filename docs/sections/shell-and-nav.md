@@ -1157,3 +1157,23 @@ compute is on.
   list it belongs to until it lands (the toast says *saved on this device*; the shell's pill counts it).
 - Checked: `dry199.mjs` 31; `local.test.ts` + `outbox.test.ts` (+5: a Manual bill as a local order, its bill after it, *already
   done* dropped, *already on it* and *manual billing is off* held); `offline199.mjs` 19 in a real browser with the line cut.
+
+## 2026-11-29 — The script policy: a nonce per request (CSP `script-src`)
+- The review's last open item. `middleware.ts` makes a nonce per request (`btoa(crypto.randomUUID())`) and sends
+  `script-src 'self' 'nonce-…' 'strict-dynamic' https: 'unsafe-inline'` (+ `'unsafe-eval'` in development only) with
+  `frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self' blob:` on the response, and
+  puts the same policy on the **request** (`content-security-policy`) and the nonce in `x-nonce`: Next reads the request header
+  and stamps the nonce on its own scripts; the root layout (`await headers()`) puts it on its six inline boots (STALE, THEME,
+  LANG, SIDEBAR, SPLASH, INSTALL_CAPTURE); `SiteView` on its speculation rules. `'strict-dynamic'` lets those load the rest
+  (chunks, Razorpay's checkout.js — both are injected by our own code). 'self' / https: / 'unsafe-inline' are only for browsers
+  too old to know nonces. JSON-LD blocks are data and need nothing. The old function is now `gate()`; `middleware()` wraps it.
+- **Every page is drawn per request** — the price of a nonce. `/blog/[slug]`, `/for/[kind]` and `/book/[slug]` are
+  `force-dynamic` (their prebuilt / 60 s copies would carry a stale nonce); only robots.txt and the sitemaps are built ahead.
+  The service worker keeps a page **with its headers** (`kept()` copies them), so an offline copy's nonce matches its policy.
+- **A print window prints from the page that opened it** (`lib/print/transport.ts`, Pulse's queue QR, Settings → Screens'
+  feedback QR): an about:blank window takes its opener's policy, so its own `<script>onload=print()</script>` would no longer
+  run. **Never write a `<script>` into a window or an HTML string again — and never an inline `on…=` attribute.**
+- Removed with it: `app/site/zz-probe/*` and `app/pay/zz-card/page.tsx` — probe fixtures ("deleted before commit") that
+  had been committed in 48da162 and were live (`/site/zz-probe` answered 200 with a made-up property); and the
+  `.next-dev-14/types` include a private dev build had left in `tsconfig.json` (305421a), which broke the build once its folder
+  was gone. Probe: `csp.mjs` (testing-and-gates.md).

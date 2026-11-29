@@ -135,7 +135,7 @@ PR descriptions end with:
 - Security, after the 2026-10-13 audit (0098, 0099 — [data-and-rls.md](docs/sections/data-and-rls.md)):
   **the live master login still signs in with the password 0011 shipped with** (Master control shows a
   red notice until it is changed). The two after-deploy files were applied on
-  2026-10-19 as migrations 0120 (control room is the owner's) and 0121 (partner API keys and the old password-code call). Still open: a nonce-based `script-src` CSP; per-IP limits (the public writes have
+  2026-10-19 as migrations 0120 (control room is the owner's) and 0121 (partner API keys and the old password-code call). The nonce-based `script-src` CSP is on since 2026-11-29 (middleware.ts — [shell-and-nav.md](docs/sections/shell-and-nav.md)). Still open: per-IP limits (the public writes have
   per-phone and per-property limits — the guest's address never reaches the database; guest feedback alone
   has a per-visitor limit since 0109, on a keyed daily hash of the address, needing `RATE_LIMIT_SECRET` or the
   service-role key on Vercel — [guest-facing.md](docs/sections/guest-facing.md)); membership

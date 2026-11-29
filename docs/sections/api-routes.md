@@ -167,5 +167,6 @@ month"), `findings` (health-check cards), `doc` (a PDF's contents, drawn in the 
 
 - 2026-11-29 (0201 follow-ups): `pay/[token]/order` allows 10 checkouts a bill in 10 minutes (each makes a Razorpay order on the
   property's account); it and the two pay-QR routes log the reason and show the guest a plain sentence instead of the
-  gateway's / database's text. The CSP adds `form-action 'self'` (no form posts off-site); a nonce-based `script-src` is
-  still open — every inline script (theme, install capture) would need the nonce and every page would turn dynamic.
+  gateway's / database's text. The CSP adds `form-action 'self'` (no form posts off-site). The nonce-based `script-src` came
+  the same day — shell-and-nav.md (2026-11-29, the script policy). Middleware does not run on `/api`: those answers keep
+  next.config.ts's policy (they are not pages).

@@ -5,8 +5,8 @@ import { SiteHeader, SiteFooter } from "@/components/site/Site";
 import { POSTS } from "@/lib/site/posts";
 
 /** /blog/<slug> (2026-10-29, item 18): one article, built at deploy. An article's text is lib/site/posts.ts. */
-export const dynamicParams = false;
-export function generateStaticParams() { return POSTS.map((p) => ({ slug: p.slug })); }
+// drawn per request (2026-11-29): the page carries the request's script nonce (middleware.ts) — a copy built ahead could not
+export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params; const p = POSTS.find((x) => x.slug === slug);
   return p ? { title: `${p.title} · DineFlow`, description: p.summary } : { title: "Not found" };

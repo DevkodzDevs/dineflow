@@ -2,14 +2,10 @@ import { cache } from "react";
 import { notFound } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
 import { BookClient } from "./BookClient";
-export const revalidate = 60;
-/**
- * Empty on purpose: there are no slugs to prerender at build time, since properties are created long
- * after a deploy. Declaring it anyway is what registers this route as cacheable-on-demand rather than
- * re-rendered per visitor — the first guest to open a property's link pays for the render and everyone
- * behind them in the next minute is served the stored copy.
- */
-export function generateStaticParams() { return []; }
+// drawn per request (2026-11-29): the page carries the request's script nonce (middleware.ts) — a copy built ahead could not
+export const dynamic = "force-dynamic";
+/* (Until 2026-11-29 an empty generateStaticParams + revalidate 60 kept one copy a minute per property; a kept copy would carry
+   an old nonce, so the page is drawn per visit now. The property's data is still read once per request — `cache` below.) */
 const anon = () => createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, { auth: { persistSession: false } });
 
 /**

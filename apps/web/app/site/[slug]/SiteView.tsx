@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { headers } from "next/headers";
 import { MapPin, Phone, Clock, Star, Users, ArrowRight, ArrowUpRight, BedDouble, UtensilsCrossed, Building2, TreePalm, Ticket, Navigation, Sparkles, KeyRound, Quote, LocateFixed, Mail, MessageCircle, Instagram, Facebook, Youtube, Megaphone } from "lucide-react";
 import { formatINR } from "@/lib/format";
 import { ldJson } from "@/lib/schemaorg";
@@ -129,7 +130,8 @@ const Dish = ({ m, cat }: { m: SiteDish; cat: string }) => (
   </li>
 );
 
-export function SiteView({ d, url, lang = "en" }: { d: SiteData; url: string; lang?: SiteLang }) {
+export async function SiteView({ d, url, lang = "en" }: { d: SiteData; url: string; lang?: SiteLang }) {
+  const nonce = (await headers()).get("x-nonce") ?? undefined;   // the speculation rules below are script to the browser
   /* the page's own words in the visitor's language (lib/siteWords.ts); what the owner typed is never translated */
   const t = siteT(lang), pair = sitePair(lang), langs = siteLangs(d.options);
   const H = (p: { eyebrow: string; title: string; accent?: string; children?: React.ReactNode }) => { const [a, b] = pair(p.title, p.accent); return <Head eyebrow={t(p.eyebrow)} title={a} accent={b}>{p.children}</Head>; };
@@ -200,7 +202,7 @@ export function SiteView({ d, url, lang = "en" }: { d: SiteData; url: string; la
       {has("menu") && <SiteDishBox action={d.can.order ? { href: `/dine/${d.slug}?tab=order`, label: t("Order online") } : null} />}
       {/* the one or two things a guest does next are fetched as the pointer settles on them (where the browser can) — our
           own pages only: the Directions button wears the same class and must never be fetched from Google ahead of a tap */}
-      {actions.length > 0 && <script type="speculationrules" dangerouslySetInnerHTML={{ __html: JSON.stringify({ prefetch: [{ where: { and: [{ selector_matches: ".site a.site-btn-main" }, { href_matches: "/*" }] }, eagerness: "moderate" }] }) }} />}
+      {actions.length > 0 && <script type="speculationrules" nonce={nonce} dangerouslySetInnerHTML={{ __html: JSON.stringify({ prefetch: [{ where: { and: [{ selector_matches: ".site a.site-btn-main" }, { href_matches: "/*" }] }, eagerness: "moderate" }] }) }} />}
       <div className="site-progress" aria-hidden />
       <div className="site-curtain" aria-hidden data-site-curtain><span>
         {/* eslint-disable-next-line @next/next/no-img-element */}

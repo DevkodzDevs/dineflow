@@ -13,7 +13,8 @@ Indian business, who it is for, the prices, the first questions; a page for each
 
 ## How it works
 
-- **Static and fast.** `/` is ISR (`revalidate = 600`) and `setPlan` (Master control) revalidates it, so a saved price shows
+- **Static and fast** *(until 2026-11-29 — every page is now drawn per request for the script nonce, shell-and-nav.md; the
+  `revalidate` below no longer keeps a copy)*. `/` is ISR (`revalidate = 600`) and `setPlan` (Master control) revalidates it, so a saved price shows
   at once; `/for/*` and `/blog/*` are built at deploy (`generateStaticParams`, `dynamicParams = false` — an unknown slug is a
   404). The pages are server components with no JavaScript of their own except the language select. Measured: first paint
   0.6 s on a phone-width load of the local build.

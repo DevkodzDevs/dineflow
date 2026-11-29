@@ -87,6 +87,9 @@ async function printCard(name: string, url: string) {
   const src = await qrDataUrl(url, 520);
   const w = window.open("", "_blank", "width=480,height=640"); if (!w) return;
   const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-  w.document.write(`<!doctype html><meta charset="utf-8"><title>Feedback QR</title><style>body{font-family:system-ui,sans-serif;text-align:center;margin:40px;color:#10201a}h1{font-size:30px;margin:0 0 4px}p{font-size:18px;margin:0 0 20px}img{width:300px;height:300px}small{display:block;margin-top:14px;font-size:13px;color:#555}</style><h1>${esc(name)}</h1><p>How was your meal? Scan to rate us ★</p><img src="${src}" alt=""><small>Takes ten seconds · only the manager reads it</small><script>onload=()=>{print()}</script>`);
-  w.document.close();
+  w.document.write(`<!doctype html><meta charset="utf-8"><title>Feedback QR</title><style>body{font-family:system-ui,sans-serif;text-align:center;margin:40px;color:#10201a}h1{font-size:30px;margin:0 0 4px}p{font-size:18px;margin:0 0 20px}img{width:300px;height:300px}small{display:block;margin-top:14px;font-size:13px;color:#555}</style><h1>${esc(name)}</h1><p>How was your meal? Scan to rate us ★</p><img src="${src}" alt=""><small>Takes ten seconds · only the manager reads it</small>`);
+  /* printed by this page, not by a script inside the window: an about:blank window takes this page's script policy */
+  w.document.close(); w.focus();
+  const go = () => { try { w.print(); } catch { /* closed */ } };
+  if (w.document.readyState === "complete") setTimeout(go, 150); else w.addEventListener("load", () => setTimeout(go, 50), { once: true });
 }

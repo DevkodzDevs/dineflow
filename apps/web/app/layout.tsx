@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import localFont from "next/font/local";
 import "./globals.css";
 import { THEME_BOOT, ThemeKeeper } from "@/components/ui/Theme";
@@ -69,13 +70,17 @@ export const viewport: Viewport = { themeColor: "#0a0a0d", width: "device-width"
  * runs before the first paint, so nobody sees a flash; suppressHydrationWarning is there because the
  * attribute is expected to differ. Pages that must be live still say so themselves.
  */
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+/* 2026-11-29: the layout now reads the request's nonce (middleware.ts) for the script policy — so every page is drawn per
+   request after all. The theme still settles in the browser, as above; what changed is that a page made at build time
+   could not carry a per-request nonce, and a script without one no longer runs. */
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html lang="en" data-theme="dark" suppressHydrationWarning className={`${oswald.variable} ${manrope.variable} ${jet.variable} deck`}>
       <head>
         {/* first in <head>: a build file that is gone (a tab older than the last deploy) reloads the page once onto the new
             build, instead of Next's bare "Application error" — components/shell/staleBoot.ts */}
-        <script dangerouslySetInnerHTML={{ __html: STALE_BOOT }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: STALE_BOOT }} />
         {/* installing: Chrome/Edge (Android, Windows, Mac) read the manifest; Safari (iPhone, iPad) reads
             these apple-* tags. Both only from <head> — see the metadata note above. The original
             apple-mobile-web-app-capable spelling is kept for iPads older than iOS 16.4. */}
@@ -86,7 +91,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <meta name="apple-mobile-web-app-title" content="DineFlow" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
         {LAUNCH_IMAGES.map(([f, m]) => <link key={f} rel="apple-touch-startup-image" href={`/splash/${f}`} media={`screen and ${m}`} />)}
-        {process.env.NEXT_PUBLIC_SUPABASE_URL && <><link rel="preconnect" href={process.env.NEXT_PUBLIC_SUPABASE_URL} crossOrigin="anonymous" /><link rel="dns-prefetch" href={process.env.NEXT_PUBLIC_SUPABASE_URL} /></>}<script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} /><script dangerouslySetInnerHTML={{ __html: LANG_BOOT }} /><script dangerouslySetInnerHTML={{ __html: SIDEBAR_BOOT }} /><script dangerouslySetInnerHTML={{ __html: SPLASH_BOOT }} /><script dangerouslySetInnerHTML={{ __html: INSTALL_CAPTURE }} /></head>
+        {process.env.NEXT_PUBLIC_SUPABASE_URL && <><link rel="preconnect" href={process.env.NEXT_PUBLIC_SUPABASE_URL} crossOrigin="anonymous" /><link rel="dns-prefetch" href={process.env.NEXT_PUBLIC_SUPABASE_URL} /></>}<script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_BOOT }} /><script nonce={nonce} dangerouslySetInnerHTML={{ __html: LANG_BOOT }} /><script nonce={nonce} dangerouslySetInnerHTML={{ __html: SIDEBAR_BOOT }} /><script nonce={nonce} dangerouslySetInnerHTML={{ __html: SPLASH_BOOT }} /><script nonce={nonce} dangerouslySetInnerHTML={{ __html: INSTALL_CAPTURE }} /></head>
       <body><NavProgress /><ThemeKeeper /><FullLanguage /><FirstPaint>{children}</FirstPaint><ServiceWorker /><ConfirmHost /></body>
     </html>
   );

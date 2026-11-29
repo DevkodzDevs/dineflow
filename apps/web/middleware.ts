@@ -37,7 +37,35 @@ const ALIASES: Record<string, string> = {
   // prefetch or a stray link can end their session, so a redirect there would be a 405 at best.
 };
 
+/**
+ * The page's script policy (2026-11-29 — the review's last open item): only a script this response wrote may run. A nonce
+ * is made per request; the root layout puts it on its inline scripts, Next puts it on its own (it reads the
+ * content-security-policy request header), and 'strict-dynamic' lets those scripts load the rest (chunks, Razorpay's
+ * checkout). An injected <script>, an inline handler or a javascript: link has no nonce and does not run.
+ * 'self', https: and 'unsafe-inline' are only for browsers too old to know nonces (a browser that does ignores them).
+ * The rest is the policy next.config.ts sends on everything else. Every page is therefore drawn per request (the root
+ * layout reads the nonce) — the price of a nonce; a page drawn once at build time could not carry one.
+ */
+const DEV = process.env.NODE_ENV !== "production";
+const policy = (nonce: string) => [
+  "frame-ancestors 'self'", "object-src 'none'", "base-uri 'self'", "form-action 'self'",
+  `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https: 'unsafe-inline'${DEV ? " 'unsafe-eval'" : ""}`,
+  // the service worker and the barcode / model workers: this site's own files, never a page's inline code
+  "worker-src 'self' blob:",
+].join("; ");
+const NONCE = "x-nonce";
+
 export async function middleware(req: NextRequest) {
+  const nonce = btoa(crypto.randomUUID());
+  const csp = policy(nonce);
+  req.headers.set(NONCE, nonce);
+  req.headers.set("content-security-policy", csp);   // Next reads it here and stamps the nonce on its own scripts
+  const res0 = await gate(req);
+  res0.headers.set("Content-Security-Policy", csp);
+  return res0;
+}
+
+async function gate(req: NextRequest): Promise<NextResponse> {
   req.headers.set("x-pathname", req.nextUrl.pathname);
   /* A client's own web address (0185 websites.domain — lib/siteDomain.ts): on www.anjappar.com the front door is that
      client's website. Asked only for a host that is not one of ours, kept a minute per host, and never a reason to fail:

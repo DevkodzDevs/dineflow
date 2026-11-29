@@ -49,8 +49,11 @@ export async function printNetwork(bytes: Uint8Array, address: string, bridge = 
 /** Last resort: render the receipt as HTML at the right paper width and open the print dialog. */
 export function printBrowser(html: string, width = 80) {
   const w = window.open("", "_blank", "width=420,height=640"); if (!w) throw new Error("Popup blocked");
-  w.document.write(`<html><head><title>Print</title><style>@page{size:${width}mm auto;margin:3mm}body{font:12px/1.35 ui-monospace,"Courier New",monospace;width:${width - 6}mm;margin:0}h1{font-size:16px;text-align:center;margin:0 0 2px}.c{text-align:center}.r{display:flex;justify-content:space-between;gap:6px}.b{font-weight:700}hr{border:0;border-top:1px dashed #000;margin:4px 0}.big{font-size:15px;font-weight:700}</style></head><body>${html}<script>window.onload=()=>{window.print();setTimeout(()=>window.close(),400)}<\/script></body></html>`);
-  w.document.close();
+  w.document.write(`<html><head><title>Print</title><style>@page{size:${width}mm auto;margin:3mm}body{font:12px/1.35 ui-monospace,"Courier New",monospace;width:${width - 6}mm;margin:0}h1{font-size:16px;text-align:center;margin:0 0 2px}.c{text-align:center}.r{display:flex;justify-content:space-between;gap:6px}.b{font-weight:700}hr{border:0;border-top:1px dashed #000;margin:4px 0}.big{font-size:15px;font-weight:700}</style></head><body>${html}</body></html>`);
+  /* printed from here, not by a script in the window: an about:blank window takes this page's script policy (2026-11-29) */
+  w.document.close(); w.focus();
+  const go = () => { try { w.print(); } catch { /* closed */ } setTimeout(() => { try { w.close(); } catch { /* gone */ } }, 400); };
+  if (w.document.readyState === "complete") setTimeout(go, 150); else w.addEventListener("load", () => setTimeout(go, 50), { once: true });
 }
 
 export async function sendToPrinter(cfg: PrinterCfg, bytes: Uint8Array, htmlFallback?: string) {

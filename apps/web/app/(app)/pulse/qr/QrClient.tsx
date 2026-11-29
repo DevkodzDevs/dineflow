@@ -19,8 +19,11 @@ async function printPoster(url: string, name: string) {
     img{width:340px;height:340px;border:1px solid #ddd;border-radius:24px;padding:16px}ol{display:inline-block;text-align:left;font-size:19px;line-height:1.7;margin:28px 0 0}
     .u{margin-top:22px;font:14px ui-monospace,monospace;color:#666}</style></head><body>
     <h1>Join the queue</h1><h2>${esc(name)}</h2><img src="${img}" alt=""><ol><li>Scan with your phone camera</li><li>Add your name and party size</li><li>We'll message you when your table is ready</li></ol>
-    <div class="u">${esc(url)}</div><script>onload=()=>{print()}</script></body></html>`);
-  w.document.close();
+    <div class="u">${esc(url)}</div></body></html>`);
+  /* printed by this page, not by a script inside the window: an about:blank window takes this page's script policy */
+  w.document.close(); w.focus();
+  const go = () => { try { w.print(); } catch { /* closed */ } };
+  if (w.document.readyState === "complete") setTimeout(go, 150); else w.addEventListener("load", () => setTimeout(go, 50), { once: true });
 }
 
 const STEPS = [
