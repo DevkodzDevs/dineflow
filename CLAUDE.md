@@ -110,7 +110,7 @@ PR descriptions end with:
   staff, /signup and /join send a code to the email and create nothing until it is verified; an email, phone or login id
   another DineFlow account has is refused (unique indexes on profiles). Mail goes by Gmail (`GMAIL_USER` +
   `GMAIL_APP_PASSWORD`, set on Vercel) or Resend; staff, sign-up and join also need `SUPABASE_SERVICE_ROLE_KEY` (on
-  Vercel). After the deploy, apply `supabase/pending/after_deploy_property_otp.sql`.
+  Vercel). The after-deploy lock was applied on 2026-11-29 as migration 0202 (deployed d5187b3).
   [auth-and-session.md](docs/sections/auth-and-session.md) · [staff-and-labour.md](docs/sections/staff-and-labour.md)
 - Seven legal facts in `lib/company.ts` are still `null` — blocks launch and blocks subscription
   checkout. [legal.md](docs/sections/legal.md)

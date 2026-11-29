@@ -136,6 +136,10 @@ Numbered, additive, applied in order. Recent ones give the flavour:
                                 (owner/manager/supervisor). dry201 17/17 rolled back, **applied 2026-11-29**; proved on the live API
                                 (`gate-live.mjs` 7/7: active writes, expired refused for RPC and table, reads and session still work).
                                 A new RPC an expired property must call goes into the gate's allow-list.
+0202_after_deploy_property_otp — was supabase/pending/after_deploy_property_otp.sql: the old one-step admin_create_property and the
+                                7-argument verified one closed to signed-in callers; staff_create_login only through the verified
+                                path (or a demo, or Master control). dry202 5/5 rolled back, **applied 2026-11-29** right after
+                                the d5187b3 deploy (live smoke 9/9).
 0195_property_owner_email_otp — property_email_otps (RLS: master reads, nobody writes directly) + admin_owner_email_code /
                                 admin_owner_email_verify / admin_create_property_verified: a new property only with a verified
                                 owner-email code — dry-run clean (`dry195.mjs`, 26), **applied 2026-11-25** alone by `apply195.mjs
