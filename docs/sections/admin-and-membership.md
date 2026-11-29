@@ -248,11 +248,33 @@ tab is the sixth in `AdminNav` (three across on a phone, six from `sm`). How to 
   ~0.6–1.0 s each way.
 
 
-- **The Master control header is two rows on a phone**: shield, brand + email (truncating) and a
-  40px sign-out on the first; `AdminNav` (client, `usePathname` + `useSearchParams` in a `Suspense`)
-  as a 3-up tab bar on the second, the current section filled. One row from `md`. As a single line
-  it ran 13px off a 390px phone and pushed sign-out out of reach. Tab icons drop below 420px so
-  "Compliance" is not truncated.
+- **Master control's menu is a left sidebar** (2026-11-29, the owner: "the top tabs as a left menu — ultra modern, simple,
+  compact, with collapse and open"; it was a row of ten tabs over a brand line). `AdminNav` (client, `usePathname` +
+  `useSearchParams` in a `Suspense`) with `AdminNav.module.css`:
+  - **From 768px a sticky rail** at the left of `.admin-frame` (the layout is a row there): the brand, the ten sections in
+    three groups — *Estate* (Properties, Keys, Compliance, Support), *Checks* (Testing, Flow tests, Security), *Storage* (App
+    files, Data, Files) — then the email with sign-out, and **Fold menu**. Open 248px, folded 76px: icons only, a group's
+    heading a hairline, Support's count a red dot, and the word shown beside an icon on hover or focus (a tip AdminNav places
+    outside the rail, so the list's scroller cannot clip it). Folded or open is decided by the rail's own width (a container
+    query), so the words go exactly when the column is too narrow.
+  - **The choice is the `df-admin-rail` cookie** (1 folded, 0 open), read by `app/admin/layout.tsx`, so the first paint is
+    already folded or open; **no choice → open from 1280px, folded on an iPad** (768–1279). Rows 40px, 44 under
+    `pointer: coarse`; the current row lit, with the theme's tint as a bar at the rail's edge (the rail is graphite in every
+    theme, `.ink-panel`). The list runs to the rail's edges (margin −12 / padding 12): a scroller clips, and the bar sat
+    outside it at first.
+  - **Under 768px a slim bar** (the shield, "Master control" over the section you are on, a 44px menu key with Support's dot)
+    and the same menu as a drawer (scrim, Escape or a tap beside it closes; a new screen closes it).
+  - **The rail and the drawer are `div`s, not `<aside>`**: the app's sidebar rules in globals.css style every
+    `aside.ink-panel` and, under 1280px, forced this rail to the app's 76px icon rail — "open" could not open it on an iPad.
+  - **One Back button**, at the top of the page (`BackButton home="/admin"`, the page's own tone; the row is `empty:hidden` on
+    the list itself). Two would each record every step in the tab's trail.
+  Probe `adminnav84.mjs` (scratchpad, on a temporary `/dine-adminnav84` page rendering the real AdminNav in the layout's frame —
+  no sign-in, no database): 35/35 — 1920/1440 open with every word, the page beside it, no sideways scroll; Fold → 76, the dot,
+  the cookie, the tip; folded in the server's first paint after a reload; open again; sticky while the page scrolls; 1194 and
+  834 folded by default with every row and key 44, and open by choice; 412 the bar, a 44 menu key, the drawer with all ten
+  (44 each) and sign-out, Escape and a tap beside it close it; paper, royal and ember. **Dev only:** React warns that the inline
+  scripts' `nonce` differs (`nonce=""` on the client) on every page since the CSP nonce (649e0f9) — browsers hide a nonce
+  from scripts; production does not report it.
 - **The console is dense on purpose with a mouse (30–36px); under `pointer: coarse` its tabs, chips,
   search, actions and row Open/menu reach 44px** (`AdminToolbar.module.css`, `RowActions.module.css`).
 - **The five figures above the toolbar fill every row** (`AdminToolbar.module.css` `.stats`, `[data-admin-stats]`,

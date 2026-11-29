@@ -35,9 +35,13 @@ describe("Back (2026-10-22)", () => {
     const own = files(resolve(__dirname, "../app/(app)")).filter((f) => !ALLOW.test(f) && /aria-label="Back|>Back to /.test(readFileSync(f, "utf8")));
     expect(own.map((f) => f.split(/[\\/]app[\\/]/).pop())).toEqual([]);
   });
-  it("is in the top bar, with the person's home, and in Master control's header", () => {
+  it("is in the top bar, with the person's home, and once at the top of every Master control page (its left menu since 2026-11-29)", () => {
     expect(readFileSync(resolve(__dirname, "../components/shell/TopBar.tsx"), "utf8")).toMatch(/<BackButton home=\{home\} \/>/);
     expect(readFileSync(resolve(__dirname, "../app/(app)/layout.tsx"), "utf8")).toMatch(/<TopBar home=\{`\/\$\{landingFor\(/);
-    expect(readFileSync(resolve(__dirname, "../app/admin/layout.tsx"), "utf8")).toMatch(/<BackButton home="\/admin" tone="dark" \/>/);
+    const admin = readFileSync(resolve(__dirname, "../app/admin/layout.tsx"), "utf8");
+    expect(admin).toMatch(/<BackButton home="\/admin" \/>/);
+    // exactly one: two would each record every step in the tab's trail
+    expect(admin.match(/<BackButton /g)?.length).toBe(1);
+    expect(readFileSync(resolve(__dirname, "../app/admin/AdminNav.tsx"), "utf8")).not.toMatch(/<BackButton /);
   });
 });
