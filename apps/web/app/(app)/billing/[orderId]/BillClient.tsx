@@ -345,7 +345,7 @@ export function BillClient({ order, bill, restaurant, cashier, inHouse = [], bil
               <div className="flex gap-2">
                 <Button variant="outline" size="sm" onClick={() => setPays([...pays, { method: "cash", amount: Math.max(0, totals.total - paid), ref: "" }])}><Plus size={14} /> Split</Button>
                 <Button variant="outline" size="sm" onClick={() => setPays([{ method: "upi", amount: totals.total, ref: "" }])}>Full UPI</Button>
-                <Button variant="outline" size="sm" onClick={() => setPays([{ method: "cash", amount: totals.total, ref: "" }])}>Full cash</Button>
+                <Button variant="outline" size="sm" data-kbd-fullcash onClick={() => setPays([{ method: "cash", amount: totals.total, ref: "" }])}>Full cash</Button>
               </div>
               {/* split evenly — the guests sharing a table pay the same; the last share takes the odd paise */}
               <div className="flex flex-wrap items-center gap-1.5" data-split-even>
@@ -366,7 +366,7 @@ export function BillClient({ order, bill, restaurant, cashier, inHouse = [], bil
             <div className={cn("mt-4 flex justify-between text-sm", paid + 0.01 < totals.total ? "text-chili" : "text-ink")}><span>Received</span><span className="num font-semibold">{formatINR(paid)} / {formatINR(totals.total)}</span></div>
             {paid > totals.total + 0.01 && <div className="mt-2 flex items-center justify-between rounded-2xl bg-[var(--color-green-2)] px-4 py-3" data-change><span className="text-[14px] font-bold text-[var(--color-tint)]">Change to return</span><span className="font-display num text-[28px] leading-none text-[var(--color-tint)]">{formatINR(paid - totals.total)}</span></div>}
             {err && <p className="text-sm text-chili mt-2">{err}</p>}
-            <Button data-kbd-primary size="lg" className="w-full mt-4" disabled={pending || paid + 0.01 < totals.total} onClick={() => start(async () => {
+            <Button data-kbd-primary data-kbd-pay size="lg" className="w-full mt-4" disabled={pending || paid + 0.01 < totals.total} onClick={() => start(async () => {
               const settled = pays.map((p) => ({ ...p, amount: p.method === "cash" && paid > totals.total ? p.amount - (paid - totals.total) : p.amount }));
               setJustPrinted(true);
               try { await printBill(billData()); } catch { /* printer trouble must not stop the payment */ }
@@ -467,7 +467,7 @@ export function BillClient({ order, bill, restaurant, cashier, inHouse = [], bil
             )}
             <div className="mt-4 grid grid-cols-2 gap-2"><input placeholder="Customer name (optional)" value={inv.name} onChange={(e) => setInv({ ...inv, name: e.target.value })} /><input placeholder="GSTIN (optional)" className="num uppercase" value={inv.gstin} onChange={(e) => setInv({ ...inv, gstin: e.target.value })} /></div>
             <Button className="w-full mt-2" disabled={pending} onClick={() => start(async () => { const r = await diningInvoice(bill.id, { name: inv.name || order.customer_name || undefined, gstin: inv.gstin }); if ("id" in r) router.push(`/invoices/${r.id}`); else setErr(r.error!); })}><FileText size={16} /> Tax invoice</Button>
-            <div className="flex gap-2 mt-2">{waPhone.length === 10 && payUrl && <a href={waHref(`Thank you for dining at ${restaurant.name}! Your receipt for ${formatINR(Number(bill.total))}: ${payUrl}`)} target="_blank" rel="noreferrer" className="btn btn-outline" aria-label="Send the receipt on WhatsApp" title="Send the receipt on WhatsApp"><MessageCircle size={16} /></a>}<Button variant="outline" className="flex-1" onClick={() => { void printBill(billData()).catch((e) => setErr((e as Error).message)); }}><Printer size={16} /> {hasPrinter ? "Print receipt" : "Print"}</Button><Link href="/orders" className="flex-1"><Button variant="ink" className="w-full">Next order</Button></Link></div>
+            <div className="flex gap-2 mt-2">{waPhone.length === 10 && payUrl && <a href={waHref(`Thank you for dining at ${restaurant.name}! Your receipt for ${formatINR(Number(bill.total))}: ${payUrl}`)} target="_blank" rel="noreferrer" className="btn btn-outline" aria-label="Send the receipt on WhatsApp" title="Send the receipt on WhatsApp"><MessageCircle size={16} /></a>}<Button variant="outline" className="flex-1" data-kbd-print onClick={() => { void printBill(billData()).catch((e) => setErr((e as Error).message)); }}><Printer size={16} /> {hasPrinter ? "Print receipt" : "Print"}</Button><Link href="/orders" className="flex-1"><Button variant="ink" className="w-full">Next order</Button></Link></div>
             {refundLeft > 0 && <button type="button" className="mt-3 text-xs text-steel hover:text-chili w-full min-h-10" disabled={pending} onClick={() => setRefunding(true)} data-refund>Refund / credit note</button>}
             <RefundSheet open={refunding} onClose={() => setRefunding(false)} billId={bill.id} billNo={bill.bill_no} left={refundLeft} method={bill.payments[0]?.method ?? "cash"} />
           </Card>

@@ -40,7 +40,8 @@ const args = (j: Job) => j.args as Args;
 const show = (j: Job) => (j.show ?? null) as (OrderShow & PaidShow) | null;
 const iso = (at: number) => new Date(at).toISOString();
 const items = (j: Job): FloorItem[] => (show(j)?.lines ?? []).map((l, i) => ({
-  id: `${j.id}:${i}`, name_snapshot: l.name, qty: l.qty, price_snapshot: l.price, status: "pending", created_at: iso(j.at), gst_rate: l.gstRate, notes: l.note ?? null,
+  // a Manual bill's lines never go to a kitchen: they are served as they are typed (manual_order)
+  id: `${j.id}:${i}`, name_snapshot: l.name, qty: l.qty, price_snapshot: l.price, status: j.kind === "manual_order" ? "served" : "pending", created_at: iso(j.at), gst_rate: l.gstRate, notes: l.note ?? null,
 }));
 const byTime = (a: Job, b: Job) => a.at - b.at;
 
@@ -56,7 +57,8 @@ export function paidHere(jobs: Job[]): Map<string, { job: Job; show: PaidShow | 
 /** An order placed on this device that has not gone yet, with everything added to it since. */
 export function localOrders(jobs: Job[]): FloorOrder[] {
   const sorted = [...jobs].sort(byTime);
-  return sorted.filter((j) => j.kind === "place_order" && !args(j).add_to && !args(j).add_to_client && args(j).client_id && show(j)).map((j) => {
+  // a Manual bill made offline (0199) is an order of its own, as the till's is
+  return sorted.filter((j) => ((j.kind === "place_order" && !args(j).add_to && !args(j).add_to_client) || j.kind === "manual_order") && args(j).client_id && show(j)).map((j) => {
     const s = show(j)!; const cid = args(j).client_id!;
     const more = sorted.filter((x) => x.kind === "place_order" && args(x).add_to_client === cid).flatMap(items);
     return { id: LOCAL + cid, order_no: 0, type: s.type, table_id: s.table_id, customer_name: s.customer ?? null, created_at: iso(j.at), order_items: [...items(j), ...more], bills: [], where: s.where || undefined };

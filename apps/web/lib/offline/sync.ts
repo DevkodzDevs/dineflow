@@ -50,6 +50,8 @@ export const isNetworkError = (e: unknown) => {
 /** The browser can say "online" while nothing gets through (2026-11-03, the owner: "work perfectly when the internet is
  *  disconnected"). A send that got no answer marks the app offline; the 15 s probe of /api/health brings it back. */
 export const markUnreachable = () => { if (state.online) set({ online: false }); };
+/** Is there a line right now, as the app knows it (the browser's word, and no send left unanswered)? */
+export const isOnline = () => state.online && (typeof navigator === "undefined" || navigator.onLine);
 /**
  * Send now, or keep it on the device. `send` is the screen's own online call; when the app is offline, or the send gets no
  * answer at all, the write goes to the outbox instead (`queue`) and null comes back — the screen carries on as if it had
@@ -90,6 +92,9 @@ export const waitsOn = (j: Job): string | null => {
   const a = j.args as { add_to_client?: string; order_client?: string };
   return j.kind === "place_order" ? a.add_to_client ?? null : j.kind === "bill_settle" ? a.order_client ?? null : null;
 };
+/** A job that makes an order on the server named by its client id — the till's order, or a Manual bill (0198/0199). */
+export const makesOrder = (x: Job, cid: string) =>
+  ((x.kind === "place_order" && !(x.args as { add_to_client?: string }).add_to_client) || x.kind === "manual_order") && (x.args as { client_id?: string }).client_id === cid;
 
 async function run(job: Job) {
   // only reached when there is a queued write to send, which is long after the screen has painted
@@ -150,6 +155,16 @@ async function run(job: Job) {
     case "stock_count": { const a = job.args as { counts: unknown; counted_at?: string }; fail((await s.rpc("stock_count", { p_counts: a.counts, p_counted_at: a.counted_at ?? null })).error); break; }
     case "stock": { fail((await s.from("stock_ledger").insert(job.args)).error); break; }
     case "punch": { const a = job.args as { code: string }; fail((await s.rpc("labour_punch", { p_code: a.code })).error); break; }
+    /* 0199 (2026-11-27, the owner: "everything kept on the device, then updated correctly with no mistakes"). Each carries the
+       client id it was made with (sent twice = landed once) and the moment it was done on the device (p_at / p_placed_at —
+       believed by the server only with the client id, in the past, within three days). */
+    case "manual_order": { const a = job.args as Record<string, never>; fail((await s.rpc("manual_order", { p_lines: a.lines, p_type: a.type, p_customer: a.customer ?? {}, p_note: null, p_client_id: a.client_id, p_placed_at: a.placed_at })).error); break; }
+    case "cash_move": { const a = job.args as Record<string, never>; fail((await s.rpc("cash_move", { p_kind: a.kind, p_amount: a.amount, p_reason: a.reason, p_note: a.note ?? null, p_client_id: a.client_id, p_at: a.at })).error); break; }
+    case "expense_add": { const a = job.args as Record<string, never>; fail((await s.rpc("expense_add", { p_spent_on: a.spent_on ?? null, p_category: a.category, p_payee: a.payee ?? null, p_amount: a.amount, p_gst: a.gst ?? 0, p_method: a.method, p_ref: a.ref ?? null, p_note: a.note ?? null, p_client_id: a.client_id, p_at: a.at })).error); break; }
+    // a newer change to the room made elsewhere wins: the server answers "newer" and leaves the room as it is
+    case "room_condition": { const a = job.args as Record<string, never>; fail((await s.rpc("set_room_condition", { p_room_id: a.room_id, p_condition: a.condition, p_at: a.at, p_client_id: a.client_id })).error); break; }
+    case "clean_take": { const a = job.args as Record<string, never>; fail((await s.rpc("clean_take", { p_kind: a.kind, p_id: a.id, p_at: a.at, p_client_id: a.client_id })).error); break; }
+    case "clean_done": { const a = job.args as Record<string, never>; fail((await s.rpc("clean_done", { p_kind: a.kind, p_id: a.id, p_note: a.note ?? null, p_at: a.at, p_client_id: a.client_id })).error); break; }
   }
 }
 
@@ -160,10 +175,12 @@ async function run(job: Job) {
  */
 /* Narrowed 2026-11-03: a bare /already/ also matched refusals that mean "not done" ("the bill for this table is already out"),
    and those jobs were deleted as if they had landed. */
-const alreadyDone = (msg: string) => /duplicate key|already exists|already paid|already settled|already accepted|already recorded/i.test(msg);
+/* "already done" (0199): a cleaning job finished — by this device's earlier send, or by someone else meanwhile — is finished */
+const alreadyDone = (msg: string) => /duplicate key|already exists|already paid|already settled|already accepted|already recorded|already done/i.test(msg);
 /** A rejection that will never succeed however many times we try — bad data, not a bad connection. */
 /* "short by" (2026-11-22): a payment that does not cover the bill will not cover it on the sixth try either */
-const permanent = (msg: string) => /violates|not found|permission|invalid input|malformed|syntax|short by/i.test(msg);
+/* 0199: someone else is on the job or it is given to them; the switch was turned off or the role cannot — a person decides */
+const permanent = (msg: string) => /violates|not found|permission|invalid input|malformed|syntax|short by|already on it|is given to|another team|another department|was skipped|manual billing is off|only the owner|only a cashier|your role cannot|cannot be more than|must be more than/i.test(msg);
 
 let running = false;
 export async function flush(): Promise<number> {
@@ -181,7 +198,7 @@ export async function flush(): Promise<number> {
       /* more dishes, or the bill, for an order placed offline: not before that order has gone. Read fresh — it may have
          gone a moment ago in this same pass. A held order holds what hangs on it; nothing is lost, both wait for a person. */
       const dep = waitsOn(j);
-      if (dep && (await allJobs()).some((x) => x.id !== j.id && x.kind === "place_order" && !(x.args as { add_to_client?: string }).add_to_client && (x.args as { client_id?: string }).client_id === dep)) continue;
+      if (dep && (await allJobs()).some((x) => x.id !== j.id && makesOrder(x, dep))) continue;
       try { await run(j); await delJob(j.id); sent++; set({ lastError: null }); await pushQueue(); }
       catch (e) {
         const msg = (e as { message?: string }).message ?? "failed";

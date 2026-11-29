@@ -6,9 +6,10 @@ const bump = () => ["/expenses", "/controls", "/reports", "/tax"].forEach((p) =>
 
 /** One expense through expense_add (0105): the role, the amounts and the date are checked there; cash paid today also
  *  leaves the drawer. */
-export async function addExpense(e: { spent_on: string; category: string; payee: string; amount: number; gst: number; method: string; ref: string; note: string }) {
+/** client_id (0199): the id the screen made for this expense — sent again after a lost answer, it lands once */
+export async function addExpense(e: { spent_on: string; category: string; payee: string; amount: number; gst: number; method: string; ref: string; note: string; client_id?: string }) {
   const s = await createClient();
-  const { data, error } = await s.rpc("expense_add", { p_spent_on: e.spent_on || null, p_category: e.category, p_payee: e.payee || null, p_amount: e.amount, p_gst: e.gst || 0, p_method: e.method, p_ref: e.ref || null, p_note: e.note || null });
+  const { data, error } = await s.rpc("expense_add", { p_spent_on: e.spent_on || null, p_category: e.category, p_payee: e.payee || null, p_amount: e.amount, p_gst: e.gst || 0, p_method: e.method, p_ref: e.ref || null, p_note: e.note || null, p_client_id: e.client_id && /^[0-9a-f-]{36}$/i.test(e.client_id) ? e.client_id : null });
   if (error) return { error: error.message };
   bump(); return { ok: true as const, id: data as string };
 }

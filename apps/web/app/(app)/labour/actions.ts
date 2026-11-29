@@ -13,6 +13,11 @@ export async function saveLabourer(fd: FormData) {
   else { const { data: code } = await s.rpc("next_labour_code"); const { error } = await s.from("labourers").insert({ ...d, code }); if (error) return { error: error.message }; }
   bump(); return { ok: true };
 }
+/** A labourer's Fingerprint / Face ID devices removed, so a new phone can be set up (0201 — owner, manager, supervisor). */
+export async function resetPasskeys(labourerId: string) {
+  const s = await createClient(); const { data, error } = await s.rpc("attendance_passkey_reset", { p_labourer: labourerId, p_profile: null });
+  if (error) return { error: error.message }; bump(); return { ok: true as const, removed: Number(data ?? 0) };
+}
 export async function setLabourStatus(id: string, status: "active" | "inactive") {
   const s = await createClient(); const bad = wrote(await s.from("labourers").update({ status }).eq("id", id).select("id"), "That worker could not be changed.");
   if (bad) return bad; bump(); return { ok: true };

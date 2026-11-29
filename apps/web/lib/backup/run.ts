@@ -62,7 +62,7 @@ export async function runBackup(db: Db, opts: { kind: Kind; restaurant?: { id: s
     const chosen = meta.tables.filter((t) => !NEVER_EXPORTED.has(t.name) && (!rid || t.rid || t.name === "restaurants"));
     const dumps: TableDump[] = await pool(chosen, 4, async (t) => {
       const rows = await readTable(db, t, rid);
-      return { name: t.name, pk: t.pk, rows: rid ? stripSecrets(rows) : rows };
+      return { name: t.name, pk: t.pk, rows: stripSecrets(rows) };   // 2026-11-29: every backup, not only a property's export
     });
     const users = rid ? [] : await rpc<Row[]>(db, "data_auth_users");
 

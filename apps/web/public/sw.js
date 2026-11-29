@@ -6,8 +6,8 @@
  *   everything else GET → stale-while-revalidate
  * Writes are never touched here; they go through the IndexedDB outbox so they survive a reload.
  */
-const V = "dineflow-v23";   // v23 (2026-11-22) keeps /billing/local, the bill with no line (one copy serves every order: the order is in the query); v22 (2026-11-03) an offline page with a query falls back to its page without one (copy); v21 (2026-11-02) the launch loader's sky reaches the foot of an installed iPad (no band); v17 dropped redirected copies; v18 kept /login and the reconnect page; v19 adds the launch loader (boot); v20 serves a kept page only with its build (whole) and drops every older copy
-const SHELL = ["/", "/icon-192.png", "/dashboard", "/orders", "/orders/new", "/kitchen", "/billing", "/billing/local", "/pulse", "/rooms", "/frontdesk", "/housekeeping", "/scan", "/tomorrow", "/inventory", "/menu", "/login", "/offline"];
+const V = "dineflow-v24";   // v24 (2026-11-27, 0199) keeps /billing/manual, /cleaning, /work, /expenses, /controls — they save offline now; v23 (2026-11-22) keeps /billing/local, the bill with no line (one copy serves every order: the order is in the query); v22 (2026-11-03) an offline page with a query falls back to its page without one (copy); v21 (2026-11-02) the launch loader's sky reaches the foot of an installed iPad (no band); v17 dropped redirected copies; v18 kept /login and the reconnect page; v19 adds the launch loader (boot); v20 serves a kept page only with its build (whole) and drops every older copy
+const SHELL = ["/", "/icon-192.png", "/dashboard", "/orders", "/orders/new", "/kitchen", "/billing", "/billing/local", "/billing/manual", "/cleaning", "/work", "/expenses", "/controls", "/pulse", "/rooms", "/frontdesk", "/housekeeping", "/scan", "/tomorrow", "/inventory", "/menu", "/login", "/offline"];
 
 /* Install and activate never fail on storage. When the browser cannot open its cache (low space,
    private mode, a damaged profile — Chrome reports "Failed to execute 'open' on 'CacheStorage'") the

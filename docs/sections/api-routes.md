@@ -31,6 +31,7 @@ health.
 | `api/scan` | session | the recogniser behind `/scan` |
 | `api/assist`, `api/assist/act` | session | the AI panel: answer, check, make PDFs, and act — see *Assist* below |
 | `api/download/[file]` | session | installers (`lib/installers.ts`) |
+| `api/version` | session | 2026-11-27: the build now serving (`build` = NEXT_PUBLIC_BUILD_ID inlined at build, `builtAt`), Master control's What's new notes (0197 `app_updates`, kept 30 s) and the newest app files with their notes (`availableDownloads`). `no-store` — `UpdateNotice` asks every 5 min; a `build` unlike the screen's own is "New version ready". The service worker never caches `/api/` |
 
 `middleware.ts` lets the public ones through: `/api/webhooks/`, `/api/ical/`, `/api/ota/`,
 `/api/box/` are in `PUBLIC_PREFIX`.
@@ -160,3 +161,11 @@ month"), `findings` (health-check cards), `doc` (a PDF's contents, drawn in the 
   `wa_settings`), never the server's. Both prefixes were already in `PUBLIC_PREFIX` (`/api/webhooks/`, `/api/cron/`).
 - The sender never runs from a page. Only the owner's *Send me a test* calls `drainOutbox` directly, and only when this server
   holds the service-role key; otherwise it says the cloud's sender will.
+
+- 2026-11-29: `webhooks/razorpay` answers 400 "bad signature" when the pay token has no gateway, before the signature is
+  checked (a 404 / 500 told a caller the token existed).
+
+- 2026-11-29 (0201 follow-ups): `pay/[token]/order` allows 10 checkouts a bill in 10 minutes (each makes a Razorpay order on the
+  property's account); it and the two pay-QR routes log the reason and show the guest a plain sentence instead of the
+  gateway's / database's text. The CSP adds `form-action 'self'` (no form posts off-site); a nonce-based `script-src` is
+  still open — every inline script (theme, install capture) would need the nonce and every page would turn dynamic.

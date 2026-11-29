@@ -12,7 +12,11 @@ const Ctx = createContext<S>({ online: true, pending: 0, held: 0, syncing: false
 export const useOffline = () => useContext(Ctx);
 
 /** Screens worth having on the device when the line drops, in the order they matter to a service. */
-const OFFLINE_SCREENS = ["/orders", "/orders/new", "/billing/local", "/kitchen", "/billing", "/pulse", "/rooms", "/frontdesk", "/housekeeping", "/inventory", "/tomorrow", "/scan"];
+/* 2026-11-27 (0199): the Manual bill, Expenses, Cash & controls, Cleaning and Work save offline now, so they are kept too. The
+   last four are opened by role, not by module (sections.ts FRESH): they are warmed for anyone, and a copy the server answered
+   with a redirect (a role that cannot open it) is never kept (sw.js v17). */
+const OFFLINE_SCREENS = ["/orders", "/orders/new", "/billing/local", "/billing/manual", "/kitchen", "/billing", "/pulse", "/rooms", "/frontdesk", "/housekeeping", "/cleaning", "/work", "/expenses", "/controls", "/inventory", "/tomorrow", "/scan"];
+const BY_ROLE = ["cleaning", "work", "expenses", "controls"];
 
 export function OfflineProvider({ children, modules, outlet = null }: { children: React.ReactNode; modules?: string[]; outlet?: string | null }) {
   // queued writes remember the outlet they were made in (0106)
@@ -53,7 +57,7 @@ export function OfflineProvider({ children, modules, outlet = null }: { children
    * another is running can land on a fresh instance that has to start cold.
    */
   const screens = (modules ?? []).length
-    ? OFFLINE_SCREENS.filter((u) => modules!.includes(u.split("/")[1]))
+    ? OFFLINE_SCREENS.filter((u) => modules!.includes(u.split("/")[1]) || BY_ROLE.includes(u.split("/")[1]))
     : OFFLINE_SCREENS;
   const screenKey = screens.join(",");
   useEffect(() => {

@@ -347,7 +347,7 @@ function Documents({ docs, today, pending, onSave, onDelete, restaurantId, nasKe
   const essentials = DOC_KINDS.filter((k) => ["gst_reg", "pan", "fssai", "trade_licence", "shop_estab"].includes(k.key) && !held.has(k.key));
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2"><h3 className="text-xl">On file</h3><Button className="ml-auto" onClick={() => setEdit({ kind: "gst_reg", title: kindOf("gst_reg")?.label })}><Plus size={15} /> Add a document</Button></div>
+      <div className="flex items-center gap-2"><h3 className="text-xl">On file</h3><Button data-kbd-new className="ml-auto" onClick={() => setEdit({ kind: "gst_reg", title: kindOf("gst_reg")?.label })}><Plus size={15} /> Add a document</Button></div>
       {essentials.length > 0 && <Card><div className="card-title"><h3>Not on file yet</h3></div><div className="flex flex-wrap gap-2">{essentials.map((k) => <button key={k.key} className="chip" onClick={() => setEdit({ kind: k.key, title: k.label })}>+ {k.label}</button>)}</div></Card>}
       {docs.length === 0 ? <p className="text-sm text-[var(--color-label-2)]">No documents yet</p> : (
         <div className="grid md:grid-cols-2 gap-3">{docs.map((d) => { const k = kindOf(d.kind); const left = d.expires_on ? daysBetween(today, d.expires_on) : null; return (

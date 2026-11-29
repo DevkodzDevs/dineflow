@@ -42,6 +42,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ token:
     if ("error" in r) return NextResponse.json({ error: r.error }, { status: 500 });
     return NextResponse.json({ id: qr.id, image_url: qr.image_url, amount: want });
   } catch (e) {
-    return NextResponse.json({ error: (e as Error).message }, { status: 502 });
+    console.error("dine pay qr", (e as Error).message);
+    return NextResponse.json({ error: "The code could not be made. Try again." }, { status: 502 });
   }
 }

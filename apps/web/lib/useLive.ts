@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import { getClient } from "@/lib/supabase/lazy";
 import { calmRefresher } from "@/lib/liveRefresh";
+import { isOnline } from "@/lib/offline/sync";
 /**
  * Subscribe to table changes and refresh the screen — but coalesce bursts.
  * A busy kitchen fires dozens of events a second; we refresh at most every 2 s, only when the tab is visible, and
@@ -20,7 +21,12 @@ export function useLive(tables: string[], every = 60000) {
      * a busy service fires on several of these tables at once, and the screen only has to be right,
      * not instantaneous. The timer and the tab-focus refresh still catch anything missed.
      */
-    const r = calmRefresher(() => router.refresh(), 2000);
+    /* Not with no line (2026-11-27, offline199): a refresh that cannot reach the server makes Next fall back to a whole-page
+       load, so a live screen left open offline reloaded itself from the device's copy every minute — and took whatever was
+       half-typed with it. The `online` event (and the tab coming back) refreshes it as soon as the line returns. */
+    const r = calmRefresher(() => { if (isOnline()) router.refresh(); }, 2000);
+    const back = () => r.now();
+    addEventListener("online", back);
 
     /* The socket is opened just after the screen paints rather than as part of loading it: the
        realtime client is the single heaviest thing the browser would otherwise have to parse before
@@ -44,7 +50,7 @@ export function useLive(tables: string[], every = 60000) {
     return () => {
       gone = true;
       if (sb && ch) sb.removeChannel(ch);
-      clearInterval(iv); document.removeEventListener("visibilitychange", vis); r.stop();
+      clearInterval(iv); document.removeEventListener("visibilitychange", vis); removeEventListener("online", back); r.stop();
     };
   }, [router, tables.join("-"), every]); // eslint-disable-line react-hooks/exhaustive-deps
 }

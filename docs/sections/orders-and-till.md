@@ -566,3 +566,12 @@ The owner: "Choose and Add — compact and modern; even card heights; the select
   `?local=` / `?add=` / `?table=` / `?type=` after mount when it is the device's copy, and adds to an order that is itself still
   on the device (`AddTo.local` → `add_to_client`). The floor's order read carries `gst_rate, notes` per line for the offline
   bill. Do not thread a server lookup into any of this: these paths run with no server.
+
+## 2026-11-27 — Custom item (manual billing, 0198)
+- With the owner's *Manual billing* on and the person an owner, manager or cashier (`manual` prop from `new/page.tsx`,
+  `manualAllowed`), the till's head has **Custom item** (`[data-custom-item]`, F7) before the search: a Sheet
+  (`[data-custom-sheet]`, `[data-custom-name|price|qty|add]`) — Enter walks the fields and adds. The line is `manual: true`
+  (`typedItem(name, price)`, key `manual:<name>|<price>`), sent as `{manual:true,name,price,qty,notes,course}`; price_line
+  answers it through `_manual_line`. On the ticket it shows *Typed price · ₹x* (`[data-line-typed]`) and no veg mark; it prints
+  on the KOT and goes to the kitchen like a dish. The draft keeps it (`m`), and drops it if the switch has been turned off.
+- The till's own keys gained **F10** (= Ctrl Enter, send; not over a dialog) and **F7**. See billing-and-invoices.md (0198).

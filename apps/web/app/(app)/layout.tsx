@@ -13,6 +13,7 @@ import { Gestures } from "@/components/shell/Gestures";
 import { DeckScroll } from "@/components/shell/DeckScroll";
 import { IntentPrefetch } from "@/components/shell/IntentPrefetch";
 import { Keys } from "@/components/shell/Keys";
+import { manualAllowed } from "@/lib/manualBilling";
 import { TouchSelect } from "@/components/ui/TouchSelect";
 import { NotifierProvider } from "@/components/shell/Notifier";
 import { OfflineProvider } from "@/lib/offline/OfflineProvider";
@@ -24,6 +25,7 @@ import { readLang, LANG_COOKIE } from "@/lib/say";
 import { AssistLazy as Assist } from "@/components/assist/AssistLazy";
 import { ReadyDock } from "@/components/shell/ReadyDock";
 import { AutoAssign } from "@/components/shell/AutoAssign";
+import { UpdateNotice } from "@/components/shell/UpdateNotice";
 
 /**
  * There is deliberately no loading.tsx beside this file, and putting one back will make every
@@ -133,6 +135,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         {s.isAdmin && s.actingAs && <MasterBanner property={s.restaurant.name} />}
         {!lock && <TopBar home={`/${landingFor(s.profile.role, mods, s.profile.position ?? null)}`} membership={s.membership} daysLeft={dl} alerts={count} name={s.profile.full_name} accountHref={accountHref} boxSync={boxSync} outlets={s.outlets} role={s.profile.role} ember={ember} />}
         </div>
+        {/* a new version is live: what changed, and Update (UpdateNotice.tsx, /api/version) */}
+        {!lock && <UpdateNotice />}
         {lock ? <div data-lock-area={lock.mode}>{children}</div> : children}
       </div></main>
       {!lock && <BottomNav role={s.profile.role} type={s.restaurant.property_type} dept={dept} enabled={s.restaurant.enabled_modules ?? null} allowed={s.profile.allowed_modules ?? null}
@@ -154,7 +158,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {/* the next screen is fetched when a finger touches a menu link or a mouse rests on one, not on the click */}
       <IntentPrefetch />
       {/* the keyboard: Ctrl K go to, G + letter, N new order, ↑ ↓ Enter on lists, ? for the list (keymap.ts) */}
-      {!lock && <Keys modules={mods} role={s.profile.role} dept={dept} grants={s.profile.grants ?? null} features={s.features} />}
+      {!lock && <Keys modules={mods} role={s.profile.role} dept={dept} grants={s.profile.grants ?? null} features={s.features} manual={manualAllowed(s.restaurant as { manual_billing?: boolean }, s.profile.role)} />}
     </div>
    </SayProvider>
    </NotifierProvider>

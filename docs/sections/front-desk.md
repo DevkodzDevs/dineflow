@@ -347,3 +347,10 @@ Standard*. Sticky under the sheet's head with the foot's frosted backing. Done =
 take the dates, Guest when all five details pass, Payment when the room and a rate are there (`seamStep`, lib/touches.ts, tested).
 Nothing else on the sheet moved. Measured in `pw/touch-probe.mjs`: present at 1920/1440/1194/834/412 in all four themes, the needle
 on Room until a room is picked then on Guest, Payment (the last step) scrolled as high as the sheet allows.
+
+## 2026-11-29 — Direct writes by role (0200)
+- `bookings` and `rate_inventory` can be written straight through the API only by owner, manager, supervisor(_2) and frontdesk;
+  `booking_charges` also by cashier (restrictive policies on top of tenant_all). A waiter could post "Advance received" to a
+  folio, set a booking checked out, or price rooms at ₹1 on the booking page. RPCs are untouched. A facility booking's amount
+  is the facility's rate × people, read on the server (`facilities/actions.ts`); cancelling one puts a reversing line on the
+  folio (`facility_cancel_reverse`, 0201 — once, however often it is cancelled).

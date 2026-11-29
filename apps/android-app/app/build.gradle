@@ -16,6 +16,10 @@ android {
     targetSdk 35
     versionCode 2
     versionName '1.0.1'
+    // the address the app opens names its version (2026-11-27): the site compares it with the newest .apk on Master
+    // control → App files and shows "New Android app" when this one is older (apps/web/lib/appUpdate.ts). A fragment, so
+    // it survives the redirect to /login or /home; made from versionName, so it never drifts from the real version.
+    resValue 'string', 'launchUrl', "https://www.dineflow.cloud/dashboard#app=android-${versionName}"
   }
   signingConfigs {
     release {

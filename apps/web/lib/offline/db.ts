@@ -5,7 +5,9 @@
  *   meta   — sync bookkeeping (last successful flush, last reconcile)
  */
 const DB = "dineflow", VERSION = 3;
-export type JobKind = "place_order" | "settle_bill" | "generate_bill" | "stock" | "punch" | "item_status" | "kot_status" | "walkin_add" | "walkin_set" | "walkin_hold" | "stock_count" | "hk_status" | "table_status" | "kot_fire" | "bill_settle";
+export type JobKind = "place_order" | "settle_bill" | "generate_bill" | "stock" | "punch" | "item_status" | "kot_status" | "walkin_add" | "walkin_set" | "walkin_hold" | "stock_count" | "hk_status" | "table_status" | "kot_fire" | "bill_settle"
+  // 0199 (2026-11-27): the Manual bill, cash in / out, an expense, a room's condition, a cleaning job taken or finished
+  | "manual_order" | "cash_move" | "expense_add" | "room_condition" | "clean_take" | "clean_done";
 /**
  * A queued write. `held` is set when the outbox has given up trying on its own: the job stays in
  * the store, stops being retried, and waits for a person to send it again or throw it away. It is

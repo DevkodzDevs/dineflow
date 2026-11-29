@@ -41,10 +41,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
     const s = serviceClient();
     if (!s) return NextResponse.json({ error: "no service role" }, { status: 503 });
     const { error } = await s.rpc("pay_link_qr_set", { p_token: token, p_id: qr.id, p_url: qr.image_url, p_amount: want });
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    if (error) { console.error("pay qr", error.message); return NextResponse.json({ error: "The code could not be made. Try again." }, { status: 500 }); }
     return NextResponse.json({ id: qr.id, image_url: qr.image_url, amount: want });
   } catch (e) {
-    return NextResponse.json({ error: (e as Error).message }, { status: 502 });
+    console.error("pay qr", (e as Error).message);
+    return NextResponse.json({ error: "The code could not be made. Try again." }, { status: 502 });
   }
 }
 

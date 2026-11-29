@@ -11,6 +11,22 @@ export async function publishRelease(input: { platform: "android" | "windows"; v
   revalidatePath("/admin/app-files"); return { ok: true as const };
 }
 
+/** What changed, for the "New version ready" banner every open DineFlow shows after a deploy (0197). One change a line. */
+export async function publishUpdate(input: { title: string; notes: string }) {
+  await requireAdmin(); const s = await createClient();
+  const { error } = await s.rpc("app_update_publish", { p_title: input.title, p_notes: input.notes });
+  if (error) return { error: /app_update_publish|does not exist|schema cache/i.test(error.message) ? "Update notes need migration 0197 — apply it first." : error.message };
+  revalidatePath("/admin/app-files"); return { ok: true as const };
+}
+
+/** Take a note back. */
+export async function removeUpdate(id: string) {
+  await requireAdmin(); const s = await createClient();
+  const { error } = await s.rpc("app_update_remove", { p_id: id });
+  if (error) return { error: error.message };
+  revalidatePath("/admin/app-files"); return { ok: true as const };
+}
+
 /** Hand out an earlier upload again. */
 export async function makeCurrent(id: string) {
   await requireAdmin(); const s = await createClient();

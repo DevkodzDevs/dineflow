@@ -4,7 +4,8 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight, FileSpreadsheet, Plus, Ban, Banknote, Smartphone, CreditCard, Landmark, Carrot, ShoppingBasket, Fish, Milk, Flame, Zap, Droplets, Building2, Users, UtensilsCrossed, Wrench, SprayCan, Package, Megaphone, Truck, Ellipsis, type LucideIcon } from "lucide-react";
 import { Card, Empty, askText, cn, useToast } from "@/components/ui";
 import { formatINR, todayIST } from "@/lib/format";
-import { addExpense, voidExpense } from "./actions";
+import { voidExpense } from "./actions";
+import { addExpenseAnywhere } from "@/lib/offline/daily";
 import { Say } from "@/components/ui/Say";
 
 export type Expense = { id: string; spent_on: string; category: string; payee: string | null; amount: number; gst_amount: number; method: "cash" | "upi" | "card" | "bank"; ref: string | null; note: string | null; created_by: string | null; created_at: string; voided_at: string | null; void_reason: string | null };
@@ -50,9 +51,10 @@ export function ExpensesClient({ month, today, rows, names, canVoid, property }:
     if (f.category.trim().length < 2) return setErr("Choose what it was for");
     if (!(amount > 0)) return setErr("Enter the amount");
     if (g < 0 || g > amount) return setErr("The GST cannot be more than the amount");
-    const r = await addExpense({ ...f, category: f.category.trim(), amount, gst: g });
+    // 0199: with no line it is kept on this device and sent, once, dated when it was typed
+    const r = await addExpenseAnywhere({ ...f, category: f.category.trim(), amount, gst: g });
     if ("error" in r) return setErr(r.error!);
-    toast(`${f.category} · ${inr(amount)} saved${f.method === "cash" && f.spent_on === today ? " · from drawer" : ""}`);
+    toast(`${f.category} · ${inr(amount)} ${"queued" in r ? "saved on this device · sends when online" : "saved"}${f.method === "cash" && f.spent_on === today ? " · from drawer" : ""}`);
     setF((x) => ({ ...x, payee: "", amount: "", gst: "", ref: "", note: "" }));
   });
   const strike = async (e: Expense) => {

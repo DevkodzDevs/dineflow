@@ -1,14 +1,15 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { newOrderSchema } from "@dineflow/shared";
+import { dishOrderSchema } from "@dineflow/shared";
 
 /**
  * A guest's order from the kiosk: a parcel order placed as the signed-in tablet (`place_order` prices every line
  * itself), then the day's token the database gave it (0103). The guest pays at the counter, where the bill is made.
  */
 export async function kioskOrder(input: { name: string; items: { menu_item_id: string; qty: number; variant_id: string | null; addon_ids: string[] }[] }) {
-  const parsed = newOrderSchema.safeParse({ type: "takeaway", customer_name: input.name.trim() || null, items: input.items, note: "Kiosk" });
+  // dish lines only (0198): a typed price is the counter's, never a guest's at the kiosk
+  const parsed = dishOrderSchema.safeParse({ type: "takeaway", customer_name: input.name.trim() || null, items: input.items, note: "Kiosk" });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const d = parsed.data; const s = await createClient();
   const { data: id, error } = await s.rpc("place_order", {

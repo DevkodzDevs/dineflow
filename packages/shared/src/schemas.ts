@@ -58,20 +58,33 @@ export const stockMoveSchema = z.object({
   sub_reason: z.string().max(30).optional(),   // for wastage: why
 });
 
-export const newOrderSchema = z.object({
+const dishLine = z.object({
+  menu_item_id: z.string().uuid(), qty: z.number().int().positive(), notes: z.string().max(120).optional(),
+  variant_id: z.string().uuid().nullable().optional(),          // the size or style it is sold in
+  addon_ids: z.array(z.string().uuid()).max(20).optional(),      // extras picked from the dish's groups
+  course: z.number().int().min(1).max(9).optional(),             // 1 goes now; later courses are held until fired
+});
+/** Manual billing (0198): a line typed by hand — a name and a price. The database decides whether this person may (the owner's
+ *  switch; owner, manager or cashier) and checks the same limits; these only stop a typo before the round trip. */
+export const manualLine = z.object({
+  manual: z.literal(true),
+  name: z.string().trim().min(1, "Give the item a name").max(80, "An item name is at most 80 letters"),
+  price: z.number().positive("Give it a price above ₹0").max(100000, "A typed price is at most ₹1,00,000"),
+  qty: z.number().int().min(1).max(999), notes: z.string().max(120).optional(),
+  course: z.number().int().min(1).max(9).optional(),
+});
+const orderBase = {
   type: z.enum(ORDER_TYPES),
   promise: z.boolean().optional(),   // the guest took the on-time promise
   table_id: z.string().uuid().nullable().optional(),
   customer_name: z.string().max(80).optional().nullable(),
   customer_phone: z.string().max(20).optional().nullable(),
   note: z.string().max(200).optional().nullable(),   // one request for the whole ticket, e.g. "all mild"
-  items: z.array(z.object({
-    menu_item_id: z.string().uuid(), qty: z.number().int().positive(), notes: z.string().max(120).optional(),
-    variant_id: z.string().uuid().nullable().optional(),          // the size or style it is sold in
-    addon_ids: z.array(z.string().uuid()).max(20).optional(),      // extras picked from the dish's groups
-    course: z.number().int().min(1).max(9).optional(),             // 1 goes now; later courses are held until fired
-  })).min(1),
-});
+};
+/** The till's order: menu dishes, and — with manual billing on — typed lines. */
+export const newOrderSchema = z.object({ ...orderBase, items: z.array(z.union([manualLine, dishLine])).min(1) });
+/** Menu dishes only — for anything a guest's hand is on (the kiosk). */
+export const dishOrderSchema = z.object({ ...orderBase, items: z.array(dishLine).min(1) });
 
 export const paymentSchema = z.object({
   method: z.enum(PAYMENT_METHODS),

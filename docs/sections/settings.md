@@ -260,3 +260,8 @@ pnpm --filter @dineflow/web typecheck
 - **Before 0177 is applied** the card shows an orange "not on this database yet" note (`[data-wa-unavailable]`) and Save is disabled;
   the page tolerates the missing functions (`available: !waS?.error`).
 - Not probed in a browser this session (no server was run): check 412 and 1440, the five themes, and `responsive.mjs` before claiming it.
+
+## 2026-11-27 — Tax & billing → Manual billing (0198)
+- A checkbox card in *Tax & billing* (`[data-manual-billing]`, `name=manual_billing`, saved by `saveRestaurant`): "Type items and
+  prices by hand · owner, manager, cashier". Only the owner can change it (guard_restaurant_update); the change is audited.
+  What it turns on: billing-and-invoices.md (0198). *Save changes* carries `data-kbd-save` (Ctrl Enter / F10).

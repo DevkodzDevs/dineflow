@@ -9,8 +9,11 @@ export async function addTask(roomId: string, kind: string, notes: string) { con
 
 /** Housekeeping's word from the corridor: dirty, clean, or pickup (a touch-up after a short occupancy). */
 export async function setCondition(roomId: string, condition: "dirty" | "clean" | "pickup") {
-  const s = await createClient(); const { error } = await s.rpc("set_room_condition", { p_room_id: roomId, p_condition: condition });
-  if (error) return { error: error.message }; bump(); return { ok: true };
+  const s = await createClient(); const { data, error } = await s.rpc("set_room_condition", { p_room_id: roomId, p_condition: condition });
+  if (error) return { error: error.message };
+  // 0199: the server keeps the newer of two changes — this one was older than the room's own
+  if (data === "newer") { bump(); return { error: "Someone changed this room just now — it shows as it is" }; }
+  bump(); return { ok: true };
 }
 /** The supervisor's signature. A fail writes the reason onto a fresh clean ticket for the attendant. */
 export async function inspectRoom(roomId: string, pass: boolean, note?: string) {

@@ -13,6 +13,16 @@ sign-in page) offers both as one-click downloads (`components/shell/DownloadFile
 2. otherwise the file **this machine built**, served from disk by `/api/download/android|windows`;
 3. otherwise the slot shows greyed, "Coming soon — the build is being prepared".
 
+## How an update reaches an installed app (2026-11-27)
+
+- **A change to DineFlow itself** (screens, reports, the database — nearly everything): deploy. Every open app notices within
+  five minutes and shows **New version ready → What's new → Update** (`components/shell/UpdateNotice.tsx`). Write the words on
+  Master control → App files → **What's new** (one change a line) before or just after the deploy. Nothing to download.
+- **A change to the app around it** (the .exe's window or icon, the .apk's permissions): build a new file with a higher version and
+  put it on App files (below) with *What changed*. A Windows or Android app older than it shows **New Windows app x.y.z → Download**.
+  The Android app knows its own version from its launch address (`#app=android-<versionName>`, made in `app/build.gradle`), so an
+  .apk from 1.0.2 on is compared exactly; older ones count as 1.0.1. On the Microsoft Store the Store updates Windows itself.
+
 ## Updating a file — two steps, no deploy
 
 1. **Build** the new file (the sections below), with a version number higher than the last one.
@@ -134,7 +144,7 @@ titled "Sign in · DineFlow".
 
 The Android app pointed at **https://dineflow.cloud**. That name answers every request with a 308 to www — including
 `/.well-known/assetlinks.json` — and Android checks the link **without following redirects**, so the app was never verified
-and Chrome showed it as a tab with the address bar ("dineflow.cloud", ✕, share). `strings.xml` (launchUrl,
+and Chrome showed it as a tab with the address bar ("dineflow.cloud", ✕, share). `strings.xml` (launchUrl — since 2026-11-27 made in `app/build.gradle` with the version in its fragment —,
 asset_statements) and the manifest's intent filter now say **www.dineflow.cloud**, where assetlinks.json is served directly
 (`curl https://www.dineflow.cloud/.well-known/assetlinks.json` → 200, package `cloud.dineflow.app`). Version **1.0.1**
 (versionCode 2). Build it signed with the release key (it must be the key whose SHA-256 is in assetlinks.json), then upload

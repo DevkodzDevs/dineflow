@@ -90,6 +90,9 @@ export async function registerOptions(sub: Subject) {
   if (!(await enabled(sub, "biometric"))) return { error: "Fingerprint / Face ID attendance is turned off" };
   const { rpID } = await rp();
   const { data: existing } = await db().from("attendance_passkeys").select("credential_id, transports").eq(whoCol(sub), (sub.labourer ?? sub.profile)!);
+  // 2026-11-29 (0201): a labourer has one device — anyone holding the punch link could add their own phone and punch for them.
+  // A new phone needs the owner, a manager or a supervisor to reset the old one (Labour → the worker → Reset Face ID).
+  if (sub.labourer && (existing ?? []).length > 0) return { error: "Fingerprint / Face ID is already set up on another phone — ask a manager to reset it" };
   const opts = await generateRegistrationOptions({
     rpName: `DineFlow · ${sub.property}`, rpID,
     userName: sub.name, userDisplayName: sub.name,
@@ -110,6 +113,10 @@ export async function registerFinish(sub: Subject, response: RegistrationRespons
   try { v = await verifyRegistrationResponse({ response, expectedChallenge: challenge, expectedOrigin: origin, expectedRPID: rpID, requireUserVerification: true }); }
   catch (e) { return { error: `This device could not be set up: ${(e as Error).message}` }; }
   if (!v.verified) return { error: "This device could not be set up" };
+  if (sub.labourer) {   // the same rule at the finish: two set-ups started together must not both land
+    const { count } = await db().from("attendance_passkeys").select("id", { count: "exact", head: true }).eq("labourer_id", sub.labourer);
+    if ((count ?? 0) > 0) return { error: "Fingerprint / Face ID is already set up on another phone — ask a manager to reset it" };
+  }
   const c = v.registrationInfo.credential;
   const { error } = await db().from("attendance_passkeys").insert({
     restaurant_id: sub.restaurant, ...who(sub), credential_id: c.id, public_key: Buffer.from(c.publicKey).toString("base64url"),

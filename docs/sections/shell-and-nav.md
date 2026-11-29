@@ -346,7 +346,7 @@ follows; More opens the sheet).
   the app layout) is the one listener; `keymap.ts` is the table it reads and its `?` sheet prints. Everywhere:
   **Ctrl/⌘ K** opens *Go to* (type a few letters of any section this person may open, ↑ ↓, Enter — the top bar's
   "Go to a section" opens it too; it used to show ⌘K and do nothing), **G + letter** goes to a section (D O N R P
-  L C K B M I T S H), **N** a new order, **?** the list for this screen. On a list (`items` per screen: Orders'
+  L C K B M I T S H — and since 2026-11-27 Q V Y Z U E A W J X F, below), **N** a new order, **?** the list for this screen. On a list (`items` per screen: Orders'
   tables and tickets, Billing, Reservations `data-res`, Pulse `data-table`, Online orders `data-online`,
   Customers `data-customer`, Menu `data-dish`, Pantry `data-ing`, Billing, the till's dishes) **↑ ↓ ← →** (and J K) move a tint outline
   (`[data-kbd-on]`) by where things sit on screen, **Enter** opens it (`open` selector, else the item or its
@@ -1068,3 +1068,92 @@ compute is on.
   and InstallPanel draws **Get it from Microsoft Store** (`[data-ms-store]`, `msStoreHref` → `ms-windows-store://pdp/?ProductId=…&mode=mini`,
   the Store app's install window); other devices' Windows row links to apps.microsoft.com/detail/<id>. Unset — today — the .exe stays.
   The package: `apps/desktop` → `npm run dist:store` (docs/install-builds.md). Probe `msstore-get.mjs` 17 (a stand-in id).
+
+## 2026-11-27 — "Update available": what changed, then Update
+- The owner: "after we change something, an installed app must show update available; the client taps Update, sees what
+  changed, and it updates properly." Every app (Windows, Android, a Home Screen app, a browser) opens the live site, so a
+  deploy IS the update — the screen just did not know. Now `next.config.ts` stamps each build (`NEXT_PUBLIC_BUILD_ID` = Vercel's
+  deployment id, else the build time; `NEXT_PUBLIC_BUILT_AT`), inlined into the browser's code, and `/api/version` answers with
+  the id now serving. `components/shell/UpdateNotice.tsx`, mounted under the top bar (`(app)/layout.tsx`, not on a locked device)
+  and at the top of Master control's `<main>`, asks 10 s after a screen opens, every 5 min, on coming back to the front and on
+  `online` (and on the `df-check-update` event — probes use it).
+- **A new build:** a banner in the page flow (not floating — the toasts, the offline pill, ReadyDock and Assist already hold the
+  corners): "New version ready · N changes" — **What's new** (a Sheet: Master control's notes published after this screen's
+  build, `notesSince`) — **Update** — ✕ Later (sessionStorage `df-update-later` = that build, for the visit). Update: *Saving your
+  work* (`flush()` of the offline outbox, up to 10 s — what is left stays in IndexedDB and goes after), *Getting the new version*
+  (`registration.update()`, wait for the new worker, ≤ 15 s), *Restarting* (localStorage `df-updated` = the build it left, then
+  `location.reload()`). The next page shows "Updated — you have the latest DineFlow" with the same notes, once, for 30 s —
+  only after the notes have loaded (it changed its line under the reader before), and not if the reload landed on the same build.
+- **A newer app file** (App files' current .exe / .apk vs the app's own version — `appUpdate()` in `lib/appUpdate.ts`): "New
+  Windows app 1.2.0 · You have 1.1.0" → a Sheet with that file's notes, three steps and **Download** (Windows: `target=_blank`, so
+  the app hands the link to the real browser, which saves it; Android: `download`). The Windows app names its version in its user
+  agent (`DineFlowDesktop/x`; `Electron/` alone = 1.1.0); the Android app in the fragment of its launch address,
+  `#app=android-<versionName>` (made in `apps/android-app/app/build.gradle` — a fragment survives the redirect to /login or /home),
+  caught by `INSTALL_CAPTURE` into sessionStorage `df-shell-app` and taken off the address; untagged = 1.0.1. With DineFlow on the
+  Microsoft Store (`NEXT_PUBLIC_MSSTORE_ID`) Windows gets no download banner — the Store updates it.
+- Hooks: `[data-update-banner=site|app|updated]`, `[data-update-whatsnew]`, `[data-update-go]`, `[data-update-sheet]`,
+  `[data-update-now]`, `[data-update-later]`, `[data-update-step]`, `[data-update-download]`, `[data-update-notes]`. Pure logic +
+  `appUpdate.test.ts` (13). Probe `update-ui.mjs` 45: same build → nothing; a faked new build → banner, What's new, Later for the
+  visit, Update's steps and reload, "Updated" with the notes; 5 widths and 4 themes; Windows 1.0.0 and Android 1.0.1 against newer
+  files; the Store case; App files → What's new publish / preview / remove.
+- **Lesson:** never `await ask()` inside `startTransition` — a transition holds every update until it ends, so the yes/no never
+  shows and the action waits for it for ever. Ask first, then start the transition (App files → What's new → Remove).
+
+## 2026-11-27 — The keyboard on almost every section, and the F-keys
+- The owner: "keyboard keys and shortcuts on almost all sections, perfect and proper" — chosen: the letters as they were,
+  every list, and the F-keys of Indian billing software. Still one listener (`Keys.tsx`) and one table (`keymap.ts`).
+- **F-keys** work from inside a field (they type nothing) but never over a dialog: **F1** the keys (as `?`), **F2** new order,
+  **F3** this screen's search (`search`, else any `main` search/find box), **F4** the guest (`[data-kbd-customer]`, the till's
+  `button[data-guest]`, the bill's Guest toggle), **F6** Manual bill (only with manual billing for this person), **F7** the till's
+  Custom item (the till's own listener), **F8** take payment (`[data-kbd-pay]`, else `[data-kbd-fullcash]` — full cash, then F8
+  again marks paid), **F9** print (`[data-kbd-print]`), **F10** the main button (= Ctrl Enter; the till and the manual bill keep
+  their own). F1 and F3 are always kept from the browser (its help, its find).
+- **A** presses the screen's Add / New (`add` in SCREENS — a button, or a field that gets the cursor — else `main [data-kbd-new]`);
+  **Ctrl Enter / F10** press `[data-kbd-primary]`, else the screen's `save`; **/** focuses `search` or any search box; **Esc** with
+  nothing highlighted goes from a detail page to its list (`BACK`: an order, a bill, a folio, night audit, an invoice, a help
+  request, Leaks, Payouts, a settings sub-page — never the till or the manual bill, where Esc belongs to the form).
+- **Enter is strict now:** a screen's `open` that is not inside the item presses nothing (it used to fall through to the item's
+  first button), and `noOpen` screens (Expenses, Audit, Labour, Payroll, Room status, Tax, Cash & controls, Intelligence, Work
+  records) press nothing — the only button on those rows is a void or a strike.
+- **Lists added** (`items`): Tables, Invoices (cards and the table), Front desk, Rooms, Room status, Guests, Facilities
+  (`[data-facility]`, Enter = Book), Staff (cards + grid, Enter = Access), Labour (`[data-labourer]`), Payroll, Work and Cleaning
+  (Enter = Take / Finish), Work records, Checklists, My day, Feedback, Help, Expenses, Cash & controls, Audit, Intelligence, Tax,
+  Outlets, Channels, Connections (Enter = Edit), File Manager (Enter = open). Hooks added for A: `data-kbd-new` on Rooms' + Room,
+  Channels' Add channel / Add OTA, Labour's + Labourer, Tax's Add a document; `data-kbd-save` on Settings' Save changes.
+- **G letters** come from the person's own menu now (`rowsFor` / `freshFor` / `endFor` + New order and Tables with Orders), not
+  a module list of their own: new are **Q** Tables, **V** Invoices, **Y** Front desk, **Z** Room status, **U** Guests,
+  **E** Expenses, **A** Staff, **W** Work, **J** Checklists. Ctrl K lists *Manual bill* (F6) when it is on. The `?` sheet has
+  *Billing keys* (only the ones that do something here) and *Everywhere* gained A, /, Ctrl Enter.
+- Probe `manual-ui.mjs` (testing-and-gates.md): F1/F2/F3/F4/F6/F7/F8/F10, Esc back, G E, G A, G Y, A, /, ↓ on Staff, Tables,
+  Rooms, Enter-does-nothing on Audit, a resort's Front desk → folio → Esc.
+
+## 2026-11-27 — Offline: the Manual bill and the daily writes (0199)
+- The owner: "manual billing must work offline; everything done offline kept on the device and, once online, updated correctly
+  with no mistakes — and mostly the whole application offline." Six more writes go through the outbox (`lib/offline/sync.ts`):
+  `manual_order`, `cash_move`, `expense_add`, `room_condition`, `clean_take`, `clean_done` (JobKind in `db.ts`). The screens call
+  `lib/offline/daily.ts` (`takeJobAnywhere`, `finishJobAnywhere`, `setConditionAnywhere`, `cashMoveAnywhere`, `addExpenseAnywhere`):
+  the server action when the line is up, else the outbox — same answer shape, `{ ok, queued: true }` when kept on the device.
+- **Once, and when it happened.** Every queued write carries a client id made on the device (cash and expenses send it online
+  too, so a send whose answer was lost and is then queued still lands once) and the moment it was done (`at` / `placed_at`,
+  believed by the server only with the id, in the past, within 3 days — `_offline_at`). A room change sent late loses to a newer
+  one made elsewhere (`set_room_condition` answers `newer`). `alreadyDone` gained *already done* (a job finished twice is finished);
+  `permanent` gained *already on it / is given to / another team / another department / manual billing is off / only the owner /
+  cannot* — someone else's job, a switch turned off, a role: held for a person at once, never retried blindly, never dropped.
+- **The Manual bill offline**: Make bill → `sendOrQueue(manualOrder, enqueue("manual_order", …, show))` → `/billing/local?c=<id>`
+  (the provisional bill, payment → `bill_settle`, which waits for its order: `makesOrder` counts a `manual_order` as an order).
+  `localOrders` draws a manual_order job as an order of its own with its lines *served* (no kitchen). The bill is numbered when it
+  syncs (the owner's rule since 2026-11-22: GST wants an unbroken run); the order and its lines are dated when typed.
+- **Kept on the device** (`OFFLINE_SCREENS`, sw.js `SHELL`, **v24**): `/billing/manual`, `/cleaning`, `/work`, `/expenses`,
+  `/controls` added. The last four open by role, not module (`BY_ROLE`); a role that cannot open one gets a redirect, which is
+  never kept. Room status: the `x min ago` texts carry `suppressHydrationWarning` — a page opened from the device copy was drawn
+  earlier and React threw it away (#418) — the till's rule.
+- **A live screen no longer reloads itself offline** (`lib/useLive.ts`, found by offline199 — two reloads in 66 s on Room status):
+  its minute timer called `router.refresh()`, which with no line makes Next fall back to a whole-page load from the device copy,
+  losing anything half-typed. It refreshes only while `isOnline()` (sync.ts: the browser's word and no unanswered send), and
+  once on the `online` event. Room status's task row `x min ago` joined the `suppressHydrationWarning` texts.
+- **Still needs the line** (say so when asked): attendance (on purpose), the front desk (check-in / check-out / folio), reservations,
+  menu / staff / settings edits, reports, a coupon or points on an offline bill, and the kitchen screen showing another device's
+  offline orders (two devices with no line cannot see each other — the box is the answer). A queued write does not redraw the
+  list it belongs to until it lands (the toast says *saved on this device*; the shell's pill counts it).
+- Checked: `dry199.mjs` 31; `local.test.ts` + `outbox.test.ts` (+5: a Manual bill as a local order, its bill after it, *already
+  done* dropped, *already on it* and *manual billing is off* held); `offline199.mjs` 19 in a real browser with the line cut.

@@ -319,3 +319,40 @@ call the live preview makes: GST per dish, the service-charge switch, a discount
   business day's cash-up. Changing that means a `p_at` on `generate_bill` — a migration, not done.
 - Online, a server order's link goes to its live bill (the page redirects). The billing board's *Ready to bill* links here
   when there is no line and drops an order already paid on the device.
+
+## 2026-11-27 — Manual billing (0198): bill by hand, the owner's switch
+- The owner: "a small hotel needs manual billing — the owner chooses and enables it." **Settings → Tax & billing → Manual
+  billing** (`restaurants.manual_billing`, off; only the owner can change it, and the change is in the audit trail). With it on,
+  the owner, a manager or a cashier (`lib/manualBilling.ts` `manualAllowed`; the database checks again in `_manual_line`) get:
+  - **Billing → Manual bill** (`/billing/manual`, F6, `[data-manual-open]`): rows of item · qty · rate (`ManualBillClient.tsx`).
+    Enter walks name → qty → rate → a new row (the cursor moves at once and a new row is drawn with `flushSync` — a fast typist
+    lost keys to a `setTimeout` focus); the rows are kept on the device (`df-manual-draft`, 12 h); the items typed come back as
+    one-tap chips with their price (`df-manual-recent`, 12, newest first, × forgets one); Eat here / Parcel; Guest (F4) name +
+    phone. **Make bill** (Ctrl Enter / F10) → `manualOrder` → `manual_order` (lines served, no kitchen ticket, no table) → the
+    ordinary `/billing/<order>` page: discount, Generate bill, payment, print. Online only (the bill number and GST are the
+    server's). The first row's key is fixed (`r0`): a random one differed between the server's render and the browser's.
+  - **The till's Custom item** (`[data-custom-item]`, F7): a sheet — item, price each, how many; Enter walks and adds. The line
+    carries `manual` (its item is made by `typedItem`, keyed by name and price, so the same tea twice is one line), shows
+    *Typed price* instead of the veg mark, goes to the kitchen like any dish, survives the draft (`m: {name, price}`; dropped if
+    the switch is turned off) and the offline outbox (place_order replays through price_line).
+- **The money rules hold.** A typed line is taxed at the property's GST rate (no dish, so no rate of its own), moves no stock,
+  and leaves `price.manual` in Insights & control → Audit (*Typed price*, the money group) with who typed it, name, price, qty
+  and amount. The kiosk parses with `dishOrderSchema` (`packages/shared/src/schemas.ts`) — a guest's hand never types a price;
+  the table QR / website never could (dine_order builds its own lines). `newOrderSchema` takes `manualLine | dishLine`.
+- Bill page keys: **F8** fills the whole bill as cash (`[data-kbd-fullcash]` on *Full cash*), F8 again presses *Mark paid*
+  (`[data-kbd-pay]`); **F9** prints (`[data-kbd-print]`); **F4** opens Guest; Esc back to Billing. Shell-and-nav.md has the keys.
+- Checked: `dry198.mjs` 47 (rolled back); `manualBilling.test.ts` 7; the browser probe `manual-ui.mjs` 69 + `touch198.mjs` 6 (testing-and-gates.md).
+
+## 2026-11-27 — The Manual bill offline (0199)
+- With no line the Manual bill is kept on the device (outbox `manual_order`, the moment it was typed and its client id) and opens
+  the offline bill (`/billing/local?c=`) for payment; on sync the order lands, then `bill_settle` raises the real bill — **its
+  number is given then** — and settles it. Its screen says *Offline · kept on this device, numbered when online*
+  (`[data-manual-offline]`). shell-and-nav.md (2026-11-27, offline) has the rules.
+
+## 2026-11-29 — Who bills, who discounts (0200)
+- `generate_bill` / `settle_bill` refuse chef, store, housekeeping and employee logins; a discount typed on the bill (percent or
+  amount) is a cashier's, supervisor's, manager's or owner's — a waiter can still raise a plain bill, a coupon and points are
+  the guest's. A payment line of ₹0 or less is refused. A dish cannot be cancelled once its bill is out (void the bill first),
+  and an order with a bill out is not charged to a room as well. Day close's WhatsApp to the owner reads the counted and
+  expected cash from the recorded shift close, not from the browser. Bill page **F8** ignores a held key (a repeat could
+  fill full cash and then press Mark paid).

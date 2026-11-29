@@ -13,6 +13,7 @@ export type Event = { id: number; at: string; actor: string | null; action: stri
 const ACTION: Record<string, { title: string; group: Group }> = {
   "bill.void": { title: "Bill voided", group: "money" }, "bill.refund": { title: "Bill refunded", group: "money" }, "discount.give": { title: "Discount given", group: "money" }, "payment.take": { title: "Payment taken", group: "money" },
   "charge.add": { title: "Charge added", group: "money" },   // 0150: a charge on a guest's folio
+  "price.manual": { title: "Typed price", group: "money" },  // 0198: a line billed by hand — name, price, qty in `after`
   "cash.in": { title: "Cash in", group: "money" }, "cash.out": { title: "Cash out", group: "money" }, "shift.close": { title: "Shift closed", group: "money" }, "day.close": { title: "Day closed", group: "money" },
   "order.cancel": { title: "Order cancelled", group: "orders" }, "order.merge": { title: "Order merged", group: "orders" }, "line.cancel": { title: "Dish cancelled", group: "orders" },
   "stock.adjust": { title: "Stock adjusted", group: "stock" }, "stock.waste": { title: "Wastage logged", group: "stock" }, "stock.opening": { title: "Opening stock", group: "stock" }, "po.status": { title: "Purchase order", group: "stock" },

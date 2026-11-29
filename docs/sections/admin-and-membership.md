@@ -173,6 +173,13 @@ and only then `admin_delete_property`.
 
 **`install_sample_estate`** builds a whole demo estate; `sweep_expired_demos` clears sandboxes.
 
+**App files → What's new (0197, 2026-11-27).** The first card on App files: Title + "Changes — one per line" with a live preview,
+**Publish** (`app_update_publish`) and the last eight with Remove (asks first). These are the words under "New version ready" on
+every open DineFlow after a deploy, and under "Updated" after the reload (shell-and-nav.md, 2026-11-27). Publish them before or
+just after the deploy — a client sees the notes published after the build their screen came from. **Paste a link** gained a
+*What changed* field too: the .exe / .apk notes are what the app's own "New Windows app" banner shows. Hooks: `[data-whats-new]`,
+`-title`, `-notes`, `-preview`, `-publish`, `-msg`, `-row`, `-remove`; `[data-app-file-link-notes]`.
+
 **App files by link (0129, 2026-10-20).** Supabase Free caps an upload at 50 MB and the Windows installer is ~78 MB, so
 each card also has **Paste a link** (`[data-app-file-link]`, `[data-app-file-link-open]`, `-url`, `-version`,
 `-size`, `-publish`): a public https link ending in the platform's extension (the owner keeps the .exe on Cloudflare R2 —
@@ -633,3 +640,16 @@ Act as a property, confirm the banner, do something, confirm the `admin_log` row
   (`_contact_taken`: contact emails, login emails, auth.users). `admin_set_contact_email` refuses a repeat too and
   un-confirms a changed address. The box is the shared `EmailCodeField` now (`[data-email-*]`; `OwnerEmailVerify` wraps it).
   Probe `otp-ui.mjs` 31: a used email refused, a used phone flagged, Create off until both are right, the phone saved.
+
+## 2026-11-29 — Backups carry no secrets (review)
+- `lib/backup/run.ts` strips secret-named columns from **every** backup (it did so only for a property's export) and
+  `NEVER_EXPORTED` adds temp_passwords, password_otps, contact_otps. A node's `data_export_rows` refuses the settings / codes /
+  servers tables and nulls secret-named columns (0200), and a real node's token is never throttled by others' wrong tokens.
+  After a disaster restore the payment gateway keys, WhatsApp token and similar must be entered again — on purpose.
+
+## 2026-11-29 — An ended membership stops changes, not only screens (0201)
+- `requireSession` sent an expired / suspended property to /membership, but a request straight to the API (or any server
+  action that never called it — about 45 files) still saved. Now the database's own gate (`_request_gate`, PostgREST
+  pre-request) refuses every write of such a property's staff with "This property's membership has ended. Renew it in
+  Membership to make changes." Reading, renewing (`membership_checkout_*`, `redeem_membership`), the session and the password
+  chores still work; the master is never stopped. **If renewal grows a new RPC, add it to the gate's allow-list** (0201).

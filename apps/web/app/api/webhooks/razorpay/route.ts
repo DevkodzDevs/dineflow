@@ -37,7 +37,8 @@ export async function POST(req: Request) {
   if (!pay || !token) return NextResponse.json({ ok: true, ignored: "no pay_token on this payment" });
 
   const g = await gatewayFor(token);
-  if ("error" in g) return NextResponse.json({ error: g.error }, { status: g.status });
+  // 2026-11-29: the same 400 as a wrong signature — "no gateway" / a database message told a caller the token exists
+  if ("error" in g) return NextResponse.json({ error: "bad signature" }, { status: 400 });
   // one answer for "no secret" and "wrong signature": telling them apart told a caller the token exists
   if (!g.gw.webhook_secret || !signatureOk(g.gw.webhook_secret, raw, sig)) return NextResponse.json({ error: "bad signature" }, { status: 400 });
 

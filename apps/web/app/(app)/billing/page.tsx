@@ -4,6 +4,9 @@ import { PageHeader } from "@/components/shell/PageHeader";
 import { todayIST } from "@/lib/format";
 import { DayClose } from "./DayClose";
 import { BillingBoard, type OpenOrder, type TodayBill } from "./BillingBoard";
+import Link from "next/link";
+import { PenLine } from "lucide-react";
+import { manualAllowed } from "@/lib/manualBilling";
 
 export const metadata = { title: "Billing" };
 export const dynamic = "force-dynamic";
@@ -26,7 +29,11 @@ export default async function BillingPage() {
   const names = Object.fromEntries((people ?? []).map((p) => [p.id as string, p.full_name as string]));
   return (
     <>
-      <PageHeader eyebrow="Cash & counter" title="Billing" actions={<DayClose today={today} lastClosed={closes?.[0]?.business_date ?? null} />} />
+      <PageHeader eyebrow="Cash & counter" title="Billing" actions={<div className="flex flex-wrap items-center gap-2">
+        {/* 0198: with the owner's switch on, a bill typed by hand (F6) */}
+        {manualAllowed(session.restaurant as { manual_billing?: boolean }, session.profile.role) && <Link href="/billing/manual" className="btn btn-gray inline-flex items-center gap-1.5" data-manual-open><PenLine size={16} aria-hidden /> Manual bill <span className="hidden md:inline-flex"><kbd className="kbd">F6</kbd></span></Link>}
+        <DayClose today={today} lastClosed={closes?.[0]?.business_date ?? null} />
+      </div>} />
       <BillingBoard open={(open ?? []) as unknown as OpenOrder[]} bills={(bills ?? []) as unknown as TodayBill[]} names={names} cashier={session.profile.full_name} me={session.userId} />
     </>
   );

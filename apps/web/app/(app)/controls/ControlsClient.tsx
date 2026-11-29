@@ -6,7 +6,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { Button, Card, Field, Segmented, StatTile, cn, useToast } from "@/components/ui";
 import { usePrinters } from "@/lib/print/usePrinter";
 import { formatINR } from "@/lib/format";
-import { cashMove } from "./actions";
+import { cashMoveAnywhere } from "@/lib/offline/daily";
 
 export type Expected = { since: string; cash: number; upi: number; card: number; other: number; total: number; cash_in?: number; cash_out?: number; cash_drawer?: number; bills: number; unpaid: number; open_orders: number };
 type Move = { id: string; kind: "in" | "out"; amount: number; reason: string; note: string | null; created_by: string | null; created_at: string };
@@ -39,9 +39,10 @@ export function ControlsClient({ expected, moves, shifts, voids, lines, names, m
     const n = Number(amount);
     if (!(n > 0)) return setErr("Enter an amount above zero");
     if (reason.trim().length < 2) return setErr("Say what the cash was for");
-    const r = await cashMove(kind, n, reason.trim(), note.trim());
+    // 0199: with no line it is kept on this device and sent, once, dated when it was recorded
+    const r = await cashMoveAnywhere(kind, n, reason.trim(), note.trim());
     if ("error" in r) return setErr(r.error!);
-    toast(`${kind === "in" ? "Cash in" : "Cash out"} · ${inr(n)} · ${reason.trim()}`);
+    toast(`${kind === "in" ? "Cash in" : "Cash out"} · ${inr(n)} · ${reason.trim()}${"queued" in r ? " · saved on this device" : ""}`);
     if (hasDrawer) { try { await openDrawer(); } catch { /* the record stands even if the drawer sulks */ } }
     setAmount(""); setReason(""); setNote("");   // cashMove revalidates: its answer is the re-rendered screen
   });

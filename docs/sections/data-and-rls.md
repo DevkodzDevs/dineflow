@@ -93,6 +93,49 @@ Numbered, additive, applied in order. Recent ones give the flavour:
                                 refuses repeats; join_restaurant's ambiguous `code` fixed (Join with code failed on every call) — dry-run
                                 clean (`dry196.mjs`, 68), **applied 2026-11-25** alone. The after-deploy file now also closes the
                                 7-argument master create and gates staff_create_login. [auth-and-session.md](auth-and-session.md)
+0197_app_updates              — "Update available": app_updates (title ≤ 120, notes ≤ 2000, one change a line), read by anyone
+                                (the same words every client sees), written only by app_update_publish / app_update_remove
+                                (is_master(), definer, search_path pinned, admin_log) — dry-run clean (`dry197.mjs`, 22),
+                                **applied 2026-11-27** alone. [shell-and-nav.md](shell-and-nav.md)
+0198_manual_billing           — Manual billing: `restaurants.manual_billing` (off; the owner's — guard_restaurant_update's default,
+                                audited by audit_restaurant), `order_items.manual` / `manual_by`. price_line answers a line
+                                `{manual:true,name,price}` through `_manual_line` (switch on; owner/manager/cashier; name 1–80;
+                                ₹0 < price ≤ ₹1,00,000); a dish-less insert is marked by `order_item_manual` and audited
+                                (`price.manual`); the 0150 fence also guards the mark; `manual_order` (typed lines, served, no
+                                KOT, client id replay-safe). dine_order builds its own lines, so the website never types a price.
+                                No new table → no new policy. dry-run `dry198.mjs` 47/47 rolled back, **applied 2026-11-27** alone
+                                (`apply198.mjs`). [billing-and-invoices.md](billing-and-invoices.md)
+0199_offline_daily_writes     — Offline daily writes: `_offline_at(p_at, p_client_id)` (believed only with a client id, in the
+                                past, within 3 days, else now()); manual_order + p_placed_at; cash_move / expense_add + p_client_id
+                                (new `client_id` columns, unique per property → a resend returns the first) + p_at (an expense's
+                                cash leaves the drawer of the day it was typed); set_room_condition + p_at (returns 'newer' and
+                                changes nothing when the room changed after it — the newer change wins; now returns text);
+                                clean_take / clean_done + p_at; rooms_condition_follow keeps a condition_at the update set. Old
+                                calls still fit (the new arguments default to null; payroll_pay's positional expense_add too).
+                                Attendance is not here on purpose (a claimed time would let anyone clock in). dry199 31/31
+                                rolled back, **applied 2026-11-27** alone (`apply199.mjs`). [shell-and-nav.md](shell-and-nav.md)
+0200_review_fixes             — The 2026-11-29 full review (built by gen200.mjs from the live bodies). Restrictive role policies:
+                                bookings + rate_inventory writes = owner/manager/supervisor(_2)/frontdesk; booking_charges + cashier;
+                                labour_payments = owner/manager/supervisor(_2)/cashier; stock_ledger has no UPDATE/DELETE from the
+                                API. generate_bill / settle_bill / post_order_to_room refuse chef, store, housekeeping, employee; a
+                                typed discount (pct / amount) is cashier/supervisor/manager/owner (coupon and points stay open);
+                                settle_bill refuses a payment ≤ ₹0. cancel_line and post_order_to_room refuse an order whose bill
+                                is out. dine_award_order_points: own property, accepted only. data_node_call checks the token
+                                before the shared throttle; data_export_rows refuses data_settings / temp_passwords /
+                                password_otps / contact_otps / data_servers to a node and nulls secret-named columns. 0198/0199
+                                follow-ups: _offline_at = least(p_at, now()); clean_done passes done_at and hk_done marks a room clean
+                                only if nothing changed it since; _clean_job says "That one was skipped"; a dish-less line is typed
+                                only when `dineflow.typed` is on (set by _manual_line) — aggregator lines unmarked. dry200 31/31
+                                rolled back, **applied 2026-11-29** alone (`apply200.mjs`); real bills in 60 days were owner/manager.
+0201_open_items               — **The membership gate**: `_request_gate()` is PostgREST's `db_pre_request` (`alter role authenticator
+                                set pgrst.db_pre_request`): a write (any non-GET) by a signed-in person (`auth.role()` — not
+                                current_user, which is the owner inside a definer) of an expired / suspended property is refused;
+                                reads, renewal, session and password RPCs pass; the master and anon never gated; an error in the
+                                check lets the request through. Facility booking cancelled → reversing folio line
+                                (`facility_cancel_reverse`). coupon_check / public_book use the IST date. `attendance_passkey_reset`
+                                (owner/manager/supervisor). dry201 17/17 rolled back, **applied 2026-11-29**; proved on the live API
+                                (`gate-live.mjs` 7/7: active writes, expired refused for RPC and table, reads and session still work).
+                                A new RPC an expired property must call goes into the gate's allow-list.
 0195_property_owner_email_otp — property_email_otps (RLS: master reads, nobody writes directly) + admin_owner_email_code /
                                 admin_owner_email_verify / admin_create_property_verified: a new property only with a verified
                                 owner-email code — dry-run clean (`dry195.mjs`, 26), **applied 2026-11-25** alone by `apply195.mjs

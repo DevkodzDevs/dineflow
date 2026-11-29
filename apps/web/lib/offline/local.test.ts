@@ -18,6 +18,7 @@ const rpc = async (fn: string, args: Record<string, unknown>) => {
   calls.push({ fn, args });
   if (fn === "place_order") { if (server.failPlace) return { data: null, error: { message: server.failPlace } }; server.orders.set(args.p_client_id as string, "o-" + (args.p_client_id as string)); return { data: "o-" + args.p_client_id, error: null }; }
   if (fn === "order_add_items") return { data: null, error: null };
+  if (fn === "manual_order") { server.orders.set(args.p_client_id as string, "o-" + (args.p_client_id as string)); return { data: "o-" + args.p_client_id, error: null }; }
   if (fn === "generate_bill") { if (server.bills.some((b) => b.order_id === args.p_order_id)) return { data: null, error: { message: "bill already exists" } }; server.bills.push({ id: "b-" + args.p_order_id, order_id: args.p_order_id as string, total: server.total, status: "unpaid" }); return { data: "b-" + args.p_order_id, error: null }; }
   if (fn === "settle_bill") { const b = server.bills.find((x) => x.id === args.p_bill_id)!; b.status = "paid"; return { data: null, error: null }; }
   return { data: null, error: null };
@@ -164,5 +165,27 @@ describe("the line comes back", () => {
     await putJob(paid({ order_client: "nowhere" }, 100));
     expect(await flush()).toBe(0);
     const [j] = await allJobs(); expect(j.held).toBe(true); expect(j.error).toMatch(/order not found/);
+  });
+});
+
+/* 0199 (2026-11-27): a Manual bill made with no line — an order of its own on the device, then billed and paid on sync */
+describe("a Manual bill made offline", () => {
+  const manual = (cid: string, lines = dishes([["Meals", 2, 80]])) =>
+    job("manual_order", { lines: [{ manual: true, name: "Meals", qty: 2, price: 80 }], type: "dine_in", client_id: cid, placed_at: new Date(clock).toISOString() }, { type: "dine_in", table_id: null, where: "Manual bill", lines } satisfies OrderShow);
+  it("is an order of its own on the device, its lines already served (no kitchen)", () => {
+    const [o] = localOrders([manual("m1")]);
+    expect(o.id).toBe(LOCAL + "m1"); expect(o.table_id).toBeNull(); expect(sum(o)).toBe(160);
+    expect(o.order_items.every((i) => i.status === "served")).toBe(true);
+    expect(orderFor(LOCAL + "m1", null, [manual("m1")]).order?.id).toBe(LOCAL + "m1");
+  });
+  it("its bill waits for it; the bill is raised by the server and paid, once, in that order", async () => {
+    server.total = 168;
+    const pay = paid({ order_client: "m2" }, 168);
+    expect(waitsOn(pay)).toBe("m2");
+    await putJob(pay); await putJob(manual("m2"));          // stored out of order on purpose
+    await flush(); await flush();
+    expect(calls.map((c) => c.fn)).toEqual(["manual_order", "generate_bill", "settle_bill"]);
+    expect(calls[0].args.p_client_id).toBe("m2"); expect(typeof calls[0].args.p_placed_at).toBe("string");
+    expect(server.bills[0].status).toBe("paid"); expect(await allJobs()).toHaveLength(0);
   });
 });

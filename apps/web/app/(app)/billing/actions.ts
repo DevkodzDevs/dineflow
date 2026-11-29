@@ -9,6 +9,27 @@ import { waDate, firstName } from "@/lib/wa";
 
 const bump = () => ["/billing", "/orders", "/reports", "/dashboard"].forEach((p) => revalidatePath(p));
 
+/** Manual bill (0198): typed lines only, straight to billing — no table, no kitchen ticket. `manual_order` checks the owner's
+ *  switch, the role and every line; a retry with the same client id is the same order. The screen then opens the bill. */
+const manualOrderInput = z.object({
+  lines: z.array(z.object({ name: z.string().trim().min(1).max(80), qty: z.number().int().min(1).max(999), price: z.number().positive().max(100000), notes: z.string().max(120).optional() })).min(1).max(100),
+  type: z.enum(["dine_in", "takeaway"]),
+  customer: z.object({ name: z.string().max(80).optional(), phone: z.string().max(20).optional() }).optional(),
+  client_id: z.string().uuid(),
+});
+export async function manualOrder(input: unknown) {
+  const p = manualOrderInput.safeParse(input);
+  if (!p.success) return { error: p.error.issues[0].message };
+  const d = p.data; const s = await createClient();
+  const { data, error } = await s.rpc("manual_order", {
+    p_lines: d.lines.map((l) => ({ manual: true, ...l })), p_type: d.type,
+    p_customer: { name: d.customer?.name?.trim() || null, phone: d.customer?.phone?.trim() || null }, p_note: null, p_client_id: d.client_id,
+  });
+  if (error) return { error: error.message };
+  bump();
+  return { ok: true as const, orderId: data as string };
+}
+
 /** promiseKept is the cashier's word on an on-time promise. Left undefined the bill decides for itself.
  *  `guest` is who the bill is for and what they bring to it: a phone (which makes them a customer),
  *  points to redeem, a coupon code. All optional; the server checks every one of them. */
@@ -68,7 +89,14 @@ export async function settleBill(billId: string, payments: unknown) {
 export async function closeDay(date: string, notes: string, shift?: { counted: number; expected: number }) {
   const s = await createClient(); const { error } = await s.rpc("close_day", { p_date: date, p_notes: notes || null });
   if (error) return { error: error.message };
-  await tellOwnerDayClosed(s, date, shift);   // 0177
+  /* 2026-11-29 (review): the counted and expected cash in the owner's message are the shift close the database recorded for
+     this day — the browser's figures could hide a shortfall. With none recorded the message says "not counted". */
+  let recorded: { counted: number; expected: number } | undefined;
+  if (shift) {
+    const { data: sc } = await s.from("shift_closes").select("counted_cash, expected").eq("business_date", date).order("closed_at", { ascending: false }).limit(1).maybeSingle();
+    if (sc) recorded = { counted: Number(sc.counted_cash ?? 0), expected: Number(sc.expected ?? 0) };
+  }
+  await tellOwnerDayClosed(s, date, recorded);   // 0177
   bump(); return { ok: true };
 }
 

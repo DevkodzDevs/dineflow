@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { dishMatch } from "@/lib/tillSearch";
 import { motion, AnimatePresence } from "framer-motion";
-import { Minus, Plus, Search, Send, AlertTriangle, Mic, MicOff, Sparkles, Loader2, X, Timer, SlidersHorizontal, Layers, ListOrdered, Armchair, UtensilsCrossed, UserRound, MessageSquarePlus, Clock, Check, MessageSquareText, Repeat, ShoppingBag, Bike, BedDouble, Utensils, Package, Trash2, IndianRupee, Maximize2, Eye, ChevronUp } from "lucide-react";
+import { Minus, Plus, Search, Send, AlertTriangle, Mic, MicOff, Sparkles, Loader2, X, Timer, SlidersHorizontal, Layers, ListOrdered, Armchair, UtensilsCrossed, UserRound, MessageSquarePlus, Clock, Check, MessageSquareText, Repeat, ShoppingBag, Bike, BedDouble, Utensils, Package, Trash2, IndianRupee, Maximize2, Eye, ChevronUp, PenLine } from "lucide-react";
 import { Button, Sheet, cn, useToast, FlapMini, PhoneInput } from "@/components/ui";
 import { Say, CatIcon } from "@/components/ui/Say";
 import { SVC_ICON, stClass } from "@/components/ui/Service";
@@ -39,14 +39,17 @@ type Running = { id: string; order_no: number; table_id: string | null; type?: s
 /** One line of the ticket: a dish with the size and extras it was chosen with. The same dish as
  *  Half and as Full is two lines. `ask` marks a line that still owes a required choice — a voice
  *  order can put a dish on the ticket before anyone has said which bread. */
-type Line = { key: string; item: Item; variant: Variant | null; addons: Addon[]; qty: number; note: string; ask?: boolean; course: number };
+type Line = { key: string; item: Item; variant: Variant | null; addons: Addon[]; qty: number; note: string; ask?: boolean; course: number; manual?: boolean };
+/** A line typed by hand (manual billing, 0198): its own name and price, no dish behind it. Its "item" is made here, keyed by
+ *  name and price, so the same tea typed twice is one line of two. */
+const typedItem = (name: string, price: number): Item => ({ id: `manual:${name.toLowerCase()}|${price}`, name, price, is_veg: false, category_id: null, is_available: true, image_url: null });
 
 /** the requests a kitchen hears most, to tap instead of type */
 /** One dish's requests (the ticket-wide ones are QUICK_NOTES). Joined with " · " like the ticket note. */
 const LINE_NOTES = ["Less spicy", "Extra spicy", "No onion", "No garlic", "Jain", "Parcel", "Well done", "No ice"];
 const QUICK_NOTES = ["Less spicy", "Extra spicy", "No onion", "No garlic", "Jain", "Kids portion", "Serve together", "Pack separately"];
 
-export function PosClient({ categories, items, tables, initialTable, initialType = null, inHouse = [], stock = {}, running = [], ai = false, promise = null, pairs = {}, popular = {}, notFree = {}, stockBlock = true, addTo = null }: { addTo?: AddTo | null; categories: Cat[]; items: Item[]; tables: Table[]; initialTable: string | null; initialType?: "takeaway" | "delivery" | null; inHouse?: Guest[]; stock?: Record<string, Cover>; running?: Running[]; ai?: boolean; promise?: { minutes: number; pct: number } | null; pairs?: Record<string, { id: string; n: number }[]>; popular?: Record<string, number>; notFree?: Record<string, "occupied" | "reserved" | "cleaning">; stockBlock?: boolean }) {
+export function PosClient({ categories, items, tables, initialTable, initialType = null, inHouse = [], stock = {}, running = [], ai = false, promise = null, pairs = {}, popular = {}, notFree = {}, stockBlock = true, addTo = null, manual = false }: { manual?: boolean; addTo?: AddTo | null; categories: Cat[]; items: Item[]; tables: Table[]; initialTable: string | null; initialType?: "takeaway" | "delivery" | null; inHouse?: Guest[]; stock?: Record<string, Cover>; running?: Running[]; ai?: boolean; promise?: { minutes: number; pct: number } | null; pairs?: Record<string, { id: string; n: number }[]>; popular?: Record<string, number>; notFree?: Record<string, "occupied" | "reserved" | "cleaning">; stockBlock?: boolean }) {
   const router = useRouter();
   // a parcel or a delivery starts from Orders' header button (?type=), a table from the floor (?table=)
   const [type, setType] = useState<"dine_in" | "takeaway" | "delivery" | "room_service">(addTo?.type ?? initialType ?? "dine_in");
@@ -160,6 +163,17 @@ export function PosClient({ categories, items, tables, initialTable, initialType
       return next;
     });
   };
+  /** Custom item (0198): a typed line joins the ticket; the same name at the same price adds to its line. */
+  const putManual = (name: string, price: number, qty: number, note = "") => {
+    setWarned(false);
+    const item = typedItem(name, price);
+    setLines((ls) => {
+      const at = ls.findIndex((l) => l.key === item.id);
+      if (at < 0) return [...ls, { key: item.id, item, variant: null, addons: [], qty, note, course: 1, manual: true }];
+      const next = [...ls]; next[at] = { ...next[at], qty: next[at].qty + qty }; return next;
+    });
+  };
+  const [custom, setCustom] = useState<{ name: string; price: string; qty: string } | null>(null);
   const bump = (key: string, d: number) => { setWarned(false); setLines((ls) => ls.map((l) => (l.key === key ? { ...l, qty: l.qty + d } : l)).filter((l) => l.qty > 0)); };
   const setNote = (key: string, note: string) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, note } : l)));
   const cycleCourse = (key: string) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, course: l.course >= 3 ? 1 : l.course + 1 } : l)));
@@ -216,7 +230,7 @@ export function PosClient({ categories, items, tables, initialTable, initialType
      table — or per parcel, delivery or room — until the ticket is sent or cleared, for 12 hours. Read after mount, so the
      server's render and the first client render agree; a dish no longer on the menu, or sold out, is dropped. The draft is
      saved only once its own key has been read (`loadedKey`), so an empty first render never wipes it. */
-  type Draft = { at: number; note: string; customer: { name: string; phone: string }; lines: { item: string; variant: string | null; addons: string[]; qty: number; note: string; course: number }[] };
+  type Draft = { at: number; note: string; customer: { name: string; phone: string }; lines: { item: string; variant: string | null; addons: string[]; qty: number; note: string; course: number; m?: { name: string; price: number } }[] };
   const draftKey = `df-pos-draft:${type === "dine_in" ? `t:${tableId ?? "none"}` : type}`;
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const prevKey = useRef<string | null>(null); const sent = useRef(false);
@@ -229,6 +243,8 @@ export function PosClient({ categories, items, tables, initialTable, initialType
     if (new URLSearchParams(location.search).get("from") !== "phone") { try { d = JSON.parse(localStorage.getItem(draftKey) ?? "null"); } catch {} }
     if (d && Date.now() - d.at < 12 * 3600e3) {
       const back = (d.lines ?? []).flatMap((x): Line[] => {
+        // a typed line comes back only while manual billing is still on here
+        if (x.m) { if (!manual || !(x.qty > 0)) return []; const it = typedItem(x.m.name, Number(x.m.price)); return [{ key: it.id, item: it, variant: null, addons: [], qty: x.qty, note: x.note ?? "", course: x.course || 1, manual: true }]; }
         const item = items.find((i) => i.id === x.item && i.is_available); if (!item || !(x.qty > 0)) return [];
         const variant = item.variants?.find((v) => v.id === x.variant) ?? null;
         const addons = (item.addon_groups ?? []).flatMap((g) => g.addons).filter((a) => x.addons.includes(a.id));
@@ -246,7 +262,7 @@ export function PosClient({ categories, items, tables, initialTable, initialType
     try {
       if (!lines.length && !ticketNote.trim()) localStorage.removeItem(draftKey);
       else localStorage.setItem(draftKey, JSON.stringify({ at: Date.now(), note: ticketNote, customer,
-        lines: lines.map((l) => ({ item: l.item.id, variant: l.variant?.id ?? null, addons: l.addons.map((a) => a.id), qty: l.qty, note: l.note, course: l.course })) } satisfies Draft));
+        lines: lines.map((l) => ({ item: l.item.id, variant: l.variant?.id ?? null, addons: l.addons.map((a) => a.id), qty: l.qty, note: l.note, course: l.course, ...(l.manual ? { m: { name: l.item.name, price: Number(l.item.price) } } : {}) })) } satisfies Draft));
     } catch { /* private mode or full: the ticket still works, it just is not kept */ }
   }, [lines, ticketNote, customer, draftKey, loadedKey]);
   const dropDraft = () => { sent.current = true; try { localStorage.removeItem(draftKey); } catch {} };
@@ -355,7 +371,9 @@ export function PosClient({ categories, items, tables, initialTable, initialType
     if (!okPhone(customer.phone)) { setCartOpen(true); return setErr("The guest's phone needs all 10 digits"); }
     const label = type === "dine_in" ? (tables.find((t) => t.id === tableId)?.name ?? "Table") : type === "room_service" ? customer.name : type.replace("_", " ");
     const payload = { type, promise: promised, table_id: type === "dine_in" ? tableId : null, customer_name: customer.name || null, customer_phone: customer.phone || null, note: ([ticketNote.trim(), ...parcelNote()].filter(Boolean).join(" · ")) || null,
-      items: lines.map((l) => ({ menu_item_id: l.item.id, qty: l.qty, notes: l.note || undefined, variant_id: l.variant?.id ?? null, addon_ids: l.addons.map((a) => a.id), course: coursing ? l.course : 1 })) };
+      items: lines.map((l) => l.manual
+        ? { manual: true as const, name: l.item.name, price: Number(l.item.price), qty: l.qty, notes: l.note || undefined, course: coursing ? l.course : 1 }
+        : { menu_item_id: l.item.id, qty: l.qty, notes: l.note || undefined, variant_id: l.variant?.id ?? null, addon_ids: l.addons.map((a) => a.id), course: coursing ? l.course : 1 }) };
 
     // The kitchen ticket prints from this device, so it works with or without internet — one per
     // course, the held ones saying so, the way the server will hand them to the kitchen.
@@ -412,11 +430,13 @@ export function PosClient({ categories, items, tables, initialTable, initialType
 
   /* the keyboard at a counter: "/" jumps to the search, Ctrl/⌘ + Enter sends the ticket */
   const submitRef = useRef(submit); submitRef.current = submit;
+  const manualRef = useRef(manual); manualRef.current = manual;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null; const typing = !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable);
       if (e.key === "/" && !typing && !e.ctrlKey && !e.metaKey) { e.preventDefault(); searchRef.current?.focus(); }
-      else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); submitRef.current(); }
+      else if ((e.key === "Enter" && (e.ctrlKey || e.metaKey)) || e.key === "F10") { if (e.repeat || document.querySelector("[role=dialog]")) return; e.preventDefault(); submitRef.current(); }
+      else if (e.key === "F7" && manualRef.current) { if (e.repeat || document.querySelector("[role=dialog]")) return; e.preventDefault(); setCustom((c) => c ?? { name: "", price: "", qty: "1" }); }
     };
     window.addEventListener("keydown", onKey); return () => window.removeEventListener("keydown", onKey);
   }, []);
@@ -715,10 +735,11 @@ export function PosClient({ categories, items, tables, initialTable, initialType
               <div className="flex items-start gap-2.5 min-w-0 p-2 pb-1.5">
                 <span className="tkt-thumb" aria-hidden>
                   {l.item.image_url ? <DishImage src={l.item.image_url} w={96} /> : <CatIcon name={catIcon(catName(l.item.category_id))} size={19} />}
-                  <span className="tkt-veg"><VegMark veg={l.item.is_veg} /></span>
+                  {!l.manual && <span className="tkt-veg"><VegMark veg={l.item.is_veg} /></span>}
                 </span>
                 <div className="flex-1 min-w-0 pt-0.5">
                   <div className="font-bold text-[14.5px] leading-tight line-clamp-2 break-words" title={nm}>{nm}</div>
+                  {l.manual && <div className="mt-0.5 text-[12px] text-steel inline-flex items-center gap-1" data-line-typed><PenLine size={11} aria-hidden />Typed price · {formatINR(Number(l.item.price))}</div>}
                   {lineExtras({ addons: l.addons, components: l.item.components }).map((x, j) => <div key={j} className="mt-0.5 text-[12px] text-steel truncate">{x}</div>)}
                   {l.note && <div className="mt-0.5 text-[12px] font-semibold text-[var(--color-orange)] truncate" title={l.note} data-line-request>“{l.note}”</div>}
                   {coverOf(l.item.id) && qtyOf(l.item.id) > coverOf(l.item.id)!.portions && <div className="mt-0.5 text-[12px] font-semibold text-[var(--color-orange)]">pantry covers {coverOf(l.item.id)!.portions}</div>}
@@ -820,6 +841,10 @@ export function PosClient({ categories, items, tables, initialTable, initialType
             <div className={cn("svc-step", count > 0 ? "done" : tableDone ? "now" : "")} data-step="2">{count > 0 ? <Check size={16} aria-hidden /> : <Utensils size={16} aria-hidden />}<span className="shrink-0">2.</span><Say w="dishes" /></div>
             <div className={cn("svc-step", count > 0 && "now")} data-step="3"><Send size={15} aria-hidden /><span className="shrink-0">3.</span><Say w="send" /></div>
           </div>
+          {/* 0198: Custom item — a line typed by hand, with the owner's manual billing on (F7) */}
+          {manual && <button type="button" onClick={() => setCustom({ name: "", price: "", qty: "1" })} data-custom-item
+            className="order-1 lg:order-none h-11 px-3.5 rounded-full bg-[var(--color-fill)] text-[14px] font-bold inline-flex items-center gap-1.5 shrink-0 hover:bg-[var(--color-fill-2)]">
+            <PenLine size={15} aria-hidden />Custom item<span className="hidden lg:inline-flex"><kbd className="kbd">F7</kbd></span></button>}
           {/* the search is what yields, not the title */}
           <div className="relative min-w-0 basis-full order-3 lg:order-none lg:basis-auto lg:flex-1 lg:max-w-xl lg:ml-auto" data-till-search><Search size={19} className="absolute left-4 top-1/2 -translate-y-1/2 text-steel pointer-events-none" />
             <input ref={searchRef} className="!h-14 !rounded-[18px] !pl-12 !pr-16 !text-[16px]" placeholder="Search dishes" aria-label="Search dishes; Enter adds the first" value={q} onChange={(e) => setQ(e.target.value)}
@@ -1009,7 +1034,7 @@ export function PosClient({ categories, items, tables, initialTable, initialType
                 {lines.map((l) => { const nm = lineName(l.item, l.variant); const c = coverOf(l.item.id); return (
                   <li key={l.key} className="py-3.5 border-b border-[var(--color-separator)] last:border-b-0" data-preview-line>
                     <div className="flex items-start gap-3 min-w-0">
-                      <span className="mt-1"><VegMark veg={l.item.is_veg} big /></span>
+                      <span className="mt-1">{l.manual ? <PenLine size={15} aria-label="Typed price" className="text-steel" /> : <VegMark veg={l.item.is_veg} big />}</span>
                       <div className="flex-1 min-w-0">
                         <div className="font-bold text-[16.5px] leading-snug">{nm}</div>
                         {lineExtras({ addons: l.addons, components: l.item.components }).map((x, j) => <div key={j} className="text-[13px] text-steel">{x}</div>)}
@@ -1096,6 +1121,33 @@ export function PosClient({ categories, items, tables, initialTable, initialType
             <Button onClick={() => { setTicketNote((t) => t.trim()); setAskNote(false); }}><Check size={16} /> Done</Button>
           </div>
         </div>
+      </Sheet>
+      {/* 0198: Custom item — name, price, how many; Enter walks the fields and adds */}
+      <Sheet open={!!custom} onClose={() => setCustom(null)} title="Custom item">
+        {custom && (() => {
+          const nm = custom.name.trim().replace(/\s+/g, " "), pr = Math.round(Number(custom.price) * 100) / 100, qn = Number(custom.qty);
+          const bad = !nm ? "Give the item a name" : !(pr > 0) ? "Give it a price above ₹0" : pr > 100000 ? "A typed price is at most ₹1,00,000" : !Number.isInteger(qn) || qn < 1 || qn > 999 ? "A quantity is between 1 and 999" : null;
+          const add = () => { if (bad) return; putManual(nm, pr, qn); setCustom(null); toast(`${nm} added · typed price`); };
+          const next = (e: React.KeyboardEvent<HTMLInputElement>, to: string | null) => { if (e.key !== "Enter") return; e.preventDefault(); if (to) document.querySelector<HTMLInputElement>(`[data-custom-${to}]`)?.select(); else add(); };
+          return (
+            <div className="space-y-3" data-custom-sheet>
+              <label className="block"><span className="text-[12px] font-semibold text-steel">Item</span>
+                <input autoFocus value={custom.name} maxLength={80} onChange={(e) => setCustom({ ...custom, name: e.target.value })} onKeyDown={(e) => next(e, "price")} placeholder="e.g. Special dosa" className="mt-1" data-custom-name /></label>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block min-w-0"><span className="text-[12px] font-semibold text-steel">Price ₹ (each)</span>
+                  <input value={custom.price} inputMode="decimal" onChange={(e) => setCustom({ ...custom, price: e.target.value.replace(/[^\d.]/g, "").replace(/(\..*)\./g, "$1").slice(0, 9) })} onKeyDown={(e) => next(e, "qty")} placeholder="0" className="mt-1 num" data-custom-price /></label>
+                <label className="block min-w-0"><span className="text-[12px] font-semibold text-steel">How many</span>
+                  <input value={custom.qty} inputMode="numeric" onChange={(e) => setCustom({ ...custom, qty: e.target.value.replace(/[^\d]/g, "").slice(0, 3) })} onKeyDown={(e) => next(e, null)} className="mt-1 num" data-custom-qty /></label>
+              </div>
+              <p className="text-xs text-steel">Taxed at the property's GST rate · shown in Audit</p>
+              {bad && (custom.name || custom.price) && <p className="text-[13px] font-semibold text-[var(--color-orange)]" data-custom-err>{bad}</p>}
+              <div className="flex gap-2 pt-1">
+                <Button variant="outline" className="flex-1" onClick={() => setCustom(null)}>Cancel</Button>
+                <Button className="flex-1" disabled={!!bad} onClick={add} data-custom-add><Plus size={16} /> Add{!bad && ` · ${formatINR(pr * qn)}`}</Button>
+              </div>
+            </div>
+          );
+        })()}
       </Sheet>
       {/* the question a dish asks: size, extras, how many */}
       <OptionChooser item={chooser?.item ?? null} initialQty={chooser?.qty ?? 1} initialNote={chooser?.note ?? ""} initialVariant={chooser?.variant} initialAddons={chooser?.addons} onClose={() => setChooser(null)} verb={chooser?.verb}

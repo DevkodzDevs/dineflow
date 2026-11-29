@@ -56,7 +56,7 @@ export function resolveFile(key: string) {
   return f ? f() : null;
 }
 
-export type Download = { url: string; size: number | null; version: string | null; file: string };
+export type Download = { url: string; size: number | null; version: string | null; file: string; notes?: string | null };
 /** `ios` is not a file — Apple allows no file install on an iPhone or iPad — but DineFlow's App Store (or TestFlight)
  *  link when there is one: NEXT_PUBLIC_IOS_URL (2026-11-25). Unset, Apple devices get Add to Home Screen / Add to Dock. */
 /** `msstore` is DineFlow on the Microsoft Store (2026-11-26): NEXT_PUBLIC_MSSTORE_ID, the 12-character Store product id.
@@ -64,7 +64,7 @@ export type Download = { url: string; size: number | null; version: string | nul
  *  instead of downloading the .exe. `url` is the Store's web page; the screens open the Store app itself on Windows. */
 export type Downloads = { android: Download | null; windows: Download | null; ios: Download | null; msstore?: Download | null };
 
-type Release = { platform: "android" | "windows"; version: string; file_path: string | null; external_url?: string | null; file_name: string; size_bytes: number | null };
+type Release = { platform: "android" | "windows"; version: string; file_path: string | null; external_url?: string | null; file_name: string; size_bytes: number | null; notes?: string | null };
 let releases: { at: number; rows: Release[] } | null = null;
 /** The files Master control has uploaded (0128 — Master control → App files): the current row per platform, read
  *  as anyone (the install screens are public) and kept for 60 s, so a new upload is offered within a minute. Any
@@ -93,8 +93,8 @@ export async function availableDownloads(): Promise<Downloads> {
   const pick = (key: "android" | "windows", hosted: string | undefined, hostedVersion: string | undefined, fallbackName: string): Download | null => {
     const r = up.find((x) => x.platform === key);
     // 0129: a release may be a link (Cloudflare R2 and the like) instead of an upload in the bucket
-    if (r?.external_url) return { url: r.external_url, size: Number(r.size_bytes) || null, version: r.version, file: r.file_name };
-    if (r?.file_path && sb) return { url: `${sb}/storage/v1/object/public/app-files/${r.file_path.split("/").map(encodeURIComponent).join("/")}`, size: Number(r.size_bytes) || null, version: r.version, file: r.file_name };
+    if (r?.external_url) return { url: r.external_url, size: Number(r.size_bytes) || null, version: r.version, file: r.file_name, notes: r.notes ?? null };
+    if (r?.file_path && sb) return { url: `${sb}/storage/v1/object/public/app-files/${r.file_path.split("/").map(encodeURIComponent).join("/")}`, size: Number(r.size_bytes) || null, version: r.version, file: r.file_name, notes: r.notes ?? null };
     if (hosted) return { url: hosted, size: null, version: hostedVersion || null, file: decodeURIComponent(hosted.split("?")[0].split("/").pop() || fallbackName) };
     const f = resolveFile(key);
     return f ? { url: `/api/download/${key}`, size: f.size, version: f.version, file: f.as } : null;

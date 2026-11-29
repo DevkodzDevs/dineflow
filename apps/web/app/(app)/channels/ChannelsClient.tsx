@@ -98,7 +98,7 @@ export function ChannelsClient({ base, ota, orderChannels, types, log, avail, re
       {tab === "food" && (<div className="space-y-4">
         <Card className="!bg-sky-2 flex items-start gap-3"><Info size={18} className="shrink-0 mt-0.5" /><div className="text-sm">
           <b>How it works.</b> Give each sender its link. Swiggy, Zomato: use UrbanPiper or Petpooja. Orders land in <Link href="/online-orders" className="tap underline font-semibold">Online orders</Link>.</div></Card>
-        <div className="flex justify-end"><Button onClick={() => setEditOc({ kind: "swiggy", commission_pct: 22, prep_minutes: 20 })}><Plus size={16} /> Add channel</Button></div>
+        <div className="flex justify-end"><Button data-kbd-new onClick={() => setEditOc({ kind: "swiggy", commission_pct: 22, prep_minutes: 20 })}><Plus size={16} /> Add channel</Button></div>
         {/* each delivery channel the way an OTA card is (2026-10-21 — the owner: "messy"): its initial in the
             platform's colour, name, commission and prep time, Live / Draft; the webhook as one field with Copy inside
             it (the end of the address kept in view); the actions as the card's footer strip */}
@@ -173,7 +173,7 @@ export function ChannelsClient({ base, ota, orderChannels, types, log, avail, re
               {ota.length > 1 && <div className="max-md:hidden"><ViewSwitch label="Cards across" data="ota-cols" shown={across} onPick={cols.pick} saved={cols.saved} onKeep={(v) => { cols.keep(v); toast(`${v} across is your default here`); }}
                 options={[{ v: "1", label: "One across", icon: Square }, { v: "2", label: "Two across", icon: Columns2 }, { v: "3", label: "Three across", icon: Columns3 }]} /></div>}
               <Button variant="outline" className="[&>svg]:shrink-0" disabled={!!busy} onClick={() => syncNow()}><RefreshCw size={15} className={cn(busy === "sync:all" && "animate-spin")} /> {busy === "sync:all" ? "Syncing…" : "Sync now"}</Button>
-              <Button className="[&>svg]:shrink-0" onClick={() => setEditOta({ kind: "booking_com", mode: "ical", commission_pct: 15 })}><Plus size={16} /> Add OTA</Button>
+              <Button data-kbd-new className="[&>svg]:shrink-0" onClick={() => setEditOta({ kind: "booking_com", mode: "ical", commission_pct: 15 })}><Plus size={16} /> Add OTA</Button>
             </div>
           </div>
           <ul className={cn("grid grid-cols-1 gap-3 @3xl:gap-4", across === "2" && "@3xl:grid-cols-2", across === "3" && "@3xl:grid-cols-2 @5xl:grid-cols-3")} aria-label="OTA channels" data-ota-across={across}>{ota.map((c) => {

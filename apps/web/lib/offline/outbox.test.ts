@@ -129,3 +129,26 @@ describe("the ordinary path", () => {
     expect(rpc).toHaveBeenCalled();
   });
 });
+
+/* 0199 (2026-11-27): the daily writes made offline — a cleaning job finished, a job someone else has taken */
+describe("a job finished twice, or taken by someone else meanwhile", () => {
+  const seedDone = async () => { const job = { id: crypto.randomUUID(), kind: "clean_done" as const, at: Date.now(), tries: 0, label: "Room 104 · done", args: { kind: "room", id: "r1", client_id: "c-9", at: new Date().toISOString() } }; await putJob(job); return job; };
+  it("\"already done\" is landed: dropped, not held", async () => {
+    rpc.mockResolvedValue({ error: { message: "That one is already done" } });
+    await seedDone();
+    await flush();
+    expect(await allJobs()).toHaveLength(0);
+  });
+  it("\"someone is already on it\" waits for a person at once — no blind retries", async () => {
+    rpc.mockResolvedValue({ error: { message: "Ravi is already on it" } });
+    await seedDone();
+    await flush();
+    const j = await only(); expect(j.held).toBe(true); expect(j.tries).toBe(0);
+  });
+  it("manual billing turned off meanwhile: held for a person, never dropped", async () => {
+    rpc.mockResolvedValue({ error: { message: "Manual billing is off — the owner turns it on in Settings → Billing" } });
+    await seedOrder({ kind: "manual_order", label: "Manual bill · 2 items" });
+    await flush();
+    const j = await only(); expect(j.held).toBe(true);
+  });
+});

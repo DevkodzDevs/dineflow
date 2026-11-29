@@ -120,7 +120,7 @@ export const SECRET_COLUMN = /(secret|token|password|passcode|otp|code_hash|api_
 export const stripSecrets = (rows: Row[]) => rows.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => !SECRET_COLUMN.test(k))));
 
 /** Never in a backup file: the backup settings themselves hold the off-site key and the Supabase token. */
-export const NEVER_EXPORTED = new Set(["data_settings"]);
+export const NEVER_EXPORTED = new Set(["data_settings", "temp_passwords", "password_otps", "contact_otps"]);   // + sign-in codes (2026-11-29)
 
 /** Never restored (the database refuses them too): sign-in state, throttles, codes, the migration list, who is master. */
 export const NOT_RESTORED = new Set(["_dineflow_migrations", "platform_admins", "admin_context", "admin_session_context", "outlet_session",

@@ -1,4 +1,5 @@
 import { aiEnabled } from "@/lib/ai";
+import { manualAllowed } from "@/lib/manualBilling";
 import { createClient } from "@/lib/supabase/server";
 import { holdDue } from "@/lib/holdDue";
 import { requireSession, featureOn } from "@/lib/auth";
@@ -67,7 +68,7 @@ export default async function NewOrderPage({ searchParams }: { searchParams: Pro
     ? { id: busyOn.id, order_no: busyOn.order_no, table_id: busyOn.table_id, type: busyOn.type as "dine_in" | "takeaway" | "delivery" | "room_service" } : null);
   const first = table && notFree[table] === "cleaning" ? null : table || into?.table_id || null;
   await held;
-  return <PosClient stockBlock={(session.restaurant as { stock_block?: boolean }).stock_block !== false} categories={categories ?? []} items={menu as never} tables={tables ?? []} initialTable={first} addTo={into} initialType={type === "takeaway" || type === "delivery" ? type : null}
+  return <PosClient manual={manualAllowed(session.restaurant as { manual_billing?: boolean }, session.profile.role)} stockBlock={(session.restaurant as { stock_block?: boolean }).stock_block !== false} categories={categories ?? []} items={menu as never} tables={tables ?? []} initialTable={first} addTo={into} initialType={type === "takeaway" || type === "delivery" ? type : null}
     inHouse={(inHouse ?? []) as never} stock={(stock ?? {}) as never} running={(running ?? []) as never}
     /* 0175: the spoken order needs the server's key and the AI and "Say the order" add-ons; the promise its own add-on */
     ai={aiEnabled() && featureOn(session, "ai") && featureOn(session, "till-voice")}

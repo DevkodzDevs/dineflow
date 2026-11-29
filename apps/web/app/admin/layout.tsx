@@ -6,6 +6,7 @@ import { AdminNav } from "./AdminNav";
 import { DeckScroll } from "@/components/shell/DeckScroll";
 import { TouchSelect } from "@/components/ui/TouchSelect";
 import { BackButton } from "@/components/shell/BackButton";
+import { UpdateNotice } from "@/components/shell/UpdateNotice";
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const a = await requireAdmin();
   // the Support tab's badge: requests whose latest word is the property's and is unread (0096)
@@ -30,7 +31,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           </form>
         </div>
       </header>
-      <main className="max-w-7xl mx-auto px-4 md:px-8 py-6 min-w-0">{children}</main>
+      <main className="max-w-7xl mx-auto px-4 md:px-8 py-6 min-w-0"><UpdateNotice />{children}</main>
       <DeckScroll />
       <TouchSelect />
     </div>

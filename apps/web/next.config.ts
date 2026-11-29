@@ -1,4 +1,15 @@
 import type { NextConfig } from "next";
+
+/**
+ * Which build this is (2026-11-27 — "Update available", components/shell/UpdateNotice.tsx). Set once, here, before
+ * anything compiles: Next inlines NEXT_PUBLIC_* into the browser's code, so a screen keeps the id of the build it came
+ * from while /api/version answers with the id of the build now serving — two different ids mean a new version is
+ * live. `||=` keeps one value for every compiler and worker of a build (they inherit process.env). On Vercel it is the
+ * deployment's own id; elsewhere (the Box, Docker, `next start`) the time of the build.
+ */
+process.env.NEXT_PUBLIC_BUILD_ID ||= process.env.VERCEL_DEPLOYMENT_ID || process.env.VERCEL_GIT_COMMIT_SHA || `b${Date.now().toString(36)}`;
+process.env.NEXT_PUBLIC_BUILT_AT ||= new Date().toISOString();
+
 const config: NextConfig = {
   transpilePackages: ["@dineflow/shared"],
   /**
@@ -55,7 +66,7 @@ const config: NextConfig = {
         { key: "X-Frame-Options", value: "SAMEORIGIN" },
         // object-src/base-uri: no plugins, and no injected <base> re-pointing relative URLs. A script-src
         // policy is not set yet: Next's inline bootstrap needs nonces, which means a middleware change.
-        { key: "Content-Security-Policy", value: "frame-ancestors 'self'; object-src 'none'; base-uri 'self'" },
+        { key: "Content-Security-Policy", value: "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" },
         { key: "Permissions-Policy", value: "camera=(self), microphone=(self), geolocation=(self), interest-cohort=()" },
         ...(process.env.NODE_ENV === "production" ? [{ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" }] : []),
       ] },

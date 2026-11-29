@@ -370,3 +370,9 @@ year. See [my-day.md](my-day.md).
   unless it came through the verified path — except in a demo property (Flow tests add staff there) or for Master control.
 - Probe `forms-nokey.mjs` (no key: Add off until verified, a used phone flagged, "codes are off" said, no overflow at
   1440 / 412); the database side in `dry196.mjs` (68).
+
+## 2026-11-29 — One Fingerprint / Face ID phone per labourer (0201)
+- `registerOptions` / `registerFinish` (`lib/attendance.ts`) refuse a labourer who already has a passkey: anyone holding the
+  punch link could add their own phone and punch for them. Labour → the worker → **Reset Fingerprint / Face ID**
+  (`[data-reset-faceid]`, `resetPasskeys` → `attendance_passkey_reset`, owner/manager/supervisor, audited) frees it for a new
+  phone. Staff with their own sign-in are unchanged (their password is the proof).

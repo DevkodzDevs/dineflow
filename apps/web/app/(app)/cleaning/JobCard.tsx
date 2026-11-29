@@ -6,7 +6,9 @@ import { cn } from "@/components/ui";
 import { EmptyState, type EmptyHue } from "@/components/ui/EmptyState";
 import { Hourglass, Timer, CalendarClock } from "lucide-react";
 import { Say } from "@/components/ui/Say";
-import { takeJob, finishJob, giveBack, assignJob, skipJob, cancelJob, assignLabour, type JobKind } from "./actions";
+import { giveBack, assignJob, skipJob, cancelJob, assignLabour, type JobKind } from "./actions";
+// 0199: Take and Done keep working with no line (lib/offline/daily.ts); the rest are a supervisor's and need the line
+import { takeJobAnywhere as takeJob, finishJobAnywhere as finishJob } from "@/lib/offline/daily";
 import { CLEAN_BOSSES, doesWork } from "@/lib/notify";
 import { UserCheck } from "lucide-react";
 

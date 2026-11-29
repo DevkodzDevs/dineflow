@@ -6,9 +6,11 @@ import { deptOf } from "@/components/shell/sections";
 import { useLive } from "@/lib/useLive";
 import { Button, Card, Field, Segmented, askText, cn, Empty, useToast, FlapSpell } from "@/components/ui";
 import { fmtSince } from "@/lib/format";
-import { addTask, setCondition, inspectRoom, buildSheet } from "./actions";
+import { addTask, inspectRoom, buildSheet } from "./actions";
+// 0199: a room's condition and a job taken / finished keep working with no line (lib/offline/daily.ts)
+import { setConditionAnywhere as setCondition, takeJobAnywhere as takeJob, finishJobAnywhere as finishJob } from "@/lib/offline/daily";
 import { setRoomStatus } from "../rooms/actions";
-import { takeJob, finishJob, assignJob } from "../cleaning/actions";
+import { assignJob } from "../cleaning/actions";
 import { CLEAN_BOSSES } from "@/lib/notify";
 
 type Task = { id: string; kind: string; status: string; notes: string | null; created_at: string; rooms: { number: string; floor: number } | null;
@@ -263,7 +265,7 @@ export function HousekeepingClient({ today, tasks, rooms, stays, done, canInspec
                       : out ? <span className={cn("truncate", fix?.notes ? "font-semibold" : "text-[var(--color-label-2)]")}>{fix?.notes || "Maintenance"}</span>
                         : <span className="text-[var(--color-label-2)] capitalize truncate">{r.status === "available" ? "Vacant" : r.status}</span>}
                     <span className="text-[var(--color-label-3)] shrink-0" aria-hidden>·</span>
-                    <span className={cn("shrink-0", dueOut || out ? "text-[var(--color-red)] font-semibold" : "num text-[var(--color-label-2)]")}>{detail}</span>
+                    <span className={cn("shrink-0", dueOut || out ? "text-[var(--color-red)] font-semibold" : "num text-[var(--color-label-2)]")} suppressHydrationWarning>{detail}</span>
                   </div>
                   {/* the actions as the card's footer strip — a hairline across, a tinted band from edge to edge,
                       one equal section per action split by hairlines (the Menu card's footer, which the owner
@@ -292,7 +294,7 @@ export function HousekeepingClient({ today, tasks, rooms, stays, done, canInspec
                         {s ? <span className="inline-flex items-center gap-1 max-w-full"><span className="truncate">{s.guests?.full_name}</span>{s.guests?.vip && <Star size={12} className="text-champagne fill-current shrink-0" />}</span>
                           : <span className="capitalize">{out ? "Maintenance" : r.status === "available" ? "Vacant" : r.status}</span>}
                       </div>
-                      <div className="mt-1 num text-[12px] leading-tight text-[var(--color-label-2)] inline-flex items-center gap-1"><Clock size={12} aria-hidden />{c.label.toLowerCase()} · {fmtSince(r.condition_at)}</div>
+                      <div className="mt-1 num text-[12px] leading-tight text-[var(--color-label-2)] inline-flex items-center gap-1"><Clock size={12} aria-hidden /><span suppressHydrationWarning>{c.label.toLowerCase()} · {fmtSince(r.condition_at)}</span></div>
                     </div>
                     <span className={cn("shrink-0 self-start inline-flex items-center gap-1.5 h-7 pl-2.5 pr-3 rounded-full text-[12px] font-semibold", out ? "bg-chili-2 text-chili" : c.chip)}>
                       <span className="h-1.5 w-1.5 rounded-full" style={{ background: tone }} />{out ? "Out of order" : c.label}
@@ -381,8 +383,8 @@ export function HousekeepingClient({ today, tasks, rooms, stays, done, canInspec
                 : <div className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))]" data-task-list={tab}><AnimatePresence>{list.map((t) => (
                 <motion.div key={t.id} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
                   className="min-w-0 flex flex-col rounded-[18px] p-4 bg-[var(--color-bg-2)] border border-[var(--color-separator)]" data-task={t.id}>
-                  <div className="flex items-start gap-3"><span className="shrink-0 min-w-12 grid place-items-center" data-task-room>{t.rooms?.number ? <FlapSpell text={t.rooms.number} size="xs" tile="30px" say={`Room ${t.rooms.number}`} /> : <span className="keycard h-11 w-12 grid place-items-center font-display text-lg">—</span>}</span><div className="flex-1 min-w-0"><div className="font-semibold flex items-center gap-1.5">{t.kind === "maintenance" ? <Wrench size={14} className="text-chili shrink-0" /> : <Sparkles size={14} className="shrink-0" />}<span className="truncate">{KIND[t.kind] ?? t.kind}</span></div><div className="text-xs text-steel line-clamp-2 mt-0.5">{t.notes || "No notes"}</div><div className="num text-[11px] text-[var(--color-label-2)] mt-0.5">{fmtSince(t.created_at)} ago</div>
-                    {t.status === "in_progress" && t.taken_by && <div className="text-[12.5px] font-semibold text-[var(--color-cyan)] mt-1 truncate" data-task-who>{nameOf(t.taken_by)} · since {fmtSince(t.taken_at ?? t.created_at)}</div>}
+                  <div className="flex items-start gap-3"><span className="shrink-0 min-w-12 grid place-items-center" data-task-room>{t.rooms?.number ? <FlapSpell text={t.rooms.number} size="xs" tile="30px" say={`Room ${t.rooms.number}`} /> : <span className="keycard h-11 w-12 grid place-items-center font-display text-lg">—</span>}</span><div className="flex-1 min-w-0"><div className="font-semibold flex items-center gap-1.5">{t.kind === "maintenance" ? <Wrench size={14} className="text-chili shrink-0" /> : <Sparkles size={14} className="shrink-0" />}<span className="truncate">{KIND[t.kind] ?? t.kind}</span></div><div className="text-xs text-steel line-clamp-2 mt-0.5">{t.notes || "No notes"}</div><div className="num text-[11px] text-[var(--color-label-2)] mt-0.5" suppressHydrationWarning>{fmtSince(t.created_at)} ago</div>
+                    {t.status === "in_progress" && t.taken_by && <div className="text-[12.5px] font-semibold text-[var(--color-cyan)] mt-1 truncate" data-task-who suppressHydrationWarning>{nameOf(t.taken_by)} · since {fmtSince(t.taken_at ?? t.created_at)}</div>}
                     {t.status === "pending" && t.assigned_to && <div className="text-[12.5px] font-semibold mt-1 truncate" data-task-who>Given to {nameOf(t.assigned_to)}{t.assigned_by && <span className="font-normal text-steel"> by {nameOf(t.assigned_by)}</span>}</div>}</div></div>
                   {/* Give to… on top, Done at the bottom (2026-11-04, the owner). Give to… is a supervisor's and above — not a
                       2nd-level supervisor, who inspects but works as the team (0159) */}
@@ -407,7 +409,7 @@ export function HousekeepingClient({ today, tasks, rooms, stays, done, canInspec
                 <span className="shrink-0 min-w-11 grid place-items-center">{d.rooms?.number ? <FlapSpell text={d.rooms.number} size="xs" tile="26px" say={`Room ${d.rooms.number}`} /> : <span className="keycard h-10 w-11 grid place-items-center font-display text-[16px]">—</span>}</span>
                 <div className="min-w-0 flex-1 leading-tight">
                   <div className="text-[14px] font-semibold truncate">{KIND[d.kind] ?? d.kind}</div>
-                  <div className="text-[12px] text-steel truncate mt-0.5">{d.done_by ? `by ${nameOf(d.done_by)}` : "done"}{d.done_at ? ` · ${fmtSince(d.done_at)} ago` : ""}</div>
+                  <div className="text-[12px] text-steel truncate mt-0.5" suppressHydrationWarning>{d.done_by ? `by ${nameOf(d.done_by)}` : "done"}{d.done_at ? ` · ${fmtSince(d.done_at)} ago` : ""}</div>
                 </div>
                 {took != null && <span className="shrink-0 inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-[12px] font-bold bg-[var(--color-green-2)] text-[var(--color-green)] num"><Clock size={12} aria-hidden />{took} min</span>}
               </li>); })}</ul>}

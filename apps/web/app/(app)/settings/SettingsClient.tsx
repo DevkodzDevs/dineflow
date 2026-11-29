@@ -17,7 +17,7 @@ import { InstallApp } from "@/components/InstallApp";
 import { saveRestaurant, saveTable, deleteTable, loadDemoData, removeDemoData, issueBoxToken, savePayments, saveLoyalty } from "./actions";
 import { copyText } from "@/lib/clipboard";
 
-type Rest = { id: string; name: string; stock_block?: boolean; booking_slug?: string | null; loyalty_enabled?: boolean; loyalty_earn_pct?: number; loyalty_point_value?: number; loyalty_min_redeem?: number; kds_stations?: string[] | null; kds_warn_minutes?: number; kds_target_minutes?: number; hk_inspect_required?: boolean; late_checkout_on?: boolean; late_half_after_min?: number; late_full_after_min?: number; room_gst_rate_high?: number; room_gst_threshold?: number; facility_gst_rate?: number; promise_enabled?: boolean; promise_minutes?: number; promise_pct?: number; upi_vpa?: string | null; upi_payee?: string | null; logo_url?: string | null; brand_colour?: string | null; gstin: string | null; address: string | null; phone: string | null; gst_rate: number; service_charge_pct: number; plan: string; property_type: string; room_gst_rate: number; check_in_time: string; check_out_time: string; membership: string; membership_plan: string | null; membership_ends_at: string | null; trial_ends_at: string; prep_buffer_pct: number; brief_whatsapp: string | null; runs_on_box?: boolean; box_last_seen?: string | null; attendance_methods?: string[]; attend_lat?: number | null; attend_lng?: number | null; attend_radius_m?: number; stock_draw?: "ticket" | "cook" };
+type Rest = { id: string; name: string; stock_block?: boolean; booking_slug?: string | null; loyalty_enabled?: boolean; loyalty_earn_pct?: number; loyalty_point_value?: number; loyalty_min_redeem?: number; kds_stations?: string[] | null; kds_warn_minutes?: number; kds_target_minutes?: number; hk_inspect_required?: boolean; late_checkout_on?: boolean; late_half_after_min?: number; late_full_after_min?: number; room_gst_rate_high?: number; room_gst_threshold?: number; facility_gst_rate?: number; promise_enabled?: boolean; promise_minutes?: number; promise_pct?: number; upi_vpa?: string | null; upi_payee?: string | null; logo_url?: string | null; brand_colour?: string | null; gstin: string | null; address: string | null; phone: string | null; gst_rate: number; service_charge_pct: number; plan: string; property_type: string; room_gst_rate: number; check_in_time: string; check_out_time: string; membership: string; membership_plan: string | null; membership_ends_at: string | null; trial_ends_at: string; prep_buffer_pct: number; brief_whatsapp: string | null; runs_on_box?: boolean; box_last_seen?: string | null; attendance_methods?: string[]; attend_lat?: number | null; attend_lng?: number | null; attend_radius_m?: number; stock_draw?: "ticket" | "cook"; manual_billing?: boolean };
 type Table = { id: string; name: string; capacity: number; zone: string; sort_order: number; qr_token?: string | null };
 type Tab = "general" | "payments" | "whatsapp" | "tables" | "attendance" | "advanced";
 
@@ -205,6 +205,12 @@ export function SettingsClient({ restaurant, tables, gateway, signInId, contactE
                   </div>
                 )}
                 {isHotel && <p className="text-xs text-steel mt-2">Each night taxed separately</p>}
+                {/* 0198 (the owner, 2026-11-27): a small hotel bills by hand — the till's "Custom item" and Billing → Manual bill.
+                    Owner, manager and cashier may type a price; every typed line is in Insights & control → Audit. */}
+                <label className="mt-4 flex items-start gap-3 rounded-2xl border border-[var(--color-separator)] bg-[var(--color-bg-2)] p-3 cursor-pointer has-[:checked]:border-[var(--color-tint)] has-[:checked]:bg-[var(--color-green-2)] normal-case" data-manual-billing>
+                  <input type="checkbox" name="manual_billing" defaultChecked={restaurant.manual_billing === true} className="mt-0.5 h-5 w-5 accent-[var(--color-tint)]" />
+                  <span className="min-w-0"><span className="block text-[14px] font-semibold">Manual billing</span><span className="block text-xs font-normal text-[var(--color-label-2)] mt-0.5">Type items and prices by hand · owner, manager, cashier</span></span>
+                </label>
                 {!isHotel && <><input type="hidden" name="room_gst_rate" value={restaurant.room_gst_rate} /><input type="hidden" name="room_gst_rate_high" value={restaurant.room_gst_rate_high ?? 18} /><input type="hidden" name="room_gst_threshold" value={restaurant.room_gst_threshold ?? 7500} /><input type="hidden" name="facility_gst_rate" value={restaurant.facility_gst_rate ?? 18} /><input type="hidden" name="check_in_time" value={restaurant.check_in_time} /><input type="hidden" name="check_out_time" value={restaurant.check_out_time} /></>}
               </Section>
             </Card>
@@ -315,7 +321,7 @@ export function SettingsClient({ restaurant, tables, gateway, signInId, contactE
                     <span className={cn("block text-[14px] font-semibold truncate", failed && "text-[var(--color-red)]")}>{title}</span>
                     <span className="block text-[12px] text-[var(--color-label-2)] line-clamp-2 [overflow-wrap:anywhere] mt-0.5">{sub}</span>
                   </span>
-                  <Button disabled={pending || !dirty} className="shrink-0 !rounded-full !h-11 !px-5"><span className="sm:hidden">Save</span><span className="hidden sm:inline">Save changes</span></Button>
+                  <Button data-kbd-save disabled={pending || !dirty} className="shrink-0 !rounded-full !h-11 !px-5"><span className="sm:hidden">Save</span><span className="hidden sm:inline">Save changes</span></Button>
                 </div>
               );
             })()}
