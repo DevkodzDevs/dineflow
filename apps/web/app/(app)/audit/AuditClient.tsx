@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Banknote, Boxes, ChefHat, ClipboardList, Lock, Search, Settings2, Users } from "lucide-react";
-import { Card, Segmented, cn } from "@/components/ui";
+import { Button, Card, Empty, Segmented, cn } from "@/components/ui";
 import { Rail } from "@/components/ui/Rail";
 import { formatINR, todayIST } from "@/lib/format";
 
@@ -118,7 +118,12 @@ export function AuditClient({ events, names, days, more, error }: { events: Even
         </div>
       </Card>
       {error && <p className="rounded-xl bg-[var(--color-red-2)] px-4 py-3 text-sm text-[var(--color-red)]">{error}</p>}
-      {rows.length === 0 ? <Card><p className="p-4 text-center text-sm text-steel">{events.length === 0 ? `Nothing in ${days === 1 ? "1 day" : `${days} days`}` : "Nothing matches."}</p></Card> : (
+      {/* empty, said properly (2026-11-29, the owner: "like the Reservations empty design") — it was one grey line in a card */}
+      {rows.length === 0 ? (events.length === 0
+        ? <Empty icon="trail" title={days === 1 ? "Nothing today" : `Nothing in ${days} days`} hint="Money, orders, stock and menu changes land here"
+            action={days < 90 ? <Button variant="gray" onClick={() => router.push("/audit?days=90")} data-audit-wider>Show 90 days</Button> : undefined} />
+        : <Empty icon="search" title="Nothing matches" hint="Try another word or kind"
+            action={<Button variant="gray" onClick={() => { setQ(""); setGroup("all"); }} data-audit-clear>Clear filters</Button>} />) : (
         /* The rows (2026-11-02, the owner: "messy — ultra modern, user friendly"). It was one list of raw column names in the
            narrow number font ("kind out amount 1000", "qty 5 note demo opening stock unit kg"), a bare "charge.add", and the
            date on every line. Now the day is a heading with its count, and each event is a card: its family's icon tile, what

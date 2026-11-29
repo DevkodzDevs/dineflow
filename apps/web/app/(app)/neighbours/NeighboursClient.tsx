@@ -2,7 +2,7 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { Users, TrendingDown, PackageOpen, HardHat, Activity, ShieldCheck, MapPin, Info, Check, Phone, Lock, Plus } from "lucide-react";
+import { Users, TrendingDown, PackageOpen, HardHat, Activity, ShieldCheck, MapPin, Info, Check, Phone, Plus } from "lucide-react";
 import { Button, Card, Field, Pill, StatTile, Sheet, cn, Empty } from "@/components/ui";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { formatINR } from "@/lib/format";
@@ -35,8 +35,9 @@ export function NeighboursClient({ tab, today, status, prices, surplus, standby,
   const overpaying = prices.filter((p) => p.delta_pct > 3);
 
   const Stream = ({ on, label, peers, children }: { on: boolean; label: string; peers: number; children: React.ReactNode }) => {
-    if (!on) return <Card className="!bg-porcelain-2 text-center py-10"><Lock size={20} className="mx-auto text-steel" /><p className="font-semibold mt-2">{label} is switched off</p><p className="text-sm text-steel mt-1 max-w-md mx-auto">Share to see · anonymous</p><Button className="mt-4" onClick={() => setSetup(true)}>Turn it on</Button></Card>;
-    if (peers < status.min_contributors) return <Card className="!bg-champagne-2 flex items-start gap-3"><Info size={18} className="shrink-0 mt-0.5" /><div className="text-sm"><b>Not enough neighbours · {peers} of {status.min_contributors}</b></div></Card>;
+    // empty, said properly (2026-11-29, the owner: "like the Reservations empty design") — both were a one-off card
+    if (!on) return <Empty icon="sealed" title={`${label} is switched off`} hint="Share to see · anonymous" action={<Button onClick={() => setSetup(true)}>Turn it on</Button>} />;
+    if (peers < status.min_contributors) return <Empty icon="people" title="Not enough neighbours yet" hint={`${peers} of ${status.min_contributors} nearby properties sharing · figures show at ${status.min_contributors}`} />;
     return <>{children}</>;
   };
 

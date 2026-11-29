@@ -1,7 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
-import { ShieldAlert, ShieldCheck, CheckCheck } from "lucide-react";
-import { Button, cn, useToast } from "@/components/ui";
+import { ShieldAlert, CheckCheck } from "lucide-react";
+import { Button, Empty, cn, useToast } from "@/components/ui";
 import { markAlertsSeen } from "@/app/(app)/security/actions";
 
 /**
@@ -33,11 +33,9 @@ export function SecurityList({ alerts, showProperty = false }: { alerts: Alert[]
     if ("error" in r) return void toast(r.error!, "err");
     setSeen(new Set(alerts.map((a) => a.id))); toast("All alerts marked read");
   });
+  // empty, said properly (2026-11-29, the owner: "like the Reservations empty design") — it was one line in a card
   if (!alerts.length) return (
-    <div className="card p-6 flex items-center gap-3" data-security-empty>
-      <ShieldCheck size={22} className="text-[var(--color-green)] shrink-0" aria-hidden />
-      <div><div className="font-semibold">Nothing suspicious</div><div className="text-sm text-[var(--color-label-2)]">The Security Guard watches payments, voids, discounts, sign-ins and access, and alerts here at once.</div></div>
-    </div>
+    <div data-security-empty><Empty icon="shield" title="Nothing suspicious" hint="Payments, voids, discounts, sign-ins and access are watched — an alert lands here at once" /></div>
   );
   return (
     <div className="space-y-3" data-security-list>

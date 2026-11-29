@@ -29,7 +29,10 @@ baseline.
   one row from `lg`. It was three loose rows of pills that heaped up at 412. *Older* pages by id. Each row:
   what, which (bill 214, 2× Paneer tikka, Chicken Briyani…), the reason in quotes, the changed
   fields `before → after`, who and when, the amount. Owner and manager (supervisors until 2026-10-20; the RLS policy
-  still lets one read through the API).
+  still lets one read through the API). **Empty is the app's `Empty`** (2026-11-29, the owner: "like Reservations' empty
+  design"; it was one grey line in a card): nothing in the window → *Nothing today* / *Nothing in N days* with **Show 90
+  days** (shorter windows only); a kind or a search that matches nothing → *Nothing matches* with **Clear filters** (the
+  search emptied, back to All). design-system.md, *`Empty` from sm up*.
 - **Intelligence** — a period control (7 · 28 · 90 days, a `Segmented`, full width on a phone), a
   **scoreboard** (one card, four cells of one shape: a tinted mark, a display numeral, a label, a
   line — food cost with a ring that fills to the percentage, stars, dogs, flags; 2 × 2 on a phone,

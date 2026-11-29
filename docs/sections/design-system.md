@@ -892,6 +892,14 @@ it says — Menu's is 640). A tap now is for this visit; only the pin saves. A n
   inside a slowly turning dotted ring, a wash of the section's hue with a dot grid fading from the top, and a 23px title.
   `icon` is a **name** (`EmptyIcon`: dish, pantry, invoice, expense, labour, people, orders, qr, …) so a server page can pass
   it; left out, `emptyIconFor(title)` picks one from the title's words, and the hue comes with it. `data-empty` says which.
+  **2026-11-29** (the owner: "the empty sections like Reservations' empty design"): `shield` (ShieldCheck, tint), `trail`
+  (ScrollText, violet) and `search` (Search, violet) added, and four plain "nothing" lines moved onto `Empty` — the Audit
+  trail (*Nothing today / in N days* with **Show 90 days**; *Nothing matches* with **Clear filters**), Security's *Nothing
+  suspicious* (`SecurityList`, so `/security` and Master control's `/admin/security` both), and Neighbours' *Not enough
+  neighbours yet* and *… is switched off* (**Turn it on**). Probe `empty84.mjs` (scratchpad, a temporary `/dine-empty84` page
+  rendering the real AuditClient and SecurityList with no data): 34/34 — each card the reference's (Reservations') ring, 23px
+  title in the theme's display face, 48px padding, at 1440 / 834 / 412 and in all four themes; actions 48px; Clear filters
+  brings the trail back.
   `EmptyState` takes `from="sm"`: its root is `hidden sm:flex`, so a screen keeps its old phone line beside it
   (`sm:hidden`). That pair is the pattern for "iPad and desktop only": render the phone's element with `sm:hidden` and the
   new one with `hidden sm:…`, or prefix every new class with `sm:` / `lg:` on one element. **A field's font, width, padding

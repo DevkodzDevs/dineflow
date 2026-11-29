@@ -1,7 +1,7 @@
 "use client";
 import { clsx } from "clsx";
 import { motion, AnimatePresence, useDragControls, useMotionValue, animate as animateValue } from "framer-motion";
-import { X, Check, ChevronDown, Search, UtensilsCrossed, Package, Truck, Trash2, FileText, Wallet, HardHat, Users, MessageSquareHeart, Star, ClipboardList, Store, CalendarDays, Printer, Globe, LayoutGrid, ListChecks, BarChart3, Lock, Link2, Inbox, QrCode, ShoppingCart, Bike, type LucideIcon } from "lucide-react";
+import { X, Check, ChevronDown, Search, UtensilsCrossed, Package, Truck, Trash2, FileText, Wallet, HardHat, Users, MessageSquareHeart, Star, ClipboardList, Store, CalendarDays, Printer, Globe, LayoutGrid, ListChecks, BarChart3, Lock, Link2, Inbox, QrCode, ShoppingCart, Bike, ShieldCheck, ScrollText, type LucideIcon } from "lucide-react";
 import { cloneElement, createContext, isValidElement, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 
 export const cn = clsx;
@@ -115,7 +115,8 @@ export function Pill({ tone, children }: { tone: "pending" | "preparing" | "read
 
 /** What an empty list is of, as an icon name: a server page can pass it (a Lucide component cannot cross the boundary). */
 export type EmptyIcon = "dish" | "pantry" | "purchase" | "supplier" | "waste" | "invoice" | "expense" | "labour" | "people" | "feedback"
-  | "review" | "orders" | "online" | "outlet" | "calendar" | "printer" | "web" | "tables" | "list" | "chart" | "sealed" | "link" | "qr" | "inbox";
+  | "review" | "orders" | "online" | "outlet" | "calendar" | "printer" | "web" | "tables" | "list" | "chart" | "sealed" | "link" | "qr" | "inbox"
+  | "shield" | "trail" | "search";   // 2026-11-29: Security's all-clear, the Audit trail, a search that matches nothing
 type EmptyHueName = "tint" | "blue" | "orange" | "violet" | "cyan";
 const EMPTY_ICON: Record<EmptyIcon, [LucideIcon, EmptyHueName]> = {
   dish: [UtensilsCrossed, "tint"], pantry: [Package, "orange"], purchase: [ShoppingCart, "orange"], supplier: [Truck, "orange"],
@@ -123,6 +124,7 @@ const EMPTY_ICON: Record<EmptyIcon, [LucideIcon, EmptyHueName]> = {
   feedback: [MessageSquareHeart, "violet"], review: [Star, "violet"], orders: [ClipboardList, "blue"], online: [Bike, "blue"],
   outlet: [Store, "tint"], calendar: [CalendarDays, "cyan"], printer: [Printer, "blue"], web: [Globe, "cyan"], tables: [LayoutGrid, "tint"],
   list: [ListChecks, "tint"], chart: [BarChart3, "violet"], sealed: [Lock, "blue"], link: [Link2, "cyan"], qr: [QrCode, "tint"], inbox: [Inbox, "tint"],
+  shield: [ShieldCheck, "tint"], trail: [ScrollText, "violet"], search: [Search, "violet"],
 };
 const EMPTY_HUE: Record<EmptyHueName, [string, string]> = {
   tint: ["var(--color-tint)", "var(--color-green-2)"], blue: ["var(--color-blue)", "var(--color-blue-2)"],

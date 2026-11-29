@@ -41,6 +41,10 @@ and the name others see.
 - **The four section tabs are an even 2×2 on a phone** (`grid grid-cols-2`, 48px tiles, icon and a
   truncating label, left-aligned); from `sm` they are the original wrapping chips. As chips on a
   phone they broke two-and-two at uneven widths. Probe: `five.mjs` (Neighbours at 412/834/1440).
+- **A stream's two empty states are the app's `Empty`** (2026-11-29, the owner: "like the Reservations empty design"): fewer
+  sharing than `min_contributors` → *Not enough neighbours yet* ("n of m nearby properties sharing · figures show at m", the
+  people icon); the stream switched off → *… is switched off* with **Turn it on** (the lock). They were a one-line info card
+  and a one-off centred card. design-system.md, *`Empty` from sm up*.
 
 ## Verify
 
