@@ -1275,3 +1275,14 @@ queries those copies served — bookings by property and status, profiles, invoi
 lines — still plan an index). Applied after the disk check (connect 304 ms, time zones 653 ms). **After the apply** the
 site's deep health missed one check (503, "no answer in 2500ms", ~40 s after, during PostgREST's schema reload) and
 answered 8/8 within 58–555 ms from the next — a short reload is expected after any DDL on this instance.
+
+## 0207 — an online order's price is checked against the menu (2026-11-30, launch list B2, applied live)
+
+`ingest_online_order` took each line's price from the payload. The platform's price is usually the real one — places price
+higher on Swiggy and Zomato than in-house — so it is **not** replaced. Now: a line quantity of 0, below 0 or over 500, a
+negative price or a negative total refuses the whole order (P0001, a plain reason) before anything is written; each matched
+line keeps `menu_price` beside the platform's `price` in `items`; a line under half the menu's price sets the new
+`online_orders.price_check` (`{ lines: [{ name, qty, price, menu_price }] }`) and raises a Security alert (`online_price`,
+medium, "An online order priced under half the menu — Swiggy #4471"). A repeat while still `new` recomputes it (0188's
+rule); an accepted order is left alone. Body: the live 0188 function with these edits only (`gen207.mjs`). Dry run
+`dry207.mjs` 14/14; applied alone after the disk check; deep health 10/10 after.

@@ -13,7 +13,7 @@ import { AiButton } from "@/components/ui/AiButton";
 import { ReasonDialog } from "@/components/ui/ReasonDialog";
 import { AssignRider, type Delivery, type Rider } from "./AssignRider";
 
-type OO = { track_token?: string | null; id: string; external_id: string; display_id: string | null; status: string; customer_name: string | null; customer_phone: string | null; address: string | null; items: { menu_item_id: string | null; name: string; qty: number; price: number; note: string | null }[]; unmatched: string[]; gross: number; commission: number; payout: number; is_prepaid: boolean; placed_at: string; order_id: string | null; order_channels: { kind: string; label: string; prep_minutes: number } | null };
+type OO = { track_token?: string | null; id: string; external_id: string; display_id: string | null; status: string; customer_name: string | null; customer_phone: string | null; address: string | null; items: { menu_item_id: string | null; name: string; qty: number; price: number; note: string | null }[]; unmatched: string[]; price_check?: { lines: { name: string; qty: number; price: number; menu_price: number }[] } | null; gross: number; commission: number; payout: number; is_prepaid: boolean; placed_at: string; order_id: string | null; order_channels: { kind: string; label: string; prep_minutes: number } | null };
 /* each channel's own colour on its card's head band — what a packer recognises across the counter */
 const BAND: Record<string, string> = { swiggy: "bg-[#fc8019] text-[#1f0f00]", zomato: "bg-[#e23744] text-white", website: "bg-ink text-on-label", ondc: "bg-mint text-on-tint", other: "bg-porcelain-2 text-ink" };
 type Tab = "new" | "cook" | "ready";
@@ -102,6 +102,11 @@ export function OnlineClient({ orders, channels, menu, ai = false, deliveries = 
                       <Globe size={16} aria-hidden className="shrink-0 mt-0.5 text-[var(--color-orange)]" />
                       <span className="min-w-0"><b>Off online:</b> {offs.map((i) => i.name).join(", ")}. Can you make it?</span>
                     </div>); })()}
+                  {/* 0207: a line under half the menu price — what a forged order looks like; the platform's price is kept, the person accepting decides */}
+                  {o.price_check?.lines?.length ? <div className="flex items-start gap-2.5 rounded-[16px] p-2.5 pl-3 text-[13.5px] text-[var(--color-label)] bg-[color-mix(in_srgb,var(--color-orange)_12%,transparent)] border-l-4 border-[var(--color-orange)]" role="note" data-price-check>
+                    <AlertTriangle size={16} aria-hidden className="shrink-0 mt-0.5 text-[var(--color-orange)]" />
+                    <span className="min-w-0"><b>Under the menu price</b> — check before accepting: {o.price_check.lines.map((l) => `${l.name} ${formatINR(l.price, { whole: true })} (menu ${formatINR(l.menu_price, { whole: true })})`).join(", ")}</span>
+                  </div> : null}
                   {o.unmatched.length > 0 && <div className="flex items-center gap-3 rounded-[16px] p-2.5 pl-3 border border-[color-mix(in_srgb,var(--color-red)_35%,transparent)] bg-[color-mix(in_srgb,var(--color-red)_8%,transparent)]" data-unmatched>
                     <span className="h-9 w-9 shrink-0 rounded-[11px] grid place-items-center bg-[color-mix(in_srgb,var(--color-red)_16%,transparent)] text-[var(--color-red)]" aria-hidden><AlertTriangle size={17} /></span>
                     <div className="min-w-0 flex-1 leading-tight">

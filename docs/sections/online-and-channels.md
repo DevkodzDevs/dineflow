@@ -303,3 +303,16 @@ who rides (`rider_id`, a staff member, or `rider_name` / `rider_phone`), where t
   request, so "TEST-040011" (Channels → Send test order) and a QR round's "0-2fee" showed as an amber warning. The new order's
   `notes` is null and the ticket carries `kots.online_order_id`; the Kitchen shows it as a grey chip (kitchen.md). The guest's own
   note still rides on every dish (0145). Open orders had the reference cleared from their note; billed ones were left.
+
+## 2026-11-30 — a price under the menu is shown before Accept (0207, launch list B2)
+
+- **The card** (`OnlineClient.tsx`, `[data-price-check]`): an order with a line under half the menu's price shows "**Under
+  the menu price** — check before accepting: Paneer Tikka ₹20 (menu ₹280)" above the total — the label colour on the
+  orange tint with an orange edge (readable in all four themes). The platform's price is kept; the person accepting
+  decides. The owner and manager also get a Security alert.
+- **The webhook** (`/api/webhooks/aggregator/[token]`): a refused order (a quantity of 0 or 1000, a negative price or total)
+  answers **422 with its reason** — a 4xx, so the platform does not send it again and again; it was a 500 "could not
+  record the order" for everything. A wrong token is still 404; anything unexpected is still 500 with the reason in the
+  server log.
+- Probe `b2-probe.mjs` 9/9 on a production build: a normal order 200, a ₹20 order taken (200) and flagged on its card,
+  quantity 0 → 422 with the reason, a wrong token 404, the warning fits 412, the owner's alert raised.

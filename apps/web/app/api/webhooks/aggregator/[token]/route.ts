@@ -14,7 +14,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
   const body = await req.json().catch(() => ({}));
   const { data, error } = await client().rpc("ingest_online_order", { p_token: token, p_payload: body });
   // a public URL: say what the sender can act on, never the database's own words
-  if (error) { const unknown = error.message.includes("unknown channel"); if (!unknown) console.error("[aggregator]", error.message); return NextResponse.json({ error: unknown ? "unknown channel" : "could not record the order" }, { status: unknown ? 404 : 500 }); }
+  if (error) {
+    if (error.message.includes("unknown channel")) return NextResponse.json({ error: "unknown channel" }, { status: 404 });
+    // 0207: an order the database refuses on purpose (a quantity of 0 or 1000, a negative price or total) — its reason, and
+    // a 4xx so the platform does not send it again and again; anything else stays in the server log
+    if (error.code === "P0001") return NextResponse.json({ error: error.message }, { status: 422 });
+    console.error("[aggregator]", error.code, error.message);
+    return NextResponse.json({ error: "could not record the order" }, { status: 500 });
+  }
   return NextResponse.json(data);
 }
 /* A platform's partner tools check the address before they send orders to it (2026-10-29, 0153): say truthfully whether
