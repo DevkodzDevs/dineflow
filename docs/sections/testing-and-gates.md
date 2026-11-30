@@ -14,6 +14,15 @@ pnpm build         # a real production build
 `pnpm build` **clobbers `.next`**, which kills a running `next dev`. Run the browser suites first,
 build last, and restart the dev server if you need more screenshots.
 
+**Secret check (2026-11-30, CLAUDE.md working rule 5).** `.githooks/pre-commit` runs `node scripts/check-secrets.mjs` on
+the files staged for each commit and refuses the commit if one holds a key, password, private key, service-role token or
+database URL with a password — matches are printed **masked**. Turn the hook on in a fresh clone with
+`git config core.hooksPath .githooks`. `--all` checks every tracked file, `--history` every blob ever committed (about
+five minutes). The first full audit (2026-11-30): **nothing real** in the code or in any commit — the 8 matches were the
+guides' and `.env.local.example`'s placeholders, AWS's published sample key and the unit tests' made-up keys, now in
+the script's `KNOWN_FAKE` list. A deliberate example elsewhere is let through with `secret-check: allow` on its line.
+Supabase's anon key is public by design and is not reported; a `service_role` JWT always is.
+
 ## The browser suites
 
 > **These are not in the repo.** They are written per session into the working scratchpad and

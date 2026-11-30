@@ -1,0 +1,4 @@
+#!/bin/sh
+# CLAUDE.md working rule 5: no secret reaches a commit. Checks only the files staged for this commit (masked output).
+# Turn the hooks on in a fresh clone with:  git config core.hooksPath .githooks
+node scripts/check-secrets.mjs || exit 1
