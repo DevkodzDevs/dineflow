@@ -1,0 +1,53 @@
+# Launch list — the order of work until DineFlow is on sale
+
+Started 2026-11-30 (CLAUDE.md working rule 6). **Feature freeze until this is empty:** only these items and bug fixes. A new
+idea goes under *After launch* at the bottom. Tick an item with the date and the commit (or "done by the owner").
+
+Checked against the code and the reviews on 2026-11-30. Already closed and not listed: the membership gate in the
+database (0201), the facility-cancel charge (0201), IST dates in coupons and public booking (0201), one-device passkeys
+(0201), the script-src CSP (649e0f9), role fences and bill rules (0200), backups without secrets (0200).
+
+## A. The owner (only you can)
+
+| # | Item | Where | Status |
+|---|---|---|---|
+| A1 | The seven legal facts — legal name, entity type, CIN/LLPIN, registered address, GSTIN, phone, grievance officer | send to Claude → `apps/web/lib/company.ts` | open |
+| A2 | Razorpay business account (KYC) + `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`; plan prices in Master control → Keys → Plans & prices | Razorpay, Vercel | open |
+| A3 | Vercel keys: `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `NEXT_PUBLIC_CLOUD_URL`, `RATE_LIMIT_SECRET` | Vercel → Settings → Environment Variables | open |
+| A4 | Supabase **Pro** + compute **Small** (check daily backups appear) | Supabase → Billing, Compute and Disk | open |
+| A5 | Supabase **staging** project (`dineflow-staging`, Mumbai); its keys into `.env.local` | Supabase | open |
+| A6 | Vercel **Pro** (Hobby does not allow commercial use) | Vercel → Billing | open |
+| A7 | Master login: new password, then two-step on (delete old DineFlow entries in the authenticator first) | Master control | open |
+| A8 | Supabase → Authentication: *Secure password change* and *Leaked password protection* on | Supabase | open |
+| A9 | Mailboxes support@ / privacy@ / grievance@dineflow.cloud (MX records) | Zoho or Google Workspace + DNS | open |
+| A10 | Connect Vercel to GitHub (or say "yes" and Claude runs `vercel git connect`) | Vercel → Settings → Git | open |
+| A11 | 2–3 pilot properties (one restaurant, one resort) for 4 free weeks | — | open |
+
+## B. Code (Claude), in this order
+
+| # | Item | Why | Status |
+|---|---|---|---|
+| B1 | **Staff writing tables straight through the API** (`tenant_all` policies): any signed-in staff member can insert/update/delete rows of their property directly, skipping the RPCs' rules | the biggest open security item (reviews 2026-11-09, 11-17, 11-29) | open |
+| B2 | `ingest_online_order` trusts the price in the payload (token-gated) | a partner with the token could set its own prices | open |
+| B3 | Public routes echo raw error text; no rate limit on `/api/pay/[token]/order`; per-IP limits on the public writes | information leak; abuse | open |
+| B4 | Front-desk cash is not in the cash-up | the day's money does not add up | open |
+| B5 | Duplicate indexes | slower writes, wasted disk on a small instance | open |
+| B6 | Offline for the kitchen and the hotel side (the till and the daily writes are done) | the owner: "the app should run offline" | open |
+| B7 | Remove the live test data (893 seeded rows in manoooo + Tan Resort, leftover demo sandboxes) — by id only | real customers must not see it; **needs the owner's "go"** | waiting |
+| B8 | Move everyday testing to staging; probes refuse the live database | after A5 | waiting on A5 |
+| B9 | Large-data speed test (a year of orders, many rooms) | "lightning speed with any amount of data" | waiting on A5 |
+| B10 | Git deploys: production from the production branch only | after A10 | waiting on A10 |
+| B11 | Fill the legal facts and open subscription checkout | after A1, A2 | waiting on A1, A2 |
+
+Each B item: its own branch or commit, all four gates, its probe, the section note, then ticked here.
+
+## C. Before the first sale
+
+- Pilot feedback: the top three problems from each pilot week fixed (after A11).
+- Install files: the Android `.apk` and Windows `.exe` signed and uploaded (Master control → App files); iPhone needs an
+  Apple Developer account. See [install-builds.md](install-builds.md).
+- Support: a WhatsApp number on the Help page, response times, a few short how-to videos.
+
+## After launch (ideas waiting for the freeze to lift)
+
+- Running DineFlow on the owner's own server / NAS (Option B, 2026-11-29 — after the pilot, with real usage numbers).
