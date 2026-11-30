@@ -15,7 +15,11 @@ export function DayClose({ today, lastClosed }: { today: string; lastClosed: str
   const [done, setDone] = useState<{ summary: string; variance: number } | null>(null); const [copied, setCopied] = useState(false);
   const [pending, start] = useTransition(); const toast = useToast();
   useEffect(() => { if (!open) return; setDone(null); shiftExpected().then((r) => { if ("expected" in r && r.expected) setE(r.expected); else toast(r.error ?? "Could not read the till", "err"); }); }, [open, toast]);
-  const variance = e && counted !== "" ? Number(counted) - Number(float || 0) - Number(e.cash) : null;
+  /* 0208: measured against what the drawer should hold — the server's own figure (cash sales + the front desk's cash + cash in
+     − cash out). It used cash sales alone, so with a float top-up or a guest's cash at check-out the preview said "over"
+     while the close the server recorded said exact. */
+  const drawer = e ? Number(e.cash_drawer ?? e.cash) : 0;
+  const variance = e && counted !== "" ? Number(counted) - Number(float || 0) - drawer : null;
   return (
     <>
       <Button variant="outline" onClick={() => setOpen(true)}><Lock size={16} /> Close shift</Button>
@@ -31,12 +35,21 @@ export function DayClose({ today, lastClosed }: { today: string; lastClosed: str
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {[["Cash", e.cash], ["UPI", e.upi], ["Card", e.card], ["Total", e.total]].map(([k, v]) => <div key={String(k)} className="feather p-4"><div className="text-xs text-steel">{k}</div><div className="num text-2xl mt-1">{formatINR(Number(v))}</div></div>)}
             </div>
+            {/* what else is in the drawer besides the bills' cash (0208): the front desk's takings, and cash in / out */}
+            {(Number(e.desk_total ?? 0) > 0 || Number(e.cash_in ?? 0) > 0 || Number(e.cash_out ?? 0) > 0) && (
+              <p className="text-sm" data-drawer-parts>
+                {Number(e.desk_total ?? 0) > 0 && <>Front desk <b className="num">{formatINR(Number(e.desk_total))}</b> (cash <span className="num">{formatINR(Number(e.desk_cash ?? 0))}</span>)</>}
+                {Number(e.desk_total ?? 0) > 0 && (Number(e.cash_in ?? 0) > 0 || Number(e.cash_out ?? 0) > 0) && " · "}
+                {(Number(e.cash_in ?? 0) > 0 || Number(e.cash_out ?? 0) > 0) && <>Cash in <span className="num">{formatINR(Number(e.cash_in ?? 0))}</span>, out <span className="num">{formatINR(Number(e.cash_out ?? 0))}</span></>}
+                {" · "}drawer should hold <b className="num">{formatINR(drawer)}</b> + float
+              </p>
+            )}
             <p className="text-sm text-steel">{e.bills} bills since {new Date(e.since).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}{e.open_orders > 0 && <> · <b className="text-chili">{e.open_orders} orders still open</b></>}{e.unpaid > 0 && <> · <b className="text-chili">{e.unpaid} bills unpaid</b></>}{lastClosed && <> · last closed {lastClosed}</>}</p>
             <div className="grid sm:grid-cols-2 gap-4">
               <Field label="Cash in till (₹)" hint="Including float"><input type="number" inputMode="decimal" className="num !text-xl" value={counted} onChange={(x) => setCounted(x.target.value)} required autoFocus /></Field>
               <Field label="Float for tomorrow (₹)"><input type="number" inputMode="decimal" className="num !text-xl" value={float} onChange={(x) => setFloat(x.target.value)} /></Field>
             </div>
-            {variance !== null && <div className={`rounded-2xl p-4 flex items-center gap-4 ${Math.abs(variance) < 1 ? "bg-[var(--color-green-2)]" : "bg-[var(--color-red-2)]"}`}><span className="num text-3xl">{Math.abs(variance) < 1 ? "Exact" : `${formatINR(Math.abs(variance))} ${variance < 0 ? "short" : "over"}`}</span><span className="text-sm text-steel">vs {formatINR(Number(e.cash))} cash sales</span></div>}
+            {variance !== null && <div className={`rounded-2xl p-4 flex items-center gap-4 ${Math.abs(variance) < 1 ? "bg-[var(--color-green-2)]" : "bg-[var(--color-red-2)]"}`}><span className="num text-3xl">{Math.abs(variance) < 1 ? "Exact" : `${formatINR(Math.abs(variance))} ${variance < 0 ? "short" : "over"}`}</span><span className="text-sm text-steel">vs {formatINR(drawer)} expected in the drawer</span></div>}
             <Field label="Anything to explain"><textarea rows={2} value={note} onChange={(x) => setNote(x.target.value)} placeholder="e.g. Gas ₹1,100 from till" /></Field>
             <Button className="w-full !h-[52px] !text-base" disabled={pending || counted === ""}><Lock size={16} /> Close shift</Button>
           </form>

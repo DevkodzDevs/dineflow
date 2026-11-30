@@ -356,3 +356,16 @@ call the live preview makes: GST per dish, the service-charge switch, a discount
   and an order with a bill out is not charged to a room as well. Day close's WhatsApp to the owner reads the counted and
   expected cash from the recorded shift close, not from the browser. Bill page **F8** ignores a held key (a repeat could
   fill full cash and then press Mark paid).
+
+## 2026-11-30 — the shift close counts the front desk, and its preview agrees with the server (0208, launch list B4)
+
+- **Close shift** (`DayClose.tsx`) measured its live "over / short" against `e.cash` — the bills' cash alone — while
+  `shift_close` on the server measures against `cash_drawer` (cash sales + cash in − cash out since 0087, + the front desk's
+  cash since 0208). With a float top-up, a cash-out, or a guest's cash at check-out, the preview said "₹1,000 over" and the
+  close the server recorded said exact. The preview now uses the same `cash_drawer`, reads "vs ₹… expected in the drawer",
+  and a line names what else is in it: "Front desk ₹8,288 (cash ₹1,000) · Cash in ₹…, out ₹… · drawer should hold ₹… +
+  float" (`[data-drawer-parts]`, only when there is any).
+- **Cash & controls** — *In the drawer now* already read `cash_drawer`; its line adds "desk ₹…" when the desk took cash.
+- Probe `b4-probe.mjs` 6/6 on a production build: the in-house guest checks out at the folio (₹1,000 cash, Split pre-fills the
+  UPI rest), Cash & controls goes ₹0 → ₹1,000 with "desk ₹1,000", the shift close names the desk, and counting
+  ₹1,000 + the float reads Exact.

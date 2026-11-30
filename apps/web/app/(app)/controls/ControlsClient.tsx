@@ -8,7 +8,7 @@ import { usePrinters } from "@/lib/print/usePrinter";
 import { formatINR } from "@/lib/format";
 import { cashMoveAnywhere } from "@/lib/offline/daily";
 
-export type Expected = { since: string; cash: number; upi: number; card: number; other: number; total: number; cash_in?: number; cash_out?: number; cash_drawer?: number; bills: number; unpaid: number; open_orders: number };
+export type Expected = { since: string; cash: number; upi: number; card: number; other: number; total: number; cash_in?: number; cash_out?: number; cash_drawer?: number; desk_cash?: number; desk_total?: number; bills: number; unpaid: number; open_orders: number };
 type Move = { id: string; kind: "in" | "out"; amount: number; reason: string; note: string | null; created_by: string | null; created_at: string };
 type Shift = { id: string; business_date: string; opened_at: string; closed_at: string; expected: { cash?: number; cash_drawer?: number; total?: number; bills?: number }; counted_cash: number | null; float_cash: number; variance: number | null; note: string | null; closed_by: string | null };
 type Void = { id: string; bill_no: number; total: number; void_reason: string | null; voided_at: string | null; voided_by: string | null; created_at: string };
@@ -50,7 +50,7 @@ export function ControlsClient({ expected, moves, shifts, voids, lines, names, m
   return (
     <div className="space-y-6" data-controls>
       <div className="grid grid-cols-2 min-[900px]:grid-cols-4 gap-3">
-        <StatTile label="In the drawer now" value={inr(drawer)} sub={expected ? `since ${since} · plus float` : undefined} />
+        <StatTile label="In the drawer now" value={inr(drawer)} sub={expected ? `since ${since}${Number(expected.desk_cash ?? 0) > 0 ? ` · desk ${inr(expected.desk_cash)}` : ""} · plus float` : undefined} />
         <StatTile label="Cash in · this shift" value={inr(expected?.cash_in)} sub={`${inShift.filter((m) => m.kind === "in").length} entries`} delay={0.05} />
         <StatTile label="Cash out · this shift" value={inr(expected?.cash_out)} sub={`${inShift.filter((m) => m.kind === "out").length} entries`} delay={0.1} />
         <StatTile label="Last shift close" value={last?.variance == null ? "—" : Math.abs(Number(last.variance)) < 1 ? "Exact" : `${Number(last.variance) > 0 ? "+" : "−"}${inr(Math.abs(Number(last.variance)))}`} sub={last ? `${day(last.business_date)} · ${who(last.closed_by)}` : "no close yet"} tone={last?.variance != null && Math.abs(Number(last.variance)) >= 100 ? "alert" : last ? "good" : undefined} delay={0.15} />

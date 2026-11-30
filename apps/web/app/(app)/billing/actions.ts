@@ -163,4 +163,9 @@ export async function shiftClose(countedCash: number, float: number, note: strin
   await closeDay(date, note, { counted: countedCash, expected: countedCash - float - Number(v.variance ?? 0) });
   revalidatePath("/billing"); return { ok: true as const, ...(data as { id: string; variance: number; summary: string }) };
 }
-export type ShiftExpected = { since: string; cash: number; upi: number; card: number; other: number; total: number; bills: number; unpaid: number; open_orders: number; room_charges: number; top: { name: string; qty: number }[] };
+export type ShiftExpected = { since: string; cash: number; upi: number; card: number; other: number; total: number;
+  /** what the drawer should hold: cash sales + the front desk's cash + cash in − cash out (0087, 0208) — what shift_close measures against */
+  cash_drawer?: number; cash_in?: number; cash_out?: number;
+  /** money taken at the front desk at check-out since the last close (0208) */
+  desk_cash?: number; desk_upi?: number; desk_card?: number; desk_other?: number; desk_total?: number;
+  bills: number; unpaid: number; open_orders: number; room_charges: number; top: { name: string; qty: number }[] };

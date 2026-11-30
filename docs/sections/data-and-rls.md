@@ -1286,3 +1286,18 @@ line keeps `menu_price` beside the platform's `price` in `items`; a line under h
 medium, "An online order priced under half the menu — Swiggy #4471"). A repeat while still `new` recomputes it (0188's
 rule); an accepted order is left alone. Body: the live 0188 function with these edits only (`gen207.mjs`). Dry run
 `dry207.mjs` 14/14; applied alone after the disk check; deep health 10/10 after.
+
+## 0208 — the front desk's cash in the cash-up (2026-11-30, launch list B4, applied live)
+
+A check-out's payment was written only as a negative folio line ("Payment · CASH", kind `discount`); `shift_expected` counted
+the restaurant's `payments` alone, so a guest's cash at the desk never reached what the drawer should hold — such a shift
+closed "over" by exactly that cash. Now: `booking_charges.pay_method` (cash | upi | card | other; null for anything not a
+payment; check constraint; partial index on `(restaurant_id, created_at) where pay_method is not null`); the old check-out
+lines got theirs from their own words (4 on the live database); `check_out` sets it; `shift_expected` adds `desk_cash`,
+`desk_upi`, `desk_card`, `desk_other`, `desk_total`, and **`cash_drawer` now includes the desk's cash** — `cash`, `upi`,
+`card`, `total` keep their meaning (the restaurant's bills); `shift_close`'s summary names "Front desk ₹… (cash ₹…)".
+`close_day` (the day's sales report) is unchanged — stays are reported on their invoices. **Not counted: an advance taken at
+booking** ("Advance received") records no way of payment (launch list B4b). Bodies: the live functions with these edits only
+(`gen208.mjs`). Dry run `dry208.mjs` 12/12 (a real check-out as the signed-in owner: ₹1,000 cash + UPI → drawer ₹0 → ₹1,000,
+the restaurant's figures unchanged, the close exact, a laundry line has no way, `bitcoin` refused); applied alone after the
+disk check; deep health 8/8 after.
