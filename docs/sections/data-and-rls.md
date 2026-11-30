@@ -1260,3 +1260,18 @@ the API served from its cached schema, so nothing showed.
 - **If it happens:** restart the project (Supabase dashboard), or — with the owner's approval — `alter role authenticator
   set statement_timeout = '180s'`, `notify pgrst, 'reload schema'`, and back to `'8s'` once it loads.
 - **The real fix** is staging (no probing on the live database) and a bigger compute size.
+
+## 0206 — duplicate indexes (2026-11-30, launch list B5, applied live)
+
+Twelve pairs of indexes covered the same columns (catalog query: same table, columns, operator classes, expressions,
+predicate, access method; then direction and collation; usage from 96 days of counters, stats reset 2026-08-25). Dropped:
+the six exact twins (the copy not backing a unique constraint, else the unused one — `bookings_room_dates_idx`,
+`bookings_rid_status_idx`, `business_period_idx`, `print_jobs_queue_idx`, `profiles_restaurant_idx`,
+`recipe_items_menu_idx`) and three direction-only twins never used (`forecast_date_idx`, `invoices_restaurant_idx`,
+`ledger_ing_idx`). **Kept** the three direction pairs where both are used (`kots`, `orders`, `labour_attendance`): a mixed
+`ORDER BY` may need the other direction. No data changes; each line of the file names the definition to recreate it.
+Dry run `dry206.mjs` 11/11 (the nine gone, the fifteen kept, no constraint touched, and with sequential scans off the
+queries those copies served — bookings by property and status, profiles, invoices oldest first, the stock ledger, recipe
+lines — still plan an index). Applied after the disk check (connect 304 ms, time zones 653 ms). **After the apply** the
+site's deep health missed one check (503, "no answer in 2500ms", ~40 s after, during PostgREST's schema reload) and
+answered 8/8 within 58–555 ms from the next — a short reload is expected after any DDL on this instance.
