@@ -33,7 +33,8 @@ database (0201), the facility-cancel charge (0201), IST dates in coupons and pub
 | B3b | Per-IP limits on the public writes (needs `RATE_LIMIT_SECRET` or the service-role key on Vercel — A3) | abuse from one address | waiting on A3 |
 | B4 | Front-desk cash is not in the cash-up | the day's money does not add up | open |
 | B5 | Duplicate indexes | slower writes, wasted disk on a small instance | open |
-| B6 | Offline for the kitchen and the hotel side (the till and the daily writes are done) | the owner: "the app should run offline" | open |
+| B6a | The front desk never breaks offline: every write says "no internet" plainly, a note says what waits, the buttons that need the line are off; the kitchen was already offline | a crash at the desk with a guest waiting | **done 2026-11-30** — `lineOnly()` |
+| B6b | Hotel writes queued offline: folio charge, payment, check-in / check-out, new booking (client id + the real time, as 0199) | the owner: "the app should run offline" | waiting on A4 / A5 (a migration) |
 | B7 | Remove the live test data (893 seeded rows in manoooo + Tan Resort, leftover demo sandboxes) — by id only | real customers must not see it; **needs the owner's "go"** | waiting |
 | B8 | Move everyday testing to staging; probes refuse the live database | after A5 | waiting on A5 |
 | B9 | Large-data speed test (a year of orders, many rooms) | "lightning speed with any amount of data" | waiting on A5 |

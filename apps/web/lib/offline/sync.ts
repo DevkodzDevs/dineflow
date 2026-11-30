@@ -63,6 +63,20 @@ export async function sendOrQueue<T>(send: () => Promise<T>, queue: () => Promis
   catch (e) { if (!isNetworkError(e)) throw e; markUnreachable(); await queue(); return null; }
 }
 
+/** What a write that needs the line says when there is none. */
+export const NO_LINE = "No internet — nothing was saved. This needs the line: try again when you're back online.";
+/**
+ * Send now, or say plainly that it needs the line — for writes that must not wait on the device (2026-11-30, launch list
+ * B6): a check-in, a check-out with its payment, a folio charge, a new booking. Their server calls threw a network error
+ * offline, which no handler caught, and the screen fell to the error page. Offline, or with no answer at all, this returns
+ * `{ error: NO_LINE }` — the shape every one of those calls already answers with — and nothing is kept or sent later.
+ */
+export async function lineOnly<T>(send: () => Promise<T>): Promise<T | { error: string }> {
+  if (!isOnline()) return { error: NO_LINE };
+  try { return await send(); }
+  catch (e) { if (!isNetworkError(e)) throw e; markUnreachable(); return { error: NO_LINE }; }
+}
+
 /** Payments taken on the device, fitted to what the bill came to on the server. They match unless the order changed between
  *  the provisional bill and the sync; cash given over the total is change, never takings. Short is the caller's to refuse. */
 export function fitPayments<P extends { method: string; amount: number }>(pays: P[], total: number): { pays: P[]; short: number } {

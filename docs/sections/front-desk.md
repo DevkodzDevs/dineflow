@@ -354,3 +354,28 @@ on Room until a room is picked then on Guest, Payment (the last step) scrolled a
   folio, set a booking checked out, or price rooms at ₹1 on the booking page. RPCs are untouched. A facility booking's amount
   is the facility's rate × people, read on the server (`facilities/actions.ts`); cancelling one puts a reversing line on the
   folio (`facility_cancel_reverse`, 0201 — once, however often it is cancelled).
+
+## 2026-11-30 — offline: the front desk never breaks, and says what waits (launch list B6a)
+
+- **The fault:** every front-desk write (`checkIn`, `checkOut`, `addCharge`, `waiveLate`, `postOrderToRoom`, `stayInvoice`,
+  `cancelBooking`, `moveRoom`, `createBooking`) was `const r = await action(…)` with no guard. Offline the server call throws
+  a network error, nothing caught it, and the screen could fall to the error page — at the moment a guest stands at the desk.
+- **Now:** each goes through **`lineOnly()`** (`lib/offline/sync.ts`; 4 unit tests in `lineOnly.test.ts`) — the partner of
+  `sendOrQueue` for writes that must not wait on the device. Offline, or with no answer at all (Wi-Fi with no internet),
+  it answers `{ error: NO_LINE }` ("No internet — nothing was saved. This needs the line: try again when you're back
+  online."), marks the app offline, and keeps nothing; a refusal from the server and a bug pass through untouched.
+- **While offline** (`useOffline().online`): the board and the folio show a note (`[data-offline-desk=board|folio]`):
+  "No internet — you can look, but check-in, check-out, charges and bookings wait until you are back online. Nothing is
+  lost." — the theme's label colour on the orange tint with an orange edge (orange text on the tint was 4.2:1 on paper and
+  4.0:1 on royal; now 11.8–12.5:1 in all four themes). Check in, Post, Post to room, Check out & invoice, Final tax invoice
+  are off; **Book a room stays fillable** and its Confirm says "No internet — confirm when you are back online". When the
+  line returns (the browser's event or the 15 s health probe) the note goes and the buttons come back.
+- **Not yet queued offline (B6b, needs a migration):** a folio charge, a payment, check-in / check-out and a new booking need
+  a client id (a replay must not double them) and the time they happened (`p_at`, as 0199 did for cash and expenses) —
+  database changes, waiting on staging / a bigger instance (launch list A4, A5). Until then they say "no internet" plainly.
+- **The kitchen was already offline** (checked 2026-11-30): a ticket's start/ready (`kot_status`), one item (`item_status`)
+  and firing a course (`kot_fire`) go through `sendOrQueue` — kitchen.md.
+- Probes (production build, `headless: false, --headless=new`): `desk-offline.mjs` 13/13 — online no note; Wi-Fi with no
+  internet → Check in says "No internet — nothing was saved", the screen stays, the booking stays reserved, the note
+  appears; offline → note and Check in off; back online → both back; the folio offline; Book a room offline; 412 fits.
+  `desk-themes.mjs` 4/4 — the note in dark, paper, royal, ember with its contrast measured (the tint blended over the page).

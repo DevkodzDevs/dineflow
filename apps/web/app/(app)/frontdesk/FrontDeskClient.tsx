@@ -8,6 +8,8 @@ import { useLive } from "@/lib/useLive";
 import { Button, Sheet, StatTile, cn, useToast, ask } from "@/components/ui";
 import { formatINR, fmtDate } from "@/lib/format";
 import { checkIn, cancelBooking, moveRoom } from "./actions";
+import { lineOnly } from "@/lib/offline/sync";
+import { useOffline } from "@/lib/offline/OfflineProvider";
 import { BookingForm, COND_TONE, type Room, type RoomTax } from "./BookingForm";
 import sc from "./StayCard.module.css";
 import bd from "./Board.module.css";
@@ -24,6 +26,7 @@ const FULL = 3;
 
 export function FrontDeskClient({ today, bookings, rooms, types, guests, inspectRule = false, tableBookings = [], canBook = false, tax, openNew = null, tables = null }: { today: string; bookings: Booking[]; rooms: Room[]; types: RT[]; guests: G[]; inspectRule?: boolean; tableBookings?: TB[]; canBook?: boolean; tax?: RoomTax; openNew?: { room: string } | null; tables?: TablesNow | null }) {
   const router = useRouter(); const [pending, start] = useTransition();
+  const { online } = useOffline();   // B6: check-in, cancel and move need the line
   /* /frontdesk?new=1&room=<id> opens Book a room with that room picked — a ready room's card on Rooms comes here (2026-11-03) */
   const [open, setOpenState] = useState(!!openNew); const [startRoom, setStartRoom] = useState(openNew?.room ?? ""); const toast = useToast();
   const setOpen = (v: boolean) => {
@@ -100,7 +103,7 @@ export function FrontDeskClient({ today, bookings, rooms, types, guests, inspect
           )}
           {b.guests?.preferences && <div className={sc.note}><Sparkles size={14} aria-hidden /><span>{b.guests.preferences}</span></div>}
           {better && (
-            <button type="button" title={`Room ${better.number} (${better.condition}) is ready — same type`} aria-label={`Move to room ${better.number}, which is ready`} disabled={pending} onClick={(e) => { e.preventDefault(); start(async () => { const r = await moveRoom(b.id, better.id); if ("error" in r) toast(r.error!, "err"); else toast(`${b.guests?.full_name ?? "Guest"} moved to room ${r.number}`); }); }}
+            <button type="button" title={`Room ${better.number} (${better.condition}) is ready — same type`} aria-label={`Move to room ${better.number}, which is ready`} disabled={pending} onClick={(e) => { e.preventDefault(); start(async () => { const r = await lineOnly(() => moveRoom(b.id, better.id)); if ("error" in r) toast(r.error!, "err"); else toast(`${b.guests?.full_name ?? "Guest"} moved to room ${r.number}`); }); }}
               className="mt-3 min-h-10 [@media(pointer:coarse)]:min-h-11 px-3.5 rounded-full inline-flex items-center gap-1.5 text-[13px] font-semibold bg-[var(--color-green-2)] text-[var(--color-green)] hover:brightness-110 transition max-w-full">
               <ArrowRightLeft size={14} className="shrink-0" /><span className="truncate">{`Move to ${better.number} · ready now`}</span>
             </button>
@@ -141,8 +144,8 @@ export function FrontDeskClient({ today, bookings, rooms, types, guests, inspect
   /** a section's stays: tickets, or — past three — the first a ticket and the rest compact */
   const stays = (list: Booking[], kind: "arrival" | "upcoming" | "inhouse", act: (b: Booking, compact: boolean) => React.ReactNode) =>
     list.map((b, i) => list.length > FULL && i > 0 ? <Mini key={b.id} b={b} kind={kind} action={act(b, true)} /> : <Row key={b.id} b={b} kind={kind} action={act(b, false)} />);
-  const checkInBtn = (b: Booking, compact: boolean) => <Button size="sm" variant="ink" disabled={pending} data-check-in aria-label={compact ? `Check in ${b.guests?.full_name ?? "guest"}` : undefined} onClick={(e) => { e.preventDefault(); start(async () => { const r = await checkIn(b.id); if ("error" in r) toast(r.error!, "err"); }); }}><LogIn size={15} /> Check in</Button>;
-  const cancel = async (e: React.MouseEvent, b: Booking) => { e.preventDefault(); if (await ask({ title: "Cancel booking?", body: "The guest's booking is cancelled.", ok: "Cancel booking", cancel: "Keep it", tone: "danger", icon: "alert" })) start(async () => { const r = await cancelBooking(b.id); if ("error" in r) toast(r.error!, "err"); else toast("Booking cancelled"); }); };
+  const checkInBtn = (b: Booking, compact: boolean) => <Button size="sm" variant="ink" disabled={pending || !online} data-check-in aria-label={compact ? `Check in ${b.guests?.full_name ?? "guest"}` : undefined} onClick={(e) => { e.preventDefault(); start(async () => { const r = await lineOnly(() => checkIn(b.id)); if ("error" in r) toast(r.error!, "err"); }); }}><LogIn size={15} /> Check in</Button>;
+  const cancel = async (e: React.MouseEvent, b: Booking) => { e.preventDefault(); if (await ask({ title: "Cancel booking?", body: "The guest's booking is cancelled.", ok: "Cancel booking", cancel: "Keep it", tone: "danger", icon: "alert" })) start(async () => { const r = await lineOnly(() => cancelBooking(b.id)); if ("error" in r) toast(r.error!, "err"); else toast("Booking cancelled"); }); };
   const cancelBtn = (b: Booking, compact: boolean) => compact
     ? <button type="button" className={sc.miniKey} aria-label={`Cancel booking #${b.booking_no}`} title="Cancel booking" onClick={(e) => cancel(e, b)} data-cancel-compact><X size={16} aria-hidden /></button>
     : <button type="button" className="min-h-10 [@media(pointer:coarse)]:min-h-11 px-3.5 rounded-full text-[13px] font-semibold text-[var(--color-label-2)] bg-[var(--color-fill)] hover:text-[var(--color-red)] hover:bg-[var(--color-red-2)] transition-colors" onClick={(e) => cancel(e, b)}>Cancel</button>;
@@ -156,6 +159,7 @@ export function FrontDeskClient({ today, bookings, rooms, types, guests, inspect
 
   return (
     <div className="space-y-6">
+      {!online && <p className="rounded-2xl bg-[var(--color-orange-2)] text-[var(--color-label)] border-l-4 border-[var(--color-orange)] px-4 py-3 text-[13.5px] font-semibold" role="status" data-offline-desk="board">No internet — you can look, but check-in, check-out, charges and bookings wait until you are back online. Nothing is lost.</p>}
       <div className={cn("grid grid-cols-2 gap-3", tables ? "min-[900px]:grid-cols-5" : "min-[900px]:grid-cols-4")}>
         <StatTile label="Arrivals today" value={String(arrivals.length)} sub={arrivals.length ? "waiting to check in" : "all arrived"} />
         <StatTile label="Departures today" value={String(departures.length)} delay={0.05} />

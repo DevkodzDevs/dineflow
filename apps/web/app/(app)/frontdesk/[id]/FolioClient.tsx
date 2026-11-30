@@ -9,6 +9,8 @@ import { PrinterOutput } from "@/components/receipt/PrinterOutput";
 import { formatINR, PAYMENT_METHODS, type PaymentMethod } from "@dineflow/shared";
 import { checkIn, checkOut, addCharge, postOrderToRoom, waiveLate } from "../actions";
 import { stayInvoice } from "../../invoices/actions";
+import { lineOnly } from "@/lib/offline/sync";
+import { useOffline } from "@/lib/offline/OfflineProvider";
 import { FileText, MessageCircle } from "lucide-react";
 import { waHref, waDate, firstName } from "@/lib/wa";
 import { OnlineCheckin } from "./OnlineCheckin";
@@ -54,8 +56,9 @@ export function FolioClient({ booking: b, charges, totals: t, openOrders, otherO
     const id = window.setTimeout(() => router.refresh(), Math.max(1000, at - Date.now()));
     return () => window.clearTimeout(id);
   }, [lateOn, dueOut, half, full, router, t?.late_fee]);
-  const waive = (on: boolean) => start(async () => { const r = await waiveLate(b.id, on); if ("error" in r) setErr(r.error!); else setErr(null); });
-  const post = (o: O) => start(async () => { const r = await postOrderToRoom(o.id, b.id); if ("error" in r) setErr(r.error!); else setErr(null); });
+  const { online } = useOffline();   // B6: the folio's writes need the line — offline they are off and say so
+  const waive = (on: boolean) => start(async () => { const r = await lineOnly(() => waiveLate(b.id, on)); if ("error" in r) setErr(r.error!); else setErr(null); });
+  const post = (o: O) => start(async () => { const r = await lineOnly(() => postOrderToRoom(o.id, b.id)); if ("error" in r) setErr(r.error!); else setErr(null); });
   const tone = b.status === "checked_in" ? "ready" : b.status === "reserved" ? "gold" : "served";
   return (
     <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_344px] lg:grid-cols-[minmax(0,1fr)_372px] xl:grid-cols-[minmax(0,1fr)_400px] items-start">
@@ -143,7 +146,8 @@ export function FolioClient({ booking: b, charges, totals: t, openOrders, otherO
           })()}
         </div>
         {b.status === "reserved" && b.checkin_token && <OnlineCheckin token={b.checkin_token} base={base} at={b.precheckin_at ?? null} pre={b.precheckin ?? null} guest={b.guests?.full_name ?? ""} phone={b.guests?.phone ?? null} property={restaurant.name} checkIn={b.check_in} />}
-        {b.status === "reserved" && <Button size="lg" className="mt-4 w-full" disabled={pending} onClick={() => start(async () => { const r = await checkIn(b.id); if ("error" in r) setErr(r.error!); })}><LogIn size={16} /> Check in guest</Button>}
+        {!online && <p className="mt-4 rounded-2xl bg-[var(--color-orange-2)] text-[var(--color-label)] border-l-4 border-[var(--color-orange)] px-4 py-3 text-[13.5px] font-semibold" role="status" data-offline-desk="folio">No internet — you can look, but check-in, check-out, charges and bookings wait until you are back online. Nothing is lost.</p>}
+        {b.status === "reserved" && <Button size="lg" className="mt-4 w-full" disabled={pending || !online} onClick={() => start(async () => { const r = await lineOnly(() => checkIn(b.id)); if ("error" in r) setErr(r.error!); })}><LogIn size={16} /> Check in guest</Button>}
         {b.status === "checked_in" && (
           <div className="mt-4 grid gap-4 grid-cols-[repeat(auto-fit,minmax(15rem,1fr))]">
             <Card><h3 className="text-lg mb-3">Add to folio</h3>
@@ -151,7 +155,7 @@ export function FolioClient({ booking: b, charges, totals: t, openOrders, otherO
                 <ChargePicker value={extra.description} onChange={(v) => setExtra({ ...extra, description: v })} presets={presets[extra.kind]} placeholder={extra.kind === "extra" ? "Choose or type a charge" : "Choose or type a reason"}
                   onPick={(p) => setExtra({ ...extra, description: p.name, amount: extra.amount || p.amount || 0 })} />
                 <input type="number" className="num" placeholder="Amount" value={extra.amount || ""} onChange={(e) => setExtra({ ...extra, amount: Number(e.target.value) })} />
-                <Button variant="outline" className="w-full" disabled={pending || !extra.description || !extra.amount} onClick={() => start(async () => { const r = await addCharge(b.id, extra.kind, extra.description, extra.amount); if ("error" in r) return setErr(r.error!); setErr(null); setExtra({ kind: "extra", description: "", amount: 0 }); })}><Plus size={15} /> Post</Button></div></Card>
+                <Button variant="outline" className="w-full" disabled={pending || !online || !extra.description || !extra.amount} onClick={() => start(async () => { const r = await lineOnly(() => addCharge(b.id, extra.kind, extra.description, extra.amount)); if ("error" in r) return setErr(r.error!); setErr(null); setExtra({ kind: "extra", description: "", amount: 0 }); })}><Plus size={15} /> Post</Button></div></Card>
             <Card><h3 className="text-lg mb-3 flex items-center gap-2"><UtensilsCrossed size={16} /> Charge a restaurant order</h3>
               {openOrders.length === 0 ? <p className={f.none} data-folio-orders-none>No orders for this room</p> : (
                 <ul className={f.orders} data-folio-orders>{[...openOrders].sort((a, c) => Number(c.booking_id === b.id) - Number(a.booking_id === b.id)).map((o) => { const mine = o.booking_id === b.id; return (
@@ -159,7 +163,7 @@ export function FolioClient({ booking: b, charges, totals: t, openOrders, otherO
                     <span className={f.orderText}><span className={f.orderNo}>#{o.order_no} · <span className="num">{formatINR(orderAmt(o))}</span></span>
                       {/* 0170: room service ordered from this room's QR — it posts itself once the kitchen marks it served */}
                       <span className={f.orderSub}>{mine ? "From this room · goes on the bill when served" : orderWhere(o)}</span></span>
-                    <Button size="sm" variant="outline" disabled={pending} onClick={() => post(o)}>Post to room</Button>
+                    <Button size="sm" variant="outline" disabled={pending || !online} onClick={() => post(o)}>Post to room</Button>
                   </li>); })}</ul>
               )}
               {/* someone staying who ate at a table and gave no phone: the other open orders, only when asked for */}
@@ -182,9 +186,9 @@ export function FolioClient({ booking: b, charges, totals: t, openOrders, otherO
             <div className="mt-3 space-y-2">{pays.map((p, i) => <div key={i} className="grid grid-cols-[110px_minmax(0,1fr)_minmax(0,1fr)] gap-2"><select value={p.method} onChange={(e) => setPays(pays.map((x, j) => (j === i ? { ...x, method: e.target.value as PaymentMethod } : x)))}>{PAYMENT_METHODS.map((m) => <option key={m} value={m}>{m.toUpperCase()}</option>)}</select><input type="number" className="num" value={p.amount || ""} onChange={(e) => setPays(pays.map((x, j) => (j === i ? { ...x, amount: Number(e.target.value) } : x)))} /><input placeholder="Ref" value={p.ref} onChange={(e) => setPays(pays.map((x, j) => (j === i ? { ...x, ref: e.target.value } : x)))} /></div>)}
               <Button size="sm" variant="outline" onClick={() => setPays([...pays, { method: "cash", amount: Math.max(0, Number(t.balance) - paid), ref: "" }])}><Plus size={14} /> Split</Button></div>
             {err && <p className="text-sm text-chili mt-2">{err}</p>}
-            <Button size="lg" variant="ink" className="w-full mt-4" disabled={pending || paid + 0.01 < Number(t.balance)} onClick={async () => { if (await ask({ title: "Check out?", body: "The room goes to cleaning and one invoice is made.", ok: "Check out", tone: "go", icon: "out" })) start(async () => { const r = await checkOut(b.id, pays); if ("error" in r) setErr(r.error!); else router.push(r.invoiceId ? `/invoices/${r.invoiceId}?done=checkout` : "/frontdesk"); }); }}><LogOut size={16} /> Check out & invoice</Button><p className="text-xs text-steel mt-2">One invoice for everything</p></Card>
+            <Button size="lg" variant="ink" className="w-full mt-4" disabled={pending || !online || paid + 0.01 < Number(t.balance)} onClick={async () => { if (await ask({ title: "Check out?", body: "The room goes to cleaning and one invoice is made.", ok: "Check out", tone: "go", icon: "out" })) start(async () => { const r = await lineOnly(() => checkOut(b.id, pays)); if ("error" in r) setErr(r.error!); else router.push(r.invoiceId ? `/invoices/${r.invoiceId}?done=checkout` : "/frontdesk"); }); }}><LogOut size={16} /> Check out & invoice</Button><p className="text-xs text-steel mt-2">One invoice for everything</p></Card>
         )}
-        {b.status === "checked_out" && <div className="mt-4 flex gap-2"><Button disabled={pending} onClick={() => start(async () => { const r = await stayInvoice(b.id); if ("id" in r) router.push(`/invoices/${r.id}`); })}><FileText size={16} /> Final tax invoice</Button><Button variant="outline" onClick={() => window.print()}><Printer size={16} /> Print folio</Button></div>}
+        {b.status === "checked_out" && <div className="mt-4 flex gap-2"><Button disabled={pending || !online} onClick={() => start(async () => { const r = await lineOnly(() => stayInvoice(b.id)); if ("id" in r) router.push(`/invoices/${r.id}`); })}><FileText size={16} /> Final tax invoice</Button><Button variant="outline" onClick={() => window.print()}><Printer size={16} /> Print folio</Button></div>}
       </div>
 
       {/* the folio, coming out of the machine like the bill does — the printer's sides narrow to fit the
