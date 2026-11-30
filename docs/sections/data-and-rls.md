@@ -1301,3 +1301,28 @@ booking** ("Advance received") records no way of payment (launch list B4b). Bodi
 (`gen208.mjs`). Dry run `dry208.mjs` 12/12 (a real check-out as the signed-in owner: ₹1,000 cash + UPI → drawer ₹0 → ₹1,000,
 the restaurant's figures unchanged, the close exact, a laundry line has no way, `bitcoin` refused); applied alone after the
 disk check; deep health 8/8 after.
+
+## 0209 — module walls, batch 1 (2026-11-30, launch list B1, applied live)
+
+0098 (section 9) walled the menu's tables, the channels, printers and offers: a **direct** write needs the section that
+writes it on screen (`has_module` → `effective_modules`, the screens' own rule; the master acting as the property
+included). 0209 extends it to fourteen more, each to the sections the app itself writes it from (every direct write in
+apps/web, 2026-11-30): `ingredients`, `stock_ledger` (insert; append-only since 0200) — Pantry or Scan; `suppliers`,
+`purchases`, `purchase_items`, `purchase_orders`, `purchase_order_items` — Pantry; `compliance_docs`, `compliance_filings` —
+Tax; `labourers` — Labour or Scan; `labour_standby` — Labour; `rooms` — Rooms, Front desk, Housekeeping or Scan;
+`room_types` — Rooms; `facilities` — Facilities. Restrictive `module_wall_insert|update|delete` policies, so they only
+narrow `tenant_all`; RPCs (run as their owner, no table forces RLS) and the service role are not affected. **A walled
+update or delete does not raise — it matches no row**; a walled insert raises "new row violates row-level security".
+Dry run `dry209.mjs` 13/13: one login put through owner, waiter, chef, store, housekeeping and front desk with each role's
+real `default_set`, nine writes each, every result as the role's sections say (a waiter none; a chef the pantry and rooms
+through Scan; a store the pantry, not the tax papers); a supervisor without Tax refused and the same supervisor granted
+Tax allowed. **Probe note:** a demo sandbox has slim `enabled_modules` — set them to null or `has_module` says no even to
+the owner. Applied after the disk check; health 8/8; 73 module walls in all (33 from 0098 + 40).
+
+**Still open (batch 2, launch list B1):** the order and money tables (`orders`, `order_items`, `kots`, `bills` update,
+`invoices` update, `online_orders`, `print_jobs`, `walkins`, `reservations`, `customers`, `loyalty_ledger`, `guests`,
+`housekeeping_tasks`, `dining_tables`, `facility_bookings`, `reviews`, `night_audits`, `day_closes`, `shift_closes`,
+`business_periods`) and the rest (`counters`, `forecast_runs`, `scan_log`, `selftest_runs`, `ota_sync_log`,
+`network_settings`, `proof_links`, `surplus_listings`, `payment_gateways`, `admin_context`, `restaurants` update,
+`menu_items`). Several already have trigger guards (`menu_items` 0098, `restaurants` 0084, `bills` 0150, `orders` and
+`order_items` cancel guards) the policy sweep cannot see — each is checked by hand before it is walled.
