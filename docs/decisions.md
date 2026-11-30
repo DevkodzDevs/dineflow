@@ -1,0 +1,60 @@
+# Product decisions
+
+One line per decision: the date, what was decided, and why when it is not obvious. Newest at the bottom of each area.
+**Read this before changing a screen.** A request that reverses a line here is said so before it is done, and a new line
+is added — the old one stays, so the history is clear. (Started 2026-11-30 from the section notes; the notes hold the
+detail.)
+
+## Menu and shell
+
+- 2026-10-12 — The phone's More sheet has no *Install the app* row.
+- 2026-10-13 — Installing lives in the top bar's download button, at every width; the sidebar's install row is gone.
+- 2026-10-13 — The sidebar foot is short: My attendance (when on), Master control (admins), the account card.
+- 2026-10-20 — The menu's last group: Settings, the person's own settings (`/me`), Feedback & complaints; Help & support
+  is the owner's alone — staff send feedback to the owner instead.
+- 2026-10-23 — Six sidebar looks (Classic, Compact, Icons, Icons and words, Floating, Floating icons), chosen per device;
+  iPads default to icons, the phone is untouched.
+- 2026-10-28 — Every menu group sits under a heading.
+- 2026-10-29 — The public front page is for strangers; the Windows app opens straight on sign-in.
+- 2026-10-30 — The fold key and the Menu style key left the sidebar (Settings → Appearance only).
+- 2026-10-30 — The drawer's hamburger turns into a cross while open.
+- 2026-11-29 — **Reverses 2026-10-30 (fold only):** the collapse / open key is back, in the menu's head (not a row);
+  Ctrl/⌘ B; Master control stays on the folded rail as a shield. The Menu style picker stays in Settings.
+
+## Look and themes
+
+- 2026-11-16 — Four themes only: dark, paper, royal classic, ember. The two colourful themes are retired.
+- 2026-11-16 — Money flow, stars, seam, burn, orbit, bell touches (mock first, then code).
+
+## Billing and money
+
+- 2026-10-29 — GST per dish, section 9(5), the service-charge switch, credit notes; staff cannot write prices,
+  quantities, order status, room rates, points or shift closes straight through the API.
+- 2026-11-27 — Manual billing is an owner's switch per property; owner, manager and cashier may type prices (Manual bill
+  screen and the till's Custom item).
+- 2026-11-27 — Keyboard on nearly every section: F1–F10, A for add, Esc back, G + letter to go.
+- 2026-11-27 — Manual bill, cash, expenses, room condition and cleaning save offline and sync once, with the real time.
+
+## Plans, add-ons and membership
+
+- 2026-11-09 — Every "unwanted" item is an add-on: a Master control switch per plan and per property, not a deletion.
+- 2026-11-29 — An expired or paused membership can read and renew but writes nothing (database gate, 0201).
+- 2026-11-29 — Security (alerts) and Work are not add-ons: always in the owner's and manager's menu.
+
+## Accounts and security
+
+- 2026-11-25 — Every new login (new property, add staff, sign-up, join) needs an emailed code; an email, phone or login id
+  another DineFlow account has is refused.
+- 2026-11-29 — Two-step sign-in (authenticator app) is each person's choice in My profile; Master control asks the master
+  to turn it on. With it on, the database refuses a session that skipped the code.
+- 2026-11-29 — The Security Guard raises alerts (UPI or payee changed, GSTIN replaced, staff access changed, voids,
+  big or many discounts, refunds, typed prices, cash out, failed sign-ins, new master or data node) to the owner and
+  manager (Security page + bell) and to Master control.
+- 2026-11-29 — A first GSTIN or first UPI ID is set-up, not an attack: no GSTIN alert; the first UPI ID is a medium alert.
+- Error reporting is the in-app crash log (Master control → Testing), not Sentry.
+
+## How work is done
+
+- 2026-11-30 — Working rules in CLAUDE.md: one session per area, staging first, one task per commit, deploy from Git,
+  no secrets in chat or screenshots, the launch list first, this file, small tasks with a clear "done".
+- 2026-11-30 — Feature freeze until [launch.md](launch.md) is empty: blockers and fixes only; ideas go under *After launch*.
