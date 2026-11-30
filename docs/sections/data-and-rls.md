@@ -1326,3 +1326,13 @@ the owner. Applied after the disk check; health 8/8; 73 module walls in all (33 
 `network_settings`, `proof_links`, `surplus_listings`, `payment_gateways`, `admin_context`, `restaurants` update,
 `menu_items`). Several already have trigger guards (`menu_items` 0098, `restaurants` 0084, `bills` 0150, `orders` and
 `order_items` cancel guards) the policy sweep cannot see — each is checked by hand before it is walled.
+
+## 0210 — a booking's advance says how it was paid (2026-11-30, launch list B4b, applied live)
+
+`create_booking` gains `p_advance_method` (cash | upi | card | other, default null) and writes it as the "Advance received"
+line's `pay_method`, so `shift_expected` (0208) counts a cash advance in the drawer. The 10-argument function was dropped
+and recreated with the 11th argument defaulted (one `create_booking` for PostgREST); a call without the method — the app
+as deployed before — still books and its advance stays uncounted. Grants as before: authenticated and service_role, not
+anon. The five advances already written have no way recorded and stay out. Dry run `dry210.mjs` 9/9 (one function, the
+grants, a ₹2,000 cash advance → drawer +₹2,000, a UPI advance not in the cash, the old call, no advance no line); applied
+after the disk check; deep health 6/6.

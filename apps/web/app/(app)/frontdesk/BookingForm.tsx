@@ -50,7 +50,7 @@ const SOURCES = [["walk_in", "Walk-in"], ["phone", "Phone"], ["ota", "OTA"], ["a
  */
 export function BookingForm({ today, rooms, types, guests, bookings = [], inspectRule = false, tax, initialRoom = "", onDone }: { today: string; rooms: Room[]; types: RT[]; guests: G[]; bookings?: Bk[]; inspectRule?: boolean; tax?: RoomTax; initialRoom?: string; onDone: (id: string) => void }) {
   const first = rooms.find((r) => r.id === initialRoom);
-  const [f, setF] = useState({ check_in: today, check_out: addDays(today, 1), room_id: first?.id ?? "", adults: 2, children: 0, rate: Number(first?.room_types?.base_rate ?? 0), advance: 0, source: "walk_in", notes: "" });
+  const [f, setF] = useState({ check_in: today, check_out: addDays(today, 1), room_id: first?.id ?? "", adults: 2, children: 0, rate: Number(first?.room_types?.base_rate ?? 0), advance: 0, advance_method: "cash" as "cash" | "upi" | "card" | "other", source: "walk_in", notes: "" });
   const [g, setG] = useState({ id: "", full_name: "", phone: "", email: "", id_type: "Aadhaar", id_last4: "", address: "" });
   const [typeId, setTypeId] = useState("");
   const [moreNote, setMoreNote] = useState(false);
@@ -248,6 +248,17 @@ export function BookingForm({ today, rooms, types, guests, bookings = [], inspec
                 {l}{v > 0 && <small className="num">{formatINR(Math.round(v), { whole: true })}</small>}
               </button>
             ))}
+          </div>
+        )}
+        {/* 0210: how the advance was paid — a cash advance is in the drawer from that moment (the cash-up counts it) */}
+        {f.advance > 0 && (
+          <div className="space-y-1.5">
+            <span className={s.counterLabel}>Advance paid by</span>
+            <div className={s.chips} role="group" aria-label="Advance paid by" data-advance-method>
+              {([["cash", "Cash"], ["upi", "UPI"], ["card", "Card"], ["other", "Other"]] as const).map(([k, l]) => (
+                <button key={k} type="button" className={s.chip} aria-pressed={f.advance_method === k} onClick={() => setF({ ...f, advance_method: k })} data-advance-method-chip={k}>{l}</button>
+              ))}
+            </div>
           </div>
         )}
         <div className="space-y-1.5">

@@ -379,3 +379,12 @@ on Room until a room is picked then on Guest, Payment (the last step) scrolled a
   internet → Check in says "No internet — nothing was saved", the screen stays, the booking stays reserved, the note
   appears; offline → note and Check in off; back online → both back; the folio offline; Book a room offline; 412 fits.
   `desk-themes.mjs` 4/4 — the note in dark, paper, royal, ember with its contrast measured (the tint blended over the page).
+
+## 2026-11-30 — Book a room asks how the advance was paid (0210, launch list B4b)
+
+With an advance entered, the Payment step shows **Advance paid by** — Cash · UPI · Card · Other (`[data-advance-method]`,
+toggle chips like the advance amounts; Cash by default), labelled like *Booked by* under it. `bookingSchema.advance_method`
+(packages/shared) carries it; `createBooking` sends `p_advance_method` only when there is an advance. A cash advance is in
+Cash & controls' *In the drawer now* and the shift close from that moment (0208). Probe `b4b-probe.mjs` 5/5 on a production
+build: no advance, no row; ₹2,000 shows the row with Cash chosen; the booking's advance line says cash; the drawer ₹0 →
+₹2,000.

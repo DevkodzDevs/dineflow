@@ -105,6 +105,8 @@ export const bookingSchema = z.object({
   children: z.coerce.number().int().min(0).max(10).default(0),
   rate: z.coerce.number().min(0),
   advance: z.coerce.number().min(0).default(0),
+  /** how the advance was paid (0210) — a cash advance is in the drawer from that moment */
+  advance_method: z.enum(["cash", "upi", "card", "other"]).default("cash"),
   source: z.string().max(30).default("walk_in"),
   notes: z.string().max(300).optional(),
 });

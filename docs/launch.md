@@ -32,7 +32,7 @@ database (0201), the facility-cancel charge (0201), IST dates in coupons and pub
 | B3 | Public routes echo raw error text ~~; no rate limit on `/api/pay/[token]/order`~~ (already limited) | information leak | **done 2026-11-30** — `lib/guestError.ts`; per-IP limits moved to B3b |
 | B3b | Per-IP limits on the public writes (needs `RATE_LIMIT_SECRET` or the service-role key on Vercel — A3) | abuse from one address | waiting on A3 |
 | B4 | Front-desk cash is not in the cash-up | the day's money does not add up | **done 2026-11-30** — 0208 + the shift close preview, applied live |
-| B4b | An advance taken at booking records no way of payment, so a cash advance is not in the drawer — a method picker on Book a room + `create_booking` | the drawer is short by a cash advance | open |
+| B4b | An advance taken at booking records no way of payment, so a cash advance is not in the drawer — a method picker on Book a room + `create_booking` | the drawer is short by a cash advance | **done 2026-11-30** — 0210 + Advance paid by on Book a room, applied live |
 | B5 | Duplicate indexes | slower writes, wasted disk on a small instance | **done 2026-11-30** — 0206, nine dropped, applied live |
 | B6a | The front desk never breaks offline: every write says "no internet" plainly, a note says what waits, the buttons that need the line are off; the kitchen was already offline | a crash at the desk with a guest waiting | **done 2026-11-30** — `lineOnly()` |
 | B6b | Hotel writes queued offline: folio charge, payment, check-in / check-out, new booking (client id + the real time, as 0199) | the owner: "the app should run offline" | waiting on A4 / A5 (a migration) |

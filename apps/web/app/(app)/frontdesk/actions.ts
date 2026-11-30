@@ -11,7 +11,7 @@ const bump = () => ["/frontdesk", "/rooms", "/housekeeping", "/guests", "/dashbo
 export async function createBooking(input: unknown) {
   const p = bookingSchema.safeParse(input); if (!p.success) return { error: p.error.issues[0].message };
   const s = await createClient(); const d = p.data;
-  const { data, error } = await s.rpc("create_booking", { p_guest: d.guest, p_room_id: d.room_id, p_check_in: d.check_in, p_check_out: d.check_out, p_adults: d.adults, p_children: d.children, p_rate: d.rate, p_advance: d.advance, p_source: d.source, p_notes: d.notes ?? null });
+  const { data, error } = await s.rpc("create_booking", { p_guest: d.guest, p_room_id: d.room_id, p_check_in: d.check_in, p_check_out: d.check_out, p_adults: d.adults, p_children: d.children, p_rate: d.rate, p_advance: d.advance, p_source: d.source, p_notes: d.notes ?? null, p_advance_method: d.advance > 0 ? d.advance_method : null });
   if (error) return { error: error.message };
   // a returning guest: what was asked for because their record lacked it (2026-11-04 — all five are required) is kept on the record
   if (d.guest.id) await s.from("guests").update({ phone: d.guest.phone, email: d.guest.email, id_type: d.guest.id_type, id_last4: d.guest.id_last4 }).eq("id", d.guest.id);
