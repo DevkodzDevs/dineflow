@@ -1,4 +1,5 @@
 "use server";
+import { guestError } from "@/lib/guestError";
 import { createClient } from "@supabase/supabase-js";
 const anon = () => createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, { auth: { persistSession: false } });
 
@@ -10,7 +11,7 @@ export type Track = {
 };
 export async function trackOrder(token: string) {
   const { data, error } = await anon().rpc("delivery_track", { p_token: token });
-  if (error) return { error: error.message }; return { ok: true as const, track: (data ?? null) as Track | null };
+  if (error) return guestError(error, "track"); return { ok: true as const, track: (data ?? null) as Track | null };
 }
 
 /** The rider's page (delivery_rider_view / delivery_rider_set): the drop, and Picked up / a position / Delivered — by the rider's own token. */
@@ -21,9 +22,9 @@ export type Ride = {
 };
 export async function riderView(token: string) {
   const { data, error } = await anon().rpc("delivery_rider_view", { p_rider_token: token });
-  if (error) return { error: error.message }; return { ok: true as const, ride: (data ?? null) as Ride | null };
+  if (error) return guestError(error, "track"); return { ok: true as const, ride: (data ?? null) as Ride | null };
 }
 export async function riderSet(token: string, status: "picked_up" | "delivered" | null, lat: number | null, lng: number | null) {
   const { data, error } = await anon().rpc("delivery_rider_set", { p_rider_token: token, p_status: status, p_lat: lat, p_lng: lng });
-  if (error) return { error: error.message }; return { ok: true as const, state: (data ?? null) as { status: string; located_at: string | null; picked_up_at: string | null; delivered_at: string | null } | null };
+  if (error) return guestError(error, "track"); return { ok: true as const, state: (data ?? null) as { status: string; located_at: string | null; picked_up_at: string | null; delivered_at: string | null } | null };
 }

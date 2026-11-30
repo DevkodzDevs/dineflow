@@ -29,7 +29,8 @@ database (0201), the facility-cancel charge (0201), IST dates in coupons and pub
 |---|---|---|---|
 | B1 | **Staff writing tables straight through the API** (`tenant_all` policies): any signed-in staff member can insert/update/delete rows of their property directly, skipping the RPCs' rules | the biggest open security item (reviews 2026-11-09, 11-17, 11-29) | open |
 | B2 | `ingest_online_order` trusts the price in the payload (token-gated) | a partner with the token could set its own prices | open |
-| B3 | Public routes echo raw error text; no rate limit on `/api/pay/[token]/order`; per-IP limits on the public writes | information leak; abuse | open |
+| B3 | Public routes echo raw error text ~~; no rate limit on `/api/pay/[token]/order`~~ (already limited) | information leak | **done 2026-11-30** — `lib/guestError.ts`; per-IP limits moved to B3b |
+| B3b | Per-IP limits on the public writes (needs `RATE_LIMIT_SECRET` or the service-role key on Vercel — A3) | abuse from one address | waiting on A3 |
 | B4 | Front-desk cash is not in the cash-up | the day's money does not add up | open |
 | B5 | Duplicate indexes | slower writes, wasted disk on a small instance | open |
 | B6 | Offline for the kitchen and the hotel side (the till and the daily writes are done) | the owner: "the app should run offline" | open |

@@ -1,4 +1,5 @@
 "use server";
+import { guestError } from "@/lib/guestError";
 import { createHmac } from "node:crypto";
 import { headers } from "next/headers";
 import { createClient } from "@supabase/supabase-js";
@@ -20,5 +21,5 @@ async function visitor(): Promise<string | null> {
  *  length cuts are the function's own. */
 export async function sendFeedback(slug: string, table: string | null, rating: number, tags: string[], comment: string, name: string, phone: string) {
   const { error } = await anon().rpc("feedback_submit", { p_slug: slug, p_table: table, p_rating: rating, p_tags: tags, p_comment: comment || null, p_name: name || null, p_phone: phone || null, p_ip_hash: await visitor() });
-  if (error) return { error: error.message }; return { ok: true };
+  if (error) return guestError(error, "feedback"); return { ok: true };
 }

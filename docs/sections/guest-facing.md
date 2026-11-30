@@ -502,3 +502,20 @@ Confirm by hand: `/legal/terms` and `/get` return 200 with **no** auth round tri
   Online orders like a table order.
 - Seen, not solved: React #418 (a hydration mismatch, recovered by React) twice in five full probe runs, on the second room page
   opened in the same tab at 834; not seen in 18 targeted loads (fresh demo, both timezones, plain/table/room). Every check passed.
+
+## 2026-11-30 — a guest never reads the database's own words (launch list B3)
+
+- **`lib/guestError.ts`** (`guestMessage`, `guestError`; 4 unit tests): our functions raise their refusals on purpose with
+  SQLSTATE **P0001** (a plain `raise exception`), **42501** (the permission and membership gates) or **P0002** — those pass
+  through, word for word. Anything else (a constraint or column name, a statement timeout, PostgREST's `PGRST…`, a lost
+  connection) becomes plain words — "Something went wrong — please try again, or ask the staff.", "That took too long…",
+  "Could not reach DineFlow just now…" — and the real reason goes to the server log as `[dine] 23505 …`.
+- Used by every public server action that answered `{ error: error.message }`: `app/dine/actions.ts` (9), `app/track` (3),
+  `app/pay/[token]` (3), `app/kiosk` (1), `app/feedback` (1); and the box device routes (`/api/box/pull|push|sync`), which
+  keep `unknown box` → 401 (the box pairs again) and say plain words otherwise. The storefront's `nice()` stays as a second
+  layer, but the raw text no longer crosses the network, where any guest could read it in the browser's developer tools.
+- **A new public action or route** answers with `guestError(error, "<where>")`, never `error.message`. A refusal a guest
+  should read is raised in SQL with plain `raise exception` (P0001) or `errcode = '42501'`.
+- Already fine and left alone: `/api/pay/[token]/order` and `/qr` (fixed words, the reason in the log; 10 and 12 tries per
+  10 minutes per bill — the "no rate limit" of the 2026-11-29 review was already closed), `/api/dine/pay/[token]/qr`,
+  `/api/screen/*`, `/api/webhooks/*` (one answer for a wrong token and a wrong signature).

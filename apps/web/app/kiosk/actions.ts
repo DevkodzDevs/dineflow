@@ -1,4 +1,5 @@
 "use server";
+import { guestError } from "@/lib/guestError";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { dishOrderSchema } from "@dineflow/shared";
@@ -16,7 +17,7 @@ export async function kioskOrder(input: { name: string; items: { menu_item_id: s
     p_type: "takeaway", p_table_id: null, p_items: d.items, p_customer: { name: d.customer_name ?? null, phone: null },
     p_note: d.note, p_client_id: null, p_placed_at: null, p_promise: false,
   });
-  if (error) return { error: error.message };
+  if (error) return guestError(error, "kiosk");
   const { data: o } = await s.from("orders").select("order_no, token_no").eq("id", id as string).single();
   ["/orders", "/kitchen", "/billing", "/dashboard"].forEach((p) => revalidatePath(p));
   return { ok: true, token: (o?.token_no ?? null) as number | null, orderNo: (o?.order_no ?? null) as number | null };
