@@ -24,9 +24,12 @@ export function VerifyClient({ next }: { next: string }) {
     location.replace(next);
   });
   const signOut = () => start(async () => { const c = await getClient(); await c.auth.signOut(); location.replace("/login"); });
+  // Sized like AuthForm: the (auth) layout's right panel already fills the screen and centres its child. A full-screen
+  // wrapper of its own here (min-h-dvh + padding) made the panel taller than the screen — the page scrolled ~140px and the
+  // left wall slid down (2026-11-30, the owner at 1920×923).
   return (
-    <main className="min-h-dvh grid place-items-center p-6" data-verify>
-      <div className="card w-full max-w-sm p-6 space-y-4">
+    <main className="w-full max-w-sm min-[1800px]:max-w-[26rem]" data-verify>
+      <div className="card w-full p-6 space-y-4">
         <div className="flex items-center gap-3"><ShieldCheck size={26} className="text-[var(--color-green)]" aria-hidden /><h1 className="text-[24px]">Enter your code</h1></div>
         <p className="text-[14px] text-[var(--color-label-2)]">Open your authenticator app and type the 6-digit code for DineFlow.</p>
         <input ref={box} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} onKeyDown={(e) => { if (e.key === "Enter") verify(); }}

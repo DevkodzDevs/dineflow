@@ -280,3 +280,11 @@ pnpm --filter @dineflow/web build
 - Probe `twostep.mjs` 14/14 (production build): Security alert → page → mark read; turn on (a code from another key
   refused with the new words); password alone straight to the API refused; aal2 answers; /login/verify asks, refuses a
   wrong code, opens with the right one; turn off.
+- **The code page fits the screen (2026-11-30, the owner at 1920×923: "the screen breaks, it goes off the screen").**
+  `VerifyClient` is a child of the (auth) layout, whose right panel already fills the screen and centres its child — but
+  it wrapped itself in `min-h-dvh` + padding, so the panel was a screen *plus* the footer tall: the page scrolled
+  129–141 px and the left wall slid down. Its root is now sized like `AuthForm` (`w-full max-w-sm`, 26rem from 1800px).
+  **A page under (auth) must not set its own full-screen height.** Probe `verify-fit.mjs` (the component on a temporary
+  public page under the same layout): 0/20 → 20/20 fit (four themes × 1917×923, 1440×900, 1194×834, 834×1194, 412×915;
+  no scroll, the card and the legal footer on screen, 52/61 px targets). Seen, not changed: the sign-in layout logs a
+  hydration attribute mismatch in dev (on /login too).
