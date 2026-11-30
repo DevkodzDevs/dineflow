@@ -29,6 +29,34 @@ The path → note map lives in that README. Shortcuts for the most common ones:
 
 ---
 
+## Working rules (the owner, 2026-11-30 — after the 2026-11-29 outage and mixed commits)
+
+These come before everything else below. Each one exists because its absence broke something.
+
+1. **One session per area.** Before starting, list the other sessions (`ListAgents`). A second session works in its own
+   **git worktree** (own folder, own `.next`, own port), never in the shared folder at the same time — two sessions in one
+   tree broke each other's tests, killed each other's dev server and edited `globals.css` at once (2026-11-29).
+2. **Staging first.** Build and test against the staging Supabase project; touch the live database only to apply a
+   migration that already passed on staging. Until staging exists, a live migration is applied **only** after
+   `select count(*) from pg_timezone_names` answers well under a second — a slow disk turned one `create or replace
+   function` into a multi-hour outage (PostgREST could not reload its schema; see data-and-rls.md). Never run two heavy
+   probe runs against the database at once.
+3. **One task = one commit**, by explicit path, with what was wrong / what it is now / how you know (the numbers). Never
+   `git add .`; never commit build leftovers (`next-env.d.ts`, `tsconfig.json` changes from a build); never another
+   session's files. Never rewrite history that is pushed.
+4. **Deploy from Git, not the folder.** Live is what is on the production branch. `vercel --prod` from the working folder
+   ships whatever is on disk — half-finished work of other sessions included — and is not done any more. Until Vercel is
+   connected to GitHub, deploy only from a clean `git worktree` of a pushed commit.
+5. **No secrets in chat, screenshots, commits or logs.** Keys live in Vercel environment variables and `.env.local`
+   (never committed). `scripts/check-secrets.mjs` runs before every commit; a screenshot showing a key, password, QR code
+   or `.env` is flagged to the owner.
+6. **Launch list first.** [`docs/launch.md`](docs/launch.md) is the order of work until DineFlow is on sale. A request for
+   a new feature while it has open items is pointed out (not refused) and, if it waits, written under *After launch*.
+7. **Decisions are written down.** [`docs/decisions.md`](docs/decisions.md): one line per product decision. Read it before
+   changing a screen; a request that reverses a line is said so before it is done, and the line is added.
+8. **Small tasks with a clear "done".** A big request is split into tasks, each finished, verified and reported before
+   the next.
+
 ## Standing rules
 
 **Changes are additive.** Do not disturb a section you were not asked to change. If fixing A
