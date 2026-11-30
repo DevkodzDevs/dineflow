@@ -58,3 +58,9 @@ detail.)
 - 2026-11-30 — Working rules in CLAUDE.md: one session per area, staging first, one task per commit, deploy from Git,
   no secrets in chat or screenshots, the launch list first, this file, small tasks with a clear "done".
 - 2026-11-30 — Feature freeze until [launch.md](launch.md) is empty: blockers and fixes only; ideas go under *After launch*.
+- 2026-11-30 — Updates are reverted on the server for every device at once (Master control → Revert previous version,
+  Vercel Instant Rollback, a data backup taken before each update, kept 7 days) — never per device: an installed app holds
+  no version of its own, and an old version against the newer database breaks. Built after launch (launch.md).
+- 2026-11-30 — Reverses "built after launch" above: the owner asked for it built now so nothing is left at launch. Built
+  (launch.md B12), switched off until the Vercel token is set (A12). Nothing goes live without a checked data backup; a
+  revert changes no data; *Before update* backups and the versions offered to go back to are kept 7 days.

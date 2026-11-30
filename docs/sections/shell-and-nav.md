@@ -1090,6 +1090,9 @@ compute is on.
   The package: `apps/desktop` → `npm run dist:store` (docs/install-builds.md). Probe `msstore-get.mjs` 17 (a stand-in id).
 
 ## 2026-11-27 — "Update available": what changed, then Update
+- **Since 2026-11-30 a version reaches this banner only from Master control → Updates** — sent *staged* by `scripts/release.mjs`,
+  put live by *Back up and update* after a checked data backup, and taken back for every device by *Revert*
+  (admin-and-membership.md, *Updates*). The banner itself is unchanged: Update, Later, What's new.
 - The owner: "after we change something, an installed app must show update available; the client taps Update, sees what
   changed, and it updates properly." Every app (Windows, Android, a Home Screen app, a browser) opens the live site, so a
   deploy IS the update — the screen just did not know. Now `next.config.ts` stamps each build (`NEXT_PUBLIC_BUILD_ID` = Vercel's

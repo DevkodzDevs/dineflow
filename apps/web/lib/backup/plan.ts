@@ -31,16 +31,26 @@ export function withParents(chosen: string[], fks: Fk[], available?: Set<string>
   return [...out];
 }
 
-export type BackupRow = { id: string; kind: "manual" | "nightly" | "property"; status: "running" | "done" | "failed"; started_at: string; file_path: string | null };
+export type BackupRow = { id: string; kind: "manual" | "nightly" | "property"; status: "running" | "done" | "failed"; started_at: string; file_path: string | null; label?: string | null };
 
-/** What goes: full backups past the newest `keep`; failed runs over a week old; property exports over 30 days old. */
+/** The backup Master control → Updates takes before it puts a new version live (2026-11-30): a manual backup with this
+ *  label (no new kind, so no migration), kept UPDATE_KEEP_DAYS and then deleted by itself — the owner: "the backup only for
+ *  7 days, then erased automatically". */
+export const BEFORE_UPDATE = "Before update";
+export const UPDATE_KEEP_DAYS = 7;
+export const isBeforeUpdate = (r: { kind: string; label?: string | null }) => r.kind === "manual" && (r.label ?? "").startsWith(BEFORE_UPDATE);
+
+/** What goes: full backups past the newest `keep`; failed runs over a week old; property exports over 30 days old; a
+ *  before-update backup past its 7 days. A before-update backup is not one of the `keep` — it neither pushes a nightly out
+ *  nor is pushed out early by them. */
 export function toPrune(rows: BackupRow[], keep: number, now = new Date()): BackupRow[] {
   const age = (r: BackupRow) => (now.getTime() - new Date(r.started_at).getTime()) / 86400000;
   const at = (r: BackupRow) => new Date(r.started_at).getTime();
-  const full = rows.filter((r) => r.status === "done" && r.kind !== "property").sort((a, b) => at(b) - at(a));
+  const full = rows.filter((r) => r.status === "done" && r.kind !== "property" && !isBeforeUpdate(r)).sort((a, b) => at(b) - at(a));
   return [
     ...full.slice(Math.max(1, keep)),
     ...rows.filter((r) => r.status === "failed" && age(r) > 7),
     ...rows.filter((r) => r.status === "done" && r.kind === "property" && age(r) > 30),
+    ...rows.filter((r) => r.status === "done" && isBeforeUpdate(r) && age(r) > UPDATE_KEEP_DAYS),
   ];
 }

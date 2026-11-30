@@ -685,3 +685,42 @@ Act as a property, confirm the banner, do something, confirm the `admin_log` row
   the platform's own (a new master, a new data node).
 - What raises an alert, and the thresholds: [data-and-rls.md](data-and-rls.md) (0203 / 0205).
 - Two-step sign-in for the master: [auth-and-session.md](auth-and-session.md).
+
+## Updates — back up first, then update; and Revert (2026-11-30 — the owner: "an Update option by version; before it updates, back up the current version; a second option, Revert, goes back to it; backups kept 7 days, then erased")
+
+**Route** `/admin/updates` (the rail's *Storage* group, before App files) · **Files** `app/admin/updates/{page,UpdatesClient}.tsx` ·
+`app/api/admin/updates/route.ts` · `lib/release/{plan,flow,vercel,status}.ts` (+ `plan.test.ts`, `flow.test.ts`) · `lib/backup/plan.ts`
+(`BEFORE_UPDATE`, `isBeforeUpdate`, the 7-day rule in `toPrune`) · `scripts/release.mjs`
+**Reads** Vercel's production deployments (`GET /v7/deployments`), `lastAliasRequest` (`GET /v9/projects/{id}?rollbackInfo=true`),
+`data_backups` (master) · **Writes** a manual backup labelled *Before update · from → to* (the existing engine, `runBackup` +
+`verifyStored`), Vercel promote (`POST /v10/projects/{id}/promote/{dpl}`) and rollback (`POST /v1/projects/{id}/rollback/{dpl}`).
+No migration: the backup is a `manual` one with a fixed label.
+
+- **Why not per device** (decisions.md, 2026-11-30): every installed app opens the live site, so a device holds no version to back
+  up; an old version on one device would run against the newer database and fail or write wrong data. A version is a Vercel
+  production deployment; an update is one put live for every device at once; each open app then shows *Update available*
+  (shell-and-nav.md, 2026-11-27) with Update / Later.
+- **A version waits staged.** `node scripts/release.mjs` (only a clean, pushed commit — CLAUDE.md rule 4; `--dry-run` checks only)
+  runs `vercel deploy --prod --skip-domain`: built, `readySubstate: STAGED`, not live. With Git deploys (A10) the project setting
+  *Auto-assign Custom Production Domains* must be off so a push waits too.
+- **Back up and update** (asks first): the server re-reads the plan and acts only on the version it picks as staged (never an id
+  from the browser), then `runUpdate` (`lib/release/flow.ts`): back up → check the backup → only then promote → tidy. A failed or
+  unchecked backup stops it before anything goes live (`flow.test.ts`, 6).
+- **Revert to this version** (asks, red): Vercel rollback to the previous version that was live, inside 7 days (Hobby can only go
+  back one; Pro any). The data is not touched — the before-update backup stays in Data for a restore by hand. After a rollback
+  Vercel stops auto-assigning; the next promote (an update) turns it back on.
+- **Live** is the deployment answering (`VERCEL_DEPLOYMENT_ID`); a dev server takes the newest that has been live.
+- **7 days:** a *Before update* backup is not one of Data's newest-N (it neither pushes a nightly out nor is pushed out) and is
+  deleted after 7 days — by `toPrune` in the nightly job and Data's prune, and by `pruneUpdateBackups` when Updates opens and after
+  each update; versions older than 7 days are not shown or offered. Vercel's own retention is the owner's setting (A12, optional).
+- **Off until connected:** `VERCEL_TOKEN` + `VERCEL_PROJECT_ID` (+ `VERCEL_TEAM_ID`) as Production environment variables — set by
+  `node scripts/release.mjs --setup` (the token typed hidden, checked against the project, never printed or saved; the ids from
+  `.vercel/repo.json`). Until then the page shows *Connect to Vercel* with the three steps. The token lives only on the server.
+- **Messages are on the page** (`[data-updates-note]`), not toasts: Master control has no `ToastProvider` (only `(app)/layout.tsx`
+  mounts one), so a toast there is silence — the first draft's "Updated" and every refusal went unseen (`upd84.mjs` caught it).
+- Hooks: `[data-updates=on|off]`, `[data-updates-live|staged|revert|history|backups|how]`, `[data-updates-go]`,
+  `[data-updates-revert-go]`, `[data-updates-note]`, `[data-updates-error]`, `[data-updates-job]`, `[data-update-backup]`.
+- Verify: `lib/release/*.test.ts` (13) · `upd84.mjs` (scratchpad, a temporary `/dine-upd84` page rendering the real UpdatesClient
+  with sample states, no sign-in or database) 19/19 — the three cards, Update asks then a non-master is refused on the page,
+  Revert asks and Cancel does nothing, off / none / error / job, 1194 / 834 / 412 in ember, royal, paper, dark with every
+  button 44 · `release.mjs --dry-run` refuses an uncommitted tree and an unpushed commit.

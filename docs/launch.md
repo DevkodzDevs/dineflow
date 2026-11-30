@@ -22,6 +22,7 @@ database (0201), the facility-cancel charge (0201), IST dates in coupons and pub
 | A9 | Mailboxes support@ / privacy@ / grievance@dineflow.cloud (MX records) | Zoho or Google Workspace + DNS | open |
 | A10 | Connect Vercel to GitHub (or say "yes" and Claude runs `vercel git connect`) | Vercel → Settings → Git | open |
 | A11 | 2–3 pilot properties (one restaurant, one resort) for 4 free weeks | — | open |
+| A12 | Switch on Master control → **Updates**: make a Vercel token (Account Settings → Tokens, scope: the DineFlow team), then on this computer run `node scripts/release.mjs --setup` and paste it there — never in a chat. Optional: Vercel → Settings → Build and Deployment → Deployment Retention → production 7 days. With A10: Settings → Environments → Production → turn **off** *Auto-assign Custom Production Domains*, so a push waits as Staged too | your computer, Vercel | open |
 
 ## B. Code (Claude), in this order
 
@@ -41,6 +42,7 @@ database (0201), the facility-cancel charge (0201), IST dates in coupons and pub
 | B9 | Large-data speed test (a year of orders, many rooms) | "lightning speed with any amount of data" | waiting on A5 |
 | B10 | Git deploys: production from the production branch only | after A10 | waiting on A10 |
 | B11 | Fill the legal facts and open subscription checkout | after A1, A2 | waiting on A1, A2 |
+| B12 | **Update with a backup first, and Revert** (the owner, 2026-11-30: "an Update option by version; before it updates, back up the current version; a second option, Revert; backups 7 days, then erased" — built now by the owner's choice). Per device cannot work (an installed app holds no version; an old version breaks against the newer database), so it is for every device at once: `scripts/release.mjs` sends a version *staged*; Master control → Updates: **Back up and update** (a checked data backup, then Vercel promote — nothing goes live without its backup), **Revert to this version** (Vercel rollback; data untouched), the last 7 days, *Before update* backups deleted after 7 days (here and nightly); devices keep *Update available* · Update / Later | the owner's request | **built 2026-11-30, switched off until A12** — lib/release, 13 tests; `upd84.mjs` 19/19 |
 
 Each B item: its own branch or commit, all four gates, its probe, the section note, then ticked here.
 

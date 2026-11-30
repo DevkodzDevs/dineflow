@@ -131,7 +131,7 @@ export async function verifyStored(db: Db, id: string) {
 
 /** Delete what toPrune says — the file first, then the row. */
 export async function pruneBackups(db: Db, keep: number): Promise<number> {
-  const { data } = await db.from("data_backups").select("id, kind, status, started_at, file_path").order("started_at", { ascending: false }).limit(500);
+  const { data } = await db.from("data_backups").select("id, kind, status, started_at, file_path, label").order("started_at", { ascending: false }).limit(500);
   const gone = toPrune((data ?? []) as BackupRow[], keep);
   if (!gone.length) return 0;
   return deleteBackups(db, gone.map((g) => g.id), gone);
