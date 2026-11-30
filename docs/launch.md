@@ -28,7 +28,7 @@ database (0201), the facility-cancel charge (0201), IST dates in coupons and pub
 
 | # | Item | Why | Status |
 |---|---|---|---|
-| B1 | **Staff writing tables straight through the API** (`tenant_all` policies): any signed-in staff member can insert/update/delete rows of their property directly, skipping the RPCs' rules | the biggest open security item (reviews 2026-11-09, 11-17, 11-29) | **batch 1 done 2026-11-30** — 0209, 14 tables walled by section, applied live; **batch 2 open**: the order and money tables and the rest (32, listed in data-and-rls.md, 0209) |
+| B1 | **Staff writing tables straight through the API** (`tenant_all` policies): any signed-in staff member can insert/update/delete rows of their property directly, skipping the RPCs' rules | the biggest open security item (reviews 2026-11-09, 11-17, 11-29) | **done 2026-11-30** — batch 1 0209 (14 tables), batch 2 0211 (25 tables: the order, kitchen, front-of-house and day-close tables; 65 policies), both applied live; dry211 58/58; the sweep finds no table left with the tenant wall alone |
 | B2 | `ingest_online_order` trusts the price in the payload (token-gated) | a partner with the token could set its own prices | **done 2026-11-30** — 0207: nonsense refused, under-half flagged on the card + Security alert, applied live |
 | B3 | Public routes echo raw error text ~~; no rate limit on `/api/pay/[token]/order`~~ (already limited) | information leak | **done 2026-11-30** — `lib/guestError.ts`; per-IP limits moved to B3b |
 | B3b | Per-IP limits on the public writes (needs `RATE_LIMIT_SECRET` or the service-role key on Vercel — A3) | abuse from one address | waiting on A3 |

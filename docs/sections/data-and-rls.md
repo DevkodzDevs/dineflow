@@ -152,7 +152,9 @@ Numbered, additive, applied in order. Recent ones give the flavour:
                                 alone by `apply194.mjs` (migrate.mjs would have applied 0191 too). [files.md](files.md)
 0191_module_walls_remaining   — has_any_module(text[]) + module_wall_insert/update/delete (restrictive) on the 32 tables that had
                                 only the tenant wall — written 2026-11-22, dry-run clean (`dry191.mjs`, 119 checks, 15 skipped on
-                                empty tables), **not applied yet**
+                                empty tables), **not applied — and must not be**: 0209 and 0211 (2026-11-30) wall the same
+                                tables from a fresh sweep of the code. It still sorts as pending, so `migrate.mjs --live` would
+                                apply it (and re-write 0209's walls with its older lists): apply one file at a time.
 0190_nas_keeps_files          — nas_keeps_files(): one boolean for any signed-in login (a NAS holds a finished copy of the
                                 documents) — dry-run clean (5), **applied 2026-11-22** by `dry190.mjs --live`
 0189_nas_and_compliance_files — a NAS as a server (kind nas, brand, mirror_files, mirror_buckets, mirror_at/report; the mirror op;
@@ -689,7 +691,8 @@ property taking a table order — then with 0100, all 27 right. Details live in 
 - `restaurants.room_gst_rate` default 5 (was 12; 0066 had fixed the rows but not the default).
 - **A public page never reads a table directly.** 0101 exists because `/queue/<slug>` did, got no row as a
   stranger, and turned every guest away. Use an RPC and grant it to anon explicitly.
-- Not done: the direct-write walls on money tables listed in [billing-and-invoices.md](billing-and-invoices.md).
+- The direct-write walls on money tables listed in [billing-and-invoices.md](billing-and-invoices.md): done — 0150 (the
+  money fence) and 0211 (module walls on the rest, 2026-11-30).
 
 ## Attendance (0086)
 
@@ -1319,7 +1322,7 @@ through Scan; a store the pantry, not the tax papers); a supervisor without Tax 
 Tax allowed. **Probe note:** a demo sandbox has slim `enabled_modules` — set them to null or `has_module` says no even to
 the owner. Applied after the disk check; health 8/8; 73 module walls in all (33 from 0098 + 40).
 
-**Still open (batch 2, launch list B1):** the order and money tables (`orders`, `order_items`, `kots`, `bills` update,
+**Batch 2 is 0211 (below), applied 2026-11-30.** What was open then: the order and money tables (`orders`, `order_items`, `kots`, `bills` update,
 `invoices` update, `online_orders`, `print_jobs`, `walkins`, `reservations`, `customers`, `loyalty_ledger`, `guests`,
 `housekeeping_tasks`, `dining_tables`, `facility_bookings`, `reviews`, `night_audits`, `day_closes`, `shift_closes`,
 `business_periods`) and the rest (`counters`, `forecast_runs`, `scan_log`, `selftest_runs`, `ota_sync_log`,
@@ -1336,3 +1339,46 @@ as deployed before — still books and its advance stays uncounted. Grants as be
 anon. The five advances already written have no way recorded and stay out. Dry run `dry210.mjs` 9/9 (one function, the
 grants, a ₹2,000 cash advance → drawer +₹2,000, a UPI advance not in the cash, the old call, no advance no line); applied
 after the disk check; deep health 6/6.
+
+## 0211 — module walls, batch 2 (2026-11-30, launch list B1, applied live)
+
+The rest of what a signed-in staff login could write straight through the API with nothing but `tenant_all`. Same pattern
+as 0209 (restrictive policies, `(select has_module(…))`), from a fresh sweep of every direct write in apps/web **and
+apps/mobile** (the phone app writes kots, order_items, housekeeping_tasks and dining_tables itself):
+
+| Table | Direct insert | Direct update | Direct delete |
+| --- | --- | --- | --- |
+| `dining_tables` | Settings | Settings, Orders (reserve / free) | Settings |
+| `facility_bookings` | Facilities | Facilities | refused |
+| `guests` | refused | Front desk, Guests | refused |
+| `housekeeping_tasks` | Housekeeping, Rooms, Scan | Housekeeping, Rooms, Scan | refused |
+| `kots` | refused | Kitchen | refused |
+| `online_orders` | refused | Online orders | refused |
+| `order_items` | (fence_order_items) | Orders, Kitchen | (fence_order_items) |
+| `orders` | (fence_orders) | refused | (fence_orders) |
+| `reservations` | Reservations | refused (`reservation_set`) | refused |
+| `reviews` | refused | Reservations (the reply) | refused |
+| `scan_log` | Scan | refused | refused |
+| `invoices` | (0150) | Invoices (guest details; guard_invoice_update keeps the columns) | (0150) |
+| `customers`, `forecast_runs`, `loyalty_ledger`, `network_settings`, `ota_sync_log`, `print_jobs`, `proof_links`, `surplus_listings`, `walkins` | refused | refused | refused |
+| `business_periods`, `day_closes`, `night_audits`, `shift_closes` | refused | refused | (already refused) |
+
+"Refused" is a `no_direct_*` policy (`false`, to anon and authenticated — the 0150 style); the rest are `module_wall_*` (to
+authenticated). 65 policies; module_wall_* + no_direct_* went 95 → 160. **Left as they are**, each already walled another
+way: `bills` (guard_bill_update), `menu_items` (guard_menu_item_write is its module wall), `restaurants`
+(guard_restaurant_update, by role and column), `admin_context` (self), `payment_gateways` (owner_only), `selftest_runs`
+(admin_only). After 0211 the policy sweep finds **no** table writable with the tenant wall alone. No function that runs as
+the caller writes any of these tables (every writing trigger and RPC is security definer — checked 2026-11-30), so the
+walls bind direct API writes only. A new direct write from a screen to one of these tables needs its section added in a new
+migration, or an RPC.
+
+Dry run `dry211.mjs` 58/58, rolled back: one owner login switched through all 11 roles (enabled_modules nulled) plus the
+24 real active staff logins, every walled write tried as each inside an undone sub-block and compared with
+`effective_modules` (an insert refused by RLS — or, for shift_closes, by its own fence first; an update/delete matching 0
+rows); a waiter's `walkin_add` still works; a waiter serving a ticket moves its lines and the ticket follows (definer
+trigger). Whole check ~4 s server-side, so the tables were locked only that long. Applied alone (`apply211.mjs --live`, not
+migrate.mjs — see 0191) after the disk check (pg_timezone_names 73 ms warm) in 245 ms; deep health 6/6 after.
+**Not covered by the dry run:** writes on tables with no rows anywhere (the update/delete of day_closes, night_audits,
+shift_closes, forecast_runs, ota_sync_log, proof_links, surplus_listings) — their policies are plain `false`.
+Seen while sweeping, not changed: the phone app's Rooms → *Mark ready* queued offline sends `table_status` with a **room**
+id (apps/mobile/app/(tabs)/rooms.tsx:55), which updates no dining table — the offline room-ready is lost.

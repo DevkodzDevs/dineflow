@@ -230,6 +230,11 @@ and customer, a customer's name, notes and tags, the front desk's cancel, and **
 which now writes `charge.add` / `discount.give` to the audit trail (`audit_booking_charges`). Dry-run (dry150, 19 cases) and
 from the screens (`fence150.mjs`): the kitchen's Start cooking → Ready → Served, the folio's charge with its audit line.
 **A new direct write to these tables from the browser will be refused — add it as an RPC.**
+*Since 0211 (2026-11-30, launch list B1) narrower still:* an order takes **no** direct update at all (notes and customer
+too — the app changes orders only through RPCs); a line's status only for someone holding Orders or Kitchen; `customers`,
+`loyalty_ledger`, `day_closes`, `night_audits`, `business_periods` and `shift_closes` take no direct insert or update
+(customers go through `customer_upsert` / `loyalty_adjust`); an invoice's guest details only for someone holding Invoices.
+[data-and-rls.md](data-and-rls.md) → 0211.
 - **Room service follows the dish's GST rate (2026-10-29, 0155)** — `post_order_to_room` uses `bill_tax` with the order's lines
   grouped by rate, like `generate_bill`; before, a dish with its own rate was taxed at the property's on the folio (front-desk.md).
 - **Shorter copy (2026-10-29, the owner: "maximum 3 or 4 words, try 2 or 3 — clean and neat").** Subtitles, hints, helper
