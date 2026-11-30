@@ -260,3 +260,23 @@ pnpm --filter @dineflow/web build
   `invites.code` / `restaurants.code` ("column reference "code" is ambiguous") — every join failed. Renamed `v_code`.
 - **Needs SUPABASE_SERVICE_ROLE_KEY** (on Vercel). Without it Send says "Email codes are off on this server…".
 - Probe `forms-nokey.mjs`: /signup at 412 and 1440, /join at 412.
+
+## 2026-11-29 — two-step sign-in (0204)
+
+- **Turn on:** My profile (`/me`, `components/security/TwoStep.tsx`) → *Turn on* → Supabase Auth TOTP (`mfa.enroll`): a QR
+  and the key, then the 6-digit code (`challengeAndVerify`). Master control shows `MasterTwoStep` (an orange notice with
+  the same card) while the master has no verified factor. *Turn off* unenrolls every factor.
+- **Signing in with it on:** the password gives an `aal1` session; `middleware.ts` sends it to **`/login/verify`**
+  (`VerifyClient.tsx`, `next` kept to a local path) until the code lifts it to `aal2`. The middleware reads the level from
+  the session cookie — `getClaims()` has verified the token, and a token already at `aal2` needs no look — with
+  `suppressGetSessionWarning` set, because the library's "user from getSession() may not be authentic" warning otherwise
+  filled the server log once per request. **The database is the real lock:** `_request_gate` (0204) refuses every request
+  of an `aal1` session whose person has a verified factor — a stolen password alone opens nothing, straight to the API too.
+- **"The code does not work" (the owner, 2026-11-29):** every *Turn on* makes a new key, and the old entry in the
+  authenticator app never matches it — the owner's code fitted no time of the key on screen. Now each new key's entry is
+  labelled with the date and time (`issuer: "DineFlow 29 Nov, 21:46"`), the card says to delete older DineFlow entries,
+  an unfinished set-up is cleared from a fresh factor list, and `mfaError.ts` turns the auth server's codes into words
+  (`mfa_verification_failed` → "That code is not from this QR…", expired, too many tries, no connection).
+- Probe `twostep.mjs` 14/14 (production build): Security alert → page → mark read; turn on (a code from another key
+  refused with the new words); password alone straight to the API refused; aal2 answers; /login/verify asks, refuses a
+  wrong code, opens with the right one; turn off.

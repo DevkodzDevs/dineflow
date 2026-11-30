@@ -1219,3 +1219,44 @@ folder. `dine_storefront` is 0076's body plus `image_url` on each dish — nothi
 - **Checked:** `dry173.mjs` 53/53 rolled back, then live after `--live`; `pw/node173.mjs` 18/18 — the real node against the live
   cloud (a real server row, backup 9 s, verify, report, a property export, a deleted row back from the node's file, prune, delete
   with a `..` path ignored, a wrong token counted), everything put back.
+
+## 0203 / 0204 / 0205 — the Security Guard and the two-step gate (2026-11-29, applied live)
+
+The owner: "top-notch security — a protector so no attacker can do anything." Three migrations, each applied alone.
+
+- **0203 `security_alerts`** — one row per thing worth an owner's look: `restaurant_id` (null = platform), `kind`,
+  `severity` (`high` | `medium`), `title`, `detail` jsonb, `dedupe`, `seen_at`. RLS: the master reads all; an owner or
+  manager reads their property's. Written only by `_raise_alert` (definer, revoked from everyone), `on conflict do nothing`
+  on the dedupe key (one alert per event, or per hour for counts). Marked read by `security_alerts_seen(bigint[])`.
+  Triggers, all `after insert`, all wrapped so **the guard never stops the action it watches**:
+  - `_guard_audit` on `audit_events`: UPI ID / payee changed (high), GSTIN replaced, staff access changed, ≥ 3 voids in an
+    hour, a discount of half the bill or more, ≥ 5 discounts in an hour, ≥ 3 refunds in an hour, a typed price ≥ ₹5,000 or
+    ≥ 10 typed prices in an hour, cash out ≥ ₹10,000;
+  - `_guard_logins` on `rate_hits`: ≥ 8 failed sign-ins for one login in 15 minutes, ≥ 20 from one address (matched by
+    `lower(coalesce(email, ''))` — profiles has no `login_id`);
+  - `_guard_platform` on `platform_admins` and `data_servers`: a new master, a new data node.
+  `security_alerts` joined the realtime publication (the bell); six tables nothing listens to left it (attendance_punches,
+  facility_bookings, invoices, labour_attendance, print_jobs, staff_attendance). Dry run 15/15.
+- **0204 `_request_gate`** (the PostgREST `db_pre_request`, hand-written): for a signed-in session whose person has a
+  **verified TOTP factor** (`auth.mfa_factors`) and a token still at `aal1`, **every request is refused** — reads too — with
+  "Enter the code from your authenticator app to continue", except `is_master`, `login_gate`, `login_failed` and
+  `report_client_error` (the sign-in's own). Only after that comes 0201's membership gate, so a session that skipped the
+  code cannot use the membership allow-list as a way round. Uses `auth.role()`, not `current_user` (inside a definer
+  function `current_user` is the owner — the first version never fired). Any error inside the check lets the request
+  through (a broken gate must not take the app down). Dry run 11/11; browser 14/14 (twostep.mjs).
+- **0205 `_guard_audit`, quieter** — a GSTIN where there was none is set-up: no alert (every Try Demo opened with one, its
+  seed sets a GSTIN); a first UPI ID is a medium "A payment UPI ID was set"; a replaced one stays high. Dry run 6/6.
+
+### The outage of 2026-11-29 — a live migration on a starved disk
+
+Applying 0205 (one `create or replace function`) at ~12:25 UTC took the whole API down for hours: PGRST002 "Could not query
+the database for the schema cache", `/api/health?deep=1` 503. Any DDL makes PostgREST reload its schema; the reload's
+`SELECT name FROM pg_timezone_names` reads ~1,200 zone files from disk and took 28–90 s, while the `authenticator` role's
+`statement_timeout` is 8 s — every retry was cancelled. `select 1` took 3–5 s to connect and nothing was active in
+`pg_stat_activity`: the Micro instance's disk was throttled after a day of heavy probing by two sessions. Before the DDL
+the API served from its cached schema, so nothing showed.
+- **Before any live migration** (CLAUDE.md working rule 2): `select count(*) from pg_timezone_names` must answer well
+  under a second, and `select 1` must connect at once. If not, do not apply.
+- **If it happens:** restart the project (Supabase dashboard), or — with the owner's approval — `alter role authenticator
+  set statement_timeout = '180s'`, `notify pgrst, 'reload schema'`, and back to `'8s'` once it loads.
+- **The real fix** is staging (no probing on the live database) and a bigger compute size.

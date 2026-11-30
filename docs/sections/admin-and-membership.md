@@ -675,3 +675,13 @@ Act as a property, confirm the banner, do something, confirm the `admin_log` row
   pre-request) refuses every write of such a property's staff with "This property's membership has ended. Renew it in
   Membership to make changes." Reading, renewing (`membership_checkout_*`, `redeem_membership`), the session and the password
   chores still work; the master is never stopped. **If renewal grows a new RPC, add it to the gate's allow-list** (0201).
+
+## Security (2026-11-29, 0203 / 0205 — the owner: "a protector so no attacker can do anything")
+
+- **The owner's and manager's Security page** (`/security`, a menu row under *Reports & insights*, not an add-on):
+  `security_alerts` for the property, last 90 days, newest first — severity chip, time (IST), who, before → after;
+  *Mark all read* (`security_alerts_seen`). New alerts ring the bell (`Notifier`, kind `security`, owner and manager).
+- **Master control → Security** (`/admin/security`, AdminNav after Testing): every property's alerts with its name, plus
+  the platform's own (a new master, a new data node).
+- What raises an alert, and the thresholds: [data-and-rls.md](data-and-rls.md) (0203 / 0205).
+- Two-step sign-in for the master: [auth-and-session.md](auth-and-session.md).
