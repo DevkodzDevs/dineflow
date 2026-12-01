@@ -18,7 +18,7 @@ database (0201), the facility-cancel charge (0201), IST dates in coupons and pub
 | A5 | Supabase **staging** project (`dineflow-staging`, Mumbai); its keys into `.env.local` | Supabase | open |
 | A6 | Vercel **Pro** (Hobby does not allow commercial use) | Vercel → Billing | open |
 | A7 | Master login: new password, then two-step on (delete old DineFlow entries in the authenticator first) | Master control | open |
-| A8 | Supabase → Authentication: *Secure password change* and *Leaked password protection* on | Supabase | open |
+| A8 | Supabase → Authentication: *Secure password change* and *Leaked password protection* on; *Minimum password length* **8** (the default 6 lets a signed-in person set a 6-character password through the Auth API, around the app's rule — security.md, point 4) | Supabase | open |
 | A9 | Mailboxes support@ / privacy@ / grievance@dineflow.cloud (MX records) | Zoho or Google Workspace + DNS | open |
 | A10 | Connect Vercel to GitHub (or say "yes" and Claude runs `vercel git connect`) | Vercel → Settings → Git | open |
 | A11 | 2–3 pilot properties (one restaurant, one resort) for 4 free weeks | — | open |
@@ -43,6 +43,7 @@ database (0201), the facility-cancel charge (0201), IST dates in coupons and pub
 | B10 | Git deploys: production from the production branch only | after A10 | waiting on A10 |
 | B11 | Fill the legal facts and open subscription checkout | after A1, A2 | waiting on A1, A2 |
 | B12 | **Update with a backup first, and Revert** (the owner, 2026-11-30: "an Update option by version; before it updates, back up the current version; a second option, Revert; backups 7 days, then erased" — built now by the owner's choice). Per device cannot work (an installed app holds no version; an old version breaks against the newer database), so it is for every device at once: `scripts/release.mjs` sends a version *staged*; Master control → Updates: **Back up and update** (a checked data backup, then Vercel promote — nothing goes live without its backup), **Revert to this version** (Vercel rollback; data untouched), the last 7 days, *Before update* backups deleted after 7 days (here and nightly); devices keep *Update available* · Update / Later | the owner's request | **built 2026-11-30, switched off until A12** — lib/release, 13 tests; `upd84.mjs` 19/19 |
+| B13 | **The 19-point security checklist** (the owner, 2026-12-01: check every point, fix what is missing) — [security.md](security.md) | a public "don't get hacked" list, checked point by point | **done 2026-12-01** — 16 done, 3 with an owner step (A3, A8, deploy); fixed: dependencies 5409a86 (Next.js RCE), COOP + download route 6aa6784, 0212 public text caps (live) a842c40, 0191 removed 11cb1ec |
 
 Each B item: its own branch or commit, all four gates, its probe, the section note, then ticked here.
 
