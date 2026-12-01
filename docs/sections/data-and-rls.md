@@ -1382,3 +1382,18 @@ migrate.mjs — see 0191) after the disk check (pg_timezone_names 73 ms warm) in
 shift_closes, forecast_runs, ota_sync_log, proof_links, surplus_listings) — their policies are plain `false`.
 Seen while sweeping, not changed: the phone app's Rooms → *Mark ready* queued offline sends `table_status` with a **room**
 id (apps/mobile/app/(tabs)/rooms.tsx:55), which updates no dining table — the offline room-ready is lost.
+
+## 0212 — caps on the last two public text fields (2026-12-01, the 19-point security check, applied live)
+
+A sweep of the 29 functions a stranger (anon) may call that write rows (2026-12-01, docs/security.md item 6) found every
+stored text value cut to length (`left(…, n)`) or checked, and every one rate-limited (`_hit()` per phone / per place,
+per-table caps, one review per bill) — except two values stored as sent: `queue_join`'s `p_note` (the queue page calls the
+function straight from the browser and limits it to 140 on screen only) and `pay_link_review`'s `p_body` / `p_name` (the pay
+page's action cuts them to 500 / 60 before calling; a direct API call did not). 0212 caps them at exactly those screen
+limits, so a guest typing on the page never loses a character. Built from the live bodies with only those edits
+(`gen212.mjs`); CREATE OR REPLACE kept grants, owner, definer and search_path. Dry run `dry212.mjs` 5/5, rolled back (grants
+unchanged; a stranger's 5 000-character note → 140; review body / name → 500 / 60; short text kept as typed and trimmed —
+queue_join needs a listed place with a live membership, so the run listed the active places inside the transaction).
+Applied alone (`apply-one.mjs --live`) after the disk check (pg_timezone_names 95 ms warm) in 202 ms; deep health 6/6.
+**A new public function that stores a visitor's text must cut it to length in the database** — the screen's maxLength
+and the action's slice() do not bind someone calling the API directly with the public key.
