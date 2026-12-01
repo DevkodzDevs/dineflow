@@ -30,7 +30,7 @@ health.
 | `api/screen/[key]/queue` | yes | 0179: the waiting-list board's feed (`screen_queue`) — numbers, party sizes, held tables; never a name or a phone. Same as above since 2026-11-10: the board reads `screen_queue` directly and this is the fallback (it is also what answers until 0179 is applied) |
 | `api/scan` | session | the recogniser behind `/scan` |
 | `api/assist`, `api/assist/act` | session | the AI panel: answer, check, make PDFs, and act — see *Assist* below |
-| `api/download/[file]` | session | installers (`lib/installers.ts`) |
+| `api/download/[file]` | session | installers (`lib/installers.ts`); only `FILES`' own names (`Object.hasOwn` — "constructor" was a 500, 2026-12-01) |
 | `api/admin/updates` | master (401 / 403), same-site only | 2026-11-30: Master control → Updates — POST `{op}`: `status`, `update {to}` (a checked *Before update* backup, then Vercel promote — `lib/release/flow.ts`), `revert {to}` (Vercel rollback), `cleanup` (before-update backups past 7 days). `to` must be the version the server itself picks. `maxDuration` 300. Off (503) until `VERCEL_TOKEN` / `VERCEL_PROJECT_ID` are set (`scripts/release.mjs --setup`). admin-and-membership.md, *Updates* |
 | `api/version` | session | 2026-11-27: the build now serving (`build` = NEXT_PUBLIC_BUILD_ID inlined at build, `builtAt`), Master control's What's new notes (0197 `app_updates`, kept 30 s) and the newest app files with their notes (`availableDownloads`). `no-store` — `UpdateNotice` asks every 5 min; a `build` unlike the screen's own is "New version ready". The service worker never caches `/api/` |
 

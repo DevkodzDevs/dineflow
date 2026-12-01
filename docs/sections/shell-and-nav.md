@@ -1200,3 +1200,8 @@ compute is on.
   had been committed in 48da162 and were live (`/site/zz-probe` answered 200 with a made-up property); and the
   `.next-dev-14/types` include a private dev build had left in `tsconfig.json` (305421a), which broke the build once its folder
   was gone. Probe: `csp.mjs` (testing-and-gates.md).
+- **2026-12-01 — `Cross-Origin-Opener-Policy: same-origin-allow-popups`** (next.config.ts, every response; the 19-point
+  security check, docs/security.md). A page another site opens in a new tab gets no `window.opener` back into DineFlow;
+  DineFlow keeps its handle to the windows it opens itself — checked in Chrome against `next start`: a print window opened
+  from /login is written into and shows the bill. `same-origin` (without allow-popups) would cut the print windows and a
+  payment popup off — do not tighten it.

@@ -64,10 +64,13 @@ const config: NextConfig = {
         { key: "X-Content-Type-Options", value: "nosniff" },
         { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
         { key: "X-Frame-Options", value: "SAMEORIGIN" },
-        // object-src/base-uri: no plugins, and no injected <base> re-pointing relative URLs. A script-src
-        // policy is not set yet: Next's inline bootstrap needs nonces, which means a middleware change.
+        // object-src/base-uri: no plugins, and no injected <base> re-pointing relative URLs. The script-src policy
+        // (a nonce per request) is added to this header by middleware.ts on every page (2026-11-29).
         { key: "Content-Security-Policy", value: "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" },
         { key: "Permissions-Policy", value: "camera=(self), microphone=(self), geolocation=(self), interest-cohort=()" },
+        // A page another site opens in a new tab gets no handle back to this one (window.opener), and this page keeps
+        // its handle to the windows it opens itself — the print windows, the QR cards, a payment popup — "allow-popups".
+        { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
         ...(process.env.NODE_ENV === "production" ? [{ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" }] : []),
       ] },
     ];

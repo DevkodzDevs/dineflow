@@ -52,7 +52,8 @@ const FILES: Record<string, () => Found | null> = { windows: windowsFile, androi
 /** Resolves a known key to a file on disk, or null when this machine has not built it. Nothing here
  *  takes a path from the caller — only a key that must already be in the table above. */
 export function resolveFile(key: string) {
-  const f = FILES[key];
+  // only FILES' own names: "constructor" or "toString" would otherwise find Object's and crash the route with a 500
+  const f = Object.hasOwn(FILES, key) ? FILES[key] : undefined;
   return f ? f() : null;
 }
 
