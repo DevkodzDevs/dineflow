@@ -7,7 +7,7 @@ import { supabase } from "./supabase";
  * first, the moment the line returns. The server de-duplicates by client_id, so a job that was
  * actually delivered before the connection dropped can be retried safely.
  */
-export type JobKind = "place_order" | "settle_bill" | "generate_bill" | "item_status" | "kot_status" | "table_status" | "hk_status" | "walkin_add" | "walkin_set" | "stock" | "stock_count" | "punch";
+export type JobKind = "place_order" | "settle_bill" | "generate_bill" | "item_status" | "kot_status" | "table_status" | "hk_status" | "room_status" | "walkin_add" | "walkin_set" | "stock" | "stock_count" | "punch";
 export type Job = { id: string; kind: JobKind; args: Record<string, unknown>; at: number; tries: number; label: string; nextTry?: number; error?: string };
 const KEY = "dineflow.outbox";
 const read = async (): Promise<Job[]> => { try { return JSON.parse((await AsyncStorage.getItem(KEY)) ?? "[]"); } catch { return []; } };
@@ -36,6 +36,13 @@ async function run(j: Job) {
     case "kot_status": fail((await supabase.from("kots").update({ status: a.status }).eq("id", a.id)).error); break;
     case "table_status": fail((await supabase.from("dining_tables").update({ status: a.status }).eq("id", a.id)).error); break;
     case "hk_status": fail((await supabase.from("housekeeping_tasks").update({ status: a.status }).eq("id", a.id)).error); break;
+    /* A room's status from Rooms, sent later (2026-12-01): the same writes as the online buttons. Rooms used to queue
+       table_status / hk_status with the ROOM's id — a dining table / a cleaning task with that id, so nothing matched and the
+       change was lost without a word. */
+    case "room_status": {
+      if (a.status === "available") fail((await supabase.from("housekeeping_tasks").update({ status: "done" }).eq("room_id", a.id).neq("status", "done")).error);
+      fail((await supabase.from("rooms").update({ status: a.status }).eq("id", a.id)).error); break;
+    }
     case "walkin_add": fail((await supabase.rpc("walkin_add", { p_name: a.name, p_phone: a.phone, p_party: a.party })).error); break;
     case "walkin_set": fail((await supabase.rpc("walkin_set", { p_id: a.id, p_status: a.status, p_table: a.table ?? null })).error); break;
     case "stock_count": fail((await supabase.rpc("stock_count", { p_counts: a.counts })).error); break;

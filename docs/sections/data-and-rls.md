@@ -1383,8 +1383,11 @@ trigger). Whole check ~4 s server-side, so the tables were locked only that long
 migrate.mjs — 0191 was still in the folder then) after the disk check (pg_timezone_names 73 ms warm) in 245 ms; deep health 6/6 after.
 **Not covered by the dry run:** writes on tables with no rows anywhere (the update/delete of day_closes, night_audits,
 shift_closes, forecast_runs, ota_sync_log, proof_links, surplus_listings) — their policies are plain `false`.
-Seen while sweeping, not changed: the phone app's Rooms → *Mark ready* queued offline sends `table_status` with a **room**
-id (apps/mobile/app/(tabs)/rooms.tsx:55), which updates no dining table — the offline room-ready is lost.
+Seen while sweeping, **fixed 2026-12-01**: the phone app's Rooms queued its three buttons offline with the **room** id as
+a dining table (*Mark ready*, `table_status`) or a cleaning task (*Send to cleaning*, *Out for repair*, `hk_status`) — nothing
+matched and the change was lost. Now they queue `room_status` (apps/mobile/lib/queue.ts): the online buttons' own writes (ready
+= the room's open cleaning tasks done + the room available). `roomjob.mjs` ran those writes through the real API as a signed-in
+owner: 5/5. Not run on a device.
 
 ## 0212 — caps on the last two public text fields (2026-12-01, the 19-point security check, applied live)
 
