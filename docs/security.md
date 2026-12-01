@@ -49,9 +49,8 @@ smtp.gmail.com:465 (`verify()`, nothing sent). Every throwaway property removed 
 
 ## Later
 
-- **The kitchen and order-page hydration warning** (React #418 on /kitchen and /orders/<id> with the browser in IST — the
-  "kitchen hydration error" open since the 2026-11-11 readiness audit, not from this work): the page re-draws in the browser and
-  works, but the server and the browser print a different text. Its own task.
+- ~~The kitchen and order-page hydration warning~~ — **fixed 2026-12-01 (9253427)**: every time shown pins India time; 0
+  hydration errors on 43 pages with a UTC server (testing-and-gates.md).
 
 - The phone app: upgrade Expo (52 → current) to clear the 79 build-tool advisories; then `pnpm audit` again.
 - Third-party credentials stored for properties (`payment_gateways.key_secret`, `wa_settings.access_token`, channel API
