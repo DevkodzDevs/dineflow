@@ -510,7 +510,7 @@ export function SettingsClient({ restaurant, tables, gateway, signInId, contactE
               <div className="rounded-xl bg-[var(--color-fill)] p-4 space-y-3">
                 <p className="text-xs text-steel leading-relaxed">
                   Paste token in Box launcher.
-                  {restaurant.runs_on_box && <span className="text-[var(--color-tint)] font-semibold"> Box connected{restaurant.box_last_seen ? ` · last seen ${new Date(restaurant.box_last_seen).toLocaleString("en-IN")}` : ""}.</span>}
+                  {restaurant.runs_on_box && <span className="text-[var(--color-tint)] font-semibold"> Box connected{restaurant.box_last_seen ? ` · last seen ${new Date(restaurant.box_last_seen).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}` : ""}.</span>}
                 </p>
                 <div className="flex items-center gap-2">
                   <Button variant="outline" size="sm" disabled={pending} onClick={() => start(async () => {

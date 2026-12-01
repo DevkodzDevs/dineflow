@@ -46,7 +46,7 @@ export async function buildKotBytes(d: KotData, cfg: PrinterCfg): Promise<Uint8A
 /** Settings → Printers → Test print: a short bill in three scripts, through whichever path the printer is set to. */
 export function sampleBill(restaurant: BillData["restaurant"], footer?: string | null): BillData {
   return {
-    restaurant, title: "Test print", billNo: "TEST-001", when: new Date().toLocaleString("en-IN"), tableOrType: "Table T1", cashier: "Test",
+    restaurant, title: "Test print", billNo: "TEST-001", when: new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }), tableOrType: "Table T1", cashier: "Test",
     items: [
       { name: "Masala dosa · மசால் தோசை", qty: 2, price: 90 },
       { name: "Paneer tikka · पनीर टिक्का", qty: 1, price: 240, note: "less spicy · காரம் குறைவாக" },

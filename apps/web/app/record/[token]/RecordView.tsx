@@ -109,7 +109,7 @@ export function RecordView({ data: d }: { data: D | null }) {
           <div className="text-sm text-steel space-y-2">
             <p><b className="text-ink">How to read this.</b> Figures come from the property&apos;s own daily records. Each month is sealed and linked to the last, so none can be changed quietly.</p>
             <p><b className="text-ink">What it is not.</b> Not audited accounts or a credit score; off-system cash won&apos;t show. DineFlow only certifies what was recorded.</p>
-            <p className="num text-xs">Opened {new Date(d.opened_at).toLocaleString("en-IN")} · link expires {new Date(d.expires_at).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })} · the property sees each time it&apos;s opened.</p>
+            <p className="num text-xs">Opened {new Date(d.opened_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} · link expires {new Date(d.expires_at).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })} · the property sees each time it&apos;s opened.</p>
           </div>
         </Card>
 

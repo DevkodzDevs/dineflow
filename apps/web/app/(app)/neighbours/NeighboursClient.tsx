@@ -47,7 +47,7 @@ export function NeighboursClient({ tab, today, status, prices, surplus, standby,
         sub="Anonymous area figures"
         actions={<Button variant="outline" onClick={() => setSetup(true)}><ShieldCheck size={16} /> Sharing & privacy</Button>} />
 
-      {syncedAt !== undefined && syncedAt !== null && <p className="text-xs text-steel mb-4">On the Box · as of {new Date(syncedAt).toLocaleString("en-IN")}</p>}
+      {syncedAt !== undefined && syncedAt !== null && <p className="text-xs text-steel mb-4">On the Box · as of {new Date(syncedAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}</p>}
       {msg && <div className="feather p-3 mb-4 text-sm flex items-center gap-2 border-mint"><Check size={15} className="text-mint" /> {msg}</div>}
       {err && <p className="text-sm text-chili mb-4">{err}</p>}
 

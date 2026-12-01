@@ -63,7 +63,7 @@ export function TopBar({ membership, daysLeft, alerts, name, boxSync, accountHre
       {/* which outlet this device is working in, when there is more than one (0106) */}
       <OutletSwitcher outlets={outlets} className="max-sm:flex-1" />
       {boxSync !== null && boxSync !== undefined && (
-        <span title={boxSync.cursor ? `Cloud last reached ${new Date(boxSync.cursor).toLocaleString("en-IN")}` : "Cloud not reached yet"} className={cn("hidden md:flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold", stale ? "bg-porcelain-2 text-steel" : "bg-mint-2 text-ink")}><Server size={11} /> Box · {stale ? "cloud out of reach" : "in step with cloud"}</span>
+        <span title={boxSync.cursor ? `Cloud last reached ${new Date(boxSync.cursor).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}` : "Cloud not reached yet"} className={cn("hidden md:flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold", stale ? "bg-porcelain-2 text-steel" : "bg-mint-2 text-ink")}><Server size={11} /> Box · {stale ? "cloud out of reach" : "in step with cloud"}</span>
       )}
       {membership === "trial" && (
         <Link href="/membership" className={cn("hidden md:flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold", trialSoon ? "bg-chili-2 text-chili" : "bg-champagne-2 text-ink")}><Crown size={12} /> Trial · {daysLeft} day{daysLeft === 1 ? "" : "s"} left · Activate</Link>

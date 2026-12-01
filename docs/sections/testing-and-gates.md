@@ -719,6 +719,9 @@ Gates on the result: lint 0 errors, typecheck clean, **433 unit tests in 57 file
   `suppressHydrationWarning` for its minute (the kitchen's). Plain `toLocaleString("en-IN")` is money — not touched.
 - The manual-bill probe (`manual-ui.mjs`, BASE from the env) is the one that crosses the most screens; a lone
   "waiting for navigation" timeout in it was a slow load (69/69 on the next run), not a bug.
+- **`pnpm build` failing on a random page** ("Export encountered an error on /(app)/orders/phone/page", "T is not a function",
+  a different page each run) twice on 2026-12-01, with a reused `apps/web/.next` and nothing wrong in the code: delete
+  `apps/web/.next` and build again — green both times. Not a gate failure to "fix" in a page.
 
 ## 2026-11-25 — the File Manager's new look (files.md, *The look*)
 - **Harness:** `app/dine-fm14/page.tsx` (deleted before commit) drew the real `FileManager` with sample data — 4 folders
