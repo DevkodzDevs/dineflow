@@ -15,7 +15,7 @@ const manualOrderInput = z.object({
   lines: z.array(z.object({ name: z.string().trim().min(1).max(80), qty: z.number().int().min(1).max(999), price: z.number().positive().max(100000), notes: z.string().max(120).optional() })).min(1).max(100),
   type: z.enum(["dine_in", "takeaway"]),
   customer: z.object({ name: z.string().max(80).optional(), phone: z.string().max(20).optional() }).optional(),
-  client_id: z.string().uuid(),
+  client_id: z.guid(),
 });
 export async function manualOrder(input: unknown) {
   const p = manualOrderInput.safeParse(input);

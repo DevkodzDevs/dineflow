@@ -9,6 +9,12 @@
     "push": "drizzle-kit push",
     "typecheck": "tsc --noEmit"
   },
-  "dependencies": { "drizzle-orm": "^0.36.4", "postgres": "^3.4.5" },
-  "devDependencies": { "drizzle-kit": "^0.28.1", "typescript": "^5.6.3" }
+  "dependencies": {
+    "drizzle-orm": "^0.45.4",
+    "postgres": "^3.4.5"
+  },
+  "devDependencies": {
+    "drizzle-kit": "^0.31.11",
+    "typescript": "^5.6.3"
+  }
 }

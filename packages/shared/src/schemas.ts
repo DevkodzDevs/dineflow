@@ -3,7 +3,7 @@ import { ORDER_TYPES, PAYMENT_METHODS, ROLES, UNITS } from "./constants";
 
 export const menuItemSchema = z.object({
   name: z.string().min(1).max(80),
-  category_id: z.string().uuid().nullable().optional(),
+  category_id: z.guid().nullable().optional(),
   price: z.coerce.number().min(0),
   is_veg: z.coerce.boolean().default(true),
   is_available: z.coerce.boolean().default(true),
@@ -51,7 +51,7 @@ export const scanResultSchema = z.object({
 export type ScanResult = z.infer<typeof scanResultSchema>;
 
 export const stockMoveSchema = z.object({
-  ingredient_id: z.string().uuid(),
+  ingredient_id: z.guid(),
   qty: z.coerce.number().positive(),
   reason: z.enum(["purchase", "wastage", "adjustment", "opening"]),
   note: z.string().max(200).optional(),
@@ -59,9 +59,9 @@ export const stockMoveSchema = z.object({
 });
 
 const dishLine = z.object({
-  menu_item_id: z.string().uuid(), qty: z.number().int().positive(), notes: z.string().max(120).optional(),
-  variant_id: z.string().uuid().nullable().optional(),          // the size or style it is sold in
-  addon_ids: z.array(z.string().uuid()).max(20).optional(),      // extras picked from the dish's groups
+  menu_item_id: z.guid(), qty: z.number().int().positive(), notes: z.string().max(120).optional(),
+  variant_id: z.guid().nullable().optional(),          // the size or style it is sold in
+  addon_ids: z.array(z.guid()).max(20).optional(),      // extras picked from the dish's groups
   course: z.number().int().min(1).max(9).optional(),             // 1 goes now; later courses are held until fired
 });
 /** Manual billing (0198): a line typed by hand — a name and a price. The database decides whether this person may (the owner's
@@ -76,7 +76,7 @@ export const manualLine = z.object({
 const orderBase = {
   type: z.enum(ORDER_TYPES),
   promise: z.boolean().optional(),   // the guest took the on-time promise
-  table_id: z.string().uuid().nullable().optional(),
+  table_id: z.guid().nullable().optional(),
   customer_name: z.string().max(80).optional().nullable(),
   customer_phone: z.string().max(20).optional().nullable(),
   note: z.string().max(200).optional().nullable(),   // one request for the whole ticket, e.g. "all mild"
@@ -96,10 +96,10 @@ export const inviteSchema = z.object({ role: z.enum(ROLES).exclude(["owner"]) })
 
 export const bookingSchema = z.object({
   // 2026-11-04, the owner: name, mobile, email, ID type and ID last 4 are all required for a booking
-  guest: z.object({ id: z.string().uuid().optional().or(z.literal("")), full_name: z.string().trim().min(1, "Add the guest's name").max(80),
+  guest: z.object({ id: z.guid().optional().or(z.literal("")), full_name: z.string().trim().min(1, "Add the guest's name").max(80),
     phone: z.string().regex(/^[6-9]\d{9}$/, "Enter a 10-digit mobile number"), email: z.string().trim().email("Enter the guest's email").max(120),
     id_type: z.string().min(1, "Choose the ID type").max(30), id_last4: z.string().regex(/^[A-Za-z0-9]{4}$/, "Enter the last 4 of the ID"), address: z.string().max(200).optional() }),
-  room_id: z.string().uuid(),
+  room_id: z.guid(),
   check_in: z.string(), check_out: z.string(),
   adults: z.coerce.number().int().min(1).max(10).default(2),
   children: z.coerce.number().int().min(0).max(10).default(0),
