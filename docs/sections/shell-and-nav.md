@@ -1205,3 +1205,30 @@ compute is on.
   DineFlow keeps its handle to the windows it opens itself — checked in Chrome against `next start`: a print window opened
   from /login is written into and shows the bill. `same-origin` (without allow-popups) would cut the print windows and a
   payment popup off — do not tighten it.
+
+## 2026-12-01 — A screen open across a deploy never reloads under someone's work (`lib/buildGate.ts`)
+- **The owner:** "staff working — an order, a room booking — and suddenly the screen goes loading". **Cause:** every live
+  screen re-reads itself with `router.refresh()` (useLive on a change, on its timer, when the tab returns; the order screen;
+  IntentPrefetch's freshen-on-arrival; the folio's late-fee clock). After a deploy the tab is the old build and the refresh's
+  answer the new one; Next answers a build mismatch with a whole-page load (`router-reducer/fetch-server-response.js`:
+  `getAppBuildId() !== response.b` → `doMpaNavigation`). The crash log had one live case (a supervisor on /menu, 12 min
+  after the 2026-12-01 deploy). An action sent from the old tab fails too ("Server Action … not found") and `reach()` reloads.
+- **Now:** all of those refreshes go through `refreshUnlessOutdated()` — it asks `/api/version?build=1` (the build id only,
+  no database; the service worker never caches /api/) and: same build → refresh; a different build and nobody busy → one
+  `location.reload()` (at most once a minute) so a kitchen keeps receiving tickets; someone busy → no refresh, and
+  `df-check-update` brings the *New version ready* banner at once. **Busy is declared, never guessed:** `markBusy(key, on)`
+  from the till (`PosClient`, a ticket with dishes or a note), Book a room (open), the manual bill (a typed line). A focused
+  input is not busy — a kitchen tablet's search box can stay focused all day. A new screen holding unsaved work should
+  mark itself the same way.
+- An action from the old tab still has to reload (its id is unknown to the new build) — so the work must survive one:
+  the till kept its ticket already (localStorage draft); **Book a room now keeps what is typed** (front-desk.md).
+- Probe `skew.mjs` (+ `skew-idle.mjs`): build A and build B in their own dist folders (`NEXT_DIST_DIR=.next-a|.next-b next
+  build`), A on :3141, the work typed, then B started on the same port = a deploy; a room updated for a live change, 75 s of
+  timers. Before: the front desk reloaded by itself and Book a room — the typed guest — was gone. After: the front desk not
+  reloaded, the form open with the name and the banner shown; Confirm on the old screen reloads and the form opens again
+  with the name; the till's Send reloads with the dishes kept; an idle kitchen / orders screen loads exactly once (document
+  requests counted) and keeps working. Restore `tsconfig.json` / `next-env.d.ts` after private-dist builds.
+- **Vercel Skew Protection** (a paid-plan setting — launch list A6) is the platform's own answer: an old tab keeps talking to
+  its own deployment until it reloads. Next 15.5 already sends the hooks for it when a deployment id is set (`x-deployment-id`
+  on its router requests, `?dpl=` on its files — checked in node_modules/next/dist/client); how to switch it on is Vercel's
+  project settings, to be read there, not from memory. This gate stays useful either way.

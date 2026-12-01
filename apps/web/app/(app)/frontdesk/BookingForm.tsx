@@ -1,5 +1,5 @@
 "use client";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { Minus, Plus, List, Check, Star, AlertTriangle } from "lucide-react";
 import { roomGstFor } from "@dineflow/shared";
 import { Button, Field, PhoneInput, cn } from "@/components/ui";
@@ -10,6 +10,7 @@ import { lineOnly } from "@/lib/offline/sync";
 import { useOffline } from "@/lib/offline/OfflineProvider";
 import s from "./BookingForm.module.css";
 import { seamStep } from "@/lib/touches";
+import { markBusy } from "@/lib/buildGate";
 
 export type Room = { id: string; number: string; floor: number; status: string; condition?: string | null; room_type_id: string | null; room_types: { name: string; base_rate: number; capacity: number } | null };
 export type RT = { id: string; name: string; base_rate: number; capacity: number };
@@ -36,6 +37,21 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const ID4_RE = /^[A-Za-z0-9]{4}$/;
 const SOURCES = [["walk_in", "Walk-in"], ["phone", "Phone"], ["ota", "OTA"], ["agent", "Agent"]] as const;
 
+/* Book a room keeps what is typed (2026-12-01, the owner: "while booking a room the screen suddenly reloads"): a screen older
+   than a deploy reloads when its Confirm reaches the new build (an action id the new build does not know — lib/reach.ts), and
+   before that fix any live refresh reloaded it too. The form is kept in this browser per property for an hour, the front desk
+   opens it again with it after a reload, and it is cleared when the booking is made or the sheet is closed. */
+const DRAFT_FOR = 60 * 60 * 1000;
+type Draft = { at: number; f: Record<string, unknown>; g: Record<string, unknown>; typeId: string };
+export function readBookingDraft(key: string): Draft | null {
+  try {
+    const d = JSON.parse(localStorage.getItem(key) ?? "null") as Draft | null;
+    if (!d || typeof d.at !== "number" || Date.now() - d.at > DRAFT_FOR || !d.f || !d.g) { localStorage.removeItem(key); return null; }
+    return d;
+  } catch { return null; }
+}
+export function dropBookingDraft(key: string) { try { localStorage.removeItem(key); } catch { /* storage blocked */ } }
+
 /**
  * Book a room (2026-11-03, the owner: "room booking more easily accessible, user friendly and easily understandable").
  * Four numbered steps on one sheet, each turning into a tick when it is done:
@@ -48,11 +64,21 @@ const SOURCES = [["walk_in", "Walk-in"], ["phone", "Phone"], ["ota", "OTA"], ["a
  * The foot stays in view: the room, the nights and the guests, the room charge with its GST, the total or what is due,
  * and one button that says what is still missing until nothing is.
  */
-export function BookingForm({ today, rooms, types, guests, bookings = [], inspectRule = false, tax, initialRoom = "", onDone }: { today: string; rooms: Room[]; types: RT[]; guests: G[]; bookings?: Bk[]; inspectRule?: boolean; tax?: RoomTax; initialRoom?: string; onDone: (id: string) => void }) {
+export function BookingForm({ today, rooms, types, guests, bookings = [], inspectRule = false, tax, initialRoom = "", draftKey = "", onDone }: { today: string; rooms: Room[]; types: RT[]; guests: G[]; bookings?: Bk[]; inspectRule?: boolean; tax?: RoomTax; initialRoom?: string; draftKey?: string; onDone: (id: string) => void }) {
   const first = rooms.find((r) => r.id === initialRoom);
-  const [f, setF] = useState({ check_in: today, check_out: addDays(today, 1), room_id: first?.id ?? "", adults: 2, children: 0, rate: Number(first?.room_types?.base_rate ?? 0), advance: 0, advance_method: "cash" as "cash" | "upi" | "card" | "other", source: "walk_in", notes: "" });
-  const [g, setG] = useState({ id: "", full_name: "", phone: "", email: "", id_type: "Aadhaar", id_last4: "", address: "" });
-  const [typeId, setTypeId] = useState("");
+  const [kept] = useState(() => (draftKey && !initialRoom ? readBookingDraft(draftKey) : null));
+  const [f, setF] = useState(() => { const d = { check_in: today, check_out: addDays(today, 1), room_id: first?.id ?? "", adults: 2, children: 0, rate: Number(first?.room_types?.base_rate ?? 0), advance: 0, advance_method: "cash" as "cash" | "upi" | "card" | "other", source: "walk_in", notes: "" };
+    // a kept stay whose check-in has passed starts from today again; everything else comes back as it was
+    return kept ? { ...d, ...kept.f, ...((kept.f.check_in as string) < today ? { check_in: today, check_out: addDays(today, 1) } : {}) } as typeof d : d; });
+  const [g, setG] = useState(() => { const d = { id: "", full_name: "", phone: "", email: "", id_type: "Aadhaar", id_last4: "", address: "" }; return kept ? { ...d, ...kept.g } as typeof d : d; });
+  const [typeId, setTypeId] = useState(kept?.typeId ?? "");
+  /* the sheet open is work in hand: no reload onto a new build under it (lib/buildGate.ts) */
+  useEffect(() => { markBusy("booking", true); return () => markBusy("booking", false); }, []);
+  const worth = !!(g.full_name.trim() || g.phone.trim() || g.email.trim() || g.id_last4.trim() || f.room_id || f.advance || f.notes.trim());
+  useEffect(() => {
+    if (!draftKey) return;
+    try { if (worth) localStorage.setItem(draftKey, JSON.stringify({ at: Date.now(), f, g, typeId } satisfies Draft)); else localStorage.removeItem(draftKey); } catch { /* full or blocked: the form still works */ }
+  }, [draftKey, worth, f, g, typeId]);
   const [moreNote, setMoreNote] = useState(false);
   const [err, setErr] = useState<string | null>(null); const [pending, start] = useTransition();
   const { online } = useOffline();   // B6: the form stays fillable offline; only Confirm waits for the line
@@ -129,11 +155,12 @@ export function BookingForm({ today, rooms, types, guests, bookings = [], inspec
   const save = () => start(async () => {
     setErr(null);
     const r = await lineOnly(() => createBooking({ ...f, notes: f.notes.trim() || undefined, guest: { ...g, full_name: g.full_name.trim(), email: g.email.trim(), id_last4: g.id_last4.trim().toUpperCase() } }));
-    if ("error" in r) setErr(r.error!); else onDone(r.id!);
+    if ("error" in r) setErr(r.error!); else { if (draftKey) dropBookingDraft(draftKey); onDone(r.id!); }
   });
 
   return (
     <div className={s.form} data-booking-form>
+      {kept && <p className="mb-3 rounded-xl px-3 py-2 text-[13px] font-semibold bg-[var(--color-fill)] text-[var(--color-label-2)]" data-booking-kept>What you had typed was kept — check it and confirm.</p>}
       <div className={s.seam} data-booking-seam data-seam-step={STEPS[seam.current][0]}>
         <div className={s.seamSteps}>
           <div className={s.seamTrack} aria-hidden><span className={s.seamBase} /><span className={s.seamSewn} style={{ width: `${seam.pct * 100}%` }} /><span className={s.needle} style={{ left: `calc(${seam.pct * 100}% - 20px)` }} /></div>

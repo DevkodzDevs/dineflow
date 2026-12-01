@@ -388,3 +388,14 @@ toggle chips like the advance amounts; Cash by default), labelled like *Booked b
 Cash & controls' *In the drawer now* and the shift close from that moment (0208). Probe `b4b-probe.mjs` 5/5 on a production
 build: no advance, no row; ₹2,000 shows the row with Cash chosen; the booking's advance line says cash; the drawer ₹0 →
 ₹2,000.
+
+## 2026-12-01 — Book a room keeps what is typed (the owner: "while booking a room the screen suddenly reloads")
+- The form (`BookingForm.tsx`) is kept in this browser as it is typed — `df-booking-draft:<property id>` in localStorage:
+  the dates and room (`f`), the guest (`g`), the room-type filter — once anything is typed or picked, for an hour.
+  Cleared when the booking is made and when the sheet is closed on purpose (closing is "throw it away"). A kept stay whose
+  check-in has passed starts from today again. A form opened with a room already chosen (`?new=1&room=…`) starts clean.
+- The front desk opens Book a room again by itself when a kept form is there (a reload — a new build, an action from an
+  old tab, F5), with *"What you had typed was kept — check it and confirm."* (`[data-booking-kept]`).
+- While the sheet is open the screen is **busy** (`markBusy("booking")`, lib/buildGate.ts): a deploy no longer reloads the
+  front desk under it — shell-and-nav.md, 2026-12-01. Probe `skew.mjs`: Confirm on a screen older than the deploy reloads
+  and the form comes back with the guest's name.

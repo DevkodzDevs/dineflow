@@ -1,5 +1,6 @@
 "use client";
 import { whenSettled } from "@/lib/idle";
+import { refreshUnlessOutdated } from "@/lib/buildGate";
 import { useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { actionBusy } from "@/lib/liveRefresh";
@@ -148,7 +149,7 @@ function useFreshOnArrival(router: Router) {
     clickAt.current = 0;
     if (!fast) return;   // it came from the server: nothing to freshen
     let tries = 0;
-    const go = () => { if (actionBusy() && tries++ < 10) { t = setTimeout(go, 300); return; } router.refresh(); };
+    const go = () => { if (actionBusy() && tries++ < 10) { t = setTimeout(go, 300); return; } void refreshUnlessOutdated(() => router.refresh()); };
     let t = setTimeout(go, 250);
     return () => clearTimeout(t);
   }, [path, router]);

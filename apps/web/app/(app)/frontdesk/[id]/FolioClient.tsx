@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, useTransition } from "react";
+import { refreshUnlessOutdated } from "@/lib/buildGate";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
@@ -53,7 +54,7 @@ export function FolioClient({ booking: b, charges, totals: t, openOrders, otherO
   useEffect(() => {
     if (!lateOn || !Number.isFinite(dueOut)) return;
     const at = nextStep(dueOut, half, full, Date.now()); if (at == null || at - Date.now() > 36 * 3600000) return;
-    const id = window.setTimeout(() => router.refresh(), Math.max(1000, at - Date.now()));
+    const id = window.setTimeout(() => { void refreshUnlessOutdated(() => router.refresh()); }, Math.max(1000, at - Date.now()));
     return () => window.clearTimeout(id);
   }, [lateOn, dueOut, half, full, router, t?.late_fee]);
   const { online } = useOffline();   // B6: the folio's writes need the line — offline they are off and say so

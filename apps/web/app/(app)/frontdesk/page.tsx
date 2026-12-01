@@ -35,7 +35,7 @@ export default async function FrontDesk({ searchParams }: { searchParams: Promis
   return (
     <>
       <PageHeader eyebrow={session.restaurant.property_type === "resort" ? "Resort · reception" : "Hotel · reception"} title="Front" accent="desk" sub={`Check-in ${session.restaurant.check_in_time.slice(0, 5)} · Check-out ${session.restaurant.check_out_time.slice(0, 5)}`} />
-      <FrontDeskClient today={today} bookings={(bookings ?? []) as never} rooms={(rooms ?? []) as never} types={types ?? []} guests={guests ?? []} inspectRule={!!session.restaurant.hk_inspect_required}
+      <FrontDeskClient propertyId={r.id} today={today} bookings={(bookings ?? []) as never} rooms={(rooms ?? []) as never} types={types ?? []} guests={guests ?? []} inspectRule={!!session.restaurant.hk_inspect_required}
         tableBookings={(tableBookings ?? []) as never} tax={tax} openNew={fresh ? { room: room ?? "" } : null} tables={tables} canBook={modulesFor(session.restaurant.property_type, session.profile.role, session.restaurant.enabled_modules ?? null, session.profile.allowed_modules ?? null).includes("reservations")} />
     </>
   );

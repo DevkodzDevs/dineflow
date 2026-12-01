@@ -1,5 +1,6 @@
 "use client";
 import { okPhone } from "@/lib/phone";
+import { markBusy } from "@/lib/buildGate";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { dishMatch } from "@/lib/tillSearch";
@@ -266,6 +267,10 @@ export function PosClient({ categories, items, tables, initialTable, initialType
     } catch { /* private mode or full: the ticket still works, it just is not kept */ }
   }, [lines, ticketNote, customer, draftKey, loadedKey]);
   const dropDraft = () => { sent.current = true; try { localStorage.removeItem(draftKey); } catch {} };
+  /* a ticket with dishes (or a note) is work in hand: a live refresh never reloads the till onto a new build under it — the
+     Update banner waits for the person instead (lib/buildGate.ts, 2026-12-01) */
+  const holding = lines.length > 0 || !!ticketNote.trim();
+  useEffect(() => { markBusy("till", holding); return () => markBusy("till", false); }, [holding]);
 
   /* Taking the order in words. The model turns "two biryani, one Jain, table four" into cart lines
      on this menu; everything lands in the same cart, notes and table the waiter would have tapped

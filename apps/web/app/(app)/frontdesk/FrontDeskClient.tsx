@@ -10,7 +10,7 @@ import { formatINR, fmtDate } from "@/lib/format";
 import { checkIn, cancelBooking, moveRoom } from "./actions";
 import { lineOnly } from "@/lib/offline/sync";
 import { useOffline } from "@/lib/offline/OfflineProvider";
-import { BookingForm, COND_TONE, type Room, type RoomTax } from "./BookingForm";
+import { BookingForm, COND_TONE, readBookingDraft, dropBookingDraft, type Room, type RoomTax } from "./BookingForm";
 import sc from "./StayCard.module.css";
 import bd from "./Board.module.css";
 
@@ -24,15 +24,20 @@ export type TablesNow = { total: number; inUse: number; cleaning: number; free: 
 /** a list longer than this shows its first stay in full and the rest as compact rows (2026-11-04) */
 const FULL = 3;
 
-export function FrontDeskClient({ today, bookings, rooms, types, guests, inspectRule = false, tableBookings = [], canBook = false, tax, openNew = null, tables = null }: { today: string; bookings: Booking[]; rooms: Room[]; types: RT[]; guests: G[]; inspectRule?: boolean; tableBookings?: TB[]; canBook?: boolean; tax?: RoomTax; openNew?: { room: string } | null; tables?: TablesNow | null }) {
+export function FrontDeskClient({ today, bookings, rooms, types, guests, inspectRule = false, tableBookings = [], canBook = false, tax, openNew = null, tables = null, propertyId = "" }: { today: string; bookings: Booking[]; rooms: Room[]; types: RT[]; guests: G[]; inspectRule?: boolean; tableBookings?: TB[]; canBook?: boolean; tax?: RoomTax; openNew?: { room: string } | null; propertyId?: string; tables?: TablesNow | null }) {
   const router = useRouter(); const [pending, start] = useTransition();
   const { online } = useOffline();   // B6: check-in, cancel and move need the line
   /* /frontdesk?new=1&room=<id> opens Book a room with that room picked — a ready room's card on Rooms comes here (2026-11-03) */
   const [open, setOpenState] = useState(!!openNew); const [startRoom, setStartRoom] = useState(openNew?.room ?? ""); const toast = useToast();
+  /* Book a room's kept form (BookingForm.tsx): per property; closing the sheet on purpose throws it away */
+  const draftKey = propertyId ? `df-booking-draft:${propertyId}` : "";
   const setOpen = (v: boolean) => {
     setOpenState(v);
+    if (!v && draftKey) dropBookingDraft(draftKey);
     if (!v) { setStartRoom(""); if (window.location.search) window.history.replaceState(null, "", window.location.pathname); }   // a reload does not open it again
   };
+  // a booking that was being typed when the page reloaded (a new build, a refresh) opens again with what was typed
+  useEffect(() => { if (canBook && !openNew && draftKey && readBookingDraft(draftKey)) setOpenState(true); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useLive(tables ? ["bookings", "rooms", "reservations", "dining_tables", "table_cleanings", "orders"] : ["bookings", "rooms", "reservations"]);
   const arrivals = bookings.filter((b) => b.status === "reserved" && b.check_in <= today);
   const departures = bookings.filter((b) => b.status === "checked_in" && b.check_out <= today);
@@ -196,7 +201,7 @@ export function FrontDeskClient({ today, bookings, rooms, types, guests, inspect
       </div>
 
       <Sheet open={open} onClose={() => setOpen(false)} title="Book a room" wide>
-        <BookingForm key={startRoom} today={today} rooms={rooms} types={types} guests={guests} bookings={bookings} inspectRule={inspectRule} tax={tax} initialRoom={startRoom} onDone={(id) => { setOpen(false); router.push(`/frontdesk/${id}`); }} />
+        <BookingForm key={startRoom} today={today} rooms={rooms} types={types} guests={guests} bookings={bookings} inspectRule={inspectRule} tax={tax} initialRoom={startRoom} draftKey={draftKey} onDone={(id) => { setOpen(false); router.push(`/frontdesk/${id}`); }} />
       </Sheet>
     </div>
   );

@@ -27,7 +27,11 @@ async function updates(): Promise<UpdateNote[]> {
   return rows;
 }
 
-export async function GET() {
+export async function GET(req: Request) {
+  /* ?build=1 — only "which build answers now", asked before every background refresh of a live screen (lib/buildGate.ts):
+     no notes, no app files, no database. The service worker never caches /api/ (sw.js). */
+  if (new URL(req.url).searchParams.get("build") === "1")
+    return Response.json({ build: process.env.NEXT_PUBLIC_BUILD_ID ?? "" }, { headers: { "cache-control": "no-store" } });
   const [notes, files] = await Promise.all([updates(), availableDownloads().catch(() => null)]);
   const app = (d: { version: string | null; url: string; file: string; notes?: string | null } | null | undefined) =>
     d ? { version: d.version, url: d.url, file: d.file, notes: d.notes ?? null } : null;

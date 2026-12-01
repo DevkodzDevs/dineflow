@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, useTransition } from "react";
+import { markBusy } from "@/lib/buildGate";
 import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import { Plus, Trash2, UserRound, Armchair, ShoppingBag, ReceiptText, WifiOff, X } from "lucide-react";
@@ -28,6 +29,9 @@ export function ManualBillClient({ gstNote }: { gstNote: string }) {
   const { online } = useOffline();
   // the first row's key is fixed: a random one differs between the server's render and the browser's, and the row is found by it
   const [rows, setRows] = useState<ManualRow[]>([{ key: "r0", name: "", qty: "1", price: "" }]);
+  /* lines being typed are work in hand: no reload onto a new build under them (lib/buildGate.ts, 2026-12-01) */
+  const typing = rows.some((r) => r.name.trim() || r.price.trim());
+  useEffect(() => { markBusy("manual-bill", typing); return () => markBusy("manual-bill", false); }, [typing]);
   const [type, setType] = useState<"dine_in" | "takeaway">("dine_in");
   const [guestOpen, setGuestOpen] = useState(false);
   const [guest, setGuest] = useState({ name: "", phone: "" });

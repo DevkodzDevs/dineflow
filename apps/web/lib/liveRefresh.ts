@@ -1,4 +1,5 @@
 "use client";
+import { refreshUnlessOutdated } from "@/lib/buildGate";
 /**
  * The one way a live screen refreshes itself (useLive, and the order screen's own channel).
  *
@@ -42,7 +43,8 @@ export function calmRefresher(refresh: () => void, minGap = 2000) {
   const run = () => {
     timer = null;
     if (actionBusy()) { timer = setTimeout(run, 400); return; }
-    last = Date.now(); refresh();
+    // a tab older than the last deploy would be reloaded whole by this refresh — lib/buildGate.ts decides (2026-12-01)
+    last = Date.now(); void refreshUnlessOutdated(refresh);
   };
   return {
     /** A change arrived: refresh soon, once, unless one is already on its way. */

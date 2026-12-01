@@ -64,3 +64,8 @@ detail.)
 - 2026-11-30 — Reverses "built after launch" above: the owner asked for it built now so nothing is left at launch. Built
   (launch.md B12), switched off until the Vercel token is set (A12). Nothing goes live without a checked data backup; a
   revert changes no data; *Before update* backups and the versions offered to go back to are kept 7 days.
+- 2026-12-01 — A screen open across a deploy never reloads under someone's work (the owner: "staff are booking a room or
+  taking an order and the screen suddenly goes loading"). A live screen nobody is working on moves to the new build by itself
+  with one reload (it did already — Next reloaded it on its next refresh); a screen holding work (a till ticket, Book a
+  room, a manual bill) stays as it is and shows *New version ready* — the person taps Update when done. Book a room keeps
+  what is typed for an hour. lib/buildGate.ts.
