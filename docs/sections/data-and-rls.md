@@ -152,9 +152,11 @@ Numbered, additive, applied in order. Recent ones give the flavour:
                                 alone by `apply194.mjs` (migrate.mjs would have applied 0191 too). [files.md](files.md)
 0191_module_walls_remaining   — has_any_module(text[]) + module_wall_insert/update/delete (restrictive) on the 32 tables that had
                                 only the tenant wall — written 2026-11-22, dry-run clean (`dry191.mjs`, 119 checks, 15 skipped on
-                                empty tables), **not applied — and must not be**: 0209 and 0211 (2026-11-30) wall the same
-                                tables from a fresh sweep of the code. It still sorts as pending, so `migrate.mjs --live` would
-                                apply it (and re-write 0209's walls with its older lists): apply one file at a time.
+                                empty tables), **never applied; the file was removed 2026-12-01**: 0209 and 0211 (2026-11-30)
+                                wall the same tables from a fresh sweep of the code. While it sat in the folder it sorted as
+                                pending, so `migrate.mjs --live` would have applied it and re-written 0209's walls with its older
+                                lists (and a staging project built from the folder would have differed from live). The number
+                                0191 stays unused. Its text is in git history (94bf0d2).
 0190_nas_keeps_files          — nas_keeps_files(): one boolean for any signed-in login (a NAS holds a finished copy of the
                                 documents) — dry-run clean (5), **applied 2026-11-22** by `dry190.mjs --live`
 0189_nas_and_compliance_files — a NAS as a server (kind nas, brand, mirror_files, mirror_buckets, mirror_at/report; the mirror op;
@@ -270,7 +272,8 @@ made in between is silently undone.
   `departments = '{}'` (everyone), so the deployed screens see exactly what they saw; the old five-argument
   `checklist_save` is untouched (the new one has a sixth, `p_departments`, with no default — so PostgREST's named-argument
   call with five keys can only match the old one, and six only the new). Dry run `dry122.cjs` (23, rolled back).
-- **0191 — module walls on the rest (2026-11-22; written and dry-run, not applied yet).** The "~100 tables" in the 0187 entry
+- **0191 — module walls on the rest (2026-11-22; written and dry-run, never applied — superseded by 0209 + 0211 and its
+  file removed on 2026-12-01; what follows is the design as it was).** The "~100 tables" in the 0187 entry
   below was an old count: a read-only sweep on 2026-11-22 found **35** tables writable by a signed-in login with nothing but
   `tenant_all` (three of them already narrow: `admin_context` self, `payment_gateways` owner_only, `selftest_runs` admin_only).
   0191 gives the other 32 the `module_wall_*` restrictive policies 0084 gave the menu tables, through
@@ -1377,7 +1380,7 @@ Dry run `dry211.mjs` 58/58, rolled back: one owner login switched through all 11
 `effective_modules` (an insert refused by RLS — or, for shift_closes, by its own fence first; an update/delete matching 0
 rows); a waiter's `walkin_add` still works; a waiter serving a ticket moves its lines and the ticket follows (definer
 trigger). Whole check ~4 s server-side, so the tables were locked only that long. Applied alone (`apply211.mjs --live`, not
-migrate.mjs — see 0191) after the disk check (pg_timezone_names 73 ms warm) in 245 ms; deep health 6/6 after.
+migrate.mjs — 0191 was still in the folder then) after the disk check (pg_timezone_names 73 ms warm) in 245 ms; deep health 6/6 after.
 **Not covered by the dry run:** writes on tables with no rows anywhere (the update/delete of day_closes, night_audits,
 shift_closes, forecast_runs, ota_sync_log, proof_links, surplus_listings) — their policies are plain `false`.
 Seen while sweeping, not changed: the phone app's Rooms → *Mark ready* queued offline sends `table_status` with a **room**
