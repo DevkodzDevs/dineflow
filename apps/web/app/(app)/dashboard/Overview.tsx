@@ -229,11 +229,12 @@ function Ranked({ title, rows, href, unit, empty }: { title: string; rows: Rank[
 
 /** A time on its own means today. Anything older says which day, or it reads as money just in. */
 function when(iso: string) {
-  const d = new Date(iso), now = new Date();
-  const sameDay = d.toDateString() === now.toDateString();
-  return sameDay
-    ? d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })
-    : d.toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
+  // India's day and clock on the server (UTC on Vercel) and in the browser alike — they must print the same text (#418, 2026-12-01)
+  const IST = "Asia/Kolkata", day = (x: Date) => x.toLocaleDateString("en-CA", { timeZone: IST });
+  const d = new Date(iso);
+  return day(d) === day(new Date())
+    ? d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: IST })
+    : d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", timeZone: IST });
 }
 
 /** Seven days of takings. Drawn straight into an SVG path — no chart library on the busiest screen. */

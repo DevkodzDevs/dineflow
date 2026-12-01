@@ -139,7 +139,7 @@ export function ChannelsClient({ base, ota, orderChannels, types, log, avail, re
                 </button>
               </div>
               <div className="flex items-center gap-1.5 text-xs text-steel" data-status>
-                {c.last_sync_at ? <><Check size={12} className="text-mint" /> Last order {new Date(c.last_sync_at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</> : <><Clock size={12} /> No orders yet</>}
+                {c.last_sync_at ? <><Check size={12} className="text-mint" /> Last order {new Date(c.last_sync_at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })}</> : <><Clock size={12} /> No orders yet</>}
               </div>
             </div>
             <CardStrip actions={acts} data-actions />
@@ -208,7 +208,7 @@ export function ChannelsClient({ base, ota, orderChannels, types, log, avail, re
                   {/* the sync state and their feed, each with its own icon so a wrap never strands a "·" */}
                   <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs text-steel min-w-0" data-status>
                     {c.last_error ? <span className="text-chili flex items-center gap-1 min-w-0 max-w-full"><AlertTriangle size={12} className="shrink-0" /> <span className="truncate" title={c.last_error}>{c.last_error}</span></span>
-                      : c.last_import_at ? <span className="text-mint flex items-center gap-1"><Check size={12} /> Synced {new Date(c.last_import_at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</span>
+                      : c.last_import_at ? <span className="text-mint flex items-center gap-1"><Check size={12} /> Synced {new Date(c.last_import_at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })}</span>
                       : <span className="flex items-center gap-1"><Clock size={12} /> Never synced</span>}
                     {c.import_url ? <span className="flex items-center gap-1 min-w-0 max-w-full" title={c.import_url}><Link2 size={12} className="shrink-0" /> <span className="truncate">Their feed: {c.import_url.replace(/^https?:\/\//, "")}</span></span> : <span className="flex items-center gap-1"><Link2 size={12} /> No incoming feed</span>}
                   </div>
@@ -236,7 +236,7 @@ export function ChannelsClient({ base, ota, orderChannels, types, log, avail, re
         <Card><div className="flex items-center gap-2"><Globe size={16} /><b>Your own booking page</b><Pill tone="ready">0% commission</Pill></div>
           <div className="mt-2 flex gap-2 min-w-0"><input readOnly className="num text-xs min-w-0" value={bookingUrl} /><Button size="sm" variant="outline" onClick={() => copy(bookingUrl)}><Copy size={14} /></Button><a href={bookingUrl} target="_blank" rel="noreferrer"><Button size="sm"><ExternalLink size={14} /> Open</Button></a></div>
           <p className="text-xs text-steel mt-2">Bookings → Front desk</p></Card>
-        <Card><div className="text-xs font-semibold uppercase tracking-wide text-steel mb-2">Sync log</div><ul className="text-sm space-y-1">{log.map((l) => <li key={l.id} className="flex gap-2"><span className="num text-xs text-steel w-28">{new Date(l.created_at).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}</span><Pill tone={l.ok ? "ready" : "alert"}>{l.direction}</Pill><span className="flex-1">{l.message}</span></li>)}{log.length === 0 && <li className="text-steel">Nothing yet.</li>}</ul></Card>
+        <Card><div className="text-xs font-semibold uppercase tracking-wide text-steel mb-2">Sync log</div><ul className="text-sm space-y-1">{log.map((l) => <li key={l.id} className="flex gap-2"><span className="num text-xs text-steel w-28">{new Date(l.created_at).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" })}</span><Pill tone={l.ok ? "ready" : "alert"}>{l.direction}</Pill><span className="flex-1">{l.message}</span></li>)}{log.length === 0 && <li className="text-steel">Nothing yet.</li>}</ul></Card>
       </div>)}
 
       {tab === "calendar" && <RateCalendar avail={avail} types={types} onSave={(a) => start(async () => { const r = await setRates(a.rt, a.from, a.to, a.rate, a.open, a.stop, a.min); if ("error" in r) setErr(r.error!); else setMsg("Calendar updated"); })}

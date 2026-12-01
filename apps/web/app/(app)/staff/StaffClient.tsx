@@ -276,7 +276,7 @@ export function StaffClient({ me, myRole, myModules, type, enabled, staff, invit
                     <Fact icon={<Phone size={14} />} tint="var(--color-green)" caption="Phone" title={p.phone ?? undefined}><span className="num">{p.phone ? phoneOut(p.phone) : "—"}</span></Fact>
                     <Fact icon={<Hash size={14} />} tint="var(--color-blue)" caption="Staff code"><span className="num">{p.staff_code ?? "—"}</span></Fact>
                     <Fact icon={mail.icon} tint={mail.tint} caption="Email" title={mail.title} data-email-state={p.contact_email ? (p.contact_verified_at ? "verified" : "unverified") : "none"}>{mail.text}</Fact>
-                    <Fact icon={<CalendarDays size={14} />} tint="var(--color-violet)" caption="Joined">{p.joined_on ? new Date(p.joined_on + "T00:00:00").toLocaleDateString("en-IN", { month: "short", year: "numeric" }) : "—"}</Fact>
+                    <Fact icon={<CalendarDays size={14} />} tint="var(--color-violet)" caption="Joined">{p.joined_on ? new Date(p.joined_on + "T00:00:00").toLocaleDateString("en-IN", { month: "short", year: "numeric", timeZone: "Asia/Kolkata" }) : "—"}</Fact>
                   </div>
                   {notes.length > 0 && <div className="mt-2.5 pt-2.5 border-t border-[var(--color-separator)] flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] font-semibold text-[var(--color-label-2)] min-w-0">{notes}</div>}
                 </div>

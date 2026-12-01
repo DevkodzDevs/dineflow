@@ -62,7 +62,7 @@ export function LocalBill({ restaurant, cashier }: { restaurant: Rest; cashier: 
   const whereLine = order?.table_id ? `Table ${where}` : where;
 
   const printRest = { name: restaurant.name, address: restaurant.address, phone: restaurant.phone, gstin: restaurant.gstin, fssai: restaurant.fssai_no ?? null, legalName: restaurant.legal_name ?? null, gstScheme: restaurant.gst_scheme ?? null, stateCode: restaurant.gst_state_code ?? null };
-  const stamp = (at: number) => new Date(at).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+  const stamp = (at: number) => new Date(at).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" });
   /** what the paper and the preview carry: the open bill as it stands, or the one already paid here */
   const sheet = (p: PaidShow | null, at: number) => {
     const s = p ?? { where: whereLine, total: bill.total, payments: [] as { method: string; amount: number }[], lines, discount: bill.discount, service: bill.serviceCharge, cgst: bill.cgst, sgst: bill.sgst, roundOff: bill.roundOff, subtotal: bill.subtotal };

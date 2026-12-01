@@ -43,7 +43,7 @@ export function BoardClient({ kots, name }: { kots: K[]; name: string }) {
           <div className="font-display text-[22px] leading-tight">Order board</div>
           <div className="text-[11px] uppercase tracking-[0.18em] text-white/45 truncate">{name}</div>
         </div>
-        <span className="num text-[13px] text-white/60 h-8 px-3 rounded-full bg-white/[.07] grid place-items-center">{new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}</span>
+        <span className="num text-[13px] text-white/60 h-8 px-3 rounded-full bg-white/[.07] grid place-items-center">{new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" })}</span>
         <Link href="/kitchen" className="h-11 w-11 shrink-0 grid place-items-center rounded-full bg-white/10 hover:bg-white/20" aria-label="Back to the kitchen"><X size={18} /></Link>
       </div>
       <div className="sm:hidden flex-1 min-h-0 overflow-y-auto px-4 py-4 space-y-4">
@@ -53,7 +53,7 @@ export function BoardClient({ kots, name }: { kots: K[]; name: string }) {
       <div className="hidden sm:flex items-center justify-between px-6 py-4 border-b border-white/10">
         <div className="text-sm uppercase tracking-[0.2em] text-white/50">{name} · order board</div>
         <div className="flex items-center gap-4">
-          <div className="num text-sm text-white/50">{new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}</div>
+          <div className="num text-sm text-white/50">{new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" })}</div>
           <Link href="/kitchen" className="h-9 w-9 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 grid place-items-center rounded-full bg-white/10 hover:bg-white/20" aria-label="Back to the kitchen"><X size={16} /></Link>
         </div>
       </div>

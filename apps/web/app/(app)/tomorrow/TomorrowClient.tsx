@@ -46,7 +46,7 @@ export function TomorrowClient({ date, forecast, score, saved, restaurant }: { d
   }).filter((p) => p.buy > 0), [forecast.purchase, scale]);
   const chosen = purchase.filter((p) => picked[p.id]);
   const cost = chosen.reduce((t, p) => t + p.cost, 0);
-  const nice = new Date(date).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" });
+  const nice = new Date(date).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Kolkata" });
   const conf = Math.round(forecast.confidence * 100);
 
   const whatsappText = () => [

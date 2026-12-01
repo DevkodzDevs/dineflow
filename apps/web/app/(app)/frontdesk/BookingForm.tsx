@@ -29,7 +29,7 @@ export const COND_TONE: Record<string, { label: string; c: string }> = {
 /** "YYYY-MM-DD" plus n days, read as a calendar date (UTC arithmetic, so no time zone moves it). */
 const addDays = (d: string, n: number) => { const x = new Date(d + "T00:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 const daysBetween = (a: string, b: string) => Math.round((new Date(b + "T00:00:00Z").getTime() - new Date(a + "T00:00:00Z").getTime()) / 86400000);
-const longDate = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+const longDate = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
 const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "G";
 const ID_TYPES = ["Aadhaar", "Passport", "Driving licence", "Voter ID", "PAN"] as const;
 /** what the desk must have before a booking is made (2026-11-04, the owner: "name, number, email, ID type and ID last 4 must be required") */

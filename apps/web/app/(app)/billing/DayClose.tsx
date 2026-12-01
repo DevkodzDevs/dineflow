@@ -44,7 +44,7 @@ export function DayClose({ today, lastClosed }: { today: string; lastClosed: str
                 {" · "}drawer should hold <b className="num">{formatINR(drawer)}</b> + float
               </p>
             )}
-            <p className="text-sm text-steel">{e.bills} bills since {new Date(e.since).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}{e.open_orders > 0 && <> · <b className="text-chili">{e.open_orders} orders still open</b></>}{e.unpaid > 0 && <> · <b className="text-chili">{e.unpaid} bills unpaid</b></>}{lastClosed && <> · last closed {lastClosed}</>}</p>
+            <p className="text-sm text-steel">{e.bills} bills since {new Date(e.since).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" })}{e.open_orders > 0 && <> · <b className="text-chili">{e.open_orders} orders still open</b></>}{e.unpaid > 0 && <> · <b className="text-chili">{e.unpaid} bills unpaid</b></>}{lastClosed && <> · last closed {lastClosed}</>}</p>
             <div className="grid sm:grid-cols-2 gap-4">
               <Field label="Cash in till (₹)" hint="Including float"><input type="number" inputMode="decimal" className="num !text-xl" value={counted} onChange={(x) => setCounted(x.target.value)} required autoFocus /></Field>
               <Field label="Float for tomorrow (₹)"><input type="number" inputMode="decimal" className="num !text-xl" value={float} onChange={(x) => setFloat(x.target.value)} /></Field>

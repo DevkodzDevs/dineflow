@@ -707,6 +707,19 @@ of a second." Measured first, on the live site and on a local production build (
 
 Gates on the result: lint 0 errors, typecheck clean, **433 unit tests in 57 files**, build clean (into a private dist).
 
+## 2026-12-01 — hydration and the server's clock: test with a UTC server
+- The live site showed React #418 (server text ≠ browser text) on /kitchen, /orders/<id>, /billing/<id> and /dashboard that no
+  local run showed: this machine is in IST like the browser; Vercel renders in UTC. **Reproduce with `TZ=UTC next start`**
+  (Node honours TZ on Windows) and Chrome's `timezoneId: "Asia/Kolkata"`. Probe `h418-wide.mjs`: a resort sandbox, 36
+  screens + the bill / order / stay / invoice pages of its own, every `pageerror` matching #418 / #423 / #425 / hydrat listed
+  by page. Before: /kitchen 1, /billing/:id 2, /orders/:id 2 (and /dashboard in the manual-bill probe); after: none on 43.
+- The fix (2026-12-01): every `toLocaleDateString` / `toLocaleTimeString` / date-`toLocaleString` in apps/web pins
+  `timeZone: "Asia/Kolkata"` (67 calls by `pin-ist.cjs`, a few by hand); `fmtTime` / `fmtDate` too — `lib/formatZone.test.ts`
+  fails on the old formatter under `TZ=UTC` ("12:00 am" for 05:30 IST). A clock drawn on the server keeps
+  `suppressHydrationWarning` for its minute (the kitchen's). Plain `toLocaleString("en-IN")` is money — not touched.
+- The manual-bill probe (`manual-ui.mjs`, BASE from the env) is the one that crosses the most screens; a lone
+  "waiting for navigation" timeout in it was a slow load (69/69 on the next run), not a bug.
+
 ## 2026-11-25 — the File Manager's new look (files.md, *The look*)
 - **Harness:** `app/dine-fm14/page.tsx` (deleted before commit) drew the real `FileManager` with sample data — 4 folders
   (one kept), 8 files of every kind, a cap for `?master=0`, the empty kept *Deleted properties* for `?v=empty`. No session,

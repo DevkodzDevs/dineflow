@@ -1,6 +1,9 @@
 export { formatINR } from "@dineflow/shared";
-export const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
-export const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
+/* The business day and its clock are Asia/Kolkata (CLAUDE.md), and so is every time shown: without the zone a page drawn on
+   the server (Vercel runs in UTC) said 5½ hours earlier than the browser, React threw away the difference (#418 on the
+   kitchen, the order and the bill, 2026-12-01) and a server-only page (Reports' time column) kept the UTC time. */
+export const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" });
+export const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "2-digit", month: "short", timeZone: "Asia/Kolkata" });
 export const minsSince = (iso: string) => Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
 /**
  * How long ago, the way a cook would say it. Raw minutes are right for a ticket that is minutes old

@@ -16,7 +16,7 @@ declare global {
 
 const enc = encodeURIComponent;
 const billLabel = (i: PayInfo) => `BILL-${String(i.bill_no).padStart(4, "0")}`;
-const stamp = (iso: string) => new Date(iso).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+const stamp = (iso: string) => new Date(iso).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" });
 
 /** upi://pay parameters the way every Indian UPI app reads them. Built by hand: URLSearchParams turns a
  *  space into "+", and a few apps then show the payee as "Hotel+Name". */

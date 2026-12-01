@@ -35,7 +35,7 @@ const HUE: Record<"star" | "plowhorse" | "puzzle" | "dog", { hue: string; hue2: 
   dog: { hue: "var(--color-red)", hue2: "var(--color-red-2)", Icon: Dog },
 };
 const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
-const day = (d: string) => new Date(d + "T00:00:00").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+const day = (d: string) => new Date(d + "T00:00:00").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
 const inr = (n: number) => formatINR(Number(n || 0), { whole: true });
 const pct = (a: number, b: number) => (b > 0 ? Math.round(((a - b) / b) * 100) : null);
 

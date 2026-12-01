@@ -72,7 +72,7 @@ export function FrontDeskClient({ today, bookings, rooms, types, guests, inspect
     const toneVar = dueOut ? "var(--color-red)" : kind === "arrival" ? "var(--color-green)" : kind === "upcoming" ? "var(--color-blue)" : "var(--color-orange)";
     const name = b.guests?.full_name ?? "Guest";
     const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
-    const wd = (d: string) => at(d).toLocaleDateString("en-IN", { weekday: "short" });
+    const wd = (d: string) => at(d).toLocaleDateString("en-IN", { weekday: "short", timeZone: "Asia/Kolkata" });
     return (
       <Link href={`/frontdesk/${b.id}`} className={sc.card} style={{ "--tone": toneVar } as React.CSSProperties} data-booking={b.booking_no} data-kind={kind}>
         <div className={sc.band}>

@@ -38,7 +38,7 @@ const ROOMS: { kind: string; name: string; hue: string; commission: number }[] =
 ];
 const OTA_NAME: Record<string, string> = Object.fromEntries(ROOMS.map((r) => [r.kind, r.kind === "ical" ? "their site" : r.name.split(" /")[0]]));
 const hueOf = (list: { kind: string; hue: string }[], kind: string) => list.find((x) => x.kind === kind)?.hue ?? "--color-label-2";
-const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
 const syncSaid = (rep: { added?: number; error?: string; note?: string }[]): [string, "ok" | "err" | "info"] => {
   if (rep.some((x) => x.note)) return ["No calendar link yet — add it with Edit", "info"];
   const bad = rep.find((x) => x.error); if (bad) return [`Sync failed: ${bad.error}`, "err"];

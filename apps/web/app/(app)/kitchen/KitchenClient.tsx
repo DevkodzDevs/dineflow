@@ -186,7 +186,7 @@ export function KitchenClient({ initial: raw, needs, stale = 0, bumped = [], sta
       <SvcHead icon="kitchen" title={<>Kitchen{view !== "all" && <span className="text-[var(--color-label-2)]"> · {view}</span>}</>}
         sub={board.length ? `${board.length} ticket${board.length > 1 ? "s" : ""}` : "All clear"}
         actions={<>
-          <span className="h-11 px-4 rounded-full bg-[var(--color-fill)] inline-flex items-center justify-center gap-2 text-[15px] font-bold num" data-clock><Clock size={16} aria-hidden />{new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}</span>
+          <span className="h-11 px-4 rounded-full bg-[var(--color-fill)] inline-flex items-center justify-center gap-2 text-[15px] font-bold num" data-clock suppressHydrationWarning><Clock size={16} aria-hidden />{new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" })}</span>
           <Link href="/kitchen/board" title="Guest screen of order numbers" className="h-11 px-4 rounded-full inline-flex items-center justify-center gap-2 text-[15px] font-bold bg-[var(--color-fill)] hover:bg-[var(--color-fill-2)] transition-colors"><Tv size={16} aria-hidden /> Order board</Link>
         </>} />
       {stale > 0 && <p className="-mt-3 mb-4 text-[13px] font-semibold text-chili" title="Over a day old, never marked ready">{stale} older ticket{stale > 1 ? "s" : ""} still open</p>}
@@ -314,7 +314,7 @@ export function KitchenClient({ initial: raw, needs, stale = 0, bumped = [], sta
                             : key === "preparing" ? <button type="button" className="svc-btn go flex-1" disabled={(view !== "all" && pending) || stationDone} onClick={() => advance(k)} data-kot-go><BellRing size={21} aria-hidden />{view === "all" ? <Say w="food_ready" /> : stationDone ? `${view} done` : `${view} ready`}</button>
                             : <button type="button" className="svc-btn flex-1 bg-[var(--color-paper-ink)] text-[var(--color-paper)]" onClick={() => move(k.id, "served")} data-kot-go><CheckCheck size={21} aria-hidden /><Say w="served" /></button>}
                           <button type="button" title="Reprint this ticket" aria-label="Reprint this ticket" data-kt-reprint className="h-14 w-14 shrink-0 rounded-[18px] grid place-items-center bg-[var(--color-fill)] hover:bg-[var(--color-fill-2)]"
-                            onClick={() => { void printKot({ kotNo: `KOT ${k.kot_no}`, when: new Date(k.created_at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }), tableOrType: refLine(k), reprint: true, heading: k.orders?.notes?.trim() ? `** ${k.orders.notes.trim().toUpperCase()} **` : undefined, items: k.order_items.filter(live).map((i) => ({ name: i.name_snapshot, qty: i.qty, note: i.notes, extras: lineExtras(i), station: stationOf(i) })) }); }}><Printer size={19} /></button>
+                            onClick={() => { void printKot({ kotNo: `KOT ${k.kot_no}`, when: new Date(k.created_at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }), tableOrType: refLine(k), reprint: true, heading: k.orders?.notes?.trim() ? `** ${k.orders.notes.trim().toUpperCase()} **` : undefined, items: k.order_items.filter(live).map((i) => ({ name: i.name_snapshot, qty: i.qty, note: i.notes, extras: lineExtras(i), station: stationOf(i) })) }); }}><Printer size={19} /></button>
                         </div>
                       </motion.article>
                     );

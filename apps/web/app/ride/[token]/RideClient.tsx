@@ -6,7 +6,7 @@ import { Phone, Navigation, PackageCheck, CheckCircle2, MapPin, Banknote, BadgeC
 import { riderSet, type Ride } from "../../track/actions";
 
 const fmt = (n: number) => "₹" + n.toLocaleString("en-IN", { maximumFractionDigits: 2 });
-const clock = (iso: string) => new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+const clock = (iso: string) => new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
 
 /**
  * The rider's page (0140, 2026-10-24): the drop — who, where (Navigate opens the maps app), a call — the food, and three

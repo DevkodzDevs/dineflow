@@ -70,7 +70,7 @@ export function Assist() {
   useEffect(() => { const k = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "j") { e.preventDefault(); setOpen((o) => !o); } if (e.key === "Escape") setOpen(false); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, []);
   // what went wrong in this tab, so "it's not working" can be answered from the actual error
   useEffect(() => {
-    const keep = (m: string) => { errs.current = [...errs.current.slice(-7), `${new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })} on ${location.pathname}: ${m}`.slice(0, 300)]; };
+    const keep = (m: string) => { errs.current = [...errs.current.slice(-7), `${new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" })} on ${location.pathname}: ${m}`.slice(0, 300)]; };
     const onErr = (e: ErrorEvent) => keep(e.message || "script error"); const onRej = (e: PromiseRejectionEvent) => keep(e.reason instanceof Error ? e.reason.message : String(e.reason ?? "rejected"));
     window.addEventListener("error", onErr); window.addEventListener("unhandledrejection", onRej);
     return () => { window.removeEventListener("error", onErr); window.removeEventListener("unhandledrejection", onRej); };

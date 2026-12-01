@@ -11,7 +11,7 @@ export type Settlement = { id: string; channel_id: string; period_from: string; 
 export const gapOf = (r: { received: number; tds: number; other_deductions: number; expected: number }) =>
   Math.round((Number(r.received) + Number(r.tds) + Number(r.other_deductions) - Number(r.expected)) * 100) / 100;
 const inr = (n: number) => formatINR(Number(n));
-const d = (s: string) => new Date(s + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+const d = (s: string) => new Date(s + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
 /** Swiggy and Zomato pay weekly, Monday to Sunday: last week is the usual period. */
 const lastWeek = (today: string) => { const t = new Date(today + "T00:00:00Z"); const dow = (t.getUTCDay() + 6) % 7; const mon = new Date(t.getTime() - (dow + 7) * 86400000); const sun = new Date(mon.getTime() + 6 * 86400000); return [mon.toISOString().slice(0, 10), sun.toISOString().slice(0, 10)]; };
 

@@ -8,7 +8,7 @@ import { formatINR } from "@/lib/format";
 import { phone10 } from "@/lib/phone";
 import { phoneCard, type PhoneCard } from "../actions";
 
-const ago = (iso: string) => { const d = Math.round((Date.now() - new Date(iso).getTime()) / 86400000); return d <= 0 ? "today" : d === 1 ? "yesterday" : d < 30 ? `${d} days ago` : new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" }); };
+const ago = (iso: string) => { const d = Math.round((Date.now() - new Date(iso).getTime()) / 86400000); return d <= 0 ? "today" : d === 1 ? "yesterday" : d < 30 ? `${d} days ago` : new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }); };
 const TYPE: Record<string, string> = { dine_in: "Dine-in", takeaway: "Parcel", delivery: "Delivery", room_service: "Room" };
 
 /**

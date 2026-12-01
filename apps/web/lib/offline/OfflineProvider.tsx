@@ -163,7 +163,7 @@ export function OfflineProvider({ children, modules, outlet = null }: { children
                         {waiting.map((j) => (
                           <li key={j.id} className="flex items-center gap-2 rounded-xl bg-[var(--color-fill)] px-2.5 py-2 text-sm" data-offline-job>
                             <span className="flex-1 min-w-0 truncate font-semibold">{j.label}</span>
-                            <span className="num text-[11px] text-steel shrink-0">{new Date(j.at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}</span>
+                            <span className="num text-[11px] text-steel shrink-0">{new Date(j.at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" })}</span>
                           </li>
                         ))}
                       </ul>
@@ -177,7 +177,7 @@ export function OfflineProvider({ children, modules, outlet = null }: { children
                       <li key={j.id} className="rounded-xl border border-[var(--color-separator)] p-2.5">
                         <div className="text-sm font-semibold">{j.label}</div>
                         <div className="text-[11px] text-steel mt-0.5">
-                          taken {new Date(j.at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · tried {j.tries} time{j.tries === 1 ? "" : "s"}
+                          taken {new Date(j.at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" })} · tried {j.tries} time{j.tries === 1 ? "" : "s"}
                         </div>
                         {j.error && <div className="text-[11px] text-chili mt-1 break-words">{j.error}</div>}
                         <div className="flex gap-2 mt-2">

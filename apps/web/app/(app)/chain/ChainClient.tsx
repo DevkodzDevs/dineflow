@@ -9,7 +9,7 @@ import { Say } from "@/components/ui/Say";
 export type Person = { id: string; name: string; role: string; home: string; outlets: string[] };
 const POLL = 20000;
 const inr = (n: number) => formatINR(Number(n), { whole: true });
-const dayLetter = (d: string) => new Date(d + "T00:00:00").toLocaleDateString("en-IN", { weekday: "narrow" });
+const dayLetter = (d: string) => new Date(d + "T00:00:00").toLocaleDateString("en-IN", { weekday: "narrow", timeZone: "Asia/Kolkata" });
 const daysTo = (d?: string | null) => (d ? Math.ceil((new Date(d).getTime() - Date.now()) / 86400000) : null);
 const shortDate = (d: string) => new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
 /** Where the outlet's membership stands, in words: a trial counts down, a membership shows its end date. */

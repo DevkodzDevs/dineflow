@@ -55,7 +55,7 @@ export function CustomersGrid<C extends GridCustomer>({ rows, loyalty, waHref, o
       case "last": { const d = days(c.last_visit_at); return <span className={cn("text-[13px] whitespace-nowrap", d !== null && d >= 60 ? "text-[var(--color-red)] font-semibold" : "")}>{agoOf(d)}</span>; }
       case "points": { const p = Math.round(Number(c.points)); return p > 0 ? <span className={cn("inline-flex items-center gap-1 num text-[13px] whitespace-nowrap", p >= loyalty.minRedeem ? "font-bold text-[var(--color-green)]" : "")}><Coins size={13} aria-hidden />{p}</span> : <span className="text-steel">—</span>; }
       case "first": return <span className="text-[13px] whitespace-nowrap">{fmtDate(c.first_visit_at)}</span>;
-      case "birthday": return <span className="text-[13px] whitespace-nowrap">{c.birthday ? new Date(c.birthday + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "—"}</span>;
+      case "birthday": return <span className="text-[13px] whitespace-nowrap">{c.birthday ? new Date(c.birthday + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }) : "—"}</span>;
     }
   };
   const key = "h-9 w-9 !min-h-9 pointer-coarse:h-11 pointer-coarse:w-11 pointer-coarse:!min-h-11 rounded-full grid place-items-center transition-colors";

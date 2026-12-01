@@ -21,7 +21,7 @@ const REASONS = {
 const inr = (n: number | null | undefined) => formatINR(Number(n ?? 0), { whole: true });
 const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
 const hhmm = (iso: string) => new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
-const day = (d: string) => new Date(d + "T00:00:00").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+const day = (d: string) => new Date(d + "T00:00:00").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
 
 export function ControlsClient({ expected, moves, shifts, voids, lines, names, me }: { expected: Expected | null; moves: Move[]; shifts: Shift[]; voids: Void[]; lines: Line[]; names: Record<string, string>; me: string }) {
   const toast = useToast(); const [pending, start] = useTransition();

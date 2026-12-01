@@ -373,7 +373,7 @@ export function StorefrontClient({ slug, d, initialSlots, tab, tableToken = null
             <h2 className="text-xl mb-3">What people said</h2>
             <div className="space-y-3">{d.reviews.slice(0, 5).map((v, i) => (
               <div key={i} className="card p-4">
-                <div className="flex items-center gap-2"><span className="pill pill-ready"><Star size={11} fill="currentColor" /> {v.rating}</span><span className="font-semibold text-sm">{v.guest ?? "Guest"}</span><span className="text-xs text-[var(--color-label-3)] ml-auto">{new Date(v.at).toLocaleDateString("en-IN")}</span></div>
+                <div className="flex items-center gap-2"><span className="pill pill-ready"><Star size={11} fill="currentColor" /> {v.rating}</span><span className="font-semibold text-sm">{v.guest ?? "Guest"}</span><span className="text-xs text-[var(--color-label-3)] ml-auto">{new Date(v.at).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}</span></div>
                 {v.body && <p className="text-sm mt-2">{v.body}</p>}
                 {v.reply && <p className="text-sm mt-2 pl-3 border-l-2 border-[var(--color-champagne)] text-[var(--color-label-2)]"><b>Reply:</b> {v.reply}</p>}
               </div>))}</div>

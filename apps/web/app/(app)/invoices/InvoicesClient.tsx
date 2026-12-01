@@ -17,7 +17,7 @@ export type Month = { key: string; label: string; total: number; count: number }
 
 const no = (i: Invoice) => `INV-${String(i.invoice_no).padStart(5, "0")}`;
 const due = (i: Invoice) => Math.max(0, Number(i.total) - Number(i.paid));
-const day = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
+const day = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "2-digit", month: "short", timeZone: "Asia/Kolkata" });
 
 /** The detail pane only earns its keep where there is room for it beside the list. */
 function useWide() {

@@ -157,7 +157,7 @@ export function TasksClient({ lists, runs, today, editor, teams, jobs, positions
                   {week.map((d) => { const r = runs.find((x) => x.checklist_id === l.id && x.run_date === d); const k = d === today ? n : r ? Object.keys(r.done).length : 0; const full = k >= l.items.length;
                     return <span key={d} title={`${d}: ${k}/${l.items.length}`} className="flex flex-col items-center gap-1">
                       <span className={cn("h-3 w-3 rounded-full", full ? "bg-[var(--color-green)]" : k > 0 ? "bg-[var(--color-orange)]" : "bg-[var(--color-fill-2)]", d === today && "ring-2 ring-offset-2 ring-offset-[var(--color-bg-2)] ring-[var(--color-label-3)]")} />
-                      <span className={cn("text-[9.5px] font-bold leading-none", d === today ? "text-[var(--color-label)]" : "text-[var(--color-label-3)]")} aria-hidden>{new Date(d + "T00:00:00").toLocaleDateString("en-IN", { weekday: "narrow" })}</span>
+                      <span className={cn("text-[9.5px] font-bold leading-none", d === today ? "text-[var(--color-label)]" : "text-[var(--color-label-3)]")} aria-hidden>{new Date(d + "T00:00:00").toLocaleDateString("en-IN", { weekday: "narrow", timeZone: "Asia/Kolkata" })}</span>
                     </span>; })}
                   </span>
                 </div>

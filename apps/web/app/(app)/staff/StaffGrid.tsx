@@ -98,7 +98,7 @@ export function StaffGrid<P extends GridPerson>({ people, everyone, type, me, du
       case "code": return <span className="num text-[13px]">{p.staff_code ?? "—"}</span>;
       case "email": return !p.contact_email ? <span className="text-steel text-[13px]">—</span>
         : <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold whitespace-nowrap" title={p.contact_email}><span className="h-2 w-2 rounded-full" style={{ background: p.contact_verified_at ? "var(--color-green)" : "var(--color-orange)" }} aria-hidden />{p.contact_verified_at ? "Verified" : "Not verified"}</span>;
-      case "joined": return <span className="num text-[13px] whitespace-nowrap">{p.joined_on ? new Date(p.joined_on + "T00:00:00").toLocaleDateString("en-IN", { month: "short", year: "numeric" }) : "—"}</span>;
+      case "joined": return <span className="num text-[13px] whitespace-nowrap">{p.joined_on ? new Date(p.joined_on + "T00:00:00").toLocaleDateString("en-IN", { month: "short", year: "numeric", timeZone: "Asia/Kolkata" }) : "—"}</span>;
       case "boss": return <span className="text-[13px] truncate block max-w-[12rem]">{nameOf.get(p.reports_to ?? "") ?? "—"}</span>;
       case "state": { const s = state(p); return <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold whitespace-nowrap"><span className="h-2 w-2 rounded-full shrink-0" style={{ background: s.tint }} aria-hidden />{s.word}</span>; }
     }

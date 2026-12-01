@@ -57,7 +57,7 @@ export function ProfileCard({ open, onClose, accountHref }: { open: boolean; onC
             </div>
           </div>
           <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-3 gap-y-3.5 rounded-[20px] bg-[var(--color-fill)] border border-[var(--color-separator)] p-3.5">
-            {fact("joined", <CalendarDays size={14} />, "Joined", c.joined_on ? <>{new Date(c.joined_on + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })} <span className="text-steel font-medium">· {tenure(c.joined_on)}</span></> : "—", true)}
+            {fact("joined", <CalendarDays size={14} />, "Joined", c.joined_on ? <>{new Date(c.joined_on + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })} <span className="text-steel font-medium">· {tenure(c.joined_on)}</span></> : "—", true)}
             {fact("access", <ShieldCheck size={14} />, "Access", c.access)}
             {fact("code", <Hash size={14} />, "Staff code", <span className="num">{c.staff_code ?? "—"}</span>)}
             {fact("boss", <Users size={14} />, "Reports to", c.reports_to ?? "—", true)}

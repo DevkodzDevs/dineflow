@@ -21,8 +21,8 @@ export type Home = {
 };
 
 const hm = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "—");
-const dmy = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
-const monthName = (d: string) => new Date(`${d.slice(0, 7)}-01T00:00:00`).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+const dmy = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+const monthName = (d: string) => new Date(`${d.slice(0, 7)}-01T00:00:00`).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
 const PRI: Record<number, { label: string; cls: string }> = { 1: { label: "Urgent", cls: "bg-[var(--color-red-2)] text-[var(--color-red)]" }, 2: { label: "High", cls: "bg-[var(--color-orange-2)] text-[color-mix(in_srgb,var(--color-orange)_80%,var(--color-label))]" } };
 const LEAVE_KIND: Record<string, string> = { casual: "Casual", sick: "Sick", earned: "Earned", unpaid: "Unpaid", other: "Other" };
 const LEAVE_STATE: Record<Leave["status"], { label: string; cls: string }> = {
@@ -69,7 +69,7 @@ export function HomeClient({ home }: { home: Home }) {
     : todayRow?.in_at && !todayRow.out_at ? { label: `In since ${hm(todayRow.in_at)}`, cls: "bg-[var(--color-green-2)] text-[color-mix(in_srgb,var(--color-green)_80%,var(--color-label))]" }
     : todayRow?.out_at ? { label: `Out at ${hm(todayRow.out_at)}`, cls: "bg-[var(--color-fill)] text-steel" }
     : { label: "Not punched in yet", cls: "bg-[var(--color-orange-2)] text-[color-mix(in_srgb,var(--color-orange)_80%,var(--color-label))]" };
-  const dateLine = new Date(`${today}T00:00:00`).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" });
+  const dateLine = new Date(`${today}T00:00:00`).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Kolkata" });
 
   // ── work: what is on them, and what was given to them since they last looked ─────────────────────
   const SEEN = `df-home-work-seen:${me}`;
@@ -158,7 +158,7 @@ export function HomeClient({ home }: { home: Home }) {
                 <span className={cn("h-7 w-full max-w-9 rounded-lg grid place-items-center", was(d) ? "bg-[var(--color-green-2)] text-[var(--color-green)]" : leaveOn(d) ? "bg-[var(--color-cyan-2)] text-[var(--color-cyan)]" : "bg-[var(--color-fill)] text-[var(--color-label-3)]", d === today && "ring-2 ring-[var(--color-label-3)]")}>
                   {was(d) ? <Check size={14} strokeWidth={3} aria-hidden /> : leaveOn(d) ? <Plane size={12} aria-hidden /> : null}
                 </span>
-                <span className="text-[10.5px] text-steel">{new Date(`${d}T00:00:00`).toLocaleDateString("en-IN", { weekday: "narrow" })}</span>
+                <span className="text-[10.5px] text-steel">{new Date(`${d}T00:00:00`).toLocaleDateString("en-IN", { weekday: "narrow", timeZone: "Asia/Kolkata" })}</span>
               </span>))}
           </span>
         </Tile>
@@ -334,7 +334,7 @@ function SalaryView({ home, present, daysInMonth, estimate, owed }: { home: Home
       { title: "Attendance", head: ["", ""], rows: [["Days in the month", l.days_in_month], ["Days present", l.days_present], ["Paid days", Number(l.paid_days)], ["Rate", `${inr(l.rate)} ${l.basis === "monthly" ? "a month" : "a day"}`]] },
       { title: "Earnings", head: ["", "Amount"], rows: rows([["Pay for paid days", l.gross], ["Bonus", l.bonus]]) },
       { title: "Deductions", head: ["", "Amount"], rows: rows([["PF (employee 12%)", l.pf_employee], ["ESI (employee 0.75%)", l.esi_employee], ["Advance recovered", l.advances], ["Other", l.other_deduction]]) },
-      { title: "Net pay", head: ["", "Amount"], rows: [["Paid to you", Number(l.net)], ...(l.paid_at ? [["Paid on", `${new Date(l.paid_at).toLocaleDateString("en-IN")} · ${(l.paid_method ?? "").toUpperCase()}`] as [string, string]] : [])] },
+      { title: "Net pay", head: ["", "Amount"], rows: [["Paid to you", Number(l.net)], ...(l.paid_at ? [["Paid on", `${new Date(l.paid_at).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })} · ${(l.paid_method ?? "").toUpperCase()}`] as [string, string]] : [])] },
     ]);
     download(`payslip-${l.month.slice(0, 7)}.pdf`, new Uint8Array(bytes), "application/pdf");
   };
@@ -355,7 +355,7 @@ function SalaryView({ home, present, daysInMonth, estimate, owed }: { home: Home
           <div className="space-y-2">
             {home.payslips.map((l) => (
               <div key={l.id} className="rounded-2xl bg-[var(--color-fill)] p-3.5 flex items-center gap-3 min-w-0" data-payslip-row>
-                <div className="min-w-0 flex-1"><div className="text-[14.5px] font-bold">{monthName(l.month)}</div><div className="text-[12.5px] text-steel">{l.days_present} days present · {l.paid_at ? `paid ${new Date(l.paid_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}` : "not paid yet"}</div></div>
+                <div className="min-w-0 flex-1"><div className="text-[14.5px] font-bold">{monthName(l.month)}</div><div className="text-[12.5px] text-steel">{l.days_present} days present · {l.paid_at ? `paid ${new Date(l.paid_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })}` : "not paid yet"}</div></div>
                 <b className="num text-[17px]">{formatINR(Number(l.net), { whole: true })}</b>
                 <button type="button" onClick={() => void pdf(l)} className="h-11 w-11 grid place-items-center rounded-xl bg-[var(--color-bg-2)]" aria-label={`Payslip for ${monthName(l.month)}`} title="Payslip (PDF)" data-home-payslip><FileText size={17} /></button>
               </div>))}

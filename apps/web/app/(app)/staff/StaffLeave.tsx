@@ -6,7 +6,7 @@ import { decideLeave } from "../home/actions";
 
 export type LeaveRow = { id: string; profile_id: string; from_date: string; to_date: string; days: number; kind: string; reason: string | null; status: "requested" | "approved" | "rejected" | "cancelled"; decision_note: string | null; created_at: string };
 const KIND: Record<string, string> = { casual: "Casual", sick: "Sick", earned: "Earned", unpaid: "Unpaid", other: "Other" };
-const dmy = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+const dmy = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
 const STATE: Record<LeaveRow["status"], string> = { requested: "Waiting", approved: "Approved", rejected: "Not approved", cancelled: "Withdrawn" };
 
 /**

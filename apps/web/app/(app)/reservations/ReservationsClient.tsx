@@ -225,7 +225,7 @@ export function ReservationsClient({ day, today, days, list, tables, reviews, mo
             <Card key={v.id}>
               <div className="flex items-center gap-2"><Pill tone={v.rating >= 4 ? "ready" : v.rating >= 3 ? "preparing" : "alert"}><Star size={11} fill="currentColor" /> {v.rating}</Pill>
                 <span className="font-semibold text-sm">{v.guest_name ?? "Guest"}</span>
-                <span className="text-xs text-[var(--color-label-3)] ml-auto">{new Date(v.created_at).toLocaleDateString("en-IN")}</span></div>
+                <span className="text-xs text-[var(--color-label-3)] ml-auto">{new Date(v.created_at).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}</span></div>
               {v.body && <p className="text-sm mt-2">{v.body}</p>}
               {v.reply ? <p className="text-sm mt-2 pl-3 border-l-2 border-[var(--color-champagne)] text-[var(--color-label-2)]"><b>You replied:</b> {v.reply}</p>
                 : <Button size="sm" variant="gray" className="mt-3" onClick={() => { setReplyTo(v); setReply(""); }}>Reply publicly</Button>}

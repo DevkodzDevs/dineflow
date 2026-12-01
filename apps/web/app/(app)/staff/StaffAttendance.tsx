@@ -69,7 +69,7 @@ export function StaffAttendance({ today, staff, att, methods, canMark, canRegist
               <div className="min-w-0 flex-1">
                 <div className="text-sm font-semibold truncate">{p.full_name}</div>
                 <div className="text-xs text-steel truncate num">{a?.in_at ? <>{hhmm(a.in_at)}{a.out_at ? ` → ${hhmm(a.out_at)} · ${a.hours} h` : ""}{H ? ` · ${H.label}` : ""}</>
-                  : lv ? <span className="font-semibold text-[var(--color-violet)]">On leave · {KIND[lv.kind] ?? "Leave"}{lv.to_date !== today ? ` · till ${new Date(lv.to_date + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" })}` : ""}</span> : "Not in yet"}</div>
+                  : lv ? <span className="font-semibold text-[var(--color-violet)]">On leave · {KIND[lv.kind] ?? "Leave"}{lv.to_date !== today ? ` · till ${new Date(lv.to_date + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })}` : ""}</span> : "Not in yet"}</div>
               </div>
               {p.staff_code && <button type="button" onClick={() => setBadge(p)} aria-label={`Badge QR for ${p.full_name}`} className="tap-square h-11 w-11 shrink-0 rounded-xl grid place-items-center text-steel hover:bg-[var(--color-fill-2)]"><QrCode size={16} /></button>}
               {manual && (a
@@ -121,7 +121,7 @@ function Register({ today, people }: { today: string; people: Person[] }) {
     keepDownload(a.download, blob);
   };
   const tone: Record<Mark, string> = { P: "bg-[var(--color-green)] text-[var(--color-on-tint)]", L: "bg-[color-mix(in_srgb,var(--color-violet)_26%,transparent)] text-[var(--color-violet)]", A: "bg-[color-mix(in_srgb,var(--color-red)_16%,transparent)] text-[var(--color-red)]", "": "", "-": "" };
-  const label = new Date(y, m - 1, 1).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+  const label = new Date(y, m - 1, 1).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
   return (
     <div data-att-register={month}>
       <div className="flex items-center gap-2 mb-3">

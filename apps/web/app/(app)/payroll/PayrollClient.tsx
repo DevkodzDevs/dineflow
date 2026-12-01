@@ -14,7 +14,7 @@ export type Run = { id: string; month: string; status: "draft" | "final"; pf: bo
 export type Line = { id: string; profile_id: string; name: string; role: string | null; basis: string; rate: number; days_in_month: number; days_present: number; paid_days: number; gross: number; bonus: number; pf_wage?: number; pf_employee: number; esi_employee: number; advances: number; other_deduction: number; net: number; pf_employer: number; esi_employer: number; note: string | null; paid_at: string | null; paid_method: string | null };
 
 const inr = (n: number) => formatINR(Number(n));
-const monthName = (m: string) => new Date(m + "-01T00:00:00").toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+const monthName = (m: string) => new Date(m + "-01T00:00:00").toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
 const shift = (m: string, by: number) => new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1 + by, 1)).toISOString().slice(0, 7);
 const cap = (s: string | null) => (s ? s.charAt(0).toUpperCase() + s.slice(1).replace("_", " ") : "");
 
@@ -37,7 +37,7 @@ export function PayrollClient({ month, today, property, settings, people, advanc
   const final = run?.status === "final";
   const t = lines.reduce((a, l) => ({ gross: a.gross + Number(l.gross) + Number(l.bonus), base: a.base + Number(l.gross), bonus: a.bonus + Number(l.bonus), pf: a.pf + Number(l.pf_employee), esi: a.esi + Number(l.esi_employee), adv: a.adv + Number(l.advances), other: a.other + Number(l.other_deduction), net: a.net + Number(l.net), pfr: a.pfr + Number(l.pf_employer), esir: a.esir + Number(l.esi_employer) }), { gross: 0, base: 0, bonus: 0, pf: 0, esi: 0, adv: 0, other: 0, net: 0, pfr: 0, esir: 0 });
   /** PF and ESI for a month are due by the 15th of the next */
-  const dueOn = new Date(shift(month, 1) + "-15T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+  const dueOn = new Date(shift(month, 1) + "-15T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
   const owedAdv = (id: string) => advances.filter((a) => a.profile_id === id).reduce((s, a) => s + Number(a.amount), 0);
   const act = (p: Promise<{ error?: string } | { ok: true }>, ok: string) => start(async () => { const r = await p; if ("error" in r && r.error) toast(r.error, "err"); else toast(ok); });
 
@@ -48,7 +48,7 @@ export function PayrollClient({ month, today, property, settings, people, advanc
       { title: "Attendance", head: ["", ""], rows: [["Days in the month", l.days_in_month], ["Days present", l.days_present], ["Paid days", Number(l.paid_days)], ["Rate", `${inr(l.rate)} ${l.basis === "monthly" ? "a month" : "a day"}`]] },
       { title: "Earnings", head: ["", "Amount"], rows: rows([["Pay for paid days", l.gross], ["Bonus", l.bonus]]) },
       { title: "Deductions", note: Number(l.pf_wage ?? 0) ? `PF worked on Rs ${Number(l.pf_wage).toLocaleString("en-IN")} (basic + DA${run?.wage_rule ? ", at least half of pay" : ""}, up to Rs 15,000)` : undefined, head: ["", "Amount"], rows: rows([["PF (employee 12%)", l.pf_employee], ["ESI (employee 0.75%)", l.esi_employee], ["Advance recovered", l.advances], ["Other", l.other_deduction]]) },
-      { title: "Net pay", head: ["", "Amount"], rows: [["Paid to you", Number(l.net)], ...(l.paid_at ? [["Paid on", `${new Date(l.paid_at).toLocaleDateString("en-IN")} · ${(l.paid_method ?? "").toUpperCase()}`] as [string, string]] : [])] },
+      { title: "Net pay", head: ["", "Amount"], rows: [["Paid to you", Number(l.net)], ...(l.paid_at ? [["Paid on", `${new Date(l.paid_at).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })} · ${(l.paid_method ?? "").toUpperCase()}`] as [string, string]] : [])] },
       ...(Number(l.pf_employer) || Number(l.esi_employer) ? [{ title: "Paid by the employer for you", head: ["", "Amount"], rows: rows([["PF (employer 12%)", l.pf_employer], ["ESI (employer 3.25%)", l.esi_employer]]) }] : []),
     ]);
     download(`payslip-${l.name.replace(/[^\w]+/g, "-").toLowerCase()}-${month}.pdf`, new Uint8Array(bytes), "application/pdf");

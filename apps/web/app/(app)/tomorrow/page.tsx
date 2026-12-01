@@ -28,7 +28,7 @@ export default async function Tomorrow({ searchParams }: { searchParams: Promise
     return (
       <>
         <PageHeader eyebrow="Before lock-up" title="Tomorrow"
-          sub={new Date(target).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })} />
+          sub={new Date(target).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Kolkata" })} />
         <Empty
           title={nobody ? "No property open" : "No brief yet"}
           hint={nobody

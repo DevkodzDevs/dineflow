@@ -6,7 +6,7 @@ import { formatINR } from "@/lib/format";
 
 type P = { period: string; rooms_revenue: number; dining_revenue: number; delivery_revenue: number; total_revenue: number; gst_collected: number; covers: number; invoices_issued: number; occupancy_pct: number | null; avg_ticket: number | null; days_traded: number; supplier_paid: number | null; wages_paid: number | null; hash: string };
 type D = { ok?: boolean; error?: string; expired_at?: string; label: string; purpose: string; property: { name: string; address: string | null; phone: string | null; gstin: string | null; type: string; since: string }; from: string; to: string; months: number; periods: P[]; show_costs: boolean; total_revenue: number; gst_collected: number; avg_monthly: number; chain_intact: boolean; head: string | null; expires_at: string; opened_at: string };
-const mon = (d: string) => new Date(d).toLocaleDateString("en-IN", { month: "short", year: "numeric" });
+const mon = (d: string) => new Date(d).toLocaleDateString("en-IN", { month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
 
 export function RecordView({ data: d }: { data: D | null }) {
   if (!d || d.error) {
@@ -34,7 +34,7 @@ export function RecordView({ data: d }: { data: D | null }) {
           {d.property.address && <span>{d.property.address}</span>}
           {d.property.gstin && <span className="num">GSTIN {d.property.gstin}</span>}
           <span className="capitalize">{d.property.type}</span>
-          <span>Trading on DineFlow since {new Date(d.property.since).toLocaleDateString("en-IN", { month: "long", year: "numeric" })}</span>
+          <span>Trading on DineFlow since {new Date(d.property.since).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "Asia/Kolkata" })}</span>
         </div>
       </div></header>
 
@@ -70,7 +70,7 @@ export function RecordView({ data: d }: { data: D | null }) {
                   <div className="w-full bg-saffron" style={{ height: `${(Number(p.dining_revenue) / max) * 100}%` }} />
                   <div className="w-full bg-ink" style={{ height: `${(Number(p.rooms_revenue) / max) * 100}%` }} />
                 </div>
-                <span className="text-[9px] text-steel num">{new Date(p.period).toLocaleDateString("en-IN", { month: "short" })}</span>
+                <span className="text-[9px] text-steel num">{new Date(p.period).toLocaleDateString("en-IN", { month: "short", timeZone: "Asia/Kolkata" })}</span>
               </motion.div>
             ))}
           </div>
@@ -109,7 +109,7 @@ export function RecordView({ data: d }: { data: D | null }) {
           <div className="text-sm text-steel space-y-2">
             <p><b className="text-ink">How to read this.</b> Figures come from the property&apos;s own daily records. Each month is sealed and linked to the last, so none can be changed quietly.</p>
             <p><b className="text-ink">What it is not.</b> Not audited accounts or a credit score; off-system cash won&apos;t show. DineFlow only certifies what was recorded.</p>
-            <p className="num text-xs">Opened {new Date(d.opened_at).toLocaleString("en-IN")} · link expires {new Date(d.expires_at).toLocaleDateString("en-IN")} · the property sees each time it&apos;s opened.</p>
+            <p className="num text-xs">Opened {new Date(d.opened_at).toLocaleString("en-IN")} · link expires {new Date(d.expires_at).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })} · the property sees each time it&apos;s opened.</p>
           </div>
         </Card>
 

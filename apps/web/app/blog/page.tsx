@@ -4,7 +4,7 @@ import { POSTS } from "@/lib/site/posts";
 
 /** /blog (2026-10-29, item 18): the articles, newest first — static. */
 export const metadata = { title: "Blog · DineFlow", description: "Plain guides for restaurant and hotel owners in India — GST, delivery platforms, service charge and running the floor." };
-const day = (d: string) => new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+const day = (d: string) => new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
 
 export default function Blog() {
   const posts = [...POSTS].sort((a, b) => b.date.localeCompare(a.date));

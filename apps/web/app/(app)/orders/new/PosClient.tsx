@@ -383,7 +383,7 @@ export function PosClient({ categories, items, tables, initialTable, initialType
     // The kitchen ticket prints from this device, so it works with or without internet — one per
     // course, the held ones saying so, the way the server will hand them to the kitchen.
     try {
-      const when = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
+      const when = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" });
       for (const c of courses) {
         const on = lines.filter((l) => (coursing ? l.course : 1) === c);
         // the ticket-wide request rides on the printed docket too, or the kitchen never sees it

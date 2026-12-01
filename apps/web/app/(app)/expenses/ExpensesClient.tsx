@@ -18,11 +18,11 @@ const METHODS = [["cash", "Cash", Banknote], ["upi", "UPI", Smartphone], ["card"
 const inr = (n: number) => formatINR(Number(n));
 /** "Today", "Yesterday", else "Mon, 26 Oct" — the business day is IST */
 const dayName = (d: string) => { const t = todayIST(); const y = new Date(Date.parse(t + "T00:00:00Z") - 86400000).toISOString().slice(0, 10); return d === t ? "Today" : d === y ? "Yesterday" : day(d); };
-const day = (d: string) => new Date(d + "T00:00:00").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+const day = (d: string) => new Date(d + "T00:00:00").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
 const shift = (m: string, by: number) => { const [y, mo] = m.split("-").map(Number); const d = new Date(Date.UTC(y, mo - 1 + by, 1)); return d.toISOString().slice(0, 7); };
 /** expense_add takes cash out of the drawer only for cash paid on the day it was entered (IST) — the same test here */
 const fromDrawer = (e: Expense) => e.method === "cash" && new Date(Date.parse(e.created_at) + 5.5 * 3600e3).toISOString().slice(0, 10) === e.spent_on;
-const monthName =(m: string) => new Date(m + "-01T00:00:00").toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+const monthName =(m: string) => new Date(m + "-01T00:00:00").toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
 
 /**
  * The form first — category chips, amount, how it was paid — because entering one is what happens ten times a day.
@@ -212,9 +212,9 @@ export function ExpensesClient({ month, today, rows, names, canVoid, property }:
               <div key={e.id} data-expense={e.id} style={{ ["--hue" as string]: `var(--color-${hue})` }}
                 className={cn("flex items-center gap-3.5 min-w-0 rounded-[20px] bg-[var(--color-bg-2)] ring-1 ring-[var(--color-separator)] p-3 pr-2.5 transition-shadow hover:shadow-[0_10px_26px_-20px_rgb(0_0_0/0.7)]", e.voided_at && "opacity-60")}>
                 <span className="w-[3.25rem] shrink-0 rounded-[14px] bg-[var(--color-fill)] overflow-hidden text-center" data-expense-date title={dayName(e.spent_on)}>
-                  <span className="block text-[10px] font-extrabold uppercase tracking-[.1em] text-[var(--color-on-label)] bg-[var(--color-label)] py-[3px]">{dt.toLocaleDateString("en-IN", { month: "short" })}</span>
+                  <span className="block text-[10px] font-extrabold uppercase tracking-[.1em] text-[var(--color-on-label)] bg-[var(--color-label)] py-[3px]">{dt.toLocaleDateString("en-IN", { month: "short", timeZone: "Asia/Kolkata" })}</span>
                   <span className="block font-display num text-[21px] leading-none pt-1.5">{dt.getDate()}</span>
-                  <span className="block text-[10.5px] font-bold text-steel pb-1.5 pt-0.5">{dt.toLocaleDateString("en-IN", { weekday: "short" })}</span>
+                  <span className="block text-[10.5px] font-bold text-steel pb-1.5 pt-0.5">{dt.toLocaleDateString("en-IN", { weekday: "short", timeZone: "Asia/Kolkata" })}</span>
                 </span>
                 <span className="h-11 w-11 shrink-0 rounded-[15px] grid place-items-center bg-[color-mix(in_srgb,var(--hue)_16%,transparent)] text-[var(--hue)]" aria-hidden><CI size={20} strokeWidth={2.2} /></span>
                 <div className="min-w-0 flex-1">

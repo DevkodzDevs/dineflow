@@ -19,7 +19,7 @@ const nights = (b: Booking) => Math.max(1, Math.round((new Date(b.check_out).get
 const live = (g: Guest) => (g.bookings ?? []).filter((b) => b.status !== "cancelled");
 const revenueOf = (g: Guest) => live(g).reduce((t, b) => t + nights(b) * Number(b.rate), 0);
 /** "1 Sep", and with the year on the last day of a stay: "2 Sep 2026" */
-const stayDay = (d: string, year = false) => new Date(d + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", ...(year ? { year: "numeric" } : {}) });
+const stayDay = (d: string, year = false) => new Date(d + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", ...(year ? { year: "numeric" } : {}), timeZone: "Asia/Kolkata" });
 const byNewest = (a: Booking, b: Booking) => b.check_in.localeCompare(a.check_in);
 const lastStay = (g: Guest) => [...live(g)].sort(byNewest)[0] ?? null;
 /** wa.me wants the country on the number; ten digits on their own is an Indian one. */

@@ -53,9 +53,9 @@ export function NightAuditClient({ today, date, audit, history, canClose }: { to
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-2">
         <Link href={`/frontdesk/night-audit?date=${shift(-1)}`} className="h-9 [@media(pointer:coarse)]:h-11 px-3 rounded-full grid place-items-center text-sm font-semibold bg-card border border-line num">‹ {shift(-1).slice(5)}</Link>
-        <div className="text-lg font-semibold px-2">{new Date(date + "T00:00:00").toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}</div>
+        <div className="text-lg font-semibold px-2">{new Date(date + "T00:00:00").toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Kolkata" })}</div>
         {date < today && <Link href={`/frontdesk/night-audit?date=${shift(1)}`} className="h-9 [@media(pointer:coarse)]:h-11 px-3 rounded-full grid place-items-center text-sm font-semibold bg-card border border-line num">{shift(1).slice(5)} ›</Link>}
-        {a.closed && <Pill tone="ready">closed {new Date(a.closed.closed_at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</Pill>}
+        {a.closed && <Pill tone="ready">closed {new Date(a.closed.closed_at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" })}</Pill>}
       </div>
 
       <div className="grid grid-cols-2 min-[900px]:grid-cols-4 gap-3">

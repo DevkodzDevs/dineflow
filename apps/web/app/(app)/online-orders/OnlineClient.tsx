@@ -51,7 +51,7 @@ export function OnlineClient({ orders, channels, menu, ai = false, deliveries = 
   const shown = live.filter((o) => TAB_OF(o.status) === tab);
   const accept = (o: OO) => start(async () => {
     const r = await acceptOnline(o.id); if ("error" in r) return setErr(r.error!);
-    try { await printKot({ kotNo: o.display_id ?? o.external_id, when: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }), tableOrType: `${o.order_channels?.label ?? "Online"} · ${o.customer_name ?? ""}`, items: o.items.map((i) => ({ name: i.name, qty: i.qty, note: i.note })) }); } catch { setErr("Accepted, but the kitchen ticket did not print. Check the printer."); }
+    try { await printKot({ kotNo: o.display_id ?? o.external_id, when: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }), tableOrType: `${o.order_channels?.label ?? "Online"} · ${o.customer_name ?? ""}`, items: o.items.map((i) => ({ name: i.name, qty: i.qty, note: i.note })) }); } catch { setErr("Accepted, but the kitchen ticket did not print. Check the printer."); }
   });
   const TABS: { k: Tab; w: "new" | "cooking" | "ready"; Icon: typeof Bell }[] = [{ k: "new", w: "new", Icon: Bell }, { k: "cook", w: "cooking", Icon: Flame }, { k: "ready", w: "ready", Icon: PackageCheck }];
   return (

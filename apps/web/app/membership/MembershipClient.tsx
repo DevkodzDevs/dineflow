@@ -38,7 +38,7 @@ export function MembershipClient({ state, name, plan, endsAt, trialDays, isOwner
         handler: async (res: Record<string, string>) => {
           const v = await fetch("/api/membership/verify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(res) }).then((r) => r.json()).catch(() => ({ error: "Paid — your membership turns on in a minute." }));
           setPaying(null);
-          if (v.ok) { setMsg({ ok: true, text: `Paid. Active until ${v.ends_at ? new Date(v.ends_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "next period"}.` }); router.refresh(); }
+          if (v.ok) { setMsg({ ok: true, text: `Paid. Active until ${v.ends_at ? new Date(v.ends_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }) : "next period"}.` }); router.refresh(); }
           else setMsg({ text: v.error ?? "The payment could not be confirmed." });
         },
         modal: { ondismiss: () => setPaying(null) },

@@ -108,7 +108,7 @@ function Profile({ me }: { me: Me }) {
   const facts: { icon: React.ReactNode; caption: string; value: string; key: string; hue: string }[] = [
     { key: "role", icon: <ShieldCheck size={14} />, caption: "Access", value: me.role, hue: "var(--color-green)" },
     { key: "code", icon: <Hash size={14} />, caption: "Staff code", value: me.staff_code ?? "—", hue: "var(--color-blue)" },
-    { key: "joined", icon: <CalendarDays size={14} />, caption: "Joined", value: me.joined_on ? new Date(me.joined_on + "T00:00:00").toLocaleDateString("en-IN", { month: "short", year: "numeric" }) : "—", hue: "var(--color-orange)" },
+    { key: "joined", icon: <CalendarDays size={14} />, caption: "Joined", value: me.joined_on ? new Date(me.joined_on + "T00:00:00").toLocaleDateString("en-IN", { month: "short", year: "numeric", timeZone: "Asia/Kolkata" }) : "—", hue: "var(--color-orange)" },
     { key: "boss", icon: <Users size={14} />, caption: "Reports to", value: me.reports_to ? `${me.reports_to.name} · ${me.reports_to.title}` : "—", hue: "var(--color-violet)" },
   ];
   return (

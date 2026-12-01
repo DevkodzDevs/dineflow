@@ -14,7 +14,7 @@ type Rec = { property: { name: string; address: string | null; gstin: string | n
 type L = { id: string; token: string; label: string; purpose: string; from_period: string; to_period: string; show_costs: boolean; expires_at: string; revoked: boolean; created_at: string; views: number; last_viewed: string | null };
 
 const PURPOSE = { bank: { l: "Bank / loan", Icon: Landmark }, supplier: { l: "Supplier credit", Icon: Truck }, landlord: { l: "Landlord", Icon: Building2 }, investor: { l: "Investor", Icon: Briefcase }, other: { l: "Other", Icon: FileCheck2 } } as const;
-const mon = (d: string) => new Date(d).toLocaleDateString("en-IN", { month: "short", year: "2-digit" });
+const mon = (d: string) => new Date(d).toLocaleDateString("en-IN", { month: "short", year: "2-digit", timeZone: "Asia/Kolkata" });
 
 export function ProofClient({ base, record, links }: { base: string; record: Rec; links: L[]; restaurant: { name: string } }) {
   const [pending, start] = useTransition();
@@ -151,9 +151,9 @@ export function ProofClient({ base, record, links }: { base: string; record: Rec
                   <span className={cn("h-9 w-9 rounded-xl grid place-items-center shrink-0", dead ? "bg-porcelain-2 text-steel" : "bg-ink text-on-label")}><P.Icon size={16} /></span>
                   <div className="flex-1 min-w-[180px]">
                     <div className="font-semibold flex items-center gap-2">{l.label} {dead && <Pill tone="served">{l.revoked ? "revoked" : "expired"}</Pill>}</div>
-                    <div className="text-xs text-steel">{P.l} · {mon(l.from_period)} – {mon(l.to_period)} · {l.show_costs ? "with costs" : "revenue only"} · expires {new Date(l.expires_at).toLocaleDateString("en-IN")}</div>
+                    <div className="text-xs text-steel">{P.l} · {mon(l.from_period)} – {mon(l.to_period)} · {l.show_costs ? "with costs" : "revenue only"} · expires {new Date(l.expires_at).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}</div>
                   </div>
-                  <div className="text-xs text-steel flex items-center gap-1.5"><Eye size={13} /> {l.views} open{l.views === 1 ? "" : "s"}{l.last_viewed && ` · last ${new Date(l.last_viewed).toLocaleDateString("en-IN")}`}</div>
+                  <div className="text-xs text-steel flex items-center gap-1.5"><Eye size={13} /> {l.views} open{l.views === 1 ? "" : "s"}{l.last_viewed && ` · last ${new Date(l.last_viewed).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}`}</div>
                   {!dead && <>
                     <Button size="sm" variant="outline" onClick={() => { copyText(url); setMsg("Link copied"); }}><Copy size={14} /> Copy</Button>
                     <Button size="sm" variant="ghost" disabled={pending} onClick={async () => { if (await ask({ title: "Revoke this link?", body: `Anyone holding "${l.label}" loses access at once.`, ok: "Revoke", tone: "danger", icon: "alert" })) start(async () => { const r = await revokeLink(l.id); if ("error" in r) setErr(r.error!); else setMsg("Revoked"); }); }}><Ban size={14} /></Button>
