@@ -5,9 +5,15 @@ against DineFlow and anything missing fixed. This is the result: what each point
 what only the owner can do. Re-run the checks before a launch or after a big change; the commands and probes are named so
 they can be rebuilt (scratchpad scripts are not committed — testing-and-gates.md).
 
-**State on 2026-12-01:** 16 done, 3 done in the code with an owner step left (8, 4, 13 — see *Owner*). Fixed today:
+**State on 2026-12-01:** 17 done, 2 done in the code with an owner step left (8, 4 — see *Owner*). Fixed today:
 5409a86 (dependencies), 6aa6784 (COOP header, download route), a842c40 (0212, public text caps, applied live), 11cb1ec
-(the never-applied 0191 removed). Live once deployed — until then the Next.js fix (13) is only in the repo.
+(the never-applied 0191 removed). **Deployed** by the owner from a clean worktree of d3ff5f5 (`dpl_CojpTY5d…`, built
+2026-12-01 05:05 UTC). Live checks after the deploy: COOP on every page beside the rest of the headers; deep health 3/3;
+seven public pages load in Chrome with no page error; `twostep.mjs` 14/14 (the code page fits at 1440×900),
+`csp.mjs` 22/22 (the till, manual bill, settings, a print window, injected scripts refused), `b4b-probe.mjs` 5/5 (a room
+booked through zod 4's bookingSchema, its cash advance in the drawer), the manual-bill probe 68/69 (orders and F8 payment
+through zod 4 — the one miss is the kitchen / order-page hydration warning, below); nodemailer 10 signs in to
+smtp.gmail.com:465 (`verify()`, nothing sent). Every throwaway property removed by id.
 
 | # | Point | State | Evidence (2026-12-01) |
 |---|---|---|---|
@@ -23,7 +29,7 @@ they can be rebuilt (scratchpad scripts are not committed — testing-and-gates.
 | 10 | Check CORS | done | No route sends `Access-Control-Allow-*` — a browser on another site cannot read DineFlow's answers. |
 | 11 | Security headers | done | Live: CSP (nonce script-src, frame-ancestors, object-src none, base-uri, form-action), HSTS, X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy; **Cross-Origin-Opener-Policy added** (6aa6784, `same-origin-allow-popups` — print windows still work). |
 | 12 | Debug mode off | done | Production build; browser source maps off; `X-Powered-By` off; no `console.log` in shipped code and no secret in any log line; guests see plain words, never database text (B3, `lib/guestError.ts`). |
-| 13 | Update dependencies | done · deploy | `pnpm audit --prod`: **0 advisories left on the web app and the shared packages** (was 22 incl. 2 critical — Next.js unauthenticated RCE in the image optimizer, jsPDF file inclusion). next 15.5.29, jspdf 4.2.1, nodemailer 10.6.2, zod 4.6.7, drizzle-orm 0.45.4, postcss ≥ 8.5.34. **Left:** 79 in the phone app's Expo CLI / Metro build tools (they run on a developer's machine, not in the app people install) — an Expo upgrade is its own task. |
+| 13 | Update dependencies | done (deployed) | `pnpm audit --prod`: **0 advisories left on the web app and the shared packages** (was 22 incl. 2 critical — Next.js unauthenticated RCE in the image optimizer, jsPDF file inclusion). next 15.5.29, jspdf 4.2.1, nodemailer 10.6.2, zod 4.6.7, drizzle-orm 0.45.4, postcss ≥ 8.5.34. **Left:** 79 in the phone app's Expo CLI / Metro build tools (they run on a developer's machine, not in the app people install) — an Expo upgrade is its own task. |
 | 14 | Remove what is not needed | done | Every runtime dependency is used (`@zxing/library` is the scanner's peer); no test or debug page is reachable (Try Demo and Master control's suites are intended); the never-applied migration 0191 removed (11cb1ec) — 209 files, all applied. |
 | 15 | Exposed files | done | Live, slow probe: `.env*`, `.git`, `.vercel`, migrations, scripts, `*.sql`, source maps → 404/403; `/debug` → sign-in. Public on purpose: the data-node script, the manifest, the Android app-link file, the user manual. |
 | 16 | Secure database access | done | No table without RLS; no definer function without a pinned `search_path`; no TRUNCATE/TRIGGER/REFERENCES for the API roles (0187); 73 of 514 definer functions callable by a stranger — the public pages' own (menu, booking, queue, feedback, pay link, check-in, tracking). |
@@ -40,9 +46,12 @@ they can be rebuilt (scratchpad scripts are not committed — testing-and-gates.
    lets someone signed in set a 6-character password straight through the Auth API, around the app's own rule);
    *Secure password change* **on**; *Leaked password protection* **on** (Pro plan).
 3. **Master login** (A7): change the shipped password, then turn two-step on.
-4. **Deploy** this work (it is pushed to GitHub): the Next.js fix protects the live site only once it is deployed.
 
 ## Later
+
+- **The kitchen and order-page hydration warning** (React #418 on /kitchen and /orders/<id> with the browser in IST — the
+  "kitchen hydration error" open since the 2026-11-11 readiness audit, not from this work): the page re-draws in the browser and
+  works, but the server and the browser print a different text. Its own task.
 
 - The phone app: upgrade Expo (52 → current) to clear the 79 build-tool advisories; then `pnpm audit` again.
 - Third-party credentials stored for properties (`payment_gateways.key_secret`, `wa_settings.access_token`, channel API
