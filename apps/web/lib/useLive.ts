@@ -5,6 +5,8 @@ import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import { getClient } from "@/lib/supabase/lazy";
 import { calmRefresher } from "@/lib/liveRefresh";
 import { isOnline } from "@/lib/offline/sync";
+import { liveFilter } from "@/lib/liveScope";
+import { useLiveScope } from "@/components/shell/LiveScope";
 /**
  * Subscribe to table changes and refresh the screen — but coalesce bursts.
  * A busy kitchen fires dozens of events a second; we refresh at most every 2 s, only when the tab is visible, and
@@ -13,6 +15,7 @@ import { isOnline } from "@/lib/offline/sync";
  */
 export function useLive(tables: string[], every = 60000) {
   const router = useRouter();
+  const rid = useLiveScope();   // only this property's rows are asked for (lib/liveScope.ts)
   useEffect(() => {
     /**
      * A refresh is a whole server render — session, page queries, HTML — so two of them back to back
@@ -40,7 +43,7 @@ export function useLive(tables: string[], every = 60000) {
       try { const { data } = await c.auth.getSession(); if (data.session) c.realtime.setAuth(data.session.access_token); } catch { /* the timer still covers it */ }
       if (gone) return;
       sb = c; ch = c.channel(`live-${tables.join("-")}`);
-      tables.forEach((table) => ch!.on("postgres_changes", { event: "*", schema: "public", table }, r.bump));
+      tables.forEach((table) => ch!.on("postgres_changes", { event: "*", schema: "public", table, ...liveFilter(table, rid) }, r.bump));
       ch.subscribe();
     })();
 
@@ -52,5 +55,5 @@ export function useLive(tables: string[], every = 60000) {
       if (sb && ch) sb.removeChannel(ch);
       clearInterval(iv); document.removeEventListener("visibilitychange", vis); removeEventListener("online", back); r.stop();
     };
-  }, [router, tables.join("-"), every]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [router, tables.join("-"), every, rid]); // eslint-disable-line react-hooks/exhaustive-deps
 }

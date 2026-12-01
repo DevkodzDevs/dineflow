@@ -3,6 +3,7 @@ import { headers, cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { modulesFor, landingFor, featureForPath, hasFeature } from "@dineflow/shared";
 import { FeaturesProvider } from "@/components/shell/Features";
+import { LiveScopeProvider } from "@/components/shell/LiveScope";
 import { createClient } from "@/lib/supabase/server";
 import { Sidebar, BottomNav } from "@/components/shell/Nav";
 import { deptOf, sectionByKey } from "@/components/shell/sections";
@@ -117,6 +118,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // no use for the rooms board, and warming it costs a whole server render
 
   return (
+   /* realtime listeners ask the server for this outlet's rows only — not every property's (lib/liveScope.ts) */
+   <LiveScopeProvider rid={s.restaurant.id}>
    <OfflineProvider modules={mods} outlet={s.restaurant.id}>
    {/* the property's add-ons, for any client component that draws differently with one off (the receipt, the channel cards) */}
    <FeaturesProvider features={s.features}>
@@ -166,5 +169,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
    </ToastProvider>
    </FeaturesProvider>
    </OfflineProvider>
+   </LiveScopeProvider>
   );
 }

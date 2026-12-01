@@ -1232,3 +1232,26 @@ compute is on.
   its own deployment until it reloads. Next 15.5 already sends the hooks for it when a deployment id is set (`x-deployment-id`
   on its router requests, `?dpl=` on its files — checked in node_modules/next/dist/client); how to switch it on is Vercel's
   project settings, to be read there, not from memory. This gate stays useful either way.
+
+## 2026-12-02 — Realtime asks for this property's rows only (`lib/liveScope.ts`)
+- **The owner:** "20–25 busy restaurants in Chennai at the same time (25 tables, 50 in the queue) — no lag, no hang".
+  **Cause:** every realtime binding — `useLive` (16 tables across 17 screens), the bell (`df-notify`, on every screen of
+  every device) and the ready dock (`df-ready`, `kots`) — had no filter, so it asked for every change to the table on the
+  whole platform. Supabase Realtime checks each change against every listening device (one RLS read each, single
+  thread) and RLS drops all but this property's: one order in one restaurant cost a check on every device of every
+  restaurant.
+- **Now:** each binding carries `restaurant_id=eq.<outlet>` (`liveFilter(table, rid)`). The id comes from the layout's
+  `LiveScopeProvider rid={s.restaurant.id}` (`components/shell/LiveScope.tsx`) — the outlet this sign-in works in, the same
+  one `auth_restaurant_id()` gives RLS, so nothing a screen used to receive is lost; switching outlet re-joins (rid is in
+  each effect's deps). Every watched table has `restaurant_id` (checked in the migrations). **`security_alerts` stays
+  unfiltered** — Master control hears every property's and the platform's own rows have no restaurant_id. No provider, or
+  an id that is not a uuid → the binding is left unfiltered, as before. The order screen's own channel was already
+  filtered (`order_id=eq.`). DELETE events cannot be filtered by Supabase; the rare hard deletes on these tables (a table
+  or room removed, a sweep) are read by each screen's timer.
+- **Proved:** `lib/liveScope.test.ts` (3); gates green. The live realtime server joined all 18 filtered bindings
+  (`rt-filter-check.mjs`, read-only) — but it also joins a filter on a column that does not exist, so a join proves no
+  more than "not refused". **Not yet proved:** that a property's devices still hear its own changes and no longer hear
+  another's — that needs two signed-in properties writing, on staging (launch list A5), with a concurrent-load run.
+- **Still open for scale:** each event still makes each of the property's live screens re-render on the server (≥ 2 s
+  apart, `calmRefresher`); the database is Supabase Free / Micro (launch list A4). Next step after staging: per-property
+  Broadcast (`realtime.broadcast_changes` from a trigger, private channels) in place of `postgres_changes`.

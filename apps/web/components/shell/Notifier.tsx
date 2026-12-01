@@ -14,6 +14,8 @@ import { KINDS, STATIONS, TONES, kindsFor, deptSees, loadPrefs, savePrefs, playT
 import { buzz } from "@/lib/buzz";
 import { shouldRing } from "@/lib/touches";
 import { CallAlert, type LiveCall } from "./CallAlert";
+import { useLiveScope } from "./LiveScope";
+import { liveFilter } from "@/lib/liveScope";
 
 type Item = { id: string; kind: NotifyKind; title: string; sub: string; href: string; at: number; read: boolean };
 type Ctx = {
@@ -118,6 +120,7 @@ export function NotifierProvider({ modules, propertyType, me, role = "", dept = 
      that gap (a burst: a table paid, then the next one) was never announced. */
   const modKey = modules.join(",");
   const kinds = useMemo(() => kindsFor(modKey ? modKey.split(",") : [], role, dept, position), [modKey, role, dept, position]);
+  const rid = useLiveScope();   // this property's rows only (lib/liveScope.ts); a string, so a refresh does not re-join
   const live = useRef({ prefs, toast });
   live.current = { prefs, toast };
   const seen = useRef(new Set<string>());
@@ -287,12 +290,12 @@ export function NotifierProvider({ modules, propertyType, me, role = "", dept = 
       });
       for (const [k, fns] of listeners) {
         const [table, event] = k.split("|") as [string, "INSERT" | "UPDATE"];
-        ch.on("postgres_changes", { event, schema: "public", table }, (e) => { const r = e.new as Row; for (const f of fns) f(r); });
+        ch.on("postgres_changes", { event, schema: "public", table, ...liveFilter(table, rid) }, (e) => { const r = e.new as Row; for (const f of fns) f(r); });
       }
       ch.subscribe();
     })(), 1500); // after the screen paints, like useLive
     return () => { gone = true; clearTimeout(t); if (sb && ch) void sb.removeChannel(ch); };
-  }, [kinds, announce, drop, nameOf, tableOf, me, role, dept]);
+  }, [kinds, announce, drop, nameOf, tableOf, me, role, dept, rid]);
 
   /* Realtime rings a card only while this device is listening; a phone that was asleep, on another app or still loading
      missed it (2026-10-27, the owner: "a QR order was placed — show it like the waiter's call"). So the open calls of the

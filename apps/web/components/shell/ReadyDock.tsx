@@ -7,6 +7,8 @@ import { getClient } from "@/lib/supabase/lazy";
 import { whenSettled } from "@/lib/idle";
 import { setKotStatus } from "@/app/(app)/orders/actions";
 import { reach } from "@/lib/reach";
+import { liveFilter } from "@/lib/liveScope";
+import { useLiveScope } from "./LiveScope";
 
 /**
  * Food that is ready, brought to whoever has to take it out (2026-10-24, the owner: "after the kitchen, a floating parcel
@@ -33,6 +35,7 @@ export function ReadyDock({ me, all, parcels }: { me: string; all: boolean; parc
   const [open, setOpen] = useState<"parcel" | "mine" | null>(null);
   const [pending, start] = useTransition(); const toast = useToast();
   const alive = useRef(true);
+  const rid = useLiveScope();   // this property's tickets only (lib/liveScope.ts)
   const load = useCallback(async () => {
     try {
       const c = await getClient();
@@ -47,12 +50,12 @@ export function ReadyDock({ me, all, parcels }: { me: string; all: boolean; parc
     alive.current = true; let ch: { unsubscribe: () => void } | null = null; let iv: ReturnType<typeof setInterval> | null = null;
     const cancel = whenSettled(() => {
       void load(); iv = setInterval(() => { if (document.visibilityState === "visible") void load(); }, 60000);
-      void getClient().then((c) => { if (!alive.current) return; ch = c.channel("df-ready").on("postgres_changes", { event: "UPDATE", schema: "public", table: "kots" }, () => void load()).subscribe(); }).catch(() => {});
+      void getClient().then((c) => { if (!alive.current) return; ch = c.channel("df-ready").on("postgres_changes", { event: "UPDATE", schema: "public", table: "kots", ...liveFilter("kots", rid) }, () => void load()).subscribe(); }).catch(() => {});
     }, 2000);
     const vis = () => { if (document.visibilityState === "visible") void load(); };
     document.addEventListener("visibilitychange", vis);
     return () => { alive.current = false; cancel(); if (iv) clearInterval(iv); ch?.unsubscribe(); document.removeEventListener("visibilitychange", vis); };
-  }, [load]);
+  }, [load, rid]);
 
   if (path.startsWith("/kitchen")) return null;
   const isParcel = (r: Row) => !!r.orders && (r.orders.type === "takeaway" || r.orders.type === "delivery" || !!r.orders.channel_id);
