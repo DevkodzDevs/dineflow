@@ -23,6 +23,9 @@ node_modules
 **/.next-*
 .vercel
 .git
+# a parallel session's git worktree (.claude/worktrees/<name>) is a whole second checkout with its own unfinished work —
+# 2026-12-03 a deploy from the folder uploaded the chat worktree too (3 190 files); nothing of .claude is the product
+.claude
 
 # ── the desktop app's build output: 340 MB, and the reason the deploy was refused ──
 # The web app serves this installer from disk at /api/download/windows when it is present, which is
