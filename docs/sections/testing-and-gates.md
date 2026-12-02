@@ -247,6 +247,18 @@ Use `node -e "console.log(new Date(Date.now()+5.5*3600e3).toISOString())"`.
 your public address), `print-bridge.mjs`, `box-agent.mjs`, `flow.mjs`, `pulse.mjs`, `run.mjs`,
 `set-app-url.mjs`.
 
+**`scripts/loadtest.mjs` — the concurrent-load test (launch list B15, 2026-12-02). Staging only:** it refuses the live
+project (by the database URL or the API URL) and has no override. It makes R throwaway restaurants (`create_demo_sandbox`,
+`enabled_modules = null`, `created_at` set back past the 10-an-hour guard), opens D realtime "devices" per restaurant
+(the Orders screen's tables, filtered to its `restaurant_id`; each event → a calm re-read of orders/tables/tickets ≥ 2 s
+apart), and runs visits through the till's own RPCs as the property's owner: `place_order` → `order_add_items` →
+`order_items` ready → `generate_bill` → `settle_bill` (cash). It prints each step's p50/p95/max and errors, realtime
+delivery (every order reaching every device of its restaurant), its delay, and **leaks** (a device hearing another
+restaurant's row — must be 0; this is the proof for B14), and deletes what it made, by id, in `finally` and on Ctrl-C
+(`put back: …`). Defaults 25 × 10, 10 min, 4 orders/min each; smoke first with `--restaurants 3 --devices 2 --minutes 1`;
+`--out result.json`. Supabase Free allows 200 realtime connections — 25 × 10 is 250, so on a Free staging project the
+join count itself is a finding. Checked 2026-12-02 without staging: syntax, and it refuses the live project both ways.
+
 **`scripts/verify.mjs` does not run on this machine.** It carries absolute paths from another
 environment (`/tmp/node_modules/...`, `/home/claude/dineflow/supabase/migrations`). It replays every
 migration into an in-memory PGlite instance, which is a genuinely useful check — but it needs its
