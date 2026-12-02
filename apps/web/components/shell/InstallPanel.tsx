@@ -160,6 +160,13 @@ export function InstallPanel({ size = "md", url }: { size?: "md" | "lg"; url?: s
   return (
     <div className="space-y-3" data-install-panel data-install-plan={testPlan} data-install-primary={primary} data-steps={shown} data-device={d} data-browser={b}>
       {mine}
+      {/* 2026-12-02 (the owner's screenshot): before Windows' own warning, the browser stops an installer few people have
+          downloaded — Chrome "isn't commonly downloaded", Edge the same with Keep. No setting removes it; the Microsoft Store
+          does (NEXT_PUBLIC_MSSTORE_ID, docs/install-builds.md). Until then, say what to click. */}
+      {primary === "exe" && <div className="px-1 -mt-1" data-exe-warning><Hint>
+        Chrome or Edge may say it <b>isn&apos;t commonly downloaded</b> — it is DineFlow&apos;s own installer, still new to them.
+        Chrome: <b>Download suspicious file</b>. Edge: <Glyph><MoreHorizontal size={13} /></Glyph> → <b>Keep</b> → <b>Keep anyway</b>.
+      </Hint></div>}
       {primary !== "installed" && <div className={cn("space-y-2", mine && "pt-2")} data-platforms>
         <div className="text-[11.5px] font-semibold uppercase tracking-[0.12em] text-[var(--color-label-2)] px-1">{mine ? "Other devices" : "Choose your device"}</div>
         {rest.map((p) => <PlatformRow key={p} p={p} files={files} address={address} />)}

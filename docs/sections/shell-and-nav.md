@@ -1088,6 +1088,15 @@ compute is on.
   and InstallPanel draws **Get it from Microsoft Store** (`[data-ms-store]`, `msStoreHref` → `ms-windows-store://pdp/?ProductId=…&mode=mini`,
   the Store app's install window); other devices' Windows row links to apps.microsoft.com/detail/<id>. Unset — today — the .exe stays.
   The package: `apps/desktop` → `npm run dist:store` (docs/install-builds.md). Probe `msstore-get.mjs` 17 (a stand-in id).
+- **2026-12-02 — the browser's warning, said under the .exe** (the owner's screenshot: Chrome, *"This file isn't commonly
+  downloaded and it may be dangerous"* · Delete from history / Download suspicious file). Before SmartScreen, Chrome and
+  Edge stop an unsigned installer few people have downloaded; no header or setting removes it — the Store does. Until
+  then, when this device's own way is the .exe (`primary === "exe"`), InstallPanel says under the button what to click
+  (`[data-exe-warning]`): Chrome *Download suspicious file*, Edge ⋯ (a glyph, never the text) → *Keep* → *Keep anyway*.
+  The button's own line still covers SmartScreen (*Warned? More info → Run anyway*). With the Store id set the hint goes
+  with the .exe. Probe `exewarn.mjs` (scratchpad, `next start`): /get as Windows Chrome × four themes × five widths —
+  primary exe, the hint present and inside the screen, its glyph an svg, the button ≥ 44px, no overflow, no page error;
+  Android and iPhone show no hint — 162/162.
 
 ## 2026-11-27 — "Update available": what changed, then Update
 - **Since 2026-11-30 a version reaches this banner only from Master control → Updates** — sent *staged* by `scripts/release.mjs`,
