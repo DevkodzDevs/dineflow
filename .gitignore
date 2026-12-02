@@ -19,3 +19,6 @@ apps/mobile/eas.json
 .next-*
 # TypeScript's incremental cache — rewritten by every typecheck
 *.tsbuildinfo
+# a parallel session's own git worktree (CLAUDE.md rule 1) — a whole second checkout, never part of a commit
+# (2026-12-03: 29da9e8 took .claude/worktrees/chat in as an embedded repository; VS Code could neither commit nor discard it)
+.claude/worktrees/
