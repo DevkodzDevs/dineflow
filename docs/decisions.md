@@ -69,3 +69,6 @@ detail.)
   with one reload (it did already — Next reloaded it on its next refresh); a screen holding work (a till ticket, Book a
   room, a manual bill) stays as it is and shows *New version ready* — the person taps Update when done. Book a room keeps
   what is typed for an hour. lib/buildGate.ts.
+- 2026-12-02 — The control room's three big tiles are three cards that fill the row (the owner: "don't leave this much gap"),
+  each with its section's name and one line of context. This replaces 2026-11-29's spread row, which answered "remove
+  unwanted space" by leaving the space between the tiles instead. Overview.tsx, globals.css .flap-card, dashboard.md.

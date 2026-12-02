@@ -71,16 +71,6 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     ? [{ label: "Dining", value: sales, tone: "mint" }, { label: "Rooms tonight", value: roomRevenue, tone: "amber" }, { label: "Online", value: onlineGross, tone: "sky" }]
     : [{ label: "Dining", value: sales - onlineGross > 0 ? sales - onlineGross : sales, tone: "mint" }, { label: "Online", value: onlineGross, tone: "amber" }, { label: "On the floor", value: onFloor, tone: "sky" }];
 
-  /* The three the split-flap tiles carry — the same three the old board showed, because they are
-     the ones worth reading from the pass rather than from a chair. */
-  const flaps: Flap[] = hotel
-    ? [{ value: occ, label: "% full", href: "/rooms", tone: occ >= 80 ? "live" : undefined },
-       { value: open?.length ?? 0, label: "orders", href: "/orders" },
-       { value: kots?.length ?? 0, label: "in kitchen", href: "/kitchen", tone: late ? "alert" : undefined }]
-    : [{ value: `${occupied}/${tables?.length ?? 0}`, label: "tables", href: "/orders" },
-       { value: open?.length ?? 0, label: "orders", href: "/orders" },
-       { value: kots?.length ?? 0, label: "in kitchen", href: "/kitchen", tone: late ? "alert" : undefined }];
-
   /* A helper only so each branch of the ternaries below is typed as it is written: without a
      contextual type the string literals widen and "mint" stops being a Tone. */
   const tile = (t: Tile): Tile => t;
@@ -106,6 +96,21 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       href: `/orders/${o.id as string}`,
     };
   });
+
+  /* The three the split-flap tiles carry — the same three the old board showed, because they are
+     the ones worth reading from the pass rather than from a chair. Each sits in a card of its own with its section's name
+     and one line the tile cannot say (2026-12-02, the owner: "don't leave this much gap") — strings the Tamil and Hindi
+     dictionaries already carry, so the cards translate whole. */
+  const places = floor.map((r) => r.where);
+  const placesLine = places.length ? places.slice(0, 4).join(" · ") + (places.length > 4 ? ` +${places.length - 4}` : "") : "Nothing open";
+  const kitchenLine = late ? `${late} late` : kots?.length ? "On time" : "Nothing cooking";
+  const flaps: Flap[] = hotel
+    ? [{ value: occ, label: "% full", name: "Rooms", sub: `${ready} ready`, href: "/rooms", tone: occ >= 80 ? "live" : undefined },
+       { value: open?.length ?? 0, label: "orders", name: "Orders", sub: placesLine, href: "/orders" },
+       { value: kots?.length ?? 0, label: "in kitchen", name: "Kitchen", sub: kitchenLine, href: "/kitchen", tone: late ? "alert" : undefined }]
+    : [{ value: `${occupied}/${tables?.length ?? 0}`, label: "tables", name: "Tables", sub: `${(tables?.length ?? 0) - occupied} free`, href: "/orders" },
+       { value: open?.length ?? 0, label: "orders", name: "Orders", sub: placesLine, href: "/orders" },
+       { value: kots?.length ?? 0, label: "in kitchen", name: "Kitchen", sub: kitchenLine, href: "/kitchen", tone: late ? "alert" : undefined }];
 
   /* the same shape for the other two tabs, so one list renders all three */
   const roomRows: LiveRow[] = (inHouse as unknown as { id: string; rate: number; rooms: { number: string } | null; guests: { full_name: string } | null }[])
