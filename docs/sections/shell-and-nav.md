@@ -1315,9 +1315,12 @@ compute is on.
   server with `TZ=UTC`), which prints the differing text: Billing's `<Clock3>1 min / 0 min`; Kitchen's ticket `title`, its
   `warn` class and a whole "N min left" box that one side drew and the other did not. Older code, not from that deploy.
 - **The till's rule, now on every such text:** a text that reads the clock carries `suppressHydrationWarning` (Orders and Room
-  status already did) — Billing's age, Cleaning, a job card's age, Feedback, Voice, the Testing page, the crash list, Flow tests.
-  It excuses that element's own text only, one level deep.
+  status already did) — Billing's age, Cleaning, a job card's age, Feedback, Voice, the Testing page, the crash list, Flow tests — and
+  Orders' two call-strip `Nm` labels (the next commit). It excuses that element's own text only, one level deep.
 - **When the clock decides what is drawn, the marker cannot help:** Kitchen takes `at` (the server's `Date.now()`, page.tsx) and
   draws first with it — `minsSince(iso, now)` / `fmtAge(iso, now)` take an optional clock (lib/format.ts, 1 test) — then the
   device's clock from the first effect, every 15 s as before. A new screen with a time-dependent colour, badge or box does the same.
 - **After:** Kitchen and Billing 16/16 clean on the slowed network (were ~1 in 3); gates green, 562 tests in 75 files.
+  Live after acc49c2: **4 of 42** loads still threw #418 (Orders, Billing, Kitchen, Chat news — was 8 of 28); 64 more
+  slowed local loads of those four were all clean, so the rest did not reproduce here. Orders' `Nm` labels were the one
+  clock text left unmarked. Measure live again (`h418.mjs`) before looking further.

@@ -123,7 +123,7 @@ export function OrdersClient({ tables, orders: fromServer, calls = [], qrOrders 
           className="relative w-full h-11 min-h-11 rounded-[14px] px-1.5 flex items-center gap-2 bg-[var(--color-violet)] text-[var(--color-bezel)] text-[13px] font-extrabold shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-violet)_28%,transparent)] active:scale-[.97] transition">
           <span className="h-7 w-7 shrink-0 rounded-[10px] grid place-items-center bg-[color-mix(in_srgb,var(--color-bezel)_14%,transparent)]" aria-hidden><QrCode size={15} className="animate-pulse" /></span>
           <span className="min-w-0 flex-1 truncate text-left num"><span className="max-md:hidden">New order · </span>{formatINR(sum, { whole: true })}</span>
-          <span className="max-md:hidden shrink-0 text-[11.5px] font-bold opacity-75 num">{mins(o.created_at)}</span>
+          <span className="max-md:hidden shrink-0 text-[11.5px] font-bold opacity-75 num" suppressHydrationWarning>{mins(o.created_at)}</span>
           <span className="shrink-0 h-7 px-2.5 rounded-full grid place-items-center bg-[var(--color-bezel)] text-[var(--color-violet)] text-[12px] font-extrabold">Accept</span>
         </button>);
     }
@@ -135,7 +135,7 @@ export function OrdersClient({ tables, orders: fromServer, calls = [], qrOrders 
           className="relative w-full h-11 min-h-11 rounded-[14px] px-1.5 flex items-center gap-2 bg-[var(--color-orange)] text-[var(--color-bezel)] text-[13px] font-extrabold shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-orange)_28%,transparent)] active:scale-[.97] transition">
           <span className="h-7 w-7 shrink-0 rounded-[10px] grid place-items-center bg-[color-mix(in_srgb,var(--color-bezel)_14%,transparent)]" aria-hidden><KI size={15} className="animate-pulse" /></span>
           <span className="min-w-0 flex-1 truncate text-left">{CALL_WORD[lead]}{kinds.length > 1 ? ` +${kinds.length - 1}` : ""}</span>
-          <span className="max-md:hidden shrink-0 text-[11.5px] font-bold opacity-75 num">{mins(cs[0].created_at)}</span>
+          <span className="max-md:hidden shrink-0 text-[11.5px] font-bold opacity-75 num" suppressHydrationWarning>{mins(cs[0].created_at)}</span>
           <span className="shrink-0 h-6 w-6 rounded-full grid place-items-center bg-[var(--color-bezel)] text-[var(--color-orange)]" aria-hidden><Check size={14} strokeWidth={3} /></span>
         </button>);
     }
