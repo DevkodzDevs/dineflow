@@ -1202,6 +1202,15 @@ compute is on.
 - **Every page is drawn per request** — the price of a nonce. `/blog/[slug]`, `/for/[kind]` and `/book/[slug]` are
   `force-dynamic` (their prebuilt / 60 s copies would carry a stale nonce); only robots.txt and the sitemaps are built ahead.
   The service worker keeps a page **with its headers** (`kept()` copies them), so an offline copy's nonce matches its policy.
+- **2026-12-03 — the root layout says so itself: `export const dynamic = "force-dynamic"` (app/layout.tsx).** Without it
+  `next build` still tried to pre-render every page that did not declare itself dynamic (`/_not-found`, `/membership`,
+  `/orders/phone`…), met `headers()` in the layout and abandoned the page half-way — and that bail-out failed **at random**
+  inside Next's own code: `TypeError: P is not a function` / `T is not a function`, a different page each time. A clean copy of
+  the same commit passed and failed by turns (≈ 1 build in 3; also with one page at a time — `cpus: 1,
+  staticGenerationMaxConcurrency: 1` — so not a race between workers), and a `vercel --prod` on 2026-12-03 failed on it. With
+  the line: **6 of 6** builds in a row passed, faster (83–129 s), and `.next/prerender-manifest.json` lists only `/robots.txt`,
+  `/sitemap.xml`, `/site/sitemap.xml` — route handlers with their own config, not drawn by the layout. Nothing served changed:
+  no page could be made at build time anyway. **A page added later needs no `dynamic` export of its own.**
 - **A print window prints from the page that opened it** (`lib/print/transport.ts`, Pulse's queue QR, Settings → Screens'
   feedback QR): an about:blank window takes its opener's policy, so its own `<script>onload=print()</script>` would no longer
   run. **Never write a `<script>` into a window or an HTML string again — and never an inline `on…=` attribute.**
