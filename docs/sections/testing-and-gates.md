@@ -719,6 +719,16 @@ of a second." Measured first, on the live site and on a local production build (
 
 Gates on the result: lint 0 errors, typecheck clean, **433 unit tests in 57 files**, build clean (into a private dist).
 
+## 2026-12-03 — `auth-blip.mjs` (7): a sign-in check that fails for a passing reason, against a real build
+
+- Builds the app with `NEXT_DIST_DIR=.next-authtest NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54399` (the URL is inlined at
+  build time) and runs `next start -p 3158`. A node relay on :54399 forwards everything to the real project, and on command
+  fails `/auth/v1/token` (503, or a destroyed socket). A demo owner (`create_demo_sandbox`) signs in against the real project;
+  the cookie is `sb-127-auth-token` (the storage key follows the URL's first label) with `expires_at` 2 min in the past, so
+  the middleware must renew. A normal sign-in → 200; renewal 503 → a 503 *Reconnecting…* page, cookies kept; dropped → the
+  same; an `rsc: 1` fetch → a bare 503; the relay back → 200 + a renewed token; a dead refresh token → 307 `/login`, cookies
+  cleared. supabase-js retries a failed renewal ~8 times per request (the relay counts them). Deletes the demo by id.
+
 ## 2026-12-01 — hydration and the server's clock: test with a UTC server
 - The live site showed React #418 (server text ≠ browser text) on /kitchen, /orders/<id>, /billing/<id> and /dashboard that no
   local run showed: this machine is in IST like the browser; Vercel renders in UTC. **Reproduce with `TZ=UTC next start`**

@@ -71,7 +71,7 @@ transaction you roll back, then apply with `node scripts/migrate.mjs` — agains
 ```
 pnpm lint        # 0 errors (13 warnings are known)
 pnpm typecheck
-pnpm test        # 543 unit tests in 72 files (2026-12-02)
+pnpm test        # 550 unit tests in 73 files (2026-12-03)
 pnpm build       # note: this clobbers .next and kills a running `next dev`
 ```
 
