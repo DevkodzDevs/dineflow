@@ -37,7 +37,7 @@ export function CrashList({ rows }: { rows: Crash[] }) {
               </div>
               <div className="shrink-0 text-right">
                 <div className="num text-[15px] font-bold">{r.count}×</div>
-                <div className="text-[11.5px] text-steel whitespace-nowrap">{ago(r.last_at)}</div>
+                <div className="text-[11.5px] text-steel whitespace-nowrap" suppressHydrationWarning>{ago(r.last_at)}</div>
               </div>
             </li>
           ))}

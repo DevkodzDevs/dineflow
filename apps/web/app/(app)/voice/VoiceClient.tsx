@@ -132,7 +132,7 @@ function Row({ item, owner, onOpen }: { item: Item; owner: boolean; onOpen: (i: 
         <span className="h-9 w-9 rounded-xl grid place-items-center shrink-0" style={{ background: wash(k.hue, 18), color: k.hue }}><Icon size={17} aria-hidden /></span>
         <span className="min-w-0 flex-1">
           <span className="block text-[15px] font-extrabold leading-snug truncate">{item.subject}</span>
-          <span className="block text-[12px] text-steel truncate">{k.label}{topic ? ` · ${topic}` : ""} · {ago(item.created_at)}</span>
+          <span className="block text-[12px] text-steel truncate" suppressHydrationWarning>{k.label}{topic ? ` · ${topic}` : ""} · {ago(item.created_at)}</span>
         </span>
         {fresh && <span className="h-2.5 w-2.5 rounded-full bg-[var(--color-red)] shrink-0" aria-label={owner ? "New" : "New answer"} />}
       </span>
@@ -229,7 +229,7 @@ function Bubble({ mine, who, when, children }: { mine: boolean; who: string; whe
   return (
     <div className={cn("flex", mine ? "justify-end" : "justify-start")}>
       <div className={cn("max-w-[86%] min-w-0 rounded-2xl px-3.5 py-2.5", mine ? "rounded-br-md bg-[color-mix(in_srgb,var(--color-tint)_14%,var(--color-bg-2))]" : "rounded-bl-md bg-[var(--color-fill)]")}>
-        <div className="text-[11.5px] font-bold text-steel mb-0.5">{who} · <span className="font-normal">{when}</span></div>
+        <div className="text-[11.5px] font-bold text-steel mb-0.5">{who} · <span className="font-normal" suppressHydrationWarning>{when}</span></div>
         <div className="text-[14.5px] leading-relaxed whitespace-pre-wrap break-words">{children}</div>
       </div>
     </div>

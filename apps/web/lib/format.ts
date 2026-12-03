@@ -4,7 +4,8 @@ export { formatINR } from "@dineflow/shared";
    kitchen, the order and the bill, 2026-12-01) and a server-only page (Reports' time column) kept the UTC time. */
 export const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" });
 export const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "2-digit", month: "short", timeZone: "Asia/Kolkata" });
-export const minsSince = (iso: string) => Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+/** `now` lets a screen's first draw use the server's clock (Kitchen, 2026-12-03 — see KitchenClient's `at`). */
+export const minsSince = (iso: string, now = Date.now()) => Math.max(0, Math.round((now - new Date(iso).getTime()) / 60000));
 /**
  * How long ago, the way a cook would say it. Raw minutes are right for a ticket that is minutes old
  * and meaningless for one that is not: a ticket left open over a weekend read "5656 min", a number
@@ -20,8 +21,8 @@ export const fmtSince = (iso: string) => {
   return h % 24 ? `${d}d ${h % 24}h` : `${d}d`;
 };
 /** The same age split for a flip tile, which has room for a couple of characters and a caption. */
-export const fmtAge = (iso: string): { value: string; label: string } => {
-  const m = minsSince(iso);
+export const fmtAge = (iso: string, now = Date.now()): { value: string; label: string } => {
+  const m = minsSince(iso, now);
   if (m < 60) return { value: String(m), label: "min" };
   const h = Math.floor(m / 60);
   return h < 24 ? { value: `${h}h`, label: "ago" } : { value: `${Math.floor(h / 24)}d`, label: "ago" };

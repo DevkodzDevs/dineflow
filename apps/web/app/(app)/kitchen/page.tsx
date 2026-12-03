@@ -35,6 +35,6 @@ export default async function KitchenPage() {
   const r = session.restaurant;
   return (
     <KitchenClient initial={withCook as never} needs={(needs ?? {}) as Needs} stale={(stale as number) ?? 0} bumped={(bumped ?? []) as never as Bumped[]}
-      stations={r.kds_stations ?? []} warnAt={r.kds_warn_minutes ?? 10} lateAt={r.kds_target_minutes ?? 15} />
+      stations={r.kds_stations ?? []} warnAt={r.kds_warn_minutes ?? 10} lateAt={r.kds_target_minutes ?? 15} at={Date.now()} />
   );
 }

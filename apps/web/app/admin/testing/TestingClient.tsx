@@ -249,7 +249,7 @@ export function TestingClient({ last, prev: prevIn = {}, history = [], propertie
               <div className="min-w-0">
                 <div className="text-[11px] font-semibold uppercase tracking-[.14em] text-steel">Health score</div>
                 <div className="text-[17px] font-semibold mt-0.5" data-verdict>{overall === "pass" ? "All clear" : overall === "warn" ? "Working, with warnings" : "Something is failing"}</div>
-                <div className="text-xs text-steel mt-1 num">{secs(totalMs)} · {all.length} of {SUITES.length} suites · {ago(latest!)}</div>
+                <div className="text-xs text-steel mt-1 num" suppressHydrationWarning>{secs(totalMs)} · {all.length} of {SUITES.length} suites · {ago(latest!)}</div>
                 {trend.length > 1 && <div className="mt-2 flex items-center gap-2" data-trend title={`Health over the last ${trend.length} runs: ${trend.join(", ")}`}><Spark values={trend} />{(() => { const dlt = trend.at(-1)! - trend.at(-2)!; return <span className={cn("text-[11px] font-semibold num", dlt > 0 ? "text-[var(--color-green)]" : dlt < 0 ? "text-[var(--color-red)]" : "text-steel")}>{dlt > 0 ? `▲ ${dlt} since last run` : dlt < 0 ? `▼ ${-dlt} since last run` : "steady since last run"}</span>; })()}</div>}
                 {(delta.new > 0 || delta.fixed > 0) && <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold" data-delta>
                   {delta.new > 0 && <span className="inline-flex items-center gap-1 h-6 px-2 rounded-full" style={{ background: `color-mix(in srgb, ${TONE.fail} 14%, transparent)`, color: TONE.fail }}><ArrowDownRight size={12} />{delta.new} new</span>}
@@ -371,14 +371,14 @@ export function TestingClient({ last, prev: prevIn = {}, history = [], propertie
                           <div className="mt-1.5 flex items-center gap-2 text-[11.5px] text-steel num">
                             <span className="font-semibold text-[var(--color-label)]">{p}/{tot} passed</span>{w > 0 && <span style={{ color: TONE.warn }}>{w} warn</span>}{f > 0 && <span style={{ color: TONE.fail }}>{f} fail</span>}{sk > 0 && <span>{sk} skipped</span>}
                             <span className="ml-auto hidden sm:flex items-center gap-[3px]" data-history aria-label="The last results of this suite, oldest first">{hist.filter((h) => h.suite === key).slice(-8).map((h, j) => <span key={j} title={`${h.status} · ${ago(h.ran_at)}`} className="h-2 w-2 rounded-full" style={{ background: TONE[h.status] }} />)}</span>
-                            <span className="ml-auto sm:ml-2">{secs(r.ms)} · {ago(r.ran_at)}</span>
+                            <span className="ml-auto sm:ml-2" suppressHydrationWarning>{secs(r.ms)} · {ago(r.ran_at)}</span>
                           </div>
                         </>) : <div className="text-xs text-steel">Not run yet</div>}
                       </div>
                       <div className="flex items-center gap-1.5 justify-self-end">
                         <Button size="sm" variant="outline" onClick={() => { void runOne(key); }} disabled={running} data-run={key} aria-label={`Run ${title}`}>{isRunning ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />}<span className="hidden sm:inline">Run</span></Button>
                         {r && <button type="button" onClick={() => { setOpen(isOpen ? null : key); if (!isOpen) setIssuesOnly(false); }} aria-expanded={isOpen} aria-label={`${isOpen ? "Hide" : "Show"} the ${r.checks.length} checks of ${title}`} data-details
-                          className="h-11 w-11 rounded-full grid place-items-center !bg-transparent hover:!bg-[var(--color-fill)] text-steel"><ChevronDown size={17} className={cn("transition-transform", isOpen && "rotate-180")} /><span className="sr-only">{r.checks.length} checks · {ago(r.ran_at)}</span></button>}
+                          className="h-11 w-11 rounded-full grid place-items-center !bg-transparent hover:!bg-[var(--color-fill)] text-steel"><ChevronDown size={17} className={cn("transition-transform", isOpen && "rotate-180")} /><span className="sr-only" suppressHydrationWarning>{r.checks.length} checks · {ago(r.ran_at)}</span></button>}
                       </div>
                     </div>
                     {r && isOpen && (

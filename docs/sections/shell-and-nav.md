@@ -1305,3 +1305,19 @@ compute is on.
   **2.1 s** (2.7 s before). On a phone each render not made is also a whole-screen re-render not made — the jerk.
 - Left as they are (cheap direct reads, one a minute each): the bell's `service_calls` / `online_orders` / `kots` sync and
   `clean_auto_assign`.
+
+## 2026-12-03 — A clock read while drawing: the till's rule everywhere, and Kitchen draws first with the server's time
+- **Found after the 0cda663 deploy** (`chat-probe.mjs` 121/122 on the live site, then `h418.mjs`): React #418 on about 1 page load
+  in 3 — Kitchen, Billing, Dashboard, Home, both widths — and never on a local build, IST or UTC. **Cause:** an age worked out
+  from `Date.now()` while drawing ("0 min" on the server, "1 min" in the browser). Live, the page arrives slowly enough to cross
+  a minute between the two draws; React then throws the server's HTML away and redraws the whole page in the browser — on a
+  phone, a visible jerk. Reproduced locally only with a slowed network (`h418dev.mjs`, `SLOW=1`: 250 ms, 200 kB/s, a dev
+  server with `TZ=UTC`), which prints the differing text: Billing's `<Clock3>1 min / 0 min`; Kitchen's ticket `title`, its
+  `warn` class and a whole "N min left" box that one side drew and the other did not. Older code, not from that deploy.
+- **The till's rule, now on every such text:** a text that reads the clock carries `suppressHydrationWarning` (Orders and Room
+  status already did) — Billing's age, Cleaning, a job card's age, Feedback, Voice, the Testing page, the crash list, Flow tests.
+  It excuses that element's own text only, one level deep.
+- **When the clock decides what is drawn, the marker cannot help:** Kitchen takes `at` (the server's `Date.now()`, page.tsx) and
+  draws first with it — `minsSince(iso, now)` / `fmtAge(iso, now)` take an optional clock (lib/format.ts, 1 test) — then the
+  device's clock from the first effect, every 15 s as before. A new screen with a time-dependent colour, badge or box does the same.
+- **After:** Kitchen and Billing 16/16 clean on the slowed network (were ~1 in 3); gates green, 562 tests in 75 files.

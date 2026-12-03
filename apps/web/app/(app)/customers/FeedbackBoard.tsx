@@ -64,7 +64,7 @@ export function FeedbackBoard({ items, q, restaurant }: { items: Feedback[]; q: 
               <div className="flex items-center gap-2 min-w-0">
                 <Stars n={f.rating} />
                 {isNew(f) && <span className="svc-chip lone st-late !min-h-6 !text-[11px] !px-2">New</span>}
-                <span className="ml-auto shrink-0 text-[12.5px] text-steel">{f.dining_tables?.name ? `${f.dining_tables.name} · ` : ""}{ago(f.created_at)}</span>
+                <span className="ml-auto shrink-0 text-[12.5px] text-steel" suppressHydrationWarning>{f.dining_tables?.name ? `${f.dining_tables.name} · ` : ""}{ago(f.created_at)}</span>
               </div>
               {f.tags.length > 0 && <div className="flex flex-wrap gap-1.5">{f.tags.map((t) => <span key={t} className="text-[12px] font-semibold rounded-full bg-[var(--color-fill)] px-2.5 py-1">{t}</span>)}</div>}
               {f.comment && <p className="text-[14.5px] leading-snug break-words">“{f.comment}”</p>}

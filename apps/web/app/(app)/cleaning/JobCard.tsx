@@ -129,7 +129,7 @@ export function JobCard({ j, me, my, boss, pending, people, labourers = [], act,
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline gap-2 min-w-0">
             <span className={cn("font-display leading-none", j.kind === "job" ? "text-[21px] line-clamp-2" : "text-[26px] truncate")}>{name}</span>
-            <span className={cn("ml-auto text-[12.5px] shrink-0 inline-flex items-center gap-1", late ? "text-[var(--color-red)] font-bold" : "text-steel")} title={`Raised ${clock(j.created_at)}${j.due_at ? ` · due ${dayClock(j.due_at)}` : ""}`} data-due>
+            <span className={cn("ml-auto text-[12.5px] shrink-0 inline-flex items-center gap-1", late ? "text-[var(--color-red)] font-bold" : "text-steel")} title={`Raised ${clock(j.created_at)}${j.due_at ? ` · due ${dayClock(j.due_at)}` : ""}`} data-due suppressHydrationWarning>
               {late ? <AlertTriangle size={13} aria-hidden /> : <Clock size={13} aria-hidden />}{due ?? ago(j.created_at)}</span>
           </div>
           <div className="text-[13px] text-steel mt-1 truncate">

@@ -741,6 +741,16 @@ Gates on the result: lint 0 errors, typecheck clean, **433 unit tests in 57 file
   script's `nonce` (Chrome hides it from the DOM; seen on /home and /dashboard too). `finally` deletes the property's logins
   and the property by id and prints what is left (0 / 0 / 0).
 
+## 2026-12-03 — `h418.mjs` / `h418dev.mjs`: which page throws React #418, and on what text
+
+- A demo owner (`create_demo_sandbox`) posts one announcement (`chat_announce`); each page (`PAGES=`, default chat, news, dashboard,
+  home, orders, kitchen, billing) is opened in a fresh context at 1440 and 412, `REPS=` times (default 2), with `timezoneId:
+  Asia/Kolkata`. `h418.mjs <base>` prints every page error with its page (the live site's #418 is minified: no text).
+  `h418dev.mjs <base>` against a private `next dev` (`TZ=UTC NEXT_DIST_DIR=.next-h418`) prints the differing lines (+ browser,
+  − server) and skips the dev-only nonce-only notice. **`SLOW=1` is what reproduces the live race** (CDP: 250 ms, 200 kB/s down):
+  without it a local server answers too fast for a minute to pass between the two draws, and every page is clean. Deletes the
+  announcement, the logins and the property by id. 2026-12-03: live ~1 in 3 loads → Kitchen + Billing 16/16 clean after the fix.
+
 ## 2026-12-03 — `bg-load.mjs`: server renders per open device, and a change still arriving
 
 - `node bg-load.mjs <base-url> <minutes>`. A demo owner (`create_demo_sandbox`, deleted by id); four Chrome contexts — Kitchen

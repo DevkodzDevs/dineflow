@@ -81,7 +81,7 @@ export function CleaningClient({ board, error, me, role, my, canSet, hasRooms, a
         <span className="h-12 w-12 shrink-0 rounded-2xl grid place-items-center bg-[var(--color-green-2)] text-[var(--color-green)]"><ShieldCheck size={22} aria-hidden /></span>
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline gap-2 min-w-0"><span className="font-display text-[26px] leading-none truncate">Room {r.place}</span>
-            <span className="ml-auto text-[12.5px] text-steel shrink-0 inline-flex items-center gap-1"><Clock size={13} aria-hidden />{ago(r.cleaned_at ?? r.since)}</span></div>
+            <span className="ml-auto text-[12.5px] text-steel shrink-0 inline-flex items-center gap-1" suppressHydrationWarning><Clock size={13} aria-hidden />{ago(r.cleaned_at ?? r.since)}</span></div>
           <div className="text-[13px] text-steel mt-1">{r.zone}{r.cleaned_name && <> · cleaned by <b className="text-[var(--color-label)]">{r.cleaned_name}</b></>}{r.cleaned_at && ` at ${clock(r.cleaned_at)}`}</div>
           {r.arrival && <div className="mt-1.5"><span className={cn(PILL, "bg-[var(--color-orange-2)] text-[var(--color-orange)]")}><CalendarCheck size={12} aria-hidden />Guest arriving today</span></div>}
         </div>

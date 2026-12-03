@@ -112,7 +112,7 @@ export function BillingBoard({ open, bills, names, cashier, me }: { open: OpenOr
                     <span className="min-w-0 flex-1">
                       <span className="block font-semibold truncate">{whereOf(o)}{o.customer_name && o.dining_tables ? ` · ${o.customer_name}` : ""}</span>
                       <span className="mt-0.5 flex items-center gap-2 text-[12px] text-steel num"><span>#{o.order_no}</span><span>·</span><span>{n} item{n === 1 ? "" : "s"}</span><span>·</span>
-                        <span className={cn("inline-flex items-center gap-1 font-semibold", m >= 90 ? "text-[var(--color-red)]" : m >= 45 ? "text-[var(--color-orange)]" : "")}><Clock3 size={12} aria-hidden />{age(m)}</span></span>
+                        <span className={cn("inline-flex items-center gap-1 font-semibold", m >= 90 ? "text-[var(--color-red)]" : m >= 45 ? "text-[var(--color-orange)]" : "")} suppressHydrationWarning><Clock3 size={12} aria-hidden />{age(m)}</span></span>
                     </span>
                     <span className="font-display num text-[19px] shrink-0">{formatINR(t)}</span>
                     <ChevronRight size={18} className="shrink-0 text-[var(--color-label-3)]" aria-hidden />

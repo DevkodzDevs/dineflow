@@ -83,13 +83,17 @@ function NeedsPanel({ n, col }: { n?: Needs[string]; col: Kot["status"] }) {
  * sees only its own lines, the colour of a ticket follows the property's own clock, an "all day"
  * strip sums what is still to cook, a bumped ticket can be recalled, and the number keys bump.
  */
-export function KitchenClient({ initial: raw, needs, stale = 0, bumped = [], stations = [], warnAt = 10, lateAt = 15 }:
-  { initial: Kot[]; needs: Needs; stale?: number; bumped?: Bumped[]; stations?: string[]; warnAt?: number; lateAt?: number }) {
+export function KitchenClient({ initial: raw, needs, stale = 0, bumped = [], stations = [], warnAt = 10, lateAt = 15, at }:
+  { initial: Kot[]; needs: Needs; stale?: number; bumped?: Bumped[]; stations?: string[]; warnAt?: number; lateAt?: number; at?: number }) {
   const { printKot } = usePrinters();
   const [pending, start] = useTransition();
-  const [, tick] = useState(0);
+  /* The board's clock (2026-12-03). A ticket's age decides its colour and whether "N min left" shows, so the first draw in the
+     browser must use the same time the server drew with (`at`, page.tsx): a page that arrived slowly crossed a minute — or the
+     hurry line — in between, React found a different tree ("Hydration failed", #418 on the live site) and redrew the whole
+     page in the browser, a visible jerk on a phone. After the first draw the clock is the device's, every 15 s as before. */
+  const [clock, setClock] = useState(() => at ?? Date.now());
   useLive(["kots", "order_items", "ingredients"], 15000);
-  useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 15000); return () => clearInterval(t); }, []);
+  useEffect(() => { const first = setTimeout(() => setClock(Date.now()), 0); const t = setInterval(() => setClock(Date.now()), 15000); return () => { clearTimeout(first); clearInterval(t); }; }, []);
   // Optimistic: the ticket jumps columns the moment you tap; the server catches up behind it.
   const [optimistic, setOptimistic] = useState<Record<string, Kot["status"] | "served">>({});
   const [recalled, setRecalled] = useState<Record<string, true>>({});
@@ -247,9 +251,9 @@ export function KitchenClient({ initial: raw, needs, stale = 0, bumped = [], sta
                     /* Two clocks, both the owner's: past "hurry" the ticket goes amber, past "late" it goes
                        red and counts against speed of service. A promised ticket carries its own deadline,
                        and missing that costs the property the whole bill, so it outranks both. */
-                    const age = minsSince(k.created_at); const late = key !== "ready" && age >= lateAt; const warn = key !== "ready" && !late && age >= warnAt;
+                    const age = minsSince(k.created_at, clock); const late = key !== "ready" && age >= lateAt; const warn = key !== "ready" && !late && age >= warnAt;
                     const due = k.orders?.promised_at ? new Date(k.orders.promised_at) : null;
-                    const leftMin = due ? Math.round((due.getTime() - Date.now()) / 60000) : null;
+                    const leftMin = due ? Math.round((due.getTime() - clock) / 60000) : null;
                     const overdue = leftMin !== null && leftMin < 0;
                     const lines = linesOf(k); const others = k.order_items.filter(live).length - lines.length; const hotkey = keyOf(k.id);
                     const stationDone = view !== "all" && key !== "ready" && lines.every((i) => i.status === "ready");
@@ -261,7 +265,7 @@ export function KitchenClient({ initial: raw, needs, stale = 0, bumped = [], sta
                           {/* 2026-10-20: the ticket's age as a ticking flip clock (mm:ss) — emerald, amber at the hurry minutes, red when
                               late (Flap.tsx); the words stay for a screen reader */}
                           <span className="ml-auto flex items-center" title={`${age} minutes since it was sent`} data-kt-age>
-                            <span className="sr-only">{fmtAge(k.created_at).value} {fmtAge(k.created_at).label}</span>
+                            <span className="sr-only" suppressHydrationWarning>{fmtAge(k.created_at, clock).value} {fmtAge(k.created_at, clock).label}</span>
                             <FlapClock since={k.created_at} hurry={key !== "ready" ? warnAt : null} late={key !== "ready" ? lateAt : null} size="xs" tile="34px" bare tone={overdue ? "alert" : undefined} />
                           </span>
                         </div>
@@ -291,7 +295,7 @@ export function KitchenClient({ initial: raw, needs, stale = 0, bumped = [], sta
                               <Timer size={14} />{overdue ? `${Math.abs(leftMin)} min late · bill free` : `Promised in ${leftMin} min`}
                             </div>
                           )}
-                          {(late || warn) && !due && <div className={cn("mt-2 flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[13px] font-bold", late ? "bg-[var(--color-red-2)] text-chili" : "bg-[var(--color-orange-2)] text-[var(--color-orange)]")}><Timer size={14} />{late ? `Over ${lateAt} min` : `${lateAt - age} min left`}</div>}
+                          {(late || warn) && !due && <div className={cn("mt-2 flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[13px] font-bold", late ? "bg-[var(--color-red-2)] text-chili" : "bg-[var(--color-orange-2)] text-[var(--color-orange)]")} suppressHydrationWarning><Timer size={14} />{late ? `Over ${lateAt} min` : `${lateAt - age} min left`}</div>}
                           {lines.map((i) => (
                             <button key={i.id} type="button" disabled={pending || key === "ready"} title={key === "ready" ? undefined : i.status === "ready" ? "Tap: not ready after all" : "Tap: this dish is ready"}
                               onClick={() => { const next = i.status === "ready" ? "preparing" : "ready"; start(async () => { await sendOrQueue(() => setItemStatus(i.id, next), () => enqueue("item_status", { ids: [i.id], status: next }, `Kitchen · ${i.name_snapshot}`)); }); }}

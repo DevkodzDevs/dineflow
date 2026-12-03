@@ -226,7 +226,7 @@ export function FlowTestsClient({ past }: { past: Past[] }) {
                 <span className="text-[12px] num" style={{ color: TONE.pass }}>{p.pass} passed</span>
                 {p.warn > 0 && <span className="text-[12px] num" style={{ color: TONE.warn }}>{p.warn} warnings</span>}
                 {p.fail > 0 && <span className="text-[12px] num" style={{ color: TONE.fail }}>{p.fail} failed</span>}
-                <span className="text-[12px] text-steel num">{secs(p.ms)} · {ago(p.ran_at)}</span>
+                <span className="text-[12px] text-steel num" suppressHydrationWarning>{secs(p.ms)} · {ago(p.ran_at)}</span>
               </li>))}</ul>}
       </Card>
     </div>
