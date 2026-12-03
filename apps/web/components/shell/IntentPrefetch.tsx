@@ -27,8 +27,8 @@ import { actionBusy } from "@/lib/liveRefresh";
  * 2026-10-20 (the owner: "every click opens with a delay"): two more, so a menu tap is answered from the device
  * instead of the server —
  * - **Warm-up.** While someone is using this device (a tap or key in the last 2 minutes, tab visible, not saving
- *   data) the menu's own screens are fetched ahead, one at a time when the browser is idle, at most 8, again every
- *   100 s — so a first visit is already on the device.
+ *   data) the menu's own screens are fetched ahead, one at a time when the browser is idle, at most 5, again every
+ *   125 s, not on a device parked on one screen (see WARM_EVERY) — so a first visit is already on the device.
  * - **Show, then freshen.** A screen that came from that cache (it appeared within 150 ms of the click) is shown at
  *   once and re-read in the background 250 ms later — never while one of the page's own actions is answering
  *   (`actionBusy`) — so what is on screen is never more than a moment old.
@@ -97,14 +97,20 @@ export function IntentPrefetch() {
 }
 
 type Router = ReturnType<typeof useRouter>;
-const WARM_EVERY = 100_000, WARM_MAX = 8, ACTIVE_FOR = 120_000;
+/* 2026-12-03 (the owner: "lag, hang, slow"): was every 100 s, at most 8. Next keeps a prefetched screen 120 s (staleTimes.static
+   in next.config.ts) and a prefetch of a screen it still holds fetches nothing — so every other round did nothing, the rest
+   fetched 8 whole screens (each a server render: session + the page's queries), and a tap 120–200 s after a round was cold.
+   Now a round comes just after the copies expire (every round refreshes them, a tap is warm all the time), at most 5 — the
+   phone bar's tabs come first — and a device that has stayed on one screen for PARKED rounds (a kitchen display, a till that
+   never moves) stops warming until it moves. */
+export const WARM_EVERY = 125_000, WARM_MAX = 5, ACTIVE_FOR = 120_000, PARKED = 3;
 
 /** Fetch the menu's screens ahead while this device is in use (see above). */
 function useWarmMenus(router: Router) {
   useEffect(() => {
     const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
     if (conn?.saveData || /(^|-)2g$/.test(conn?.effectiveType ?? "")) return;
-    let lastUse = Date.now(), stop = false, timer: ReturnType<typeof setTimeout> | null = null;
+    let lastUse = Date.now(), stop = false, timer: ReturnType<typeof setTimeout> | null = null, at = "", still = 0;
     const used = () => { lastUse = Date.now(); };
     const idle = (fn: () => void) => ((window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback ?? ((cb: () => void) => setTimeout(cb, 200)))(fn, { timeout: 2000 });
     const links = () => {
@@ -120,7 +126,8 @@ function useWarmMenus(router: Router) {
     };
     const round = () => {
       if (stop) return;
-      if (document.visibilityState === "visible" && Date.now() - lastUse < ACTIVE_FOR && !actionBusy()) {
+      if (location.pathname === at) still++; else { at = location.pathname; still = 0; }
+      if (document.visibilityState === "visible" && Date.now() - lastUse < ACTIVE_FOR && still < PARKED && !actionBusy()) {
         const list = links(); let i = 0;
         const next = () => { if (stop || i >= list.length || document.visibilityState !== "visible") return; const h = list[i++]; idle(() => { if (!stop && !actionBusy()) router.prefetch(h); setTimeout(next, 350); }); };
         next();

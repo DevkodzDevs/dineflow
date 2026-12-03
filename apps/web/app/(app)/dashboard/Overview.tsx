@@ -33,7 +33,8 @@ export type Tx = { id: string; no: number; total: number; at: string; method: st
 export type Who = { id: string; name: string; role: string };
 /* The split-flap tiles: the three numbers you can read from across a kitchen. They were the
    old board's headline and the app is named for them — the new board keeps them. */
-export type Flap = { value: number | string; label: string; href: string; tone?: "live" | "alert" };
+/** A big tile on the control room: the number, its section's name over one line of context, and where a tap goes. */
+export type Flap = { value: number | string; label: string; name: string; sub: string; href: string; tone?: "live" | "alert" };
 /** A row on the live panel: where it is, how many items, and what it comes to. */
 export type LiveRow = { id: string; where: string; items: number; total: number; href: string };
 export type Tone = "mint" | "amber" | "chili" | "sky" | "plain";
@@ -335,14 +336,32 @@ export function Overview({
           does, and it is the one piece of this app that is unmistakably this app. */}
       {/* 2026-10-20 flap numbers: each counter shuffles and settles when it changes; a resort's "% full" counts up
           to its percentage over a filling bar (components/ui/Flap.tsx) */}
-      <div className="flip-row flip-row-spread">
-        {flaps.map((f) => (
-          <Link key={f.label} href={f.href} className="rounded-2xl focus-visible:outline-none">
-            {f.label === "% full"
-              ? <FlapPercent value={Number(f.value)} label="full" size="md" tone={f.tone} />
-              : <FlapShuffle value={f.value} label={f.label} tone={f.tone} size="md" />}
-          </Link>
-        ))}
+      {/* The three big tiles, each in a card of its own (2026-12-02, the owner: "don't leave this much gap"). Spread across
+          the row (2026-11-29) they stood at its two ends and the middle with ~300px of bare page between them at 1440. Now
+          three equal cards fill the row edge to edge, on the stat cards' own grid lines: the tile, the section's name, one
+          line the tile cannot say. The tile sizes from its card (container query, globals.css .flap-card), so "6/12" fits
+          the same card "02" does. */}
+      <div className="flap-band" data-flap-band>
+        {flaps.map((f) => {
+          const glyphs = String(f.value).length + (f.label === "% full" ? 1 : 0);   // the "%" card is wider than a digit: +0.3 below
+          return (
+            <Link key={f.label} href={f.href} className="flap-card feather feather-lift" data-tone={f.tone} data-flap-card={f.label}
+              style={{ "--fc-w": (Math.max(2, glyphs) * 0.56 + 0.04 + (f.label === "% full" ? 0.3 : 0)).toFixed(2) } as React.CSSProperties}>
+              <div className="flap-card-in">
+                <div className="flap-card-fig">
+                  {f.label === "% full"
+                    ? <FlapPercent value={Number(f.value)} size="md" tone={f.tone} say={`${f.value}% full`} />
+                    : <FlapShuffle value={f.value} size="md" tone={f.tone} say={`${f.value} ${f.label}`} />}
+                </div>
+                <div className="flap-card-words">
+                  <span className="flap-card-name">{f.name}</span>
+                  <span className="flap-card-sub" data-flap-sub>{f.sub}</span>
+                </div>
+                <ArrowUpRight size={16} className="flap-card-go" aria-hidden />
+              </div>
+            </Link>
+          );
+        })}
       </div>
 
       <div className={cn("stat-grid", tracks)} style={row}>{all.map((t) => <Stat key={t.label} {...t} />)}</div>

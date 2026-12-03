@@ -99,7 +99,8 @@ survive each move — phone tab bar, More tiles, Back; tablet rail (touch); lapt
 **Taps answered from the device (2026-10-20, second pass — the owner: "every click opens with a delay").**
 - **Warm-up** (`useWarmMenus` in `IntentPrefetch.tsx`): while the device is in use (a tap or key in the last 2 min,
   tab visible, not Save-Data / 2G) the phone bar's tabs, then the menu, are fetched ahead one at a time when the
-  browser is idle — at most 8, again every 100 s. A kitchen TV left alone fetches nothing.
+  browser is idle — at most 5, again every 125 s (was 8 / 100 s — see 2026-12-03 below). A kitchen TV left alone fetches
+  nothing; nor does a device parked on one screen for 3 rounds.
 - **Show, then freshen** (`useFreshOnArrival`): a screen that appeared within 150 ms of its click came from that cache;
   it is re-read in the background 250 ms later (never while one of the page's own actions is answering —
   `actionBusy`), so what is shown is never more than a moment old. `staleTimes` is 120 s for that reason (was 30).
@@ -1210,6 +1211,15 @@ compute is on.
 - **Every page is drawn per request** — the price of a nonce. `/blog/[slug]`, `/for/[kind]` and `/book/[slug]` are
   `force-dynamic` (their prebuilt / 60 s copies would carry a stale nonce); only robots.txt and the sitemaps are built ahead.
   The service worker keeps a page **with its headers** (`kept()` copies them), so an offline copy's nonce matches its policy.
+- **2026-12-03 — the root layout says so itself: `export const dynamic = "force-dynamic"` (app/layout.tsx).** Without it
+  `next build` still tried to pre-render every page that did not declare itself dynamic (`/_not-found`, `/membership`,
+  `/orders/phone`…), met `headers()` in the layout and abandoned the page half-way — and that bail-out failed **at random**
+  inside Next's own code: `TypeError: P is not a function` / `T is not a function`, a different page each time. A clean copy of
+  the same commit passed and failed by turns (≈ 1 build in 3; also with one page at a time — `cpus: 1,
+  staticGenerationMaxConcurrency: 1` — so not a race between workers), and a `vercel --prod` on 2026-12-03 failed on it. With
+  the line: **6 of 6** builds in a row passed, faster (83–129 s), and `.next/prerender-manifest.json` lists only `/robots.txt`,
+  `/sitemap.xml`, `/site/sitemap.xml` — route handlers with their own config, not drawn by the layout. Nothing served changed:
+  no page could be made at build time anyway. **A page added later needs no `dynamic` export of its own.**
 - **A print window prints from the page that opened it** (`lib/print/transport.ts`, Pulse's queue QR, Settings → Screens'
   feedback QR): an about:blank window takes its opener's policy, so its own `<script>onload=print()</script>` would no longer
   run. **Never write a `<script>` into a window or an HTML string again — and never an inline `on…=` attribute.**
@@ -1264,7 +1274,7 @@ compute is on.
   unfiltered** — Master control hears every property's and the platform's own rows have no restaurant_id. No provider, or
   an id that is not a uuid → the binding is left unfiltered, as before. The order screen's own channel was already
   filtered (`order_id=eq.`). DELETE events cannot be filtered by Supabase; the rare hard deletes on these tables (a table
-  or room removed, a sweep) are read by each screen's timer.
+  or room removed, a sweep) are read by each screen's timer — since 2026-12-03 its 5-minute net (below).
 - **Proved:** `lib/liveScope.test.ts` (3); gates green. The live realtime server joined all 18 filtered bindings
   (`rt-filter-check.mjs`, read-only) — but it also joins a filter on a column that does not exist, so a join proves no
   more than "not refused". **Not yet proved:** that a property's devices still hear its own changes and no longer hear
@@ -1272,3 +1282,26 @@ compute is on.
 - **Still open for scale:** each event still makes each of the property's live screens re-render on the server (≥ 2 s
   apart, `calmRefresher`); the database is Supabase Free / Micro (launch list A4). Next step after staging: per-property
   Broadcast (`realtime.broadcast_changes` from a trigger, private channels) in place of `postgres_changes`.
+
+## 2026-12-03 — Live screens stop re-reading themselves on a timer; the warm-up stops wasting rounds
+- **The owner:** "lag, hang, stuck, jerk, slow". The database answers fast when quiet (place_order 0.1 s, a page ~0.2 s);
+  what each open device kept asking for was the drag. Measured (`bg-load.mjs`, testing-and-gates.md): four devices in use —
+  Kitchen, Orders and Dashboard parked, one moving Orders ↔ Billing — on the live site: **27.7 server renders a minute**, the
+  kitchen alone 8.2 (25 refreshes of itself in 6 min with nothing changed, plus the warm-up's 8 screens).
+- **`useLive`'s timer is a net, not a clock** (`lib/useLive.ts`, the rule in `lib/liveTimer.ts`, 5 tests). It refreshed on
+  every tick (kitchen and bill 15 s, Orders 30 s, dashboard 60 s) on every device all day. Every watched table is in the
+  `supabase_realtime` publication (checked 2026-12-03), so while the channel is joined (`subscribe` status `SUBSCRIBED`)
+  each change already arrives as an event: the tick now refreshes only when the channel is not joined (joining, dropped,
+  refused — as before) or nothing has refreshed for **5 min** (`SAFETY_MS`) — the net for a hard delete (a filtered binding
+  never hears DELETE: a room or dining table removed in settings; nothing deletes order_items or kots) and anything missed.
+  A join or re-join more than 3 s after the last render refreshes once to catch up. Tab-return and `online` refreshes stay.
+- **Warm-up: 5 screens every 125 s, none on a parked device** (`IntentPrefetch.tsx`). Next keeps a full prefetch 120 s
+  (`staleTimes.static`) and a prefetch of a screen it still holds fetches nothing, so the old 100 s rounds did nothing every
+  other time, fetched 8 whole screens the rest, and left a tap cold 120–200 s after a round. Rounds now come just after the
+  copies expire, and a device that has stayed on one screen for 3 rounds (`PARKED`) warms nothing until it moves.
+- **After** (a production build of the branch, same probe, same live database): **10.5 renders a minute** (−62 %); each parked
+  screen 1.8 in the first 6 min — two warm-up rounds and the one change — and ~0 once parked; the moving device 2.7 (was 5.8).
+  A change written elsewhere (a same-value UPDATE of orders, ingredients, dining_tables) re-rendered every parked screen in
+  **2.1 s** (2.7 s before). On a phone each render not made is also a whole-screen re-render not made — the jerk.
+- Left as they are (cheap direct reads, one a minute each): the bell's `service_calls` / `online_orders` / `kots` sync and
+  `clean_auto_assign`.

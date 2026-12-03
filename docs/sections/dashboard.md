@@ -26,8 +26,10 @@ bottom:
 
 1. header — greeting, property, and on the right the weekday over the date beside an analog
    `AnalogClock` (64px on a phone, 76 from `md`, `[data-clock]`); it was "SAT, 10 OCT" over "12:09"
-2. `.flip-row` — three split-flap tiles, the numbers readable from across a kitchen; `.flip-row-spread` (2026-11-29) spreads
-   them across the row from 641px up — left-aligned they filled only the left half at iPad and laptop widths
+2. `.flap-band` — three split-flap tiles, the numbers readable from across a kitchen, **each in a card of its own**
+   (`.flap-card`, 2026-12-02): the tile, the section's name (Rooms / Tables, Orders, Kitchen) and one line the tile cannot
+   say (`16 ready` / `10 free`, the open orders' places `T2 · T7`, `On time` / `2 late` / `Nothing cooking`). See
+   *The big tiles are cards* below.
 3. `.stat-grid` — every stat tile in one row, count-aware tracks
 4. band: **On now** (2/3) beside **Where it came from** over **This week** (1/3)
 5. `.board-row`: **Selling today** · **Settled** · **On the rota**
@@ -106,6 +108,18 @@ API is refused too. Probe `ctl.mjs` (26), dry run `dry117.cjs` (11).
   tile-heights — change the tile's proportions (`.flip.compact`) or the word size (`.stat-unit`) and
   re-measure with `statflap.mjs cal`, or the last card slides under the edge. This is the one place
   money stands on flaps (design-system.md, *Flap numbers*).
+- **The big tiles are cards (2026-12-02, the owner: "don't leave this much gap").** Left-aligned (until 2026-11-29) they
+  filled the left half of the row; spread (`.flip-row-spread`, 2026-11-29) they stood at the two ends and the middle with
+  ~300px of bare page between them at 1440. Now `.flap-band` is three equal `minmax(0,1fr)` cards on the stat grid's 12px
+  gap, edge to edge with it (±1px, measured). Each card is a container and its tile height is `100cqw / --fc-w` stacked or
+  `56cqw / --fc-w` beside the words (cards ≥ 300px), capped at 104px; `--fc-w` is set per card in `Overview` from the
+  glyph count (0.56 a card + 0.04, +0.3 for the wider "%" card — "02" measured 1.13 tile-heights, "2/12" 2.08). Stacked, the
+  tile takes the spare height so the names line up across a phone's row; under 150px the line and the arrow drop. The
+  lines use strings the Tamil and Hindi dictionaries already carry ("Orders", "Kitchen", "{0} ready", "{0} free",
+  "On time", "Nothing open"…); a new line needs `scripts/i18n-check.mjs` or it shows in English. Probe `flapband.mjs`:
+  resort + restaurant × four themes × five widths, 600 checks (three cards, band = stat grid, 7–13px gaps, tile inside its
+  card, ≥ 44px, no overflow, no page error). Measured: 1440 cards 361px, tiles 104 (the restaurant's "2/12" 78); 412 cards
+  121px, tiles 89 / 71 for "5%" / 45 for "2/12".
 - **Do not duplicate a flap.** The flip row already carries occupancy / orders / in-kitchen. A stat
   tile showing the same number in smaller type is noise — an "In the kitchen" tile was removed for
   exactly this.

@@ -74,3 +74,6 @@ detail.)
   (not a 2nd-level supervisor), read only — answered privately — highlighted until seen, with *Seen by* for the top three;
   a message rings and buzzes twice, an announcement shows a banner and buzzes three long times — while the app is open or
   in the background (no web push to a closed app). An add-on, on by default. [chat.md](sections/chat.md)
+- 2026-12-02 — The control room's three big tiles are three cards that fill the row (the owner: "don't leave this much gap"),
+  each with its section's name and one line of context. This replaces 2026-11-29's spread row, which answered "remove
+  unwanted space" by leaving the space between the tiles instead. Overview.tsx, globals.css .flap-card, dashboard.md.

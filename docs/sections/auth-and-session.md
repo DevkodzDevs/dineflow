@@ -76,6 +76,18 @@ code and `join_restaurant`; a staff member uses a login the owner created and is
 - **`session_bundle` also carries `theme`** (0078) — the caller's saved light/dark choice from
   `user_prefs`, or null. It is per login, so it works for masters, who have no profiles row.
 
+- **A sign-in that cannot be checked for a passing reason gets "Reconnecting…", never /login (2026-12-03, the owner:
+  "sometimes it logs out by itself").** Once an hour the middleware renews the access token with the auth server; when
+  that failed for a passing reason — the line dropped, a timeout, the auth server answering 5xx or 429 (on the Micro compute
+  it shares the database's CPU) — `getClaims()` gave no user and no dead-session code, the cookies were rightly kept, and the
+  request **still fell through to the `/login` redirect**: the person saw the sign-in screen. Now `authOutcome()`
+  (`lib/authGate.ts`, 7 tests) answers `"reconnecting"`: a typed address or a reload gets a 503 page that says "You are still
+  signed in" and retries itself in 3 s (a meta refresh — no script, so the nonce policy is moot; its colours are written
+  out, as it has no stylesheet), with *Try now* and *Sign in again*; Next's own fetches (`rsc`, a prefetch, a server action)
+  get a bare 503. Nothing is cleared. `DEAD_SESSION` moved there too — one list for both. supabase-js itself retries a
+  failed renewal ~8 times first. Proved against `next start` of a build whose Supabase URL is a local relay that fails
+  `/auth/v1/token` on command (`auth-blip.mjs`, testing-and-gates.md): 503 → the page, cookies kept; dropped → the page; an
+  `rsc` fetch → bare 503; relay back → 200 and a renewed token; a dead refresh token → `/login`, cookies cleared (7 / 7).
 - **`AuthApiError: Invalid Refresh Token` in the server log is not a bug.** A browser presenting a
   dead refresh token already gets redirected to `/login` with the stale cookie cleared — the trace
   is `@supabase/auth-js` logging a condition we handle.

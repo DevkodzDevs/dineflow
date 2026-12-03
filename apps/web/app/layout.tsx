@@ -73,6 +73,13 @@ export const viewport: Viewport = { themeColor: "#0a0a0d", width: "device-width"
 /* 2026-11-29: the layout now reads the request's nonce (middleware.ts) for the script policy — so every page is drawn per
    request after all. The theme still settles in the browser, as above; what changed is that a page made at build time
    could not carry a per-request nonce, and a script without one no longer runs. */
+/* …and said so, up front (2026-12-03). Without this, `next build` still tried to pre-render every page that did not declare
+   itself dynamic (/_not-found, /membership, /orders/phone…), reached headers() above, and abandoned it half-way — and that
+   bail-out failed at random inside Next's own code: "TypeError: P is not a function", "T is not a function". A clean copy
+   of the same commit passed and failed by turns (also with one page at a time), and a `vercel --prod` failed on it. No page
+   can be made at build time anyway (the nonce), so nothing that was served changes; robots.ts and sitemap.ts are route
+   handlers with their own `force-static` and are not drawn by this layout. */
+export const dynamic = "force-dynamic";
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (

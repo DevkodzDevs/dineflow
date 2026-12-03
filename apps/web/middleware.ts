@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { lockRedirect, LOCK_COOKIE } from "@/lib/displayLock";
 import { NextResponse, type NextRequest } from "next/server";
 import { isOwnHost, siteForHost, domainRewrite } from "@/lib/siteDomain";
+import { DEAD_SESSION, authOutcome, isSessionCookie, reconnectingHtml, wantsPage } from "@/lib/authGate";
 
 const PUBLIC = ["/", "/login", "/signup", "/join", "/forgot", "/membership", "/offline", "/get"];
 /* The legal pages must answer a stranger. A payment gateway's reviewer, a regulator and someone
@@ -162,7 +163,7 @@ async function gate(req: NextRequest): Promise<NextResponse> {
    * it could mean; a connection that never arrived is an AuthRetryableFetchError and is not in this
    * set.
    */
-  const DEAD_SESSION = new Set(["refresh_token_not_found", "refresh_token_already_used", "session_not_found", "session_expired", "validation_failed"]);
+  // DEAD_SESSION lives in lib/authGate.ts now (2026-12-03) — one list for this and for authOutcome() below
   const sessionIsDead = !user && !!authError && DEAD_SESSION.has((authError as { code?: string }).code ?? "");
   /**
    * Everything the auth client wanted written, applied to whichever response is actually going back
@@ -178,7 +179,19 @@ async function gate(req: NextRequest): Promise<NextResponse> {
     return r;
   };
   const isPublic = PUBLIC.includes(path) || PUBLIC_PREFIX.some((x) => path.startsWith(x));
-  if (!user && !isPublic) return finish(NextResponse.redirect(new URL("/login", req.url)));
+  /* The sign-in could not be checked just now (2026-12-03, the owner: "sometimes it logs out by itself"): renewing the
+     hourly token failed for a passing reason — the line, a timeout, the auth server busy or down. It used to fall through
+     to /login with the cookies kept, so the person saw the sign-in screen and believed they were signed out. Now: a short
+     503 that retries itself (a typed address or a reload), or a bare 503 to Next's own fetches. Nothing is cleared, and
+     the next try renews the token. A sign-in the auth server refused still goes to /login below (lib/authGate.ts). */
+  const outcome = authOutcome({ user: !!user, error: authError, hasSessionCookie: req.cookies.getAll().some((c) => isSessionCookie(c.name)), isPublic });
+  if (outcome === "reconnecting") {
+    const headers = { "Cache-Control": "no-store", "Retry-After": "3" };
+    return wantsPage(req.headers)
+      ? new NextResponse(reconnectingHtml(path + req.nextUrl.search), { status: 503, headers: { ...headers, "Content-Type": "text/html; charset=utf-8" } })
+      : new NextResponse(null, { status: 503, headers });
+  }
+  if (outcome === "login") return finish(NextResponse.redirect(new URL("/login", req.url)));
   // the public front page is for strangers (2026-10-29, item 18); the Windows app opens dineflow.cloud itself and must
   // land on sign-in, as it always did — it says who it is in its user agent (apps/desktop/main.cjs)
   if (!user && path === "/" && (req.headers.get("user-agent") ?? "").includes("DineFlowDesktop/")) return finish(NextResponse.redirect(new URL("/login", req.url)));
