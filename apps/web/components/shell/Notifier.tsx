@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import { AnimatePresence, motion } from "framer-motion";
-import { Bell, BellOff, BellRing, Bike, CalendarCheck, BedDouble, ChefHat, UtensilsCrossed, Sparkles, Play, Volume2, Monitor, Smartphone, ConciergeBell, Flame, CheckCheck, Settings2, Clock, HandPlatter, Star, SprayCan, UserCheck, CircleCheck, ListTodo, ClipboardCheck, MessagesSquare, ShieldAlert, X } from "lucide-react";
+import { Bell, BellOff, BellRing, Bike, CalendarCheck, BedDouble, ChefHat, UtensilsCrossed, Sparkles, Play, Volume2, Monitor, Smartphone, ConciergeBell, Flame, CheckCheck, Settings2, Clock, HandPlatter, Star, SprayCan, UserCheck, CircleCheck, ListTodo, ClipboardCheck, MessagesSquare, ShieldAlert, X, MessageCircle, Megaphone } from "lucide-react";
 import { DEPARTMENTS } from "@dineflow/shared";
 import { getClient } from "@/lib/supabase/lazy";
 import { formatINR, todayIST } from "@/lib/format";
@@ -12,6 +12,7 @@ import { waDate } from "@/lib/wa";
 import { cn, Sheet, Switch, useToast } from "@/components/ui";
 import { KINDS, STATIONS, TONES, kindsFor, deptSees, loadPrefs, savePrefs, playTone, unlockAudio, armAudioUnlock, stationPrefs, type NotifyKind, type NotifyPrefs, type StationId, type ToneId } from "@/lib/notify";
 import { buzz } from "@/lib/buzz";
+import { bumpChat, isChatOpen, preview } from "@/lib/chat";
 import { shouldRing } from "@/lib/touches";
 import { CallAlert, type LiveCall } from "./CallAlert";
 import { useLiveScope } from "./LiveScope";
@@ -25,7 +26,7 @@ type Ctx = {
 const NotifyCtx = createContext<Ctx | null>(null);
 export const useNotify = () => useContext(NotifyCtx);
 
-const KIND_ICON: Record<NotifyKind, typeof Bell> = { online: Bike, reservation: CalendarCheck, booking: BedDouble, kot: ChefHat, ready: UtensilsCrossed, housekeeping: Sparkles, call: HandPlatter, feedback: Star, clean: SprayCan, assigned: UserCheck, roomdone: CircleCheck, job: ListTodo, jobdone: ClipboardCheck, taken: UserCheck, voice: MessagesSquare, leave: CalendarCheck, security: ShieldAlert };
+const KIND_ICON: Record<NotifyKind, typeof Bell> = { online: Bike, reservation: CalendarCheck, booking: BedDouble, kot: ChefHat, ready: UtensilsCrossed, housekeeping: Sparkles, call: HandPlatter, feedback: Star, clean: SprayCan, assigned: UserCheck, roomdone: CircleCheck, job: ListTodo, jobdone: ClipboardCheck, taken: UserCheck, voice: MessagesSquare, leave: CalendarCheck, security: ShieldAlert, chat: MessageCircle, announce: Megaphone };
 const KIND_TONE: Record<NotifyKind, string> = {
   online: "bg-[color-mix(in_srgb,var(--color-orange)_16%,transparent)] text-[var(--color-orange)]",
   reservation: "bg-[var(--color-blue-2)] text-[var(--color-blue)]",
@@ -44,6 +45,8 @@ const KIND_TONE: Record<NotifyKind, string> = {
   voice: "bg-[var(--color-violet-2)] text-[var(--color-violet)]",
   leave: "bg-[var(--color-cyan-2)] text-[var(--color-cyan)]",
   security: "bg-[var(--color-red-2)] text-[var(--color-red)]",
+  chat: "bg-[var(--color-blue-2)] text-[var(--color-blue)]",
+  announce: "bg-[var(--color-orange-2)] text-[var(--color-orange)]",
 };
 const hm = (v: unknown) => (v ? new Date(str(v)).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "");
 const mins = (a: unknown, b: unknown) => (a && b ? Math.max(1, Math.round((new Date(str(b)).getTime() - new Date(str(a)).getTime()) / 60000)) : null);
@@ -97,6 +100,9 @@ function describe(kind: NotifyKind, r: Row): { title: string; sub: string } {
       if (r.ev === "ask") return { title: `${str(r.who) || "Someone"} asks for ${str(r.kind)} leave`, sub: span };
       return { title: r.status === "approved" ? "Your leave is approved" : "Your leave was not approved", sub: [span, str(r.decision_note ?? "")].filter(Boolean).join(" — ") };
     }
+    // 0213 Chat: `who` is looked up when the message arrives (the row carries only the sender's id)
+    case "chat": return { title: str(r.who) || "New message", sub: preview(str(r.body)) };
+    case "announce": return { title: `Announcement · ${str(r.author_name) || "the management"}`, sub: preview(str(r.body), 240) };
   }
 }
 
@@ -106,7 +112,7 @@ function describe(kind: NotifyKind, r: Row): { title: string; sub: string } {
  * a line in the bell's list, and — while the app is in the background, if allowed — a system
  * notification. Mounted once in the (app) layout, so it hears events on every screen.
  */
-export function NotifierProvider({ modules, propertyType, me, role = "", dept = null, position = null, children }: { modules: string[]; propertyType: string; me?: string; role?: string; dept?: string | null; position?: string | null; children: ReactNode }) {
+export function NotifierProvider({ modules, propertyType, me, role = "", dept = null, position = null, chat = false, children }: { modules: string[]; propertyType: string; me?: string; role?: string; dept?: string | null; position?: string | null; /** 0213: this person can chat here (the add-on is on and they are one of the property's people) */ chat?: boolean; children: ReactNode }) {
   const toast = useToast();
   /* Rendered from the start with fixed defaults, replaced by this device's saved choice right after
      mount: the settings panel then has its full height in the server HTML, instead of appearing a
@@ -119,7 +125,7 @@ export function NotifierProvider({ modules, propertyType, me, role = "", dept = 
      `modules` array, which re-made `kinds`, which tore the channel down and joined it again — an event arriving in
      that gap (a burst: a table paid, then the next one) was never announced. */
   const modKey = modules.join(",");
-  const kinds = useMemo(() => kindsFor(modKey ? modKey.split(",") : [], role, dept, position), [modKey, role, dept, position]);
+  const kinds = useMemo(() => kindsFor(modKey ? modKey.split(",") : [], role, dept, position).filter((k) => chat || (k !== "chat" && k !== "announce")), [modKey, role, dept, position, chat]);
   const rid = useLiveScope();   // this property's rows only (lib/liveScope.ts); a string, so a refresh does not re-join
   const live = useRef({ prefs, toast });
   live.current = { prefs, toast };
@@ -143,6 +149,9 @@ export function NotifierProvider({ modules, propertyType, me, role = "", dept = 
      moment someone else takes the job (drop) */
   const [jobAlerts, setJobAlerts] = useState<Item[]>([]);
   const dismissAlert = useCallback((id: string) => setJobAlerts((a) => a.filter((i) => i.id !== id)), []);
+  /* 0213: an announcement from the top three — a banner that stays until it is opened or closed (up to two at once) */
+  const [news, setNews] = useState<Item[]>([]);
+  const dismissNews = useCallback((id: string) => setNews((a) => a.filter((i) => i.id !== id)), []);
   /** A job someone else took or finished: its alerts leave this person's bell and screen (a supervisor's stay — they hear who). */
   const drop = useCallback((id: string) => { setFeed((f) => f.filter((i) => !i.id.includes(id))); setJobAlerts((a) => a.filter((i) => !i.id.includes(id))); }, []);
   const names = useRef(new Map<string, string>());
@@ -161,18 +170,34 @@ export function NotifierProvider({ modules, propertyType, me, role = "", dept = 
     const p = live.current.prefs; if (!p || !p.kinds[kind]) return;
     const key = `${kind}:${str(row.id)}`; if (seen.current.has(key)) return; seen.current.add(key);
     const { title, sub } = describe(kind, row);
-    // a Work job given to you opens Work; a table or a room, the Cleaning board
-    const href = kind === "assigned" && row.title ? "/work" : KINDS.find((k) => k.kind === kind)!.href;
+    // a Work job given to you opens Work; a table or a room, the Cleaning board; a chat message its conversation (0213)
+    const href = kind === "assigned" && row.title ? "/work" : kind === "chat" ? `/chat?with=${str(row.from_id)}` : kind === "announce" ? "/chat?with=news" : KINDS.find((k) => k.kind === kind)!.href;
     const item: Item = { id: key, kind, title, sub, href, at: Date.now(), read: false };
     setFeed((f) => [item, ...f].slice(0, 40)); setArrived((a) => a + 1);
     if (p.on) playTone(p.tone, p.volume);
-    if (JOB_ALERT.includes(kind)) {
+    /* 0213 Chat. An announcement: a banner that stays until it is opened or closed, and the long buzz. A message: a card
+       that opens the conversation (gone after 15 s) and two pulses. On the Chat screen itself the list shows both — only
+       the sound and the buzz. */
+    const onChat = typeof window !== "undefined" && window.location.pathname.startsWith("/chat");
+    if (kind === "announce") {
+      if (!onChat) setNews((a) => [item, ...a.filter((i) => i.id !== key)].slice(0, 2));
+      buzz("announce");
+    } else if (kind === "chat") {
+      if (!onChat) {
+        setJobAlerts((a) => [item, ...a.filter((i) => i.id !== key)].slice(0, 3));
+        setTimeout(() => setJobAlerts((a) => a.filter((i) => i.id !== key)), 15000);
+      }
+      buzz("message");
+    } else if (JOB_ALERT.includes(kind)) {
       setJobAlerts((a) => [item, ...a.filter((i) => i.id !== key)].slice(0, 3));
       setTimeout(() => setJobAlerts((a) => a.filter((i) => i.id !== key)), 15000);
       buzz("moved");
     } else if (kind !== "call") live.current.toast(sub ? `${title} — ${sub}` : title, "info"); // a call has its own card (CallAlert)
     if (p.system && typeof Notification !== "undefined" && Notification.permission === "granted" && document.visibilityState !== "visible") {
-      const opts = { body: sub, tag: key, icon: "/icon-192.png", badge: "/icon-192.png", data: { url: href } };
+      /* the phone's own notification buzzes too (Android: `vibrate`; the page's navigator.vibrate does nothing in the
+         background) — a chat message twice, an announcement three times and it stays until it is touched (0213) */
+      const opts: NotificationOptions & { vibrate?: number[]; renotify?: boolean } = { body: sub, tag: key, icon: "/icon-192.png", badge: "/icon-192.png", data: { url: href },
+        ...(kind === "chat" ? { vibrate: [200, 100, 200] } : kind === "announce" ? { vibrate: [400, 150, 400, 150, 400], requireInteraction: true } : {}) };
       void (async () => {
         try { const reg = await navigator.serviceWorker?.getRegistration(); if (reg) { await reg.showNotification(title, opts); return; } } catch { /* fall through */ }
         try { new Notification(title, opts); } catch { /* not allowed here */ }
@@ -288,9 +313,24 @@ export function NotifierProvider({ modules, propertyType, me, role = "", dept = 
         const at = r.ready_at ? new Date(str(r.ready_at)).getTime() : 0;
         if (r.status === "ready" && Date.now() - at < 60_000) announce("ready", r);
       });
+      /* Chat (0213). An announcement of this property (not my own) — the count goes up whatever this device announces. */
+      if (kinds.includes("announce")) on("chat_announcements", "INSERT", (r) => {
+        if (r.author_id === me) return;
+        bumpChat("announce"); announce("announce", r);
+      });
       for (const [k, fns] of listeners) {
         const [table, event] = k.split("|") as [string, "INSERT" | "UPDATE"];
         ch.on("postgres_changes", { event, schema: "public", table, ...liveFilter(table, rid) }, (e) => { const r = e.new as Row; for (const f of fns) f(r); });
+      }
+      /* A message to me: asked for by `to_id`, not the property — only my own devices are checked for it (RLS still
+         decides). Not rung while that conversation is open in front of me; the Chat screen marks it read. */
+      if (kinds.includes("chat") && me) {
+        ch.on("postgres_changes", { event: "INSERT", schema: "public", table: "chat_messages", filter: `to_id=eq.${me}` }, (e) => {
+          const r = e.new as Row;
+          if (isChatOpen(str(r.from_id))) return;
+          bumpChat("dm");
+          void nameOf(r.from_id).then((who) => announce("chat", { ...r, who }));
+        });
       }
       ch.subscribe();
     })(), 1500); // after the screen paints, like useLive
@@ -351,7 +391,7 @@ export function NotifierProvider({ modules, propertyType, me, role = "", dept = 
       {children}
       <Sheet open={settings} onClose={() => setSettings(false)} title="Notifications on this device"><NotificationSettings /></Sheet>
       {calls.length > 0 && <CallAlert calls={calls} onGone={callsGone} />}
-      <JobAlerts items={jobAlerts} onGone={dismissAlert} />
+      <JobAlerts items={jobAlerts} onGone={dismissAlert} news={news} onNewsGone={dismissNews} />
     </NotifyCtx.Provider>
   );
 }
@@ -363,11 +403,12 @@ const ago = (t: number) => { const s = Math.round((Date.now() - t) / 1000); retu
  * not notified"): a card at the top that opens the board in one tap — "T3 needs cleaning", "Room 201 · clean". Not a
  * dialog: no backdrop, it leaves by itself after 15 s, and × takes it off now. The bell keeps the line either way.
  */
-function JobAlerts({ items, onGone }: { items: Item[]; onGone: (id: string) => void }) {
+function JobAlerts({ items, onGone, news = [], onNewsGone }: { items: Item[]; onGone: (id: string) => void; news?: Item[]; onNewsGone?: (id: string) => void }) {
   return (
     // where the toasts sit (top, centred) — a table's call card keeps the bottom of a phone and the top right of an iPad
-    <div className="fixed z-[70] top-[max(12px,env(safe-area-inset-top))] inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-[380px] flex flex-col gap-2 pointer-events-none" aria-live="assertive" data-job-alerts>
+    <div className="fixed z-[70] top-[max(12px,env(safe-area-inset-top))] inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-[420px] flex flex-col gap-2 pointer-events-none" aria-live="assertive" data-job-alerts>
       <AnimatePresence initial={false}>
+        {news.map((i) => <NewsCard key={i.id} i={i} onGone={onNewsGone ?? (() => {})} />)}
         {items.map((i) => { const Icon = KIND_ICON[i.kind]; return (
           <motion.div key={i.id} layout initial={{ opacity: 0, y: -12, scale: .97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -8, scale: .97 }} transition={{ type: "spring", stiffness: 420, damping: 34 }}
             className="pointer-events-auto material-thick rounded-[20px] border border-[var(--color-separator)] shadow-[var(--shadow-pop)] flex items-center min-w-0 overflow-hidden" data-job-alert={i.kind}>
@@ -382,6 +423,29 @@ function JobAlerts({ items, onGone }: { items: Item[]; onGone: (id: string) => v
           </motion.div>); })}
       </AnimatePresence>
     </div>
+  );
+}
+
+/**
+ * An announcement from the owner, a manager or a supervisor (0213, the owner: "highlight it, indicate it"): a banner in
+ * the tint of attention across the top of any screen, with who made it and the words themselves. It does not leave by
+ * itself — the person opens it (the announcements, marked seen there) or closes it; the Chat screen keeps it pinned and
+ * highlighted until it is seen.
+ */
+function NewsCard({ i, onGone }: { i: Item; onGone: (id: string) => void }) {
+  return (
+          <motion.div layout role="alert" initial={{ opacity: 0, y: -16, scale: .96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -10, scale: .97 }} transition={{ type: "spring", stiffness: 380, damping: 30 }}
+            className="pointer-events-auto rounded-[22px] border-2 border-[var(--color-orange)] shadow-[var(--shadow-pop)] flex items-start min-w-0 overflow-hidden bg-[color-mix(in_srgb,var(--color-orange)_14%,var(--color-bg))]" data-news-alert>
+            <Link href={i.href} onClick={() => onGone(i.id)} className="flex-1 min-w-0 flex items-start gap-3 pl-3 pr-1 py-3 !min-h-[64px]">
+              <span className="h-11 w-11 rounded-2xl grid place-items-center shrink-0 bg-[var(--color-orange)] text-[var(--color-on-label)]"><Megaphone size={21} aria-hidden /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[11px] font-bold uppercase tracking-[.08em] text-[var(--color-orange)]">Announcement</span>
+                <span className="block text-[14.5px] font-bold truncate">{i.title.replace(/^Announcement · /, "")}</span>
+                <span className="block text-[13.5px] text-[var(--color-label)] line-clamp-3 whitespace-pre-line">{i.sub}</span>
+              </span>
+            </Link>
+            <button type="button" onClick={() => onGone(i.id)} aria-label={`Close: ${i.title}`} className="h-11 w-11 mr-1.5 mt-2 shrink-0 grid place-items-center rounded-full text-[var(--color-label-2)] hover:bg-[var(--color-fill)]" data-news-alert-hide><X size={17} aria-hidden /></button>
+          </motion.div>
   );
 }
 

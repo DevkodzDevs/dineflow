@@ -1,4 +1,4 @@
-import { ShieldAlert, Plug, Armchair, HeartHandshake, Landmark, LayoutDashboard, ClipboardList, Flame, Receipt, UtensilsCrossed, Boxes, BarChart3, Users, Settings, BedDouble, ConciergeBell, Sparkles, Contact, Waves, ScanLine, FileText, HardHat, Bike, Radio, Sun, Users2, BadgeCheck, CalendarCheck, Activity, BrainCircuit, Wallet, ScrollText, IndianRupee, ListChecks, Store, HandCoins, SprayCan, ListTodo, ClipboardCheck, QrCode, Tv, MessagesSquare, UserRoundCog, LifeBuoy, MonitorSmartphone, FolderOpen, type LucideIcon } from "lucide-react";
+import { ShieldAlert, Plug, Armchair, HeartHandshake, Landmark, LayoutDashboard, ClipboardList, Flame, Receipt, UtensilsCrossed, Boxes, BarChart3, Users, Settings, BedDouble, ConciergeBell, Sparkles, Contact, Waves, ScanLine, FileText, HardHat, Bike, Radio, Sun, Users2, BadgeCheck, CalendarCheck, Activity, BrainCircuit, Wallet, ScrollText, IndianRupee, ListChecks, Store, HandCoins, SprayCan, ListTodo, ClipboardCheck, QrCode, Tv, MessagesSquare, MessageCircle, UserRoundCog, LifeBuoy, MonitorSmartphone, FolderOpen, type LucideIcon } from "lucide-react";
 import { positionByKey, featureByKey, hasFeature, type Role } from "@dineflow/shared";
 
 /** A menu row. `key` names it (React, the phone bar's pins); `mod` is the module whose tick opens it when that is
@@ -122,10 +122,12 @@ const END: Section[] = [
   { key: "me", href: "/me", label: "Settings", Icon: UserRoundCog },
   { key: "voice", href: "/voice", label: "Feedback & complaints", Icon: MessagesSquare },
   { key: "help", href: "/help", label: "Help & support", Icon: LifeBuoy },
+  // 0213: Chat — everyone of the property, one to one, and the top three's announcements; an add-on, on by default
+  { key: "chat", href: "/chat", label: "Chat", Icon: MessageCircle },
 ];
 export const endFor = (role: Role, features?: readonly string[] | null): Section[] => (role === "owner"
-  ? [{ ...END[0], label: "My profile" }, { ...END[1], label: "Staff feedback" }, END[2]]
-  : [END[0], END[1]]).filter((i) => featureOpens(i.key, features));   // 0175: Staff feedback is an add-on
+  ? [{ ...END[0], label: "My profile" }, END[3], { ...END[1], label: "Staff feedback" }, END[2]]
+  : [END[0], END[3], END[1]]).filter((i) => featureOpens(i.key, features));   // 0175: Staff feedback is an add-on; 0213: Chat too
 
 /**
  * **My day** (`/home`, 2026-10-20 — the owner: "when a staff member signs in they go straight to their own dashboard"):

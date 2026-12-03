@@ -146,6 +146,14 @@ the row so the page underneath does not move; `.nav-scrim` takes the click that 
 closes on Escape, on picking a screen (the `path` effect), and if the window grows past 1279.
 Every link carries `title={label}`, so the rail's icons name themselves on hover.
 
+**Chat in the shell (0213, 2026-12-02 — [chat.md](chat.md)).** `endFor` puts **Chat** (`/chat`) right after the person's own
+settings, for everyone, while the `chat` add-on is on; its row carries a count (unread messages + unseen announcements,
+`useChatUnread`). The top bar has a **Chat key** beside the bell at every width (`components/chat/ChatKey.tsx`, `chat` prop
+from the layout: the add-on on and not the master standing in a property) — orange while an announcement waits. The bell
+has two more kinds, `chat` (a card that opens the conversation, `buzz("message")`) and `announce` (a banner that stays,
+`buzz("announce")`), drawn in the same top column as the cleaning cards (`JobAlerts`, announcements first); the kitchen
+screen station hears announcements only. Display lock never pins `/chat` (`NEVER_LOCK`).
+
 **The menu's last group** (owner, 2026-10-13 — the sidebar's foot had grown to ~200px with Help, Install and
 Master control; reshaped 2026-10-20). The last `Group` holds the property's Settings (the owner — it left *Manage*),
 then `endFor(role)` from `sections.ts`: **`/me`** — a person's own profile settings, labelled "Settings" for everyone

@@ -15,10 +15,10 @@ describe("add-ons (0175)", () => {
     expect(DEFAULT_FEATURES).not.toContain("white-label");   // a paid thing: the master turns it on
   });
 
-  it("the database's default_features() (0192, the latest to define it) names exactly the keys features.ts marks on", () => {
-    const sql = readFileSync(resolve(__dirname, "../../../supabase/migrations/0192_file_manager.sql"), "utf8");
+  it("the database's default_features() (0213, the latest to define it) names exactly the keys features.ts marks on", () => {
+    const sql = readFileSync(resolve(__dirname, "../../../supabase/migrations/0213_staff_chat.sql"), "utf8");
     const body = /function public\.default_features\(\)[\s\S]*?select array\[([\s\S]*?)\]::text\[\]/.exec(sql);
-    expect(body, "default_features() found in 0192").toBeTruthy();
+    expect(body, "default_features() found in 0213").toBeTruthy();
     const inSql = [...body![1].matchAll(/'([a-z-]+)'/g)].map((m) => m[1]).sort();
     expect(inSql).toEqual([...DEFAULT_FEATURES].sort());
   });
@@ -61,6 +61,10 @@ describe("add-ons (0175)", () => {
     expect(seesFresh("work", "owner", null, [])).toBe(true);
     expect(endFor("waiter", []).map((i) => i.key)).toEqual(["me"]);
     expect(endFor("owner", ["voice"]).map((i) => i.key)).toEqual(["me", "voice", "help"]);
+    // 0213: Chat is an add-on too — on, everyone has the row (after their own settings); off, nobody does
+    expect(endFor("waiter", ["chat"]).map((i) => i.key)).toEqual(["me", "chat"]);
+    expect(endFor("owner", ["chat", "voice"]).map((i) => i.key)).toEqual(["me", "chat", "voice", "help"]);
+    expect(featureForPath("/chat")).toBe("chat");
     // every ITEMS row that is an add-on is a screen add-on
     for (const i of ITEMS) { const f = FEATURES.find((x) => x.key === i.key); if (f) expect(f.kind).toBe("screen"); }
   });

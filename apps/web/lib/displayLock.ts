@@ -28,7 +28,7 @@ export const LOCK_PAGES: Record<string, string> = {
   home: "/home", files: "/files",   // 0192: the File Manager — a reception screen may be pinned to the property's folders
 };
 /** Never lockable: where the lock is set and released, the settings, the account. */
-export const NEVER_LOCK = ["settings", "lock", "me", "voice", "help", "connections"];
+export const NEVER_LOCK = ["settings", "lock", "me", "voice", "chat", "help", "connections"];
 
 /**
  * A work lock's own steps: the pages a job on this page goes through. Orders → the till (/orders/new) → the bill

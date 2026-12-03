@@ -11,6 +11,7 @@ import { ROLE_LABEL, PROPERTY_LABEL, modulesFor } from "@dineflow/shared";
 import { barFor } from "@/lib/bar";
 import { rowsFor, freshFor, endFor, myDayFor, isOn, menuGroups, subLinksFor, subOn, type Section, type SubLink } from "./sections";
 import { useSupportUnread } from "@/components/support/useUnread";
+import { useChatUnread } from "@/lib/chat";
 import { useEmber } from "./useEmber";
 import { EmberClock } from "./EmberClock";
 
@@ -182,6 +183,9 @@ export function Sidebar({ name, role, dept = null, restaurant, type, membership,
   const mods = modulesFor(type, role, enabled, personal);
   const allowed = rowsFor(mods, role, grants, features);
   const unread = useSupportUnread(path, endFor(role, features).some((i) => i.key === "help"));
+  /* 0213: Chat — unread messages and unseen announcements as a count on its row */
+  const chatN = useChatUnread(path, endFor(role, features).some((i) => i.key === "chat"));
+  const chatCount = chatN.dm + chatN.announce;
   /* the menu under its headings (menuGroups, sections.ts — 2026-10-21) */
   const groups = menuGroups([...allowed, ...freshFor(role, dept, features)], myDayFor(role) ? [myDayFor(role)!] : []);
   /* the menu's last group (2026-10-20): the property's Settings (the owner), the person's own settings (/me —
@@ -189,7 +193,8 @@ export function Sidebar({ name, role, dept = null, restaurant, type, membership,
      feedback) and, for the owner alone, Help & support — a red dot while a reply from DineFlow is unread */
   const end: NavItem[] = [
     ...allowed.filter((i) => i.key === "settings"),
-    ...endFor(role, features).map((i): NavItem => i.key === "help" ? { ...i, badge: unread, hint: unread ? `Help & support · ${unread} new repl${unread === 1 ? "y" : "ies"}` : undefined } : i),
+    ...endFor(role, features).map((i): NavItem => i.key === "help" ? { ...i, badge: unread, hint: unread ? `Help & support · ${unread} new repl${unread === 1 ? "y" : "ies"}` : undefined }
+      : i.key === "chat" ? { ...i, badge: chatCount, hint: chatCount ? `Chat · ${chatCount} new` : undefined } : i),
   ];
   /* Ember's drop-downs (sections.ts, subLinksFor): a row that lives inside another's module leaves its own place and hangs
      under that row; a row with screens under its route carries them. Any other theme: the groups exactly as before. */

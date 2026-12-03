@@ -9,7 +9,7 @@
  */
 import { positionByKey } from "@dineflow/shared";
 
-export type NotifyKind = "online" | "reservation" | "booking" | "kot" | "ready" | "housekeeping" | "call" | "feedback" | "clean" | "assigned" | "roomdone" | "job" | "jobdone" | "taken" | "voice" | "leave" | "security";
+export type NotifyKind = "online" | "reservation" | "booking" | "kot" | "ready" | "housekeeping" | "call" | "feedback" | "clean" | "assigned" | "roomdone" | "job" | "jobdone" | "taken" | "voice" | "leave" | "security" | "chat" | "announce";
 export type ToneId = "chime" | "bell" | "ticket" | "pop" | "marimba" | "rush";
 export type StationId = "front" | "kitchen" | "till" | "phone" | "cleaning" | "custom";
 
@@ -45,6 +45,10 @@ export const KINDS: { kind: NotifyKind; label: string; hint: string; href: strin
   { kind: "leave", label: "Leave", hint: "A leave request to decide, or the answer to yours", href: "/home", module: "" },
   // 0203: the Security Guard — the owner and managers hear what the database flagged (UPI changed, voids, failed sign-ins…)
   { kind: "security", label: "Security alerts", hint: "The UPI ID changed, many voids or discounts, failed sign-ins", href: "/security", module: "" },
+  // 0213: Chat — a message sent to you (with a buzz), and an announcement from the owner, a manager or a supervisor (a
+  // banner and a long buzz). Everyone of the property; the add-on decides (NotifierProvider's `chat`), no section needed.
+  { kind: "chat", label: "Chat messages", hint: "A message someone sent you", href: "/chat", module: "" },
+  { kind: "announce", label: "Announcements", hint: "From the owner, a manager or a supervisor — shown as a banner", href: "/chat", module: "" },
 ];
 
 /**
@@ -122,18 +126,18 @@ export const TONES: { id: ToneId; label: string; hint: string }[] = [
   { id: "rush", label: "Rush", hint: "Three rising beeps, hard to miss" },
 ];
 
-const ALL: Record<NotifyKind, boolean> = { online: true, reservation: true, booking: true, kot: true, ready: true, housekeeping: true, call: true, feedback: true, clean: true, assigned: true, roomdone: true, job: true, jobdone: true, taken: true, voice: true, leave: true, security: true };
-const NONE: Record<NotifyKind, boolean> = { online: false, reservation: false, booking: false, kot: false, ready: false, housekeeping: false, call: false, feedback: false, clean: false, assigned: false, roomdone: false, job: false, jobdone: false, taken: false, voice: false, leave: false, security: false };
+const ALL: Record<NotifyKind, boolean> = { online: true, reservation: true, booking: true, kot: true, ready: true, housekeeping: true, call: true, feedback: true, clean: true, assigned: true, roomdone: true, job: true, jobdone: true, taken: true, voice: true, leave: true, security: true, chat: true, announce: true };
+const NONE: Record<NotifyKind, boolean> = { online: false, reservation: false, booking: false, kot: false, ready: false, housekeeping: false, call: false, feedback: false, clean: false, assigned: false, roomdone: false, job: false, jobdone: false, taken: false, voice: false, leave: false, security: false, chat: false, announce: false };
 
 /** A station is a sensible starting point for a kind of machine; changing anything makes it Custom. */
 export const STATIONS: { id: StationId; label: string; hint: string; tone: ToneId; kinds: Record<NotifyKind, boolean> }[] = [
-  { id: "front", label: "Front desk", hint: "Bookings, table bookings, online orders", tone: "bell", kinds: { ...NONE, booking: true, reservation: true, online: true, housekeeping: true, feedback: true, assigned: true, roomdone: true, job: true, jobdone: true, voice: true, leave: true } },
-  { id: "kitchen", label: "Kitchen screen", hint: "Every ticket and online order, loud", tone: "ticket", kinds: { ...NONE, kot: true, online: true, job: true } },
-  { id: "till", label: "Till / waiters", hint: "Food ready, table calls, bookings, online orders", tone: "chime", kinds: { ...NONE, ready: true, reservation: true, online: true, call: true, feedback: true, clean: true, assigned: true, job: true, jobdone: true, voice: true, leave: true } },
+  { id: "front", label: "Front desk", hint: "Bookings, table bookings, online orders", tone: "bell", kinds: { ...NONE, booking: true, reservation: true, online: true, housekeeping: true, feedback: true, assigned: true, roomdone: true, job: true, jobdone: true, voice: true, leave: true, chat: true, announce: true } },
+  { id: "kitchen", label: "Kitchen screen", hint: "Every ticket and online order, loud", tone: "ticket", kinds: { ...NONE, kot: true, online: true, job: true, announce: true } },
+  { id: "till", label: "Till / waiters", hint: "Food ready, table calls, bookings, online orders", tone: "chime", kinds: { ...NONE, ready: true, reservation: true, online: true, call: true, feedback: true, clean: true, assigned: true, job: true, jobdone: true, voice: true, leave: true, chat: true, announce: true } },
   { id: "phone", label: "Owner's phone", hint: "Everything, softly", tone: "pop", kinds: { ...ALL } },
   // 0111: a cleaner's phone or the housekeeping tablet — what to clean, and what is given to them
   // roomdone / taken only reach a supervisor (kindsFor) — on, so a housekeeping supervisor's tablet hears who took a room and that it is clean
-  { id: "cleaning", label: "Cleaning crew", hint: "Tables and rooms to clean, and jobs given to you", tone: "bell", kinds: { ...NONE, housekeeping: true, clean: true, assigned: true, roomdone: true, job: true, jobdone: true, taken: true, voice: true, leave: true } },
+  { id: "cleaning", label: "Cleaning crew", hint: "Tables and rooms to clean, and jobs given to you", tone: "bell", kinds: { ...NONE, housekeeping: true, clean: true, assigned: true, roomdone: true, job: true, jobdone: true, taken: true, voice: true, leave: true, chat: true, announce: true } },
 ];
 
 export function guessStation(propertyType: string, role?: string, dept?: string | null): StationId {
@@ -155,7 +159,7 @@ const KEY = "df-notify";
 export function loadPrefs(propertyType: string, role?: string, dept?: string | null): NotifyPrefs {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) { const p = JSON.parse(raw) as NotifyPrefs; if (p && p.kinds && p.tone) return { ...stationPrefs("phone"), ...p, kinds: { ...NONE, call: p.station !== "kitchen", feedback: p.station !== "kitchen", clean: p.station !== "kitchen" && p.station !== "front", assigned: true, roomdone: p.station === "front" || p.station === "phone", job: true, jobdone: p.station !== "kitchen", taken: true, voice: p.station !== "kitchen", leave: p.station !== "kitchen", ...(p.kinds as Partial<Record<NotifyKind, boolean>>) } }; }
+    if (raw) { const p = JSON.parse(raw) as NotifyPrefs; if (p && p.kinds && p.tone) return { ...stationPrefs("phone"), ...p, kinds: { ...NONE, call: p.station !== "kitchen", feedback: p.station !== "kitchen", clean: p.station !== "kitchen" && p.station !== "front", assigned: true, roomdone: p.station === "front" || p.station === "phone", job: true, jobdone: p.station !== "kitchen", taken: true, voice: p.station !== "kitchen", leave: p.station !== "kitchen", chat: p.station !== "kitchen", announce: true, ...(p.kinds as Partial<Record<NotifyKind, boolean>>) } }; }
   } catch { /* storage blocked: fall through to the guess */ }
   return stationPrefs(guessStation(propertyType, role, dept));
 }

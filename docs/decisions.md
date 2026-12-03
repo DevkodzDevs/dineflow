@@ -69,3 +69,8 @@ detail.)
   with one reload (it did already — Next reloaded it on its next refresh); a screen holding work (a till ticket, Book a
   room, a manual bill) stays as it is and shows *New version ready* — the person taps Update when done. Book a room keeps
   what is typed for an hour. lib/buildGate.ts.
+- 2026-12-02 — Chat inside a property, built during the freeze by the owner's choice: everyone with everyone, one to one,
+  each pair's history private (not even the owner reads it); announcements only from the owner, managers and supervisors
+  (not a 2nd-level supervisor), read only — answered privately — highlighted until seen, with *Seen by* for the top three;
+  a message rings and buzzes twice, an announcement shows a banner and buzzes three long times — while the app is open or
+  in the background (no web push to a closed app). An add-on, on by default. [chat.md](sections/chat.md)

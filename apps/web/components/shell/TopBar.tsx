@@ -7,6 +7,7 @@ import { cn } from "../ui";
 import { ThemeButton } from "../ui/Theme";
 import { LangButton } from "../ui/Say";
 import { NotificationBell } from "./Notifier";
+import { ChatKey } from "@/components/chat/ChatKey";
 import { InstallButton } from "./InstallSheet";
 import { OutletSwitcher } from "./OutletSwitcher";
 import { BackButton } from "./BackButton";
@@ -16,7 +17,7 @@ import { ALL_SECTIONS, isOn } from "./sections";
 import { ROLE_LABEL, type Role } from "@dineflow/shared";
 import type { Outlet } from "@/lib/auth";
 
-export function TopBar({ membership, daysLeft, alerts, name, boxSync, accountHref, outlets = [], home = "/dashboard", role, ember: emberAtFirst = false }: { home?: string; membership: string; daysLeft: number; alerts: number; name: string; boxSync?: { cursor: string | null; note: string | null } | null; accountHref?: string | null; outlets?: Outlet[]; role?: Role; ember?: boolean }) {
+export function TopBar({ membership, daysLeft, alerts, name, boxSync, accountHref, outlets = [], home = "/dashboard", role, ember: emberAtFirst = false, chat = false }: { home?: string; membership: string; daysLeft: number; alerts: number; name: string; boxSync?: { cursor: string | null; note: string | null } | null; accountHref?: string | null; outlets?: Outlet[]; role?: Role; ember?: boolean; /** 0213: the Chat key beside the bell */ chat?: boolean }) {
   // on a phone, Back and the wordmark do not both fit beside the icons (they overlapped at 360–412, 2026-10-22): where Back
   // shows the wordmark steps aside and its space stays; on home, where Back is not drawn, the wordmark is back
   const path = usePathname(); const backShown = !(path === home || path === "/");
@@ -75,6 +76,8 @@ export function TopBar({ membership, daysLeft, alerts, name, boxSync, accountHre
       {/* English, or English with Tamil / Hindi under it, for whoever uses this device (lib/say.ts) */}
       <LangButton />
       <ThemeButton />
+      {/* 0213: Chat, beside the bell — its count is unread messages and unseen announcements */}
+      {chat && <ChatKey />}
       <NotificationBell lateKots={alerts} />
       {/* the circle opens the profile card first (2026-10-23, the owner): who they are, their position, since when — with
           Edit my profile, and Settings for whoever may. It went straight to Settings (or /me) before. */}

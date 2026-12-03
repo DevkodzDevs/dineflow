@@ -175,9 +175,9 @@ describe("each job sees its own sections (2026-10-20)", () => {
     expect(seesFresh("cleaning", "employee", "engineering")).toBe(false);
     expect(seesFresh("cleaning", "housekeeping", "housekeeping")).toBe(true);
   });
-  it("Help & support is the owner's; everyone else has Feedback & complaints and their own Settings", () => {
-    expect(endFor("owner").map((i) => i.label)).toEqual(["My profile", "Staff feedback", "Help & support"]);
-    expect(endFor("waiter").map((i) => i.href)).toEqual(["/me", "/voice"]);
-    expect(endFor("manager").map((i) => i.label)).toEqual(["Settings", "Feedback & complaints"]);
+  it("Help & support is the owner's; everyone else has Feedback & complaints and their own Settings; everyone has Chat (0213)", () => {
+    expect(endFor("owner").map((i) => i.label)).toEqual(["My profile", "Chat", "Staff feedback", "Help & support"]);
+    expect(endFor("waiter").map((i) => i.href)).toEqual(["/me", "/chat", "/voice"]);
+    expect(endFor("manager").map((i) => i.label)).toEqual(["Settings", "Chat", "Feedback & complaints"]);
   });
 });

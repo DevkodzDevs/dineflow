@@ -1403,3 +1403,19 @@ queue_join needs a listed place with a live membership, so the run listed the ac
 Applied alone (`apply-one.mjs --live`) after the disk check (pg_timezone_names 95 ms warm) in 202 ms; deep health 6/6.
 **A new public function that stores a visitor's text must cut it to length in the database** — the screen's maxLength
 and the action's slice() do not bind someone calling the API directly with the public key.
+
+## 0213 — Chat: one to one, and the top three's announcements (2026-12-02, the owner's choice during the freeze, applied live)
+
+Three tables, RLS on, **no write grant for the API roles** (`revoke all … from anon, authenticated; grant select … to
+authenticated`): `chat_messages` (read by its two people only — `from_id` or `to_id` is the caller, inside
+`auth_restaurant_id()`; a manager or the owner does **not** read two others' conversation), `chat_announcements` (read by
+the property), `chat_announcement_reads` (your own row, or all of the property's for role_rank ≥ 60). The people of a
+property are `_chat_member(user, rid)`: an active profile there, or outlet access to it. Ten definer functions, search_path
+pinned: `_chat_member`, `_chat_rid` (signed in + member + `has_feature('chat')`, else 42501), `chat_board`, `chat_send`
+(client id replay, 2 000 letters, 40 a minute), `chat_read`, `chat_announce` (role_rank ≥ 60, 1 000 letters, 30 a day),
+`chat_announce_remove` (author or owner), `chat_announce_seen`, `chat_announce_readers` (≥ 60), `chat_unread` (never
+raises). `default_features()` re-made with `'chat'` (features.test.ts now reads 0213). `chat_messages` and
+`chat_announcements` joined `supabase_realtime`. Dry run `dry213.mjs` **74/74**, rolled back (two throwaway properties,
+nine people). Applied alone with `migrate.mjs --live` (the only unapplied file) after the disk check (pg_timezone_names
+78 ms warm); the live API answered `chat_unread` to anon with *permission denied* (the schema was reloaded), an existing
+read in 0.15 s. [chat.md](chat.md)

@@ -91,6 +91,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   }
   // the profile avatar opens the property's Settings for whoever may open them, and everyone else's own settings (/me, 2026-10-20)
   const accountHref = mods.includes("settings") ? "/settings" : "/me";
+  // 0213: Chat — the add-on on, and a person of this property (the master standing in a property is not one of its people)
+  const chatOn = hasFeature(s.features, "chat") && !(s.isAdmin && s.actingAs);
   // the person's team — set on them, else their position's, else their role's — decides the team-bound control links
   const dept = deptOf(s.profile.role, s.profile.department ?? null, s.profile.position ?? null);
   // "My attendance" appears once the owner turns on a way to punch from one's own phone
@@ -125,7 +127,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
    <FeaturesProvider features={s.features}>
    <ToastProvider>
    {/* new orders, bookings and tickets: a tone, a toast and the bell's list, on every screen */}
-   <NotifierProvider modules={mods} propertyType={s.restaurant.property_type} me={s.profile.id} role={s.profile.role} dept={s.profile.department ?? null} position={s.profile.position ?? null}>
+   <NotifierProvider modules={mods} propertyType={s.restaurant.property_type} me={s.profile.id} role={s.profile.role} dept={s.profile.department ?? null} position={s.profile.position ?? null} chat={chatOn}>
    <SayProvider initial={lang}>
     {/* the device and the login's saved theme are squared by settleTheme: the newest choice wins and is never put back */}
     <ThemeSync pref={s.theme} />
@@ -137,7 +139,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         {/* one head: Master mode's band over the top bar — on a phone they stay at the top together (.app-head, globals.css) */}
         <div className="app-head">
         {s.isAdmin && s.actingAs && <MasterBanner property={s.restaurant.name} />}
-        {!lock && <TopBar home={`/${landingFor(s.profile.role, mods, s.profile.position ?? null)}`} membership={s.membership} daysLeft={dl} alerts={count} name={s.profile.full_name} accountHref={accountHref} boxSync={boxSync} outlets={s.outlets} role={s.profile.role} ember={ember} />}
+        {!lock && <TopBar home={`/${landingFor(s.profile.role, mods, s.profile.position ?? null)}`} membership={s.membership} daysLeft={dl} alerts={count} name={s.profile.full_name} accountHref={accountHref} boxSync={boxSync} outlets={s.outlets} role={s.profile.role} ember={ember} chat={chatOn} />}
         </div>
         {/* a new version is live: what changed, and Update (UpdateNotice.tsx, /api/version) */}
         {!lock && <UpdateNotice />}

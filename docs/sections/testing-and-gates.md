@@ -719,6 +719,28 @@ of a second." Measured first, on the live site and on a local production build (
 
 Gates on the result: lint 0 errors, typecheck clean, **433 unit tests in 57 files**, build clean (into a private dist).
 
+## 2026-12-02 — Chat (0213): `dry213.mjs` (74) and `chat-probe.mjs` (122), scratchpad
+
+- **`dry213.mjs`** — applies 0213 inside one transaction on the live database and always rolls back: two throwaway
+  properties (A, B) and nine people (A: owner, manager, supervisor, 2nd-level supervisor, waiter, chef, a switched-off chef;
+  B: owner, waiter) made by direct SQL (`auth.users` + `profiles`), each acted as with `set local role authenticated` +
+  `request.jwt.claims` inside a savepoint. Checks grants, definer + search_path on all 10 functions, the realtime
+  publication, pairs private (a manager and the owner read 0 of two others' messages), cross-property sends refused, the
+  replay, the board's people and unread, read marks, the top three only, Seen by and its readers, remove (author or owner),
+  outlet access, the add-on off (refused, `chat_unread` 0/0), anon refused, 40 a minute. Time the disk first (rule 2).
+- **`chat-probe.mjs`** — playwright-core (`channel: "chrome"`, installed in `<scratchpad>/shots`) against a private
+  `next dev` (`NEXT_DIST_DIR=.next-dev-chat`, port 3157). A demo restaurant (`create_demo_sandbox`) plus a manager, a
+  waiter and a chef by direct SQL; sign-in with `signInWithPassword` and the `sb-<ref>-auth-token` cookie (`base64-` +
+  base64url, 3 180-character chunks). `navigator.vibrate` is wrapped in an init script to record each pattern. Two
+  browsers (owner 1440, waiter 412 touch): the announcement banner and its 3-long buzz on another screen, the key's count
+  in orange, NEW from the banner, Seen by 1 of 3 and who, a message card + 2-pulse buzz on the dashboard, ✓✓ live, no buzz
+  on the open conversation, a manager cannot read the pair; then 5 widths × 4 themes — **the theme actually worn**
+  (`<html data-theme / data-palette>`): set `df-theme` **and** `df-theme-saved` to another value, or `settleTheme` follows
+  the login's saved theme and every context is dark — no sideways scroll, the box in view, 44 px taps on touch, Send clear
+  of Assist. Console errors fail it, except the dev-only hydration warning whose every diff line is the root layout
+  script's `nonce` (Chrome hides it from the DOM; seen on /home and /dashboard too). `finally` deletes the property's logins
+  and the property by id and prints what is left (0 / 0 / 0).
+
 ## 2026-12-01 — hydration and the server's clock: test with a UTC server
 - The live site showed React #418 (server text ≠ browser text) on /kitchen, /orders/<id>, /billing/<id> and /dashboard that no
   local run showed: this machine is in IST like the browser; Vercel renders in UTC. **Reproduce with `TZ=UTC next start`**

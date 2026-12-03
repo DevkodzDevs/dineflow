@@ -6,7 +6,7 @@
  * iPhone each pulse of the pattern is one such tick — best effort: iOS may ignore it outside a tap, and it never
  * works on iOS 17 or older. Nothing here throws; a phone that cannot buzz simply stays still.
  */
-export type BuzzKind = "tap" | "sent" | "moved" | "called" | "seated" | "done";
+export type BuzzKind = "tap" | "sent" | "moved" | "called" | "seated" | "done" | "message" | "announce";
 export const BUZZ: Record<BuzzKind, number[]> = {
   tap: [14],
   sent: [40, 60, 40],
@@ -14,6 +14,9 @@ export const BUZZ: Record<BuzzKind, number[]> = {
   done: [60, 50, 60, 50, 120],
   seated: [140, 70, 140],
   called: [260, 120, 260, 120, 520],
+  // 0213 Chat: a message for you — two clear pulses; an announcement from the top three — three long ones, hard to miss
+  message: [120, 80, 120],
+  announce: [320, 120, 320, 120, 320],
 };
 
 const isIOS = () => typeof navigator !== "undefined" && (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
