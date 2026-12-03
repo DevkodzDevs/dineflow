@@ -719,6 +719,16 @@ of a second." Measured first, on the live site and on a local production build (
 
 Gates on the result: lint 0 errors, typecheck clean, **433 unit tests in 57 files**, build clean (into a private dist).
 
+## 2026-12-03 — `bg-load.mjs`: server renders per open device, and a change still arriving
+
+- `node bg-load.mjs <base-url> <minutes>`. A demo owner (`create_demo_sandbox`, deleted by id); four Chrome contexts — Kitchen
+  (1194), Orders (412, touch) and Dashboard (1440) parked, one at 1440 clicking Orders ↔ Billing every 60 s; a `pointerdown` on
+  each every 30 s (the warm-up only runs on a device in use). Counts requests with `rsc: 1` to the site (a refresh, a
+  navigation or a full prefetch — `router.prefetch` sends no `next-router-prefetch` header, so the warm-up counts as a
+  render), `/rest/v1` and `/api`. At half-time it updates one row each of orders, ingredients, dining_tables to itself and
+  reports how long each parked screen took to re-render. Run the before on the live site and the after on `next start` of a
+  private-dist build — never both at once. 2026-12-03: 27.7 → 10.5 renders a minute, a change seen in 2.7 → 2.1 s.
+
 ## 2026-12-03 — `auth-blip.mjs` (7): a sign-in check that fails for a passing reason, against a real build
 
 - Builds the app with `NEXT_DIST_DIR=.next-authtest NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54399` (the URL is inlined at
