@@ -153,9 +153,9 @@ PR descriptions end with:
   2026-10-13 the live site had no service-role key (forgot-password, card pay links, phone attendance, OTA
   sync, the sign-in throttle and the per-visitor feedback limit all off) and no cloud URL. [api-routes.md](docs/sections/api-routes.md)
 - **Development and production share one Supabase project**: every local server, probe and migration
-  touches live data (that is how 0095–0101 reached the live database before their code). The live site is
-  deployed with `vercel --prod` from the working folder, not from Git. A staging project and Git deploys are
-  the fix. support@/grievance@/privacy@dineflow.cloud have no MX record (they bounce); `master@dineflow.in`
+  touches live data (that is how 0095–0101 reached the live database before their code). Since 2026-12-03 the
+  live site deploys from Git: a push to `Dineflow-main` is a production deploy (launch.md A10/B10). A staging
+  project is the rest of the fix. support@/grievance@/privacy@dineflow.cloud have no MX record (they bounce); `master@dineflow.in`
   is on a domain that is not registered.
 - **Money still open** (the 2026-10-13 review — [billing-and-invoices.md](docs/sections/billing-and-invoices.md)):
   front-desk cash is not in the cash-up. (Fixed 2026-10-29 — 0146: section 9(5), a GST rate per dish, the
