@@ -9,7 +9,8 @@
  *    begins within 150 ms of the tap, and any that begins within 150 ms of the last one ending (an action, then its
  *    follow-up). The wait ends when the last answer has been read to its end.
  *  - a link to another screen in the app: until the address changes. A link whose own handler kept it from going
- *    (it opened a sheet) ends after a second with no screen on its way.
+ *    (it opened a sheet) ends after a second with no screen on its way. A second link tapped before the first screen
+ *    came ends the first one's wait at once — only the last screen asked for is coming.
  * Under 300 ms nothing shows — a spinner that flashes reads as a glitch. After that a ring spins on the tapped thing
  * itself (a solid button: in its own colours, over its label; a tab, a link, a card: in a round chip in its middle,
  * the rest lightly frosted), for at least
@@ -111,6 +112,9 @@ function install() {
     if (el.target === "_blank" || el.hasAttribute("download") || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
     const u = new URL(el.href, location.href);
     if (u.origin !== location.origin || u.pathname.startsWith("/api/") || u.pathname + u.search === here()) return;
+    // only the last screen asked for is on its way — the router drops the one before. Its ring goes now, not when
+    // the new screen arrives (the owner, 2026-12-05: "two menus both stay loading at the same time").
+    for (let i = jobs.length - 1; i >= 0; i--) if (jobs[i].from !== undefined && jobs[i].el !== el) { clear(jobs[i]); jobs.splice(i, 1); }
     open(el).from = here();
     kick(); ping();
   }, true);

@@ -485,6 +485,12 @@ of a second." Measured first, on the live site and on a local production build (
   gets the chip in its middle; the 1440 sidebar row gets it at its end; the guest + shows nothing and Place order keeps its
   own spinner; nothing left behind on four pages. Times are from the real click (a capture listener), not from the
   watch's start — Playwright's retries (a call card over the button) land in between. Screens in `s149/`.
+- **`twotap.mjs` (12, 2026-12-05)** — two menu taps 400 ms apart (Busy.tsx), desktop 1440, a fresh `create_demo_sandbox`
+  owner deleted by id, service worker blocked, every screen fetch held 2 s by a route: at +900 ms exactly one ring and one
+  `[data-df-busy]`, on the second link; the top bar still on; the second screen arrives; nothing left behind. Three pairs
+  (/menu→/reports, /staff→/inventory, /expenses→/customers). Live before the fix 9/12, the fixed build 12/12.
+  `pfcost.mjs` beside it replays a captured screen fetch / link prefetch N times and counts the database statements each
+  costs (`pg_stat_statements`, roles authenticated + authenticator).
 - **`pw/crash150.mjs` (4)** — "This screen did not load", on a fresh `demo147.mjs` demo, `MODE=before|after`. A Playwright
   route aborts (`internetdisconnected`) or re-labels (an unknown action id — an old tab) every server action for a few
   seconds: the guest table page opening (menu stays, no card), a staff call card's *On my way* (the card says No

@@ -914,7 +914,9 @@ whole app, guest pages included — `NavProgress` (root layout) now lives in `Bu
 so **no screen has to remember a spinner**.
 
 - **What a tap's wait is.** A link to another screen in the app: until the address changes (a link whose own handler
-  stopped it ends after a second with no screen fetch in flight). Anything else (button, tab, switch, tick box's label):
+  stopped it ends after a second with no screen fetch in flight). **A second link tapped before the first screen came
+  ends the first link's ring at once** (2026-12-05, the owner: "two menus both stay loading") — the router drops the
+  earlier screen, so only the last one asked for is waited on; before, both rang until the second screen arrived. Anything else (button, tab, switch, tick box's label):
   the requests that start within 150 ms of the tap, and any that starts within 150 ms of the last one ending; it ends when
   the last answer has been *read through* (a clone of the response is read beside the screen's own reader). Only requests a
   tap can cause count — a server action (`next-action`), a screen fetch (`rsc`, **not** `priority: "low"`: that is a

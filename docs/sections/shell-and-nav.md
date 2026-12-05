@@ -1324,3 +1324,25 @@ compute is on.
   Live after acc49c2: **4 of 42** loads still threw #418 (Orders, Billing, Kitchen, Chat news — was 8 of 28); 64 more
   slowed local loads of those four were all clean, so the rest did not reproduce here. Orders' `Nm` labels were the one
   clock text left unmarked. Measure live again (`h418.mjs`) before looking further.
+
+## 2026-12-05 — "A menu stays loading; tap another and both stay loading" (the owner)
+- **Two rings at once was the tap layer, not two waits.** Tapping B before A's screen came left both rings up until B arrived:
+  Busy.tsx ended a link's wait only when the address changed, and the router had already dropped A. Now a new link tap ends
+  the older link's ring at once (design-system.md). `twotap.mjs` (testing-and-gates.md): live before **9/12** (both links
+  busy, 3 of 3 pairs), the fixed build **12/12**.
+- **The long waits are the database's API queue.** The live API (PostgREST) has **10 connections** for every user and screen
+  (`pg_stat_activity`: 11 `authenticator` sessions). One full screen fetch (`/orders`) costs **~28 database statements**
+  (`pfcost.mjs`: one `session_bundle` + the page's own reads, ~10–14 API requests at once) — so the API serves about one
+  screen render at a time. When a slow moment holds the connections, everything queues: Supabase's edge log for 2026-12-05
+  shows minutes where even one-row reads waited 5–21 s (median 4.7 s at 12:15 UTC) and PostgREST answered
+  **`PGRST003 Timed out acquiring connection from connection pool`** (504). Next's own link prefetches cost nothing (0 calls);
+  the warm-up rounds and "show, then freshen" each cost a full screen.
+- **Measured and ruled out:** the database is 78 MB and 100 % in cache; its CPU is normal (200k-row loop 36 ms); a commit's
+  disk flush ~0 ms over the 80 ms round trip; schema reloads did not run during the stalls (counter unchanged; demo
+  sandboxes do not trigger them; Realtime's own DDL is in a schema `pgrst_ddl_watch` skips). Next's scroll-to-top step on
+  arrival (`handlePotentialScroll`) looked like the biggest phone cost in a profile, but turning it off changed nothing
+  (`abscroll.mjs`: style/layout/paint/script 930/811/1121/3372 ms vs 722/873/1116/3283 ms over 5 screens, CPU ×4) — it only
+  moves the new page's first layout earlier. A screen that is warm opens in 0.15–0.36 s on a desktop (`rsc2.mjs`).
+- **What would change it:** a larger Supabase compute (launch.md A4 — more connections, more memory) is the direct fix;
+  in code, fewer requests per screen (one RPC per screen like `dashboard_figures`) is the lasting one. Vercel's own request
+  metrics need Observability Plus (not on this plan) — the Supabase log (`edge_logs`, `response.origin_time`) is the record.
