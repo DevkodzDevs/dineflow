@@ -8,16 +8,22 @@ import { CLEAN_BOSSES, isCleaner } from "@/lib/notify";
 import { positionByKey } from "@dineflow/shared";
 import { SvcHead } from "@/components/ui/Service";
 import { Say } from "@/components/ui/Say";
-import { mergedRows, mergedTables } from "@/lib/merged";
+import { mergedRows, mergedTables, type MergedRow } from "@/lib/merged";
 import { OrdersClient } from "./OrdersClient";
 
 export const metadata = { title: "Orders" };
 export const dynamic = "force-dynamic";
 
-export default async function OrdersPage() {
-  const s = await createClient(); const held = holdDue(s);   // a booking due now holds its table or room (0154)
-  const [session, { data: tables }, { data: orders }, { data: calls }, { data: cleans }, { data: people }, { data: qr }, { data: mergedFrom }] = await Promise.all([
-    requireSession(),
+type Floor = { tables: unknown[] | null; orders: unknown[] | null; calls: unknown[] | null; cleans: unknown[] | null; people: unknown[] | null; qr: unknown[] | null; merged_from: MergedRow[] | null };
+
+/* The floor's seven lists in one request (0214, 2026-12-05): the live API has 10 database connections for everyone, and
+   seven requests at once for one screen made taps queue ("stays loading", shell-and-nav.md). orders_floor() reads the same
+   lists, in the same shapes, as the caller (security invoker — the same row policies). Until 0214 is in the database (or if
+   it fails) the seven separate reads below answer instead. */
+async function readFloor(s: Awaited<ReturnType<typeof createClient>>): Promise<Floor> {
+  const { data, error } = await s.rpc("orders_floor");
+  if (!error && data) return data as Floor;
+  const [{ data: tables }, { data: orders }, { data: calls }, { data: cleans }, { data: people }, { data: qr }, { data: merged_from }] = await Promise.all([
     s.from("dining_tables").select("*").order("sort_order"),
     // a printed, unpaid bill turns the table violet ("Bill"); each dish's own time decides LATE
     s.from("orders").select("id, order_no, type, table_id, customer_name, status, created_at, token_no, bills(status), order_items(id, name_snapshot, qty, price_snapshot, status, created_at, gst_rate, notes)").eq("status", "open").order("created_at"),
@@ -31,6 +37,12 @@ export default async function OrdersPage() {
     // the tables merged into an open order (lib/merged.ts): their cards show the order they joined, "With T3"
     mergedRows(s),
   ]);
+  return { tables, orders, calls, cleans, people, qr, merged_from };
+}
+
+export default async function OrdersPage() {
+  const s = await createClient(); const held = holdDue(s);   // a booking due now holds its table or room (0154)
+  const [session, { tables, orders, calls, cleans, people, qr, merged_from: mergedFrom }] = await Promise.all([requireSession(), readFloor(s)]);
   const merged = mergedTables(mergedFrom, (orders ?? []) as { id: string; table_id: string | null }[]);
   const staff = (people ?? []) as { id: string; full_name: string; role: string; department: string | null; position: string | null }[];
   const nameOf = new Map(staff.map((p) => [p.id, p.full_name]));
@@ -62,7 +74,7 @@ export default async function OrdersPage() {
           <Link href="/orders/phone" className="svc-btn quiet sm !px-4" data-phone-order-link><Phone size={18} aria-hidden /> Phone</Link>
           <Link href="/orders/new?type=takeaway" className="svc-btn go sm !px-5" data-new-parcel><ShoppingBag size={19} aria-hidden /><Say w="parcel" /></Link>
         </>} />
-      <OrdersClient tables={tables ?? []} orders={(orders ?? []) as never} calls={(calls ?? []) as never} qrOrders={(qr ?? []) as never} lateAt={Number(session.restaurant.kds_target_minutes ?? 15)}
+      <OrdersClient tables={(tables ?? []) as never} orders={(orders ?? []) as never} calls={(calls ?? []) as never} qrOrders={(qr ?? []) as never} lateAt={Number(session.restaurant.kds_target_minutes ?? 15)}
         cleaning={cleaning} me={session.profile.id} boss={boss} cleaner={cleaner} crew={crew} merged={merged} />
     </>
   );

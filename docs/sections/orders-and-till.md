@@ -3,7 +3,7 @@
 **Routes** `/orders` (the floor) · `/orders/new` (the till) · `/orders/[id]` (one ticket) · `/orders/phone` (a call) · `/kiosk` (self-order)
 **Files** `app/(app)/orders/page.tsx` · `OrdersClient.tsx` · `new/PosClient.tsx` ·
 `[id]/OrderDetail.tsx` · `actions.ts` · `app/kiosk/**`
-**Reads** `orders`, `order_items`, `dining_tables`, `menu_items`, `menu_variants`, `addon_groups`,
+**Reads** `orders_floor()` (0214: the floor in one request — falls back to the separate reads), `orders`, `order_items`, `dining_tables`, `menu_items`, `menu_variants`, `addon_groups`,
 `menu_item_addon_groups`, `combo_items`, `categories`, `bookings`
 **Writes** `place_order`, `order_add_items` (0165), `fire_kot`, `recall_kot`, `move_order`, `merge_orders`, `split_order`,
 `menu_stock`
@@ -578,3 +578,13 @@ The owner: "Choose and Add — compact and modern; even card heights; the select
   answers it through `_manual_line`. On the ticket it shows *Typed price · ₹x* (`[data-line-typed]`) and no veg mark; it prints
   on the KOT and goes to the kitchen like a dish. The draft keeps it (`m`), and drops it if the switch has been turned off.
 - The till's own keys gained **F10** (= Ctrl Enter, send; not over a dialog) and **F7**. See billing-and-invoices.md (0198).
+
+## 2026-12-05 — the floor in one request (0214)
+`/orders` read its seven lists (tables, open orders with bills and lines, calls, tables to clean, staff, QR orders, merged
+tables) as seven API requests at once — seven of the live API's ten database connections for one screen (shell-and-nav.md,
+2026-12-05). `readFloor()` in `page.tsx` now asks `orders_floor()` once and gets the same lists in the same shapes; if that
+call fails (0214 missing, an error) it makes the seven reads as before. `holdDue`, the session and the on-duty read (a boss
+with tables to clean) are unchanged. **Measured:** database statements per `/orders` open **29.3 → 9.3** (`pfcost.mjs`, 6
+replays each, live vs the new build); the floor drawn the same — 12 cards' state and words, the QR order, the alerts, the
+whole text (`floorsame.mjs` 14/14, with ten other screens 200 and no page error). A list added to the floor goes into
+`orders_floor()` **and** the fallback.

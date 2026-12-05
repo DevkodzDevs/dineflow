@@ -490,7 +490,15 @@ of a second." Measured first, on the live site and on a local production build (
   `[data-df-busy]`, on the second link; the top bar still on; the second screen arrives; nothing left behind. Three pairs
   (/menu→/reports, /staff→/inventory, /expenses→/customers). Live before the fix 9/12, the fixed build 12/12.
   `pfcost.mjs` beside it replays a captured screen fetch / link prefetch N times and counts the database statements each
-  costs (`pg_stat_statements`, roles authenticated + authenticator).
+  costs (`pg_stat_statements`, roles authenticated + authenticator). `PAGE=/orders N=6` replays one screen: /orders live
+  29.3 statements per open, the 0214 build 9.3 (2026-12-05).
+- **`dry0214.mjs` (12), `cmp0214.mjs` (8), `floorsame.mjs` (14) — 2026-12-05, 0214 `orders_floor()`.** dry0214: the
+  migration inside a transaction rolled back — each list's count equal to the direct read as a demo owner, only that
+  property's rows, anon refused, the function gone after rollback. cmp0214: live, through the API as a fresh demo owner
+  (deleted by id after), with a call, a cleaning and a QR order added — each of the seven lists equal to the seven separate
+  reads (ids, fields, order). floorsame: the old build (live) and the new build (local :3177) side by side as the same
+  owner — the 12 table cards' state and words, the QR order, the alerts and the whole floor text equal, plus ten other
+  screens 200 with no page error on the new build. Run them one at a time (CLAUDE.md rule 2).
 - **`pw/crash150.mjs` (4)** — "This screen did not load", on a fresh `demo147.mjs` demo, `MODE=before|after`. A Playwright
   route aborts (`internetdisconnected`) or re-labels (an unknown action id — an old tab) every server action for a few
   seconds: the guest table page opening (menu stays, no card), a staff call card's *On my way* (the card says No

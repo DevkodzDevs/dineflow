@@ -42,6 +42,15 @@ const config: NextConfig = {
     // 2026-10-20: 120 s, with IntentPrefetch's warm-up and its "show, then freshen" re-read on arrival — a screen
     // from this cache is shown at once and re-read in the background 250 ms later, so it is never shown stale.
     staleTimes: { dynamic: 120, static: 120 },
+    /**
+     * 2026-12-05: the server bundle is not minified. The minifier's renaming broke Next's own page entry: in a build of
+     * 0214's Orders page every page's `createServerSearchParamsForServerPage` export came out `undefined`, and every
+     * page answered 500 "T is not a function" (3 of 3 clean builds). The same code built with `--no-mangling` worked,
+     * and so did the code before that change; a small edit only moves modules between chunks. It is the same "P/T is not a
+     * function" that broke builds at random on 2026-12-01 and 12-03 (shell-and-nav.md). The browser's code and
+     * the middleware are still minified; only the Node server bundle is larger.
+     */
+    serverMinification: false,
   },
   // The name aliases (/signin → /login and friends) are handled in middleware.ts, not here. The auth
   // gate in that middleware answers first for a signed-out visitor, so a redirect declared at this

@@ -1419,3 +1419,16 @@ raises). `default_features()` re-made with `'chat'` (features.test.ts now reads 
 nine people). Applied alone with `migrate.mjs --live` (the only unapplied file) after the disk check (pg_timezone_names
 78 ms warm); the live API answered `chat_unread` to anon with *permission denied* (the schema was reloaded), an existing
 read in 0.15 s. [chat.md](chat.md)
+
+## 0214 — the Orders floor in one request (2026-12-05, the owner: "a menu click stays loading", applied live)
+`orders_floor()` — `language sql stable`, **security invoker** (each read runs as the caller through the same row policies
+the seven separate requests went through; it sees nothing more), search_path pinned, `revoke … from public, anon`, granted to
+authenticated. Returns `{tables, orders (with bills[] and order_items[]), calls, cleans, people, qr, merged_from}` — the same
+lists and shapes `orders/page.tsx` read as seven API requests. Why: the live API has **10 database connections** for every
+user and screen (shell-and-nav.md, 2026-12-05); seven at once for one screen made taps queue. No table, no write, no policy.
+Dry run `dry0214.mjs` **12/12**, rolled back (counts equal to direct reads as a demo owner, only that property's rows, anon
+refused, the function gone after rollback). Applied alone with `migrate.mjs --live` after the disk check (pg_timezone_names
+931 → 71, 393, 392, 392 ms); the API answered the first call 404 in 1 s (schema reloading), then 401 to anon in 49–153 ms.
+Live through the API as a demo owner (`cmp0214.mjs`): all seven lists **identical** to the seven reads (with a call, a
+cleaning and a QR order added), 8/8; 15.8 ms inside the database on one connection. The page falls back to the seven reads if
+the call fails, so code and migration can ship in either order. [orders-and-till.md](orders-and-till.md)

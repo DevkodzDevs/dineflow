@@ -1346,3 +1346,13 @@ compute is on.
 - **What would change it:** a larger Supabase compute (launch.md A4 — more connections, more memory) is the direct fix;
   in code, fewer requests per screen (one RPC per screen like `dashboard_figures`) is the lasting one. Vercel's own request
   metrics need Observability Plus (not on this plan) — the Supabase log (`edge_logs`, `response.origin_time`) is the record.
+- **First screen done (2026-12-05, 0214):** Orders' seven reads became one request — 29.3 → 9.3 database statements per
+  open (orders-and-till.md). The same pattern, screen by screen, is the code side of the fix; busiest first.
+- **The server bundle is no longer minified (`experimental.serverMinification: false`, next.config.ts).** Building 0214's
+  Orders page made **every page** answer 500 `TypeError: T is not a function`: in the built entry of every page Next's own
+  `createServerSearchParamsForServerPage` export was `undefined` (3 of 3 clean builds). The same code with
+  `next build --no-mangling` worked, and so did the code before the change — the minifier's renaming, moved by a small edit
+  to which modules share a chunk. It is the "P/T is not a function" of 2026-12-01 and 12-03 (above, and testing-and-gates.md);
+  the root layout's `force-dynamic` had only moved it from build time out of sight. Now: clean build in 88 s (was 2.2 min),
+  /login and / 200, ten main screens 200 with no page error. The browser's code and the middleware are still minified.
+  **If "T is not a function" comes back, do not chase it in a page** — check this line is still in next.config.ts.
