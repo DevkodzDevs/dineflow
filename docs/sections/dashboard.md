@@ -163,3 +163,8 @@ count differs and so does the grid.
 - **Shorter copy (2026-10-29, the owner: "maximum 3 or 4 words, try 2 or 3 — clean and neat").** Subtitles, hints, helper
   lines and empty-state hints cut to two–four words, or removed where they said the obvious. Error and refusal messages,
   steps to follow outside the app, printed and exported text, WhatsApp bodies and tooltips were left as they were.
+
+## 2026-12-06 — panel heads are h2
+`Overview.tsx`'s `Head` draws an `<h2>` (was `<h3>`): the property name is the page's `<h1>` and a heading may not skip a
+level (Lighthouse heading-order). h2 and h3 share one style (globals.css), so nothing looks different. Dashboard on the
+build: desktop 100 / 100 / 100 / 100; mobile 80–85 / 100 / 100 / 100 (the rest is script time on a slowed phone CPU).

@@ -300,3 +300,9 @@ pnpm --filter @dineflow/web build
   public page under the same layout): 0/20 → 20/20 fit (four themes × 1917×923, 1440×900, 1194×834, 834×1194, 412×915;
   no scroll, the card and the legal footer on screen, 52/61 px targets). Seen, not changed: the sign-in layout logs a
   hydration attribute mismatch in dev (on /login too).
+
+## 2026-12-06 — sign-in passes Lighthouse accessibility and SEO (100 / 100)
+The form side of `(auth)/layout.tsx` is the page's `<main>` (was a `<section>`; "no main landmark"), so pages under it draw
+a `<div>`, never a second `<main>` (verify's wrapper changed for that). The Password box is labelled through `Field`
+(PasswordInput.fieldControl). The description is in `<head>` (next.config `htmlLimitedBots`, shell-and-nav.md). Measured
+on the build: /login desktop 96 / 100 / 100 / 100, mobile 93 / 100 / 100 / 100 (was 97/93/100/92 desktop, 75 mobile).

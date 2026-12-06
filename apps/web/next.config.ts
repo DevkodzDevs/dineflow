@@ -52,6 +52,13 @@ const config: NextConfig = {
      */
     serverMinification: false,
   },
+  /**
+   * 2026-12-06: every browser gets the page's <title> and description in <head>. Next 15 streams them into <body> for
+   * anything but a known bot, and Lighthouse (and any tool or reader that looks only in <head>) then reports "no meta
+   * description" on sign-in. The metadata here is static, and the public pages that compute theirs (dine, book, site,
+   * blog) read it through the same cache() the page itself waits for — nothing arrives later than before.
+   */
+  htmlLimitedBots: /.*/,
   // The name aliases (/signin → /login and friends) are handled in middleware.ts, not here. The auth
   // gate in that middleware answers first for a signed-out visitor, so a redirect declared at this
   // level never got the chance to run and every alias became /login regardless of what it meant.

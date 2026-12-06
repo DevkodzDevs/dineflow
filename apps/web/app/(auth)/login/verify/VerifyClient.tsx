@@ -28,7 +28,7 @@ export function VerifyClient({ next }: { next: string }) {
   // wrapper of its own here (min-h-dvh + padding) made the panel taller than the screen — the page scrolled ~140px and the
   // left wall slid down (2026-11-30, the owner at 1920×923).
   return (
-    <main className="w-full max-w-sm min-[1800px]:max-w-[26rem]" data-verify>
+    <div className="w-full max-w-sm min-[1800px]:max-w-[26rem]" data-verify>
       <div className="card w-full p-6 space-y-4">
         <div className="flex items-center gap-3"><ShieldCheck size={26} className="text-[var(--color-green)]" aria-hidden /><h1 className="text-[24px]">Enter your code</h1></div>
         <p className="text-[14px] text-[var(--color-label-2)]">Open your authenticator app and type the 6-digit code for DineFlow.</p>
@@ -38,6 +38,6 @@ export function VerifyClient({ next }: { next: string }) {
         <Button size="lg" className="w-full" onClick={verify} disabled={pending || code.length !== 6} data-verify-go>Continue</Button>
         <button type="button" onClick={signOut} className="w-full min-h-11 text-[13px] text-[var(--color-label-2)] underline">Sign out</button>
       </div>
-    </main>
+    </div>
   );
 }

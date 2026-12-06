@@ -1356,3 +1356,17 @@ compute is on.
   the root layout's `force-dynamic` had only moved it from build time out of sight. Now: clean build in 88 s (was 2.2 min),
   /login and / 200, ten main screens 200 with no page error. The browser's code and the middleware are still minified.
   **If "T is not a function" comes back, do not chase it in a page** — check this line is still in next.config.ts.
+
+## 2026-12-06 — Lighthouse (the owner's report on /dashboard: every audit "Error!", NO_FCP)
+- **That report was a failed run, not 100 failures.** NO_FCP = Chrome saw nothing painted while Lighthouse watched — the
+  tab left the foreground, or the warned-about stored data (IndexedDB) in that profile. The same page measured from a
+  clean Chrome (`lhauth.mjs`, testing-and-gates.md) painted in 0.3 s: live 98 / 94 / 100 / 100. Run it in an Incognito
+  window, kept in front.
+- **`htmlLimitedBots: /.*/` (next.config.ts).** Next 15 streams `<title>` and the description into `<body>` for every
+  browser that is not a known bot; Lighthouse (desktop UA) then reported "no meta description" on /login. Now every
+  browser gets them in `<head>`. Metadata is static, and the pages that compute theirs (dine, book, site, blog) read it
+  through the same `cache()` their page waits for — no later first paint.
+- **Measured on the build (2026-12-06):** desktop /dashboard 100 / 100 / 100 / 100, /orders 90–99 / 100 / 100 / 100,
+  /login 96 / 100 / 100 / 100. Mobile: Accessibility, Best practices, SEO 100 on all three; Performance /login 93,
+  /dashboard 80–85, /orders 71–76. What is left on mobile is **Total Blocking Time** (0.6–2.2 s on Lighthouse's 4×-slowed
+  phone CPU): the JavaScript each screen runs while it starts. Lowering that is its own job — less script per screen.

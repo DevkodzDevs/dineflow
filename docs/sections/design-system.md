@@ -1005,3 +1005,15 @@ Left as designed, and why: the kitchen's empty columns (centred empty states on 
 cards on a demo with no paid bills, the camera frame on Scan, a checkbox whose `<label>` carries the 44 (Cleaning, Night audit,
 Booking page, Storefront), the date boxes on Work records (inside a 58px label), and the "section isn't switched on" notice
 wrapping on a phone (two inline boxes, not an overlap).
+
+## 2026-12-06 — Lighthouse: entrances start at .01, the sidebar's small line, PasswordInput takes Field's label
+- **`df-page` / `df-rise` start at `opacity: .01`, not 0.** The browser does not count a 0-opacity element as painted, so
+  a screen's heading (inside the page slide, or the sign-in form's `Reveal`) became the "largest paint" only when the
+  160 ms fade ended — and Lighthouse's phone estimate then put the page's whole script in front of it: mobile LCP 5.3–6.5 s
+  on /login, /dashboard, /orders though the heading was on screen 0.07–0.17 s after the first paint. At .01 the eye sees
+  the same fade and the largest paint is the first paint: LCP 6.5 → 1.1–1.6 s (dashboard), 5.3 → 1.1–1.6 s (orders),
+  5.4 → 1.5 s (login). `df-thumb` keeps 0 (it is never the largest thing). Do not put a 0 back.
+- **The sidebar's property-kind line** (`Nav.tsx`, "Restaurant" under the name) is `text-white/55`; /45 measured 4.48 on
+  #0a0a0d (needs 4.5). Every theme's sidebar is dark (#0a0a0d, royal #14213d, ember #17181d–#25262d), so /55 only gains.
+- **`PasswordInput.fieldControl = true`** (like PhoneInput): `Field` hands it its id, so the label names the box — the
+  sign-in Password box had no accessible name.

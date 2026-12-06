@@ -147,7 +147,8 @@ function Stat({ icon, label, value, sub, tone = "plain", href }: Tile) {
 function Head({ title, note, href, label }: { title: string; note?: string; href?: string; label?: string }) {
   return (
     <div className="flex items-baseline justify-between gap-3 mb-3">
-      <h3 className="text-lg truncate">{title}</h3>
+      {/* h2: the property name above is the page's h1, and a heading may not skip a level (Lighthouse heading-order, 2026-12-06) */}
+      <h2 className="text-lg truncate">{title}</h2>
       {note && <span className="num text-sm font-semibold shrink-0">{note}</span>}
       {href && <Link href={href} className="tap min-w-11 justify-end text-[11px] font-semibold text-steel hover:text-[var(--color-label)] shrink-0">{label ?? "All"} →</Link>}
     </div>

@@ -499,6 +499,13 @@ of a second." Measured first, on the live site and on a local production build (
   reads (ids, fields, order). floorsame: the old build (live) and the new build (local :3177) side by side as the same
   owner — the 12 table cards' state and words, the QR order, the alerts and the whole floor text equal, plus ten other
   screens 200 with no page error on the new build. Run them one at a time (CLAUDE.md rule 2).
+- **`lh/lhauth.mjs` — Lighthouse on signed-in screens (2026-12-06).** `npm i lighthouse@13` in `scratchpad/lh`; a fresh
+  `create_demo_sandbox` owner (deleted by id after), the session cookie put into a real Chrome profile through Playwright
+  (`launchPersistentContext` with `--remote-debugging-port`), then Lighthouse drives that Chrome — it keeps cookies across
+  its storage reset. `node lhauth.mjs <base> desktop|mobile /dashboard /orders` prints the four scores, FCP/LCP/TBT/CLS
+  and every audit under 0.9. Public pages: `npx lighthouse <url> [--preset=desktop]`. Against localhost, Best practices
+  can lose HTTPS/HSTS points the live site has; TBT moves ±1 s between runs on this machine (the local server shares
+  the CPU) — run twice before believing a TBT number.
 - **`pw/crash150.mjs` (4)** — "This screen did not load", on a fresh `demo147.mjs` demo, `MODE=before|after`. A Playwright
   route aborts (`internetdisconnected`) or re-labels (an unknown action id — an old tab) every server action for a few
   seconds: the guest table page opening (menu stays, no card), a staff call card's *On my way* (the card says No

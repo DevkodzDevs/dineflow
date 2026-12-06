@@ -243,7 +243,7 @@ export function Sidebar({ name, role, dept = null, restaurant, type, membership,
         {/* Ember (0186): the letter is a bigger orange key, sized by the theme's CSS (.ember-key), so it carries none of the
             !important utilities — an important utility in Tailwind's layer outranks an important rule outside it */}
         {logo ? <img src={logo} alt="" className="h-9 w-9 shrink-0 object-contain" /> : <span className={ember ? "flip xs ember-key shrink-0" : "flip xs !min-w-9 !h-9 !text-[19px] !rounded-[10px] shrink-0"}><span className="flip-face">{restaurant.slice(0, 1)}</span></span>}
-        <div className="min-w-0"><div className="font-display text-[17px] leading-tight text-white tracking-wide rail-hide truncate">{restaurant}</div><div className="rail-hide text-[11px] text-white/45 mt-0.5 truncate">{PROPERTY_LABEL[type]}</div></div>
+        <div className="min-w-0"><div className="font-display text-[17px] leading-tight text-white tracking-wide rail-hide truncate">{restaurant}</div><div className="rail-hide text-[11px] text-white/55 mt-0.5 truncate">{PROPERTY_LABEL[type]}</div></div>
       </Link>
       <nav ref={navRef} className="mt-7 flex-1 min-h-0 overflow-y-auto [scrollbar-width:none] -mx-1 px-1 sidebar-scroll">
         {/* staff: My day first (their landing); the owner and managers: the control room */}

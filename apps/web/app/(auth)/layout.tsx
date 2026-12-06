@@ -29,12 +29,14 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         </div>
         <div className="flip-label !text-left !mt-0 shrink-0">Restaurant · Hotel · Resort · GST ready · Any device</div>
       </section>
-      <section className="deck-card flex flex-col items-center justify-center p-6 lg:my-3 lg:mr-3">
+      {/* <main>: the form side is the page's one main landmark, so a screen reader can jump straight to it (Lighthouse
+          landmark-one-main, 2026-12-06). The pages under it (verify) therefore draw a <div>, never a second <main>. */}
+      <main className="deck-card flex flex-col items-center justify-center p-6 lg:my-3 lg:mr-3">
         <div className="flex-1 flex items-center w-full justify-center">{children}</div>
         {/* Reachable without signing in, on purpose: a gateway reviewer and anyone deciding
             whether to sign up both start here. */}
         <LegalFooter />
-      </section>
+      </main>
     </div>
   );
 }

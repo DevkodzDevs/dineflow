@@ -41,3 +41,6 @@ export function PasswordInput({ className, wrapClassName, ...props }:
     </div>
   );
 }
+/** Field ties its label to this box as it does a plain input — the Password box on sign-in had no name for a screen
+ *  reader (Lighthouse "label", 2026-12-06). The id Field passes lands on the <input>; the eye button points at it. */
+(PasswordInput as unknown as { fieldControl: boolean }).fieldControl = true;
