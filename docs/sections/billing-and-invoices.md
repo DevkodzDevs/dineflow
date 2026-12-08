@@ -3,7 +3,7 @@
 **Routes** `/billing` · `/billing/[orderId]` · `/invoices` · `/invoices/[id]`
 **Files** `app/(app)/billing/page.tsx` · `DayClose.tsx` · `[orderId]/BillClient.tsx` ·
 `app/(app)/invoices/InvoicesClient.tsx` · `[id]/InvoiceView.tsx` · both `actions.ts`
-**Reads** `bills`, `orders`, `bookings`, `day_closes`, `invoices`
+**Reads** `billing_board(p_from)` (0217: /billing in one request), `bills`, `orders`, `bookings`, `day_closes`, `invoices`
 **Writes** `generate_bill`, `settle_bill`, `close_day`, `shift_close`, `shift_expected`,
 `coupon_check`, `customer_lookup`, `generate_dining_invoice`, `generate_stay_invoice`, `void_bill` (0087)
 
@@ -374,3 +374,13 @@ call the live preview makes: GST per dish, the service-charge switch, a discount
 - Probe `b4-probe.mjs` 6/6 on a production build: the in-house guest checks out at the folio (₹1,000 cash, Split pre-fills the
   UPI rest), Cash & controls goes ₹0 → ₹1,000 with "desk ₹1,000", the shift close names the desk, and counting
   ₹1,000 + the float reads Exact.
+
+## 2026-12-08 — the counter in one request (0217)
+
+`/billing` waited for the session, then sent four requests (open orders with table and lines, today's bills with order and
+payments, the last day close, the property's people) — two round trips and four of the live API's ten connections.
+`billing_board(p_from)` (0217, security invoker, applied live) returns the four in one request, in the same shapes and order
+(open oldest first, bills newest first), and the page asks it in the same breath as the session. `p_from` is 00:00 IST of
+the business day, as before. Who billed / who took the payment are still named from the property's own people.
+**Measured:** database statements per open **15 → 6** (`pfcost.mjs`). `same.mjs`: the four lists equal to the old reads
+through the API (with a paid bill and its payment), restaurant and resort.

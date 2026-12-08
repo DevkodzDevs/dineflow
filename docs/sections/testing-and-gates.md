@@ -492,6 +492,16 @@ of a second." Measured first, on the live site and on a local production build (
   `pfcost.mjs` beside it replays a captured screen fetch / link prefetch N times and counts the database statements each
   costs (`pg_stat_statements`, roles authenticated + authenticator). `PAGE=/orders N=6` replays one screen: /orders live
   29.3 statements per open, the 0214 build 9.3 (2026-12-05).
+- **`dry0215.mjs` (37), `dry0216.mjs` (13), `dry0217.mjs` (11), `same.mjs` (38), `samescreen.mjs` (36) — 2026-12-08,
+  0215–0217.** dry*: each migration inside a transaction rolled back — counts equal to the direct reads as a demo owner
+  (restaurant and resort for 0215), the embedded objects' key sets, only that property's rows, anon refused, gone after
+  rollback; each refuses to run DDL if pg_timezone_names is slow. same: live, through the API, a fresh demo owner per kind
+  made busier (a paid bill with a payment, a started and a served ticket; deleted by id after) — `dashboard_board`,
+  `kitchen_board`, `billing_board` each deep-equal to the old separate reads (timestamps as epoch ms, unordered lists
+  sorted). samescreen: /dashboard, /kitchen, /billing on live (old code) and the local build (new) as the same owner, 1440
+  dark and 412 paper — renders, no console errors, `<main>` text equal but for three known differences (a ticket's running
+  timer, two orders created in the same instant swapping places, the resort's Room status now right). pfcost
+  `PAGE=/dashboard|/kitchen|/billing`: 36 → 6, 18 → 6, 15 → 6.
 - **`dry0214.mjs` (12), `cmp0214.mjs` (8), `floorsame.mjs` (14) — 2026-12-05, 0214 `orders_floor()`.** dry0214: the
   migration inside a transaction rolled back — each list's count equal to the direct read as a demo owner, only that
   property's rows, anon refused, the function gone after rollback. cmp0214: live, through the API as a fresh demo owner

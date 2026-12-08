@@ -18,15 +18,18 @@ export const dynamic = "force-dynamic";
  * the property's own people.
  */
 export default async function BillingPage() {
-  const s = await createClient(); const session = await requireSession();
+  const s = await createClient();
   const today = todayIST();
-  const [{ data: open }, { data: bills }, { data: closes }, { data: people }] = await Promise.all([
-    s.from("orders").select("id, order_no, type, token_no, customer_name, created_at, dining_tables(name), order_items(qty, price_snapshot, status)").eq("status", "open").order("created_at"),
-    s.from("bills").select("id, bill_no, total, status, created_at, paid_at, created_by, orders(order_no, type, token_no, customer_name, dining_tables(name)), payments(method, amount, received_by)").gte("created_at", `${today}T00:00:00+05:30`).order("created_at", { ascending: false }),
-    s.from("day_closes").select("business_date, total_sales, orders_count").order("business_date", { ascending: false }).limit(1),
-    s.from("profiles").select("id, full_name").eq("restaurant_id", session.profile.restaurant_id),
+  /* The counter comes back from one request (billing_board, 0217) — the open orders with their table and lines, today's
+     bills with their order and payments, the last day close, the property's people — and in the same breath as the
+     session, not after it. Four requests after the session were two round trips and four of the live API's ten
+     connections (2026-12-08: 15 statements per open, measured on live). */
+  const [session, { data: board }] = await Promise.all([
+    requireSession(),
+    s.rpc("billing_board", { p_from: `${today}T00:00:00+05:30` }),
   ]);
-  const names = Object.fromEntries((people ?? []).map((p) => [p.id as string, p.full_name as string]));
+  const { open, bills, closes, people } = (board ?? {}) as { open?: unknown[]; bills?: unknown[]; closes?: { business_date: string }[]; people?: { id: string; full_name: string }[] };
+  const names = Object.fromEntries((people ?? []).map((p) => [p.id, p.full_name]));
   return (
     <>
       <PageHeader eyebrow="Cash & counter" title="Billing" actions={<div className="flex flex-wrap items-center gap-2">

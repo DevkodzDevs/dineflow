@@ -2,8 +2,9 @@
 
 **Routes** `/kitchen` (the pass) · `/kitchen/board` (the KDS screen)
 **Files** `app/(app)/kitchen/page.tsx` · `KitchenClient.tsx` · `board/BoardClient.tsx`
-**Reads** `kots` (with `orders`, `order_items`, and since 0163 `online_orders` → `order_channels` for the channel chip)
-**Writes** `kots_needs_live`, `stale_kot_count` (both read-side RPCs); status changes go through the
+**Reads** `kitchen_board(p_since, p_recent)` (0216: the board in one request) — `kots` (with `orders`, `order_items`, and since
+0163 `online_orders` → `order_channels` for the channel chip), the cooks' names, and `kots_needs_live`, `stale_kot_count` inside it
+**Writes** nothing directly; status changes go through the
 order actions
 
 ## What it is
@@ -176,3 +177,14 @@ Then open `/kitchen/board` at 1920 and stand back from it.
 - `pw/kfit170.mjs` (38): 1920/1440/1194/1024/834/412 dark and 834 paper, colourful dark, colourful light (`bright`), royal — every
   heading whole (the text measured with a Range: the display font's ascent made scrollHeight 1–2px over and read as cut), the
   button's words inside it on one line, no pantry name cut, no sideways overflow, 44px targets on touch widths.
+
+## 2026-12-08 — the board in one request (0216)
+
+The pass is the screen left open all service and re-read on every change. One open sent five requests — the tickets (with
+order, lines, station, channel), `kots_needs_live`, `stale_kot_count(24)`, the recall strip, and then, after those came back,
+the property's people to name each ticket's cook. `kitchen_board(p_since, p_recent)` (0216, security invoker, applied live)
+returns them in one request, in the same shapes; each ticket carries `cook` (the name of whoever started it, from this
+property's people), so the page no longer reads `profiles`. The 24-hour window, the 200-ticket cap and the half-hour recall
+strip are unchanged (the page passes the two times).
+**Measured:** database statements per open **18 → 6** (`pfcost.mjs`). `same.mjs`: tickets (order, fields, lines, cook), needs,
+stale and the recall strip equal to the old reads through the API, restaurant and resort.

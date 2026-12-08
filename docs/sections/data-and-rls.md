@@ -1432,3 +1432,16 @@ refused, the function gone after rollback). Applied alone with `migrate.mjs --li
 Live through the API as a demo owner (`cmp0214.mjs`): all seven lists **identical** to the seven reads (with a call, a
 cleaning and a QR order added), 8/8; 15.8 ms inside the database on one connection. The page falls back to the seven reads if
 the call fails, so code and migration can ship in either order. [orders-and-till.md](orders-and-till.md)
+
+## 0215–0217 — the Control room, Kitchen and Billing in one request each (2026-12-08, the owner: "scaling", applied live)
+`dashboard_board()` (plpgsql — `dashboard_figures()` sits in an exception block, so a login without the Control room gets
+`figs: null` as before), `kitchen_board(p_since timestamptz, p_recent timestamptz)`, `billing_board(p_from timestamptz)` — all
+`stable`, **security invoker** (every read runs as the caller through the same row policies the separate requests went
+through), search_path pinned, `revoke … from public, anon`, granted to authenticated. The kitchen's cook name and the billing
+people list are scoped to `auth_restaurant_id()`, as the page scoped them to the session's property. No table, no write, no
+policy. Same reason as 0214: 10 database connections for everyone; a screen's requests × every device's live refreshes.
+Dry runs (rolled back): `dry0215.mjs` 37/37 (restaurant and resort), `dry0216.mjs` 13/13, `dry0217.mjs` 11/11. Each applied
+alone with `migrate.mjs --live` after the disk check (pg_timezone_names warm 68–83 ms; the first call on a fresh connection
+425–630 ms); the API answered anon *permission denied* straight after each (schema reloaded). Live through the API as fresh
+demo owners (`same.mjs`): all three equal to the old reads, 38/38. Statements per open: Control room 36 → 6, Kitchen 18 → 6,
+Billing 15 → 6. [dashboard.md](dashboard.md) · [kitchen.md](kitchen.md) · [billing-and-invoices.md](billing-and-invoices.md)

@@ -2,8 +2,8 @@
 
 **Route** `/dashboard` — the owner's (and a manager's the owner ticks); everyone else who reaches it is sent to their own screen
 **Files** `app/(app)/dashboard/page.tsx` · `Overview.tsx` · `Live.tsx`
-**Reads** `bills`, `orders`, `order_items`, `kots`, `dining_tables`, `rooms`, `bookings`,
-`housekeeping_tasks`, `online_orders`, `profiles`, `v_low_stock`
+**Reads** `dashboard_board()` (0215: all of these in one request) — `bills`, `orders`, `order_items`, `kots`, `dining_tables`,
+`rooms`, `bookings`, `housekeeping_tasks`, `online_orders`, `profiles`, `v_low_stock`, and `dashboard_figures()` inside it
 **Writes** nothing
 
 ## What it is
@@ -168,3 +168,18 @@ count differs and so does the grid.
 `Overview.tsx`'s `Head` draws an `<h2>` (was `<h3>`): the property name is the page's `<h1>` and a heading may not skip a
 level (Lighthouse heading-order). h2 and h3 share one style (globals.css), so nothing looks different. Dashboard on the
 build: desktop 100 / 100 / 100 / 100; mobile 80–85 / 100 / 100 / 100 (the rest is script time on a slowed phone CPU).
+
+## 2026-12-08 — the Control room in one request (0215)
+
+The owner: "scaling options venum, perfect ah work aaganum" (20–25 busy restaurants at once, no lag). `page.tsx` sent eleven
+requests at once — `dashboard_figures` and ten lists — eleven of the live API's ten database connections, on every open and
+every live refresh. `dashboard_board()` (0215, security invoker, applied live) returns the same eleven in one request, in the
+same shapes (`dining_tables(name)`, `order_items[]`, `rooms(number)`, `guests(full_name)`, `payments[]`); when
+`dashboard_figures()` refuses (no Control room) `figs` is null, as before. The page sorts the open orders oldest first: the
+old read had no order, so a live refresh could shuffle the floor list and the places line on the Orders card.
+**Measured:** database statements per open **36 → 6** (`pfcost.mjs`, 6 replays, live against the new build). `same.mjs`:
+every list equal to the old eleven reads through the API, restaurant and resort.
+**Fixed on the way:** the resort's **Room status** tile always said **0 · All rooms ready**. The old count-only read
+(`head: true`) puts the count on the response, and the page read it from `data`, which is always null. The count now comes
+from the function (`hk`) and is the real one (the demo resort: 1, "Rooms still to turn").
+No fallback to the separate reads (unlike 0214): the function was live before the code.

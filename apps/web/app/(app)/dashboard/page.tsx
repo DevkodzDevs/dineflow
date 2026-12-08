@@ -22,22 +22,27 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   /* Today's takings, the week's curve and the top dishes are counted by the database
      (dashboard_figures, 0090). Added up here from raw rows they came out short past 1000 rows — a
      busy week of bills, a busy day of dish lines — and made this the slowest screen in the app. */
-  const [session, { data: figs }, { data: open }, { data: kots }, { data: low }, { data: tables }, { data: rooms }, { data: bookings }, { data: hk }, { data: online }, { data: recent }, { data: staff }] = await Promise.all([
-    requireSession(),
-    s.rpc("dashboard_figures"),
-    s.from("orders").select("id, order_no, created_at, type, customer_name, dining_tables(name), order_items(qty, price_snapshot, status)").eq("status", "open"),
-    s.from("kots").select("id, status, created_at").in("status", ["pending", "preparing", "ready"]),
-    s.from("v_low_stock").select("id, name, unit, current_stock, reorder_level").limit(8),
-    s.from("dining_tables").select("status"),
-    s.from("rooms").select("status"),
-    s.from("bookings").select("id, status, check_in, check_out, rate, rooms(number), guests(full_name)").in("status", ["reserved", "checked_in"]),
-    s.from("housekeeping_tasks").select("id", { count: "exact", head: true }).neq("status", "done"),
-    s.from("online_orders").select("id, status, gross").gte("placed_at", `${today}T00:00:00+05:30`),
-    // the last few settlements, newest first
-    s.from("bills").select("id, bill_no, total, paid_at, payments(method)").eq("status", "paid").order("paid_at", { ascending: false }).limit(6),
-    // who else is on the books, for the faces on the board
-    s.from("profiles").select("id, full_name, role").neq("role", "owner").limit(9),
-  ]);
+  /* The eleven lists come back from one request (dashboard_board, 0215), in the shapes the separate reads had: the
+     live API has 10 database connections for everyone, and eleven requests at once for one screen — again on every live
+     refresh — was what made screens queue under load (2026-12-08: 36 statements per open, measured on live). */
+  const [session, { data: board }] = await Promise.all([requireSession(), s.rpc("dashboard_board")]);
+  type Line = { qty: number; price_snapshot: number; status: string };
+  const rows = (board ?? {}) as {
+    figs?: unknown;
+    open?: { id: string; order_no: number; created_at: string; type: string; customer_name: string | null; dining_tables: { name: string } | null; order_items: Line[] }[];
+    kots?: { id: string; status: string; created_at: string }[];
+    low?: { id: string; name: string; unit: string; current_stock: number; reorder_level: number }[];
+    tables?: { status: string }[];
+    rooms?: { status: string }[];
+    bookings?: { id: string; status: string; check_in: string; check_out: string; rate: number; rooms: { number: string } | null; guests: { full_name: string } | null }[];
+    hk?: number;
+    online?: { id: string; status: string; gross: number }[];
+    recent?: { id: string; bill_no: number; total: number; paid_at: string; payments: { method: string }[] }[];
+    staff?: { id: string; full_name: string; role: string }[];
+  };
+  const { figs, kots, low, tables, rooms, bookings, online, recent, staff } = rows;
+  // oldest first, so a live refresh never shuffles the floor list or the places line
+  const open = rows.open?.slice().sort((x, y) => x.created_at.localeCompare(y.created_at) || x.order_no - y.order_no);
 
   const hotel = session.restaurant.property_type !== "restaurant";   // decides what is drawn, not what is asked
   const fig = (figs ?? null) as { sales_today: number; week: { day: string; total: number }[]; top: { name: string; qty: number }[] } | null;
@@ -54,7 +59,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const greet = greetingAt();
   const hour = istHour();   // the Tomorrow's-brief card below shows from 17:00
   const late = (kots ?? []).filter((k) => Date.now() - new Date(k.created_at).getTime() > 15 * 60000 && k.status !== "ready").length;
-  const hkCount = (hk as { count?: number | null })?.count ?? 0;
+  const hkCount = Number(rows.hk ?? 0);
   const onlineGross = (online ?? []).reduce((t, o) => t + Number(o.gross), 0);
   const onFloor = (open ?? []).reduce((t, o) => t + (o.order_items as { qty: number; price_snapshot: number; status: string }[]).filter((i) => i.status !== "cancelled").reduce((x, i) => x + i.qty * Number(i.price_snapshot), 0), 0);
 

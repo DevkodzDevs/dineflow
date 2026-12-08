@@ -1348,6 +1348,10 @@ compute is on.
   metrics need Observability Plus (not on this plan) — the Supabase log (`edge_logs`, `response.origin_time`) is the record.
 - **First screen done (2026-12-05, 0214):** Orders' seven reads became one request — 29.3 → 9.3 database statements per
   open (orders-and-till.md). The same pattern, screen by screen, is the code side of the fix; busiest first.
+- **Three more (2026-12-08, 0215–0217 — the owner: "scaling options venum"):** Control room 36 → 6, Kitchen 18 → 6,
+  Billing 15 → 6 database statements per open, each now one request beside the session (dashboard.md, kitchen.md,
+  billing-and-invoices.md). What is left for scale is the owner's: a larger compute (launch.md A4) and the load test on
+  staging (A5 → B15), which is what turns "should hold" into a number.
 - **The server bundle is no longer minified (`experimental.serverMinification: false`, next.config.ts).** Building 0214's
   Orders page made **every page** answer 500 `TypeError: T is not a function`: in the built entry of every page Next's own
   `createServerSearchParamsForServerPage` export was `undefined` (3 of 3 clean builds). The same code with
