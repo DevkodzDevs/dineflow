@@ -81,3 +81,7 @@ detail.)
   make loops (Loop forever / Play once) and give each TV its own secret link that plays one loop full screen, no sign-in.
   Each file is downloaded once and kept on the TV (it plays on without internet); a TV checks for changes every 30 s.
   250 MB and 300 files a property while on Supabase Free. An add-on, on by default. [signage.md](sections/signage.md)
+- 2026-12-08 — TV signage times (0219): a TV plays another loop at set times of the week (breakfast in the morning,
+  dinner at night), its own loop at every other time. Times are India time, may run past midnight, may not overlap on
+  one TV. The TV keeps the times and changes loop by the server's clock, so it changes on time even with no internet.
+  [signage.md](sections/signage.md)

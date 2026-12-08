@@ -16,17 +16,27 @@ export type SignMedia = {
 /** One step of a loop: a file, and for a picture its own seconds (null: the loop's). */
 export type LoopItem = { id?: string; media_id: string; seconds: number | null };
 export type Loop = { id: string; name: string; loop: boolean; transition: Transition; fit: Fit; seconds: number; updated_at: string; items: LoopItem[] };
-export type SignScreen = { id: string; name: string; key: string; playlist_id: string | null; orientation: Orientation; last_seen_at: string | null };
+/** A time on one TV's week (0219): days a bit each (Monday 1 … Sunday 64), from and to in minutes after midnight, India
+ *  time; `end` before `start` runs past midnight into the next day. In that time the TV plays `playlist_id`. */
+export type Slot = { id?: string; days: number; start: number; end: number; playlist_id: string };
+export type SignScreen = { id: string; name: string; key: string; playlist_id: string | null; orientation: Orientation; last_seen_at: string | null; slots: Slot[] };
 /** signage_board(): the whole settings page. */
 export type SignBoard = { screens: SignScreen[]; playlists: Loop[]; media: SignMedia[]; used: number; cap: number; at: string };
 
 /** What the TV plays (signage_feed). A picture's `seconds` is already the item's own or the loop's. */
 export type FeedItem = { id: string; kind: SignKind; path: string; mime: string; bytes: number; seconds: number; duration_ms: number | null };
+export type FeedPlaylist = { id: string; name: string; loop: boolean; transition: Transition; fit: Fit; seconds: number };
+/** A loop as the TV plays it. */
+export type FeedLoop = { playlist: FeedPlaylist | null; items: FeedItem[] };
 export type SignFeed = {
   version: string; name: string; logo: string | null;
   screen: { id: string; name: string; orientation: Orientation };
-  playlist: { id: string; name: string; loop: boolean; transition: Transition; fit: Fit; seconds: number } | null;
-  items: FeedItem[]; at: string;
+  /** The TV's own loop — what it plays outside its times. */
+  playlist: FeedPlaylist | null;
+  items: FeedItem[];
+  /** Its times (0219) and every other loop they name. Absent from a feed older than 0219. */
+  slots?: Slot[]; loops?: FeedLoop[];
+  at: string;
 };
 /** The TV asks with the version it has; nothing changed answers this. */
 export type FeedSame = { same: true; at: string };
@@ -120,3 +130,90 @@ export function fmtLength(totalSeconds: number): string {
   const s = Math.max(0, Math.round(totalSeconds)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
   return h ? `${h}:${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}` : `${m}:${String(r).padStart(2, "0")}`;
 }
+
+// ─────────────────────────── schedules (0219) ───────────────────────────
+
+export const WEEK_MIN = 7 * 1440;
+export const SLOTS_MAX = 24;
+const IST_MS = 330 * 60 * 1000;                         // India has one zone and no summer time
+export const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
+export const EVERY_DAY = 127, WEEKDAYS = 31, WEEKEND = 96;
+
+/** The minute of the week in India at `ms` (Monday 00:00 = 0). */
+export function weekMinuteIST(ms: number): number {
+  const d = new Date(ms + IST_MS);
+  return ((d.getUTCDay() + 6) % 7) * 1440 + d.getUTCHours() * 60 + d.getUTCMinutes();
+}
+
+/** A time's stretches of the week, [from, to) in minutes from Monday 00:00 — one per day ticked; past midnight it runs
+ *  into the next day, and past Sunday midnight it carries on from Monday 00:00 (the database splits it the same way). */
+export function slotSpans(s: Pick<Slot, "days" | "start" | "end">): [number, number][] {
+  const len = (((s.end - s.start) % 1440) + 1440) % 1440;
+  const out: [number, number][] = [];
+  if (!len) return out;
+  for (let d = 0; d < 7; d++) {
+    if (!((s.days >> d) & 1)) continue;
+    const lo = d * 1440 + s.start, hi = lo + len;
+    if (hi <= WEEK_MIN) out.push([lo, hi]);
+    else { out.push([lo, WEEK_MIN]); out.push([0, hi - WEEK_MIN]); }
+  }
+  return out;
+}
+
+/** The first two times (1-based, as the database counts them) that share a minute of the week, or null. */
+export function overlapOf(slots: Pick<Slot, "days" | "start" | "end">[]): [number, number] | null {
+  const spans = slots.map(slotSpans);
+  for (let a = 0; a < slots.length; a++)
+    for (let b = a + 1; b < slots.length; b++)
+      if (spans[a].some(([lo1, hi1]) => spans[b].some(([lo2, hi2]) => lo1 < hi2 && lo2 < hi1))) return [a + 1, b + 1];
+  return null;
+}
+
+/** The time playing at a minute of the week, or null (the TV's own loop then). */
+export function slotAt<T extends Pick<Slot, "days" | "start" | "end">>(slots: T[], weekMinute: number): T | null {
+  for (const s of slots) if (slotSpans(s).some(([lo, hi]) => weekMinute >= lo && weekMinute < hi)) return s;
+  return null;
+}
+
+/** What the TV plays at `ms`: a time's loop when one covers that minute (and its loop came with the feed), else its own. */
+export function loopAt(feed: Pick<SignFeed, "playlist" | "items" | "slots" | "loops">, ms: number): FeedLoop & { slot: Slot | null } {
+  const own = { playlist: feed.playlist, items: feed.items, slot: null };
+  const s = slotAt(feed.slots ?? [], weekMinuteIST(ms));
+  if (!s) return own;
+  if (s.playlist_id === feed.playlist?.id) return { ...own, slot: s };
+  const l = (feed.loops ?? []).find((x) => x.playlist?.id === s.playlist_id);
+  return l ? { playlist: l.playlist, items: l.items, slot: s } : own;
+}
+
+/** "07:30" ⇄ 450 — the value of an <input type="time">. */
+export const toHM = (min: number) => `${String(Math.floor(min / 60) % 24).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+export function fromHM(v: string): number | null {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(v.trim()); if (!m) return null;
+  const h = Number(m[1]), mi = Number(m[2]);
+  return h < 24 && mi < 60 ? h * 60 + mi : null;
+}
+
+/** 7:00 am, 12:30 pm, 12:00 am — how a time is read out in India. */
+export function fmtClock(min: number): string {
+  const h = Math.floor(min / 60) % 24, m = min % 60;
+  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
+}
+
+/** Every day · Mon–Fri · Sat, Sun · Mon, Wed, Fri · Tue–Thu, Sat — runs of three or more days are joined with a dash. */
+export function daysLabel(days: number): string {
+  if ((days & EVERY_DAY) === EVERY_DAY) return "Every day";
+  const on = DAY_NAMES.map((_, d) => ((days >> d) & 1) === 1);
+  const parts: string[] = [];
+  for (let d = 0; d < 7; ) {
+    if (!on[d]) { d++; continue; }
+    let e = d; while (e + 1 < 7 && on[e + 1]) e++;
+    if (e - d >= 2) parts.push(`${DAY_NAMES[d]}–${DAY_NAMES[e]}`);
+    else for (let k = d; k <= e; k++) parts.push(DAY_NAMES[k]);
+    d = e + 1;
+  }
+  return parts.join(", ");
+}
+
+/** "Mon–Fri · 7:00 am – 11:00 am" (past midnight: "… – 2:00 am next day"). */
+export const slotLabel = (s: Pick<Slot, "days" | "start" | "end">) =>
+  `${daysLabel(s.days)} · ${fmtClock(s.start)} – ${fmtClock(s.end)}${s.end < s.start ? " next day" : ""}`;

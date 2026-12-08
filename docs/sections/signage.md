@@ -5,8 +5,8 @@
 `SignagePlayer.tsx` · `app/api/screen/tv/[key]/route.ts` · `lib/signage.ts` (+ test) · the card on `settings/screens/ScreensClient.tsx`
 **Reads** `signage_board()` (the page) · `signage_feed(key, have)` (the TV, anon)
 **Writes** `signage_media_add` · `signage_media_remove` · `signage_playlist_save` · `signage_playlist_remove` ·
-`signage_screen_save` · `signage_screen_rotate` · `signage_screen_remove` — tables `signage_media`, `signage_playlists`,
-`signage_items`, `signage_screens`; the public bucket `signage` (0218)
+`signage_screen_save` · `signage_screen_rotate` · `signage_screen_remove` · `signage_screen_schedule` (0219) — tables
+`signage_media`, `signage_playlists`, `signage_items`, `signage_screens`, `signage_slots` (0219); the public bucket `signage` (0218)
 
 ## What it is
 
@@ -45,6 +45,20 @@ browser (a smart TV, an Android TV box or Fire TV Stick, a mini PC) and plays fu
   keeps the screen on; the pointer hides; twelve hours on it reloads for a new build only once this app answers.
   **Portrait TVs**: the frame is drawn turned ±90° (`turnFor`), width and height swapped.
 
+- **Times (0219, the owner's next ask: "breakfast ads in the morning, dinner ads at night")**: each TV may have up to 24
+  times — days of the week (a bit each, Monday 1 … Sunday 64), from and to (minutes after midnight, **India time**; to
+  before from runs past midnight into the next day), and the loop it plays then. Outside every time the TV plays its own
+  loop ("Plays"). Times of one TV may not share a minute (the database refuses it, `overlapOf` warns on the page first,
+  both split a time the same way: one stretch a day, past Sunday midnight carrying on from Monday). The card lists the
+  times, *Other times: <its own loop>* and **Now playing** (from `slotAt` and the page's 30 s clock). A loop deleted takes
+  its times with it (cascade; the page drops them from its state too). Saved whole with `signage_screen_schedule`.
+- **The TV keeps the times itself**: the feed carries `slots` and every other loop they name (`loops`), and the player
+  picks the loop by its own clock each minute (`loopAt` → `weekMinuteIST`). The clock is the **server's**: each answer's
+  `at` sets the TV's offset, so a TV with a wrong clock still changes on time, and the first render starts from the feed's
+  own `at` (the same on the server and the TV — no hydration mismatch). Every scheduled loop's files are downloaded
+  ahead with the TV's own, so a time starting with no internet still plays. A change of loop starts the new one from its
+  first step. `data-signage-loop` on the player says which loop is on (the probe reads it).
+
 ## Before you edit
 
 - `/screen/tv/<key>` sits beside `/screen/[key]` (the counter TV, the restaurant's own key): the static `tv` segment wins,
@@ -66,6 +80,8 @@ browser (a smart TV, an Android TV box or Fire TV Stick, a mini PC) and plays fu
 ```
 pnpm --filter @dineflow/web exec vitest run lib/signage.test.ts lib/features.test.ts
 node dry0218.mjs <repo> <worktree>        # 54 checks, rolled back (session scratchpad)
+node dry0218.mjs <repo> <worktree>        # 54 checks, rolled back (session scratchpad)
+node dry0219.mjs <repo> <worktree>        # 33 checks on the times, rolled back
 node signage-probe.mjs                    # the browser walk (session scratchpad; testing-and-gates.md)
 ```
 

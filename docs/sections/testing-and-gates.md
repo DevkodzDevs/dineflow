@@ -786,6 +786,14 @@ Gates on the result: lint 0 errors, typecheck clean, **433 unit tests in 57 file
   poll, a new link switches the old TV off, the feed polls every 30 s. Then 2 kinds × 4 themes × 5 widths of the settings
   page: no sideways scroll, no error, 44 px taps on touch (the shell's Back button is skipped — 36 px with a 44 px ring).
   `finally` removes the storage objects and the properties by id and prints what is left (0).
+- **Times (0219), added to `signage-probe.mjs` (39 checks in all; `dry0219.mjs` 33 for the database):** a Breakfast loop
+  of a third, new picture; a time set **two minutes ahead** (one minute is too close — the TV's next ask may come after
+  the time has started, and the offline check then proves nothing); the TV must ask once and keep 3 files while still on
+  its own loop; then offline, it changes to Breakfast at its minute, plays it from a `blob:` copy, and changes back at
+  the end — all with no internet. Then the page: Add time → Every day, from 5 min ago to 20 min on → saved, the card
+  lists it and says *Now playing: Breakfast*, the TV follows within the poll; an overlapping time is refused with a
+  message; deleting the loop takes its time. Wait for Cache Storage with a node loop: `waitForFunction` with an async
+  check returns at once (a promise is truthy). The TV's loop is read from `data-signage-loop`.
 
 ## 2026-12-03 — `h418.mjs` / `h418dev.mjs`: which page throws React #418, and on what text
 

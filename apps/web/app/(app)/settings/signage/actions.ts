@@ -1,7 +1,7 @@
 "use server";
 import { createClient } from "@/lib/supabase/server";
 import { requireSession } from "@/lib/auth";
-import { SIGNAGE_BUCKET, SIGN_FILE_MAX, kindOf, safeFileName, type SignBoard, type SignMedia, type Loop, type SignScreen, type Transition, type Fit, type Orientation } from "@/lib/signage";
+import { SIGNAGE_BUCKET, SIGN_FILE_MAX, kindOf, safeFileName, type SignBoard, type SignMedia, type Loop, type SignScreen, type Slot, type Transition, type Fit, type Orientation } from "@/lib/signage";
 
 /**
  * Settings → Signage (0218). Every write is a signage_* function that checks the caller itself (owner or manager of this
@@ -72,11 +72,22 @@ export async function signageLoopRemove(id: string): Promise<{ ok: true } | Err>
   return { ok: true };
 }
 
-export async function signageScreenSave(screen: { id: string | null; name: string; playlist_id: string | null; orientation: Orientation }): Promise<{ ok: true; screen: SignScreen } | Err> {
+export async function signageScreenSave(screen: { id: string | null; name: string; playlist_id: string | null; orientation: Orientation }): Promise<{ ok: true; screen: Omit<SignScreen, "slots"> } | Err> {
   const s = await createClient();
   const { data, error } = await s.rpc("signage_screen_save", { p_id: screen.id, p_name: screen.name, p_playlist_id: screen.playlist_id, p_orientation: screen.orientation });
   if (error) return fail(error, "Could not save the TV.");
-  return { ok: true, screen: data as SignScreen };
+  return { ok: true, screen: data as Omit<SignScreen, "slots"> };   // the page keeps the TV's times (a new TV has none)
+}
+
+/** One TV's times, saved whole (0219): [{days, start, end, playlist_id}] in order. Answers them as saved. */
+export async function signageScreenSchedule(screenId: string, slots: Slot[]): Promise<{ ok: true; slots: Slot[] } | Err> {
+  const s = await createClient();
+  const { data, error } = await s.rpc("signage_screen_schedule", {
+    p_screen: screenId,
+    p_slots: slots.map(({ days, start, end, playlist_id }) => ({ days, start, end, playlist_id })),
+  });
+  if (error) return fail(error, "Could not save the times.");
+  return { ok: true, slots: data as Slot[] };
 }
 
 /** A new link for one TV — the old one stops at once. */

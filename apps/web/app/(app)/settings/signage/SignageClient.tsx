@@ -8,10 +8,11 @@ import { QR } from "@/components/QR";
 import {
   FITS, ORIENTATIONS, SIGN_ACCEPT, SIGN_FILE_MAX, TRANSITIONS,
   fitWithin, fmtLength, fmtSize, holdMs, kindOf, loopSeconds, mediaUrl, nextIndex, screenStatus,
-  type Fit, type Loop, type Orientation, type SignBoard, type SignMedia, type SignScreen, type Transition,
+  DAY_NAMES, EVERY_DAY, SLOTS_MAX, WEEKDAYS, WEEKEND, fromHM, overlapOf, slotAt, slotLabel, toHM, weekMinuteIST,
+  type Fit, type Loop, type Orientation, type SignBoard, type SignMedia, type SignScreen, type Slot, type Transition,
 } from "@/lib/signage";
 import {
-  signageLoopRemove, signageLoopSave, signageMediaAdd, signageMediaRemove, signageScreenRemove, signageScreenRotate, signageScreenSave,
+  signageLoopRemove, signageLoopSave, signageMediaAdd, signageMediaRemove, signageScreenRemove, signageScreenRotate, signageScreenSave, signageScreenSchedule,
   signageUploadUrl,
 } from "./actions";
 
@@ -129,7 +130,7 @@ function Board({ base, storage, initial }: { base: string; storage: string; init
     const r = await signageScreenSave({ id: null, name: `TV ${screens.length + 1}`, playlist_id: loops[0]?.id ?? null, orientation: "landscape" });
     setBusyNew(null);
     if ("error" in r) { toast(r.error, "err"); return; }
-    setScreens((s) => [...s, r.screen]); toast("TV added");
+    setScreens((s) => [...s, { ...r.screen, slots: [] }]); toast("TV added");
   };
 
   /* ── loops ── */
@@ -161,7 +162,8 @@ function Board({ base, storage, initial }: { base: string; storage: string; init
     if ("error" in r) { toast(r.error, "err"); return; }
     const rest = loops.filter((l) => l.id !== loop.id);
     setLoops(rest); setDrafts((p) => { const n = { ...p }; delete n[loop.id]; return n; });
-    setScreens((s) => s.map((x) => (x.playlist_id === loop.id ? { ...x, playlist_id: null } : x)));
+    // the database drops this loop's times with it (cascade); mirror that here
+    setScreens((s) => s.map((x) => ({ ...x, playlist_id: x.playlist_id === loop.id ? null : x.playlist_id, slots: x.slots.filter((k) => k.playlist_id !== loop.id) })));
     setSel(rest[0]?.id ?? null); toast("Loop deleted");
   };
   const addToLoop = (mediaId: string) => {
@@ -335,6 +337,15 @@ function ScreenCard({ s, base, loops, now, onUpdate, onGone }: { s: SignScreen; 
   useEffect(() => setName(s.name), [s.name]);
   const link = tvLink(base, s);
   const st = screenStatus(s.last_seen_at, now);
+  const [ed, setEd] = useState<number | "new" | null>(null);   // which time the sheet edits
+  const loopName = (id: string | null) => loops.find((l) => l.id === id)?.name ?? "Nothing";
+  const nowSlot = slotAt(s.slots, weekMinuteIST(now));
+  const nowName = loopName(nowSlot ? nowSlot.playlist_id : s.playlist_id);
+  const saveSlots = async (list: Slot[]): Promise<boolean> => {
+    setBusy(true); const r = await signageScreenSchedule(s.id, list); setBusy(false);
+    if ("error" in r) { toast(r.error, "err"); return false; }
+    onUpdate({ ...s, slots: r.slots }); return true;
+  };
 
   const save = async (patch: { name?: string; playlist_id?: string | null; orientation?: Orientation }) => {
     setBusy(true);
@@ -344,7 +355,7 @@ function ScreenCard({ s, base, loops, now, onUpdate, onGone }: { s: SignScreen; 
     });
     setBusy(false);
     if ("error" in r) { toast(r.error, "err"); setName(s.name); return; }
-    onUpdate(r.screen);
+    onUpdate({ ...s, ...r.screen });   // keep this TV's times: the save answer does not carry them
   };
   const commitName = () => { const n = name.trim(); if (!n) { setName(s.name); return; } if (n !== s.name) void save({ name: n }); };
   const copy = () => { void navigator.clipboard?.writeText(link).then(() => toast("Link copied")); };
@@ -373,6 +384,7 @@ function ScreenCard({ s, base, loops, now, onUpdate, onGone }: { s: SignScreen; 
             {st === "online" ? "Online" : st === "offline" ? `Offline · last seen ${fmtSeen(s.last_seen_at ?? "")}` : "Not opened yet"}
           </span>
         </span>
+        <span className="basis-full min-w-0 text-[12.5px] text-steel" data-now-playing>Now playing: {nowName}</span>
       </div>
       <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Field label="Plays">
@@ -383,6 +395,28 @@ function ScreenCard({ s, base, loops, now, onUpdate, onGone }: { s: SignScreen; 
           <Select value={s.orientation} disabled={busy} onChange={(v) => void save({ orientation: v as Orientation })} options={ORIENTATIONS.map((o) => ({ value: o.key, label: o.label }))} />
         </Field>
       </div>
+      <div className="mt-3 min-w-0" data-screen-times>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <div className="min-w-0 flex-1 basis-40 text-[13.5px] font-extrabold">Times</div>
+          <button type="button" disabled={busy || s.slots.length >= SLOTS_MAX} onClick={() => setEd("new")} className="svc-btn quiet sm !px-4 !bg-[var(--color-fill-2)]" data-add-slot><Plus size={16} aria-hidden /> Add time</button>
+        </div>
+        {s.slots.length === 0
+          ? <p className="mt-1.5 text-[13px] text-steel">Plays its loop all day. Add a time to play another loop at set hours — breakfast in the morning, dinner at night.</p>
+          : (
+            <ul className="mt-2 space-y-2">
+              {s.slots.map((k, i) => (
+                <li key={k.id ?? i} className="flex items-center gap-2 min-w-0" data-slot={k.id ?? i}>
+                  <button type="button" onClick={() => setEd(i)} className="min-h-11 min-w-0 flex-1 rounded-xl bg-[var(--color-bg-2)] px-3 py-1.5 text-left">
+                    <span className="block truncate text-[13.5px] font-bold">{loopName(k.playlist_id)}</span>
+                    <span className="block text-[12.5px] text-steel">{slotLabel(k)}</span>
+                  </button>
+                  <button type="button" aria-label="Remove this time" disabled={busy} onClick={() => void saveSlots(s.slots.filter((_, j) => j !== i)).then((ok) => { if (ok) toast("Times saved"); })} className={cn(iconBtn, "text-[var(--color-red)]")}><Trash2 size={17} aria-hidden /></button>
+                </li>
+              ))}
+            </ul>
+          )}
+        {s.slots.length > 0 && <p className="mt-2 text-[13px] text-steel">Other times: {loopName(s.playlist_id)}</p>}
+      </div>
       <div className="mt-3 rounded-2xl bg-[var(--color-bg-2)] px-4 py-3 text-[13.5px] font-semibold break-all" data-screen-link>{link}</div>
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" className="svc-btn go sm !px-4" onClick={copy}><Copy size={16} aria-hidden /> Copy link</button>
@@ -391,6 +425,17 @@ function ScreenCard({ s, base, loops, now, onUpdate, onGone }: { s: SignScreen; 
         <button type="button" disabled={busy} className="svc-btn quiet sm !px-4 !bg-[var(--color-fill-2)]" onClick={() => void rotate()} data-rotate-screen><RefreshCw size={16} aria-hidden /> New link</button>
         <button type="button" disabled={busy} className="svc-btn quiet sm !px-4 !bg-[var(--color-fill-2)] !text-[var(--color-red)]" onClick={() => void remove()} data-remove-screen><Trash2 size={16} aria-hidden /> Remove</button>
       </div>
+      <Sheet open={ed !== null} onClose={() => setEd(null)} title={ed === "new" ? "Add a time" : "Change this time"}>
+        {ed !== null && (
+          <SlotEditor key={String(ed)} slot={ed === "new" ? null : s.slots[ed] ?? null} loops={loops} own={s.playlist_id} busy={busy}
+            onSave={async (k) => {
+              const list = ed === "new" ? [...s.slots, k] : s.slots.map((x, j) => (j === ed ? k : x));
+              if (overlapOf(list)) { toast("This overlaps another time on this TV", "err"); return; }
+              if (await saveSlots(list)) { setEd(null); toast("Times saved"); }
+            }}
+            onRemove={ed === "new" ? undefined : async () => { if (await saveSlots(s.slots.filter((_, j) => j !== ed))) { setEd(null); toast("Times saved"); } }} />
+        )}
+      </Sheet>
       <Sheet open={qr} onClose={() => setQr(false)} title="Scan to open on the TV">
         <div className="flex flex-col items-center gap-3 pb-2">
           <div className="rounded-2xl bg-[var(--color-bg-2)] p-3 shadow-[0_0_0_1px_var(--color-separator)]"><QR value={link} size={220} /></div>
@@ -398,6 +443,52 @@ function ScreenCard({ s, base, loops, now, onUpdate, onGone }: { s: SignScreen; 
           <div className="w-full rounded-2xl bg-[var(--color-fill)] px-4 py-3 text-[13px] font-semibold break-all">{link}</div>
         </div>
       </Sheet>
+    </div>
+  );
+}
+
+/* ── one time of one TV ─────────────────────────────────────────────────────────────────────── */
+function SlotEditor({ slot, loops, own, busy, onSave, onRemove }: { slot: Slot | null; loops: Loop[]; own: string | null; busy: boolean; onSave: (s: Slot) => void; onRemove?: () => void }) {
+  const toast = useToast();
+  const [pl, setPl] = useState(slot?.playlist_id ?? (loops.find((l) => l.id !== own) ?? loops[0])?.id ?? "");
+  const [days, setDays] = useState(slot?.days ?? EVERY_DAY);
+  const [from, setFrom] = useState(toHM(slot?.start ?? 420));
+  const [to, setTo] = useState(toHM(slot?.end ?? 660));
+  const a = fromHM(from), b = fromHM(to);
+  const save = () => {
+    if (a === null || b === null) { toast("Pick the hours", "err"); return; }
+    if (a === b) { toast("From and to cannot be the same", "err"); return; }
+    if (!days) { toast("Pick at least one day", "err"); return; }
+    if (!pl) { toast("Make a loop first", "err"); return; }
+    onSave({ ...(slot?.id ? { id: slot.id } : {}), days, start: a, end: b, playlist_id: pl });
+  };
+  const chip = (on: boolean) => cn("min-h-11 rounded-full px-4 text-[13.5px] font-extrabold", on ? "bg-[var(--color-tint)] text-white" : "bg-[var(--color-fill-2)]");
+  return (
+    <div className="space-y-4 pb-2" data-slot-editor>
+      <Field label="Loop"><div data-slot-loop><Select value={pl} onChange={setPl} options={loops.map((l) => ({ value: l.id, label: l.name }))} /></div></Field>
+      <Field label="Days">
+        <div className="space-y-2">
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={chip(days === EVERY_DAY)} onClick={() => setDays(EVERY_DAY)}>Every day</button>
+            <button type="button" className={chip(days === WEEKDAYS)} onClick={() => setDays(WEEKDAYS)}>Mon–Fri</button>
+            <button type="button" className={chip(days === WEEKEND)} onClick={() => setDays(WEEKEND)}>Sat &amp; Sun</button>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {DAY_NAMES.map((n, d) => {
+              const on = ((days >> d) & 1) === 1;
+              return <button key={n} type="button" aria-pressed={on} data-day={d} onClick={() => setDays((x) => x ^ (1 << d))} className={cn("h-11 min-w-11 rounded-xl px-2 text-[13px] font-extrabold", on ? "bg-[var(--color-tint)] text-white" : "bg-[var(--color-fill-2)]")}>{n}</button>;
+            })}
+          </div>
+        </div>
+      </Field>
+      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3">
+        <Field label="From"><input type="time" step={60} value={from} onChange={(e) => setFrom(e.target.value)} className="!min-h-11 min-w-0" data-slot-from /></Field>
+        <Field label="To" hint={a !== null && b !== null && b < a ? "Ends the next day" : undefined}><input type="time" step={60} value={to} onChange={(e) => setTo(e.target.value)} className="!min-h-11 min-w-0" data-slot-to /></Field>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {onRemove && <button type="button" disabled={busy} onClick={onRemove} className="svc-btn quiet sm !px-4 !text-[var(--color-red)]"><Trash2 size={16} aria-hidden /> Remove this time</button>}
+        <button type="button" disabled={busy} onClick={save} className="svc-btn go sm !px-5 ml-auto" data-save-slot><Save size={16} aria-hidden /> Save</button>
+      </div>
     </div>
   );
 }

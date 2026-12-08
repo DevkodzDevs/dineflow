@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Volume2, VolumeX } from "lucide-react";
 import { RELOAD_MS, DIRECT_REST_MS } from "@/lib/screenFeed";
-import { SIGN_POLL_MS, KEY_RE, mediaUrl, nextIndex, holdMs, downloadOrder, staleKept, turnFor, type SignFeed, type FeedItem, type FeedSame, type Transition, type Fit } from "@/lib/signage";
+import { SIGN_POLL_MS, KEY_RE, mediaUrl, nextIndex, holdMs, downloadOrder, staleKept, turnFor, loopAt, type SignFeed, type FeedItem, type FeedSame, type Transition, type Fit } from "@/lib/signage";
 
 /**
  * The signage TV (0218). It plays the loop the screen is set to, full screen: a picture for its seconds, a video to its end,
@@ -19,6 +19,10 @@ import { SIGN_POLL_MS, KEY_RE, mediaUrl, nextIndex, holdMs, downloadOrder, stale
  *  • Every 30 s it asks for its feed with the version it has (a few bytes when nothing changed): a change made in
  *    Settings reaches the TV within half a minute, a new loop starts from its first step. The database's API is asked
  *    first; the app's own route (/api/screen/tv/<key>) answers when that cannot be reached.
+ *  • Times (0219): at set times of the week the TV plays another loop. The feed carries the times and every loop they
+ *    name; the TV picks the loop by its own clock — India time, set from the server's `at` in each answer, so a TV with a
+ *    wrong clock still changes on time — and changes on the minute even with no internet. The files of every scheduled
+ *    loop are downloaded beforehand. A change of loop starts the new one from its first step.
  *  • A wrong or rotated key, a closed property or the add-on off: "This screen was switched off".
  *  • A tap: full screen. The sound button shows for a few seconds after a tap (videos start muted — browsers allow
  *    no sound until someone taps). The screen is kept awake (Wake Lock), the pointer hides, and twelve hours on the
@@ -29,13 +33,13 @@ const CACHE = "df-signage-v1";
 const XFADE = 700;
 
 type Slide = { n: number; item: FeedItem; url: string };
-type Answer = { kind: "feed"; feed: SignFeed } | { kind: "same" } | { kind: "gone" } | { kind: "down" };
+type Answer = { kind: "feed"; feed: SignFeed } | { kind: "same"; at: string } | { kind: "gone" } | { kind: "down" };
 
 const shared = { directOffUntil: 0 };
 async function askFeed(k: string, have: string | null): Promise<Answer> {
   if (!KEY_RE.test(k)) return { kind: "gone" };
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  const read = (f: SignFeed | FeedSame | null): Answer => (!f ? { kind: "gone" } : "same" in f && f.same ? { kind: "same" } : { kind: "feed", feed: f as SignFeed });
+  const read = (f: SignFeed | FeedSame | null): Answer => (!f ? { kind: "gone" } : "same" in f && f.same ? { kind: "same", at: f.at } : { kind: "feed", feed: f as SignFeed });
   if (url && key && Date.now() >= shared.directOffUntil) {
     try {
       const res = await fetch(`${url.replace(/\/+$/, "")}/rest/v1/rpc/signage_feed`, {
@@ -64,6 +68,20 @@ export function SignagePlayer({ k, initial, storage }: { k: string; initial: Sig
   const [gone, setGone] = useState(false);
   const feedRef = useRef(feed); feedRef.current = feed;
   const urlOf = useCallback((path: string) => mediaUrl(storage, path), [storage]);
+  // the server's clock minus this TV's, from each answer's `at` — the times are kept by the server's clock
+  const skew = useRef(0);
+  const setSkew = useCallback((at: string | undefined) => { const t = at ? Date.parse(at) : NaN; if (Number.isFinite(t)) skew.current = t - Date.now(); }, []);
+  useEffect(() => { setSkew(initial.at); }, [initial.at, setSkew]);
+  // the minute it is (server time); a change of minute is when a time can start or end
+  // the first render starts from the feed's own time, the same on the server and on the TV (no hydration mismatch)
+  const [minute, setMinute] = useState(() => Math.floor((Date.parse(initial.at) || 0) / 60000));
+  useEffect(() => {
+    const tick = () => setMinute((m) => { const n = Math.floor((Date.now() + skew.current) / 60000); return n === m ? m : n; });
+    tick(); const t = setInterval(tick, 5000); return () => clearInterval(t);
+  }, []);
+  /** What plays now: a time's loop inside it, the TV's own outside. */
+  const cur = useMemo(() => loopAt(feed, minute * 60000), [feed, minute]);
+  const curRef = useRef(cur); curRef.current = cur;
 
   // ── the feed, every 30 s ──────────────────────────────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -75,20 +93,22 @@ export function SignagePlayer({ k, initial, storage }: { k: string; initial: Sig
       }
       const a = await askFeed(k, feedRef.current.version);
       if (!alive) return;
-      if (a.kind === "feed") { setGone(false); setFeed(a.feed); }
-      else if (a.kind === "same") setGone(false);
+      if (a.kind === "feed") { setGone(false); setSkew(a.feed.at); setFeed(a.feed); }
+      else if (a.kind === "same") { setGone(false); setSkew(a.at); }
       else if (a.kind === "gone") setGone(true);
       timer = setTimeout(() => void turn(), SIGN_POLL_MS);
     };
     timer = setTimeout(() => void turn(), SIGN_POLL_MS);
     return () => { alive = false; clearTimeout(timer); };
-  }, [k]);
+  }, [k, setSkew]);
 
   // ── files on the TV ───────────────────────────────────────────────────────────────────────────────────────────
   const [kept, setKept] = useState<Set<string>>(new Set());          // urls playable now (kept, or streamed when there is no cache)
   const cacheRef = useRef<Cache | null | undefined>(undefined);
-  const items = feed.items;
-  const wanted = useMemo(() => items.map((i) => urlOf(i.path)), [items, urlOf]);
+  const items = cur.items;
+  /** Every file the TV may play — its own loop and each scheduled one — so a change of loop needs no internet. */
+  const allItems = useMemo(() => [...feed.items, ...(feed.loops ?? []).flatMap((l) => l.items)], [feed]);
+  const wanted = useMemo(() => [...new Set(allItems.map((i) => urlOf(i.path)))], [allItems, urlOf]);
   const posRef = useRef(0);
   // every ten minutes: are the files still here? (a browser short of space, or anything else, may clear them — they come back)
   const [recheck, setRecheck] = useState(0);
@@ -108,7 +128,7 @@ export function SignagePlayer({ k, initial, storage }: { k: string; initial: Sig
       for (const u of wanted) { try { if (await c.match(u)) have.add(u); } catch { /* treat as missing */ } }
       if (alive) setKept(new Set(have));
       let missed = false;
-      for (const it of downloadOrder(items, posRef.current)) {
+      for (const it of [...downloadOrder(items, posRef.current), ...allItems]) {         // the loop playing first, from the step about to play
         const u = urlOf(it.path);
         if (!alive) return;
         if (have.has(u)) continue;
@@ -126,7 +146,7 @@ export function SignagePlayer({ k, initial, storage }: { k: string; initial: Sig
     };
     void run();
     return () => { alive = false; if (retry) clearTimeout(retry); };
-  }, [wanted, items, urlOf, recheck]);
+  }, [wanted, items, allItems, urlOf, recheck]);
 
   // object URLs for kept files, made when a step starts and let go when it is gone
   const objectUrls = useRef(new Map<string, string>());
@@ -151,17 +171,17 @@ export function SignagePlayer({ k, initial, storage }: { k: string; initial: Sig
   const counter = useRef(0);
   const keptRef = useRef(kept); keptRef.current = kept;
   const hold = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const playlistId = feed.playlist?.id ?? null;
-  const loopOn = feed.playlist?.loop ?? true;
-  const transition: Transition = feed.playlist?.transition ?? "fade";
-  const fit: Fit = feed.playlist?.fit ?? "cover";
+  const playlistId = cur.playlist?.id ?? null;
+  const loopOn = cur.playlist?.loop ?? true;
+  const transition: Transition = cur.playlist?.transition ?? "fade";
+  const fit: Fit = cur.playlist?.fit ?? "cover";
 
   /** Show step `i` (or the first playable one after it). */
   const show = useCallback(async (from: number, wrapIfNeeded: boolean) => {
     clearTimeout(hold.current);
-    const list = feedRef.current.items; const n = list.length;
+    const list = curRef.current.items; const n = list.length;
     if (!n) { setSlides([]); return; }
-    const loop = feedRef.current.playlist?.loop ?? true;
+    const loop = curRef.current.playlist?.loop ?? true;
     // find the first kept step at or after `from` (round once when looping)
     let i = from, tries = 0;
     while (tries < n) {
@@ -186,7 +206,7 @@ export function SignagePlayer({ k, initial, storage }: { k: string; initial: Sig
   const advance = useCallback((fromSlide: number) => {
     const cur = slidesRef.current[slidesRef.current.length - 1];
     if (!cur || cur.n !== fromSlide) return;                           // a later step already took over
-    const list = feedRef.current.items; const loop = feedRef.current.playlist?.loop ?? true;
+    const list = curRef.current.items; const loop = curRef.current.playlist?.loop ?? true;
     const at = list.findIndex((x) => x.id === cur.item.id);
     const nx = nextIndex(at < 0 ? posRef.current : at, list.length, loop);
     if (nx < 0) { clearTimeout(hold.current); setEnded(true); return; }   // Play once: the last step stays on the screen
@@ -194,7 +214,7 @@ export function SignagePlayer({ k, initial, storage }: { k: string; initial: Sig
   }, [show]);
   advanceRef.current = advance;
 
-  // a new loop (or a changed one) starts from its first step; the first file arriving starts the show
+  // a new loop (or a changed one, or a time starting or ending) starts from its first step; the first file arriving starts the show
   const startedFor = useRef<string | null>(null);
   useEffect(() => {
     const sig = `${playlistId}|${feed.version}`;
@@ -250,12 +270,12 @@ export function SignagePlayer({ k, initial, storage }: { k: string; initial: Sig
   const single = items.length === 1 && loopOn;
 
   return (
-    <div data-signage-tv data-ended={ended ? "" : undefined} className={chrome ? "fixed inset-0 bg-black overflow-hidden select-none" : "fixed inset-0 bg-black overflow-hidden select-none cursor-none"}
+    <div data-signage-tv data-ended={ended ? "" : undefined} data-signage-loop={playlistId ?? ""} className={chrome ? "fixed inset-0 bg-black overflow-hidden select-none" : "fixed inset-0 bg-black overflow-hidden select-none cursor-none"}
       onPointerDown={tapped} onPointerMove={() => { if (!chrome) flash(); }}>
       <style>{`@keyframes sgFade{from{opacity:0}to{opacity:1}}@keyframes sgSlide{from{transform:translateX(100%)}to{transform:translateX(0)}}`}</style>
       <div style={frame} className="overflow-hidden">
         {gone ? <Note title="This screen was switched off" body="Open the new link from Settings → TV signage." logo={feed.logo} name={feed.name} />
-          : !feed.playlist ? <Note title="No loop picked for this TV" body="Choose one in Settings → TV signage." logo={feed.logo} name={feed.name} />
+          : !cur.playlist ? <Note title="No loop picked for this TV" body="Choose one in Settings → TV signage." logo={feed.logo} name={feed.name} />
           : !items.length ? <Note title="This loop is empty" body="Add pictures or videos in Settings → TV signage." logo={feed.logo} name={feed.name} />
           : !slides.length ? <Note title="Getting ready…" body={`${readyCount} of ${items.length} on this TV`} logo={feed.logo} name={feed.name} />
           : slides.map((s, i) => {
