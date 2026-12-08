@@ -1,7 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { Tv, Copy, ExternalLink, RefreshCw, Tablet, Star, Printer, Lock } from "lucide-react";
+import { Tv, Copy, ExternalLink, RefreshCw, Tablet, Star, Printer, Lock, MonitorPlay, ChevronRight } from "lucide-react";
 import { Card, cn, useToast, ask } from "@/components/ui";
 import { QR } from "@/components/QR";
 import { screenKey } from "../actions";
@@ -13,7 +13,7 @@ const SHOW = [["both", "Menu + tokens"], ["menu", "Menu only"], ["tokens", "Toke
  * nothing else — "New link" switches every old screen off. The kiosk opens on a tablet that is signed in here. The
  * feedback QR is public and prints on one page.
  */
-export function ScreensClient({ base, name, slug, initialKey }: { base: string; name: string; slug: string | null; initialKey: string | null }) {
+export function ScreensClient({ base, name, slug, initialKey, signage = false }: { base: string; name: string; slug: string | null; initialKey: string | null; signage?: boolean }) {
   const toast = useToast(); const [pending, start] = useTransition();
   const [key, setKey] = useState(initialKey); const [show, setShow] = useState<(typeof SHOW)[number][0]>("both");
   // 0179: the waiting-list board lives under the same key (/screen/<key>/queue) — rotating the key switches it off too
@@ -44,6 +44,15 @@ export function ScreensClient({ base, name, slug, initialKey }: { base: string; 
           <p className="mt-2 text-[12.5px] text-steel">{show === "queue" ? "Numbers only, never names · add ?lang=ta or ?lang=hi for the voice · tap the screen once for sound" : "Tokens reset daily"}</p>
         </>}
       </Card>
+
+      {key && signage && <Card className="min-w-0 xl:col-span-2" data-signage-card>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="h-11 w-11 shrink-0 rounded-xl grid place-items-center bg-[var(--color-fill)]"><MonitorPlay size={20} aria-hidden /></span>
+          <div className="min-w-0 flex-1"><div className="text-[17px] font-extrabold">TV signage</div>
+            <p className="text-[13.5px] text-steel mt-0.5">Your pictures and videos on any TV, in a loop</p></div>
+          <Link href="/settings/signage" className="svc-btn go sm !px-4" data-open-signage>Open <ChevronRight size={16} aria-hidden /></Link>
+        </div>
+      </Card>}
 
       <Card className="min-w-0" data-kiosk-card>
         <div className="flex items-start gap-3">

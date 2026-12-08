@@ -77,3 +77,7 @@ detail.)
 - 2026-12-02 — The control room's three big tiles are three cards that fill the row (the owner: "don't leave this much gap"),
   each with its section's name and one line of context. This replaces 2026-11-29's spread row, which answered "remove
   unwanted space" by leaving the space between the tiles instead. Overview.tsx, globals.css .flap-card, dashboard.md.
+- 2026-12-08 — TV signage, built during the freeze by the owner's choice: the owner and managers upload pictures and videos,
+  make loops (Loop forever / Play once) and give each TV its own secret link that plays one loop full screen, no sign-in.
+  Each file is downloaded once and kept on the TV (it plays on without internet); a TV checks for changes every 30 s.
+  250 MB and 300 files a property while on Supabase Free. An add-on, on by default. [signage.md](sections/signage.md)

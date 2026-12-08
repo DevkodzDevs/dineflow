@@ -27,7 +27,9 @@ const SHELL = ["/", "/icon-192.png", "/dashboard", "/orders", "/orders/new", "/k
 const keep = async (c, path) => { try { const r = await fetch(path, { credentials: "same-origin" }); if (r.ok && !r.redirected) await c.put(path, r); else if (r.body) await r.body.cancel().catch(() => {}); } catch { /* offline or quota */ } };
 self.addEventListener("install", (e) => { e.waitUntil(Promise.race([caches.open(V).then((c) => Promise.all(SHELL.map((p) => keep(c, p)))).catch(() => {}), new Promise((ok) => setTimeout(ok, 20000))]).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => { e.waitUntil((async () => {
-  try { const keys = await caches.keys(); await Promise.all(keys.filter((k) => k !== V).map((k) => caches.delete(k))); } catch { /* storage unavailable */ }
+  /* every older copy of the app goes — but not a TV's signage files (df-signage-*, 0218): the player keeps its pictures and
+     videos there itself, and wiping them on each update made every TV fetch every video again (2026-12-08) */
+  try { const keys = await caches.keys(); await Promise.all(keys.filter((k) => k !== V && !k.startsWith("df-signage")).map((k) => caches.delete(k))); } catch { /* storage unavailable */ }
   /* navigation preload off (v19): the launch loader holds a page's answer past its own event, and Safari's engine cancels
      a preload the moment the event is answered with something else — the held answer never landed and the loader
      spun. A plain fetch belongs to the worker and finishes. Preload saved only the worker's own wake-up. */

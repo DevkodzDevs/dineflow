@@ -1,0 +1,95 @@
+"use server";
+import { createClient } from "@/lib/supabase/server";
+import { requireSession } from "@/lib/auth";
+import { SIGNAGE_BUCKET, SIGN_FILE_MAX, kindOf, safeFileName, type SignBoard, type SignMedia, type Loop, type SignScreen, type Transition, type Fit, type Orientation } from "@/lib/signage";
+
+/**
+ * Settings → Signage (0218). Every write is a signage_* function that checks the caller itself (owner or manager of this
+ * property, the add-on on). A file goes from the browser straight to the bucket on a signed address (a server action's
+ * body stops at 2 MB) and is then registered with `signageMediaAdd`, which reads its size and type from the stored object.
+ * Nothing here revalidates the page: the page keeps its own state (a server re-render after each click would reset it).
+ */
+type Err = { error: string };
+const fail = (e: { message: string } | null, fallback: string): Err => ({
+  error: e?.message ? (/schema cache|does not exist|Could not find the function/i.test(e.message) ? "Signage is not on this database yet. It arrives with the next update." : e.message.replace(/^./, (c) => c.toUpperCase())) : fallback,
+});
+
+export async function signageBoard(): Promise<{ ok: true; board: SignBoard } | Err> {
+  const s = await createClient();
+  const { data, error } = await s.rpc("signage_board");
+  if (error) return fail(error, "Could not read the TV screens.");
+  return { ok: true, board: data as SignBoard };
+}
+
+/** A signed address to send one file to this property's folder. */
+export async function signageUploadUrl(name: string, bytes: number, mime: string): Promise<{ ok: true; path: string; token: string } | Err> {
+  if (!kindOf(mime)) return { error: "Only pictures (JPG, PNG, WebP, GIF) and videos (MP4, WebM) can go on a TV." };
+  if (!Number.isFinite(bytes) || bytes <= 0) return { error: "That file could not be read." };
+  if (bytes > SIGN_FILE_MAX) return { error: `That file is ${(bytes / 1048576).toFixed(1)} MB — a file is 50 MB at most.` };
+  const session = await requireSession();
+  const s = await createClient();
+  const path = `${session.restaurant.id}/${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}-${safeFileName(name)}`;
+  const signed = await s.storage.from(SIGNAGE_BUCKET).createSignedUploadUrl(path);
+  if (signed.error || !signed.data) return fail(signed.error, "The file could not be sent.");
+  return { ok: true, path, token: signed.data.token };
+}
+
+/** Register a file the browser has sent. Refused (over the property's space, a wrong type): the object is removed. */
+export async function signageMediaAdd(path: string, name: string, width: number | null, height: number | null, durationMs: number | null): Promise<{ ok: true; media: SignMedia } | Err> {
+  const s = await createClient();
+  const { data, error } = await s.rpc("signage_media_add", {
+    p_path: path, p_name: name.slice(0, 120),
+    p_width: width ? Math.round(width) : null, p_height: height ? Math.round(height) : null, p_duration_ms: durationMs ? Math.round(durationMs) : null,
+  });
+  if (error) { await s.storage.from(SIGNAGE_BUCKET).remove([path]).catch(() => null); return fail(error, "Could not keep the file."); }
+  return { ok: true, media: data as SignMedia };
+}
+
+/** Remove a file from the library and every loop; then from the bucket. */
+export async function signageMediaRemove(id: string): Promise<{ ok: true } | Err> {
+  const s = await createClient();
+  const { data, error } = await s.rpc("signage_media_remove", { p_id: id });
+  if (error) return fail(error, "Could not remove the file.");
+  const path = (data as { path?: string } | null)?.path;
+  if (path) await s.storage.from(SIGNAGE_BUCKET).remove([path]).catch(() => null);
+  return { ok: true };
+}
+
+export async function signageLoopSave(loop: { id: string | null; name: string; loop: boolean; transition: Transition; fit: Fit; seconds: number; items: { media_id: string; seconds: number | null }[] }): Promise<{ ok: true; loop: Loop } | Err> {
+  const s = await createClient();
+  const { data, error } = await s.rpc("signage_playlist_save", {
+    p_id: loop.id, p_name: loop.name, p_loop: loop.loop, p_transition: loop.transition, p_fit: loop.fit, p_seconds: Math.round(loop.seconds),
+    p_items: loop.items.map((i) => ({ media_id: i.media_id, seconds: i.seconds == null ? null : Math.round(i.seconds) })),
+  });
+  if (error) return fail(error, "Could not save the loop.");
+  return { ok: true, loop: data as Loop };
+}
+
+export async function signageLoopRemove(id: string): Promise<{ ok: true } | Err> {
+  const s = await createClient();
+  const { error } = await s.rpc("signage_playlist_remove", { p_id: id });
+  if (error) return fail(error, "Could not remove the loop.");
+  return { ok: true };
+}
+
+export async function signageScreenSave(screen: { id: string | null; name: string; playlist_id: string | null; orientation: Orientation }): Promise<{ ok: true; screen: SignScreen } | Err> {
+  const s = await createClient();
+  const { data, error } = await s.rpc("signage_screen_save", { p_id: screen.id, p_name: screen.name, p_playlist_id: screen.playlist_id, p_orientation: screen.orientation });
+  if (error) return fail(error, "Could not save the TV.");
+  return { ok: true, screen: data as SignScreen };
+}
+
+/** A new link for one TV — the old one stops at once. */
+export async function signageScreenRotate(id: string): Promise<{ ok: true; key: string } | Err> {
+  const s = await createClient();
+  const { data, error } = await s.rpc("signage_screen_rotate", { p_id: id });
+  if (error) return fail(error, "Could not make a new link.");
+  return { ok: true, key: data as string };
+}
+
+export async function signageScreenRemove(id: string): Promise<{ ok: true } | Err> {
+  const s = await createClient();
+  const { error } = await s.rpc("signage_screen_remove", { p_id: id });
+  if (error) return fail(error, "Could not remove the TV.");
+  return { ok: true };
+}

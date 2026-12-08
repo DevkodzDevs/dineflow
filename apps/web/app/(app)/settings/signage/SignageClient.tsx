@@ -1,0 +1,538 @@
+"use client";
+/* eslint-disable @next/next/no-img-element -- the property's own pictures sit on the Supabase storage host; a plain img/video keeps this page free of next/image remote patterns */
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { Tv, Copy, ExternalLink, RefreshCw, QrCode, Trash2, Plus, ArrowUp, ArrowDown, GripVertical, Upload, Play, Film, Image as ImageIcon, RotateCcw, Save } from "lucide-react";
+import { Card, Empty, Field, Segmented, Select, Sheet, ask, cn, useToast } from "@/components/ui";
+import { QR } from "@/components/QR";
+import {
+  FITS, ORIENTATIONS, SIGN_ACCEPT, SIGN_FILE_MAX, TRANSITIONS,
+  fitWithin, fmtLength, fmtSize, holdMs, kindOf, loopSeconds, mediaUrl, nextIndex, screenStatus,
+  type Fit, type Loop, type Orientation, type SignBoard, type SignMedia, type SignScreen, type Transition,
+} from "@/lib/signage";
+import {
+  signageLoopRemove, signageLoopSave, signageMediaAdd, signageMediaRemove, signageScreenRemove, signageScreenRotate, signageScreenSave,
+  signageUploadUrl,
+} from "./actions";
+
+/**
+ * Settings → TV signage (0218). Three areas: the TVs (a link each, which loop it plays, which way it is mounted), the loops
+ * (the order the files play in, forever or once) and the library (the pictures and videos the property has sent).
+ * The whole board lives in this component's state and is updated from each action's answer — nothing here refreshes the page.
+ * See docs/sections/signage.md.
+ */
+
+/* ── small shapes and helpers ───────────────────────────────────────────────────────────────── */
+type DItem = { k: string; media_id: string; seconds: number | null };
+/** A loop as it is being edited. `seconds` is "" while the box is empty. */
+type Draft = { name: string; loop: boolean; transition: Transition; fit: Fit; seconds: number | ""; items: DItem[] };
+type Job = { id: number; name: string; state: "sending" | "done" | "error"; text: string };
+
+let keyCount = 0;
+const newKey = () => `i${++keyCount}`;
+const toDraft = (l: Loop): Draft => ({ name: l.name, loop: l.loop, transition: l.transition, fit: l.fit, seconds: l.seconds, items: l.items.map((i) => ({ k: i.id ?? newKey(), media_id: i.media_id, seconds: i.seconds })) });
+const sig = (d: Draft) => JSON.stringify([d.name.trim(), d.loop, d.transition, d.fit, d.seconds, d.items.map((i) => [i.media_id, i.seconds])]);
+const seenFmt = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+const fmtSeen = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? "" : seenFmt.format(d); };
+const okSeconds = (n: number | null | "") => n !== "" && n !== null && Number.isFinite(Number(n)) && Number(n) >= 2 && Number(n) <= 600;
+const tvLink = (base: string, s: SignScreen) => `${base}/screen/tv/${s.key}`;
+
+/** A picture is shrunk to what a TV can show before it is sent (GIFs go as they are). Never throws: a file it cannot read goes as it is. */
+async function prepareImage(file: File): Promise<{ blob: Blob; name: string; mime: string; w: number | null; h: number | null }> {
+  const asIs = (w: number | null, h: number | null) => ({ blob: file as Blob, name: file.name, mime: file.type, w, h });
+  let bmp: ImageBitmap | null = null;
+  try { bmp = await createImageBitmap(file); } catch { bmp = null; }
+  if (!bmp) return asIs(null, null);
+  const w0 = bmp.width, h0 = bmp.height, fit = fitWithin(w0, h0);
+  if (file.type === "image/gif" || !fit.scaled) { bmp.close(); return asIs(w0, h0); }
+  const canvas = document.createElement("canvas"); canvas.width = fit.w; canvas.height = fit.h;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) { bmp.close(); return asIs(w0, h0); }
+  ctx.drawImage(bmp, 0, 0, fit.w, fit.h); bmp.close();
+  const toBlob = (type: string) => new Promise<Blob | null>((res) => canvas.toBlob(res, type, 0.86));
+  let mime = "image/webp", ext = "webp";
+  let blob = await toBlob(mime);
+  if (!blob || blob.type !== mime) { mime = "image/jpeg"; ext = "jpg"; blob = await toBlob(mime); }
+  if (!blob || blob.type !== mime) return asIs(w0, h0);
+  return { blob, name: `${file.name.replace(/\.[^.]+$/, "") || "picture"}.${ext}`, mime, w: fit.w, h: fit.h };
+}
+
+/** A video's size and length, read by the browser from the file itself. Nulls when it cannot (8 s). */
+function readVideo(file: File): Promise<{ w: number | null; h: number | null; ms: number | null }> {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file); const v = document.createElement("video");
+    let done = false;
+    const end = (r: { w: number | null; h: number | null; ms: number | null }) => { if (done) return; done = true; clearTimeout(timer); v.removeAttribute("src"); v.load(); URL.revokeObjectURL(url); resolve(r); };
+    const timer = setTimeout(() => end({ w: null, h: null, ms: null }), 8000);
+    v.preload = "metadata"; v.muted = true;
+    v.onloadedmetadata = () => end({ w: v.videoWidth || null, h: v.videoHeight || null, ms: Number.isFinite(v.duration) && v.duration > 0 ? Math.round(v.duration * 1000) : null });
+    v.onerror = () => end({ w: null, h: null, ms: null });
+    v.src = url;
+  });
+}
+
+/** A 16:9 picture of a file: the picture itself, or a video's first moments. */
+function Thumb({ m, storage, className }: { m: SignMedia; storage: string; className?: string }) {
+  const url = mediaUrl(storage, m.path);
+  return (
+    <div className={cn("relative aspect-video w-full overflow-hidden rounded-xl bg-[var(--color-fill-2)]", className)}>
+      {m.kind === "video"
+        ? <video src={`${url}#t=0.5`} muted preload="metadata" playsInline className="h-full w-full object-cover" />
+        : <img src={url} alt="" loading="lazy" className="h-full w-full object-cover" />}
+    </div>
+  );
+}
+
+const KindBadge = ({ m, seconds }: { m: SignMedia; seconds?: number | null }) => (
+  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-fill-2)] px-2.5 py-0.5 text-[12.5px] font-bold text-[var(--color-label-2)]">
+    {m.kind === "video" ? <Film size={13} aria-hidden /> : <ImageIcon size={13} aria-hidden />}
+    {m.kind === "video" ? (m.duration_ms ? `Video · ${fmtLength(m.duration_ms / 1000)}` : "Video") : (seconds ? `Picture · ${seconds} s` : "Picture")}
+  </span>
+);
+
+const iconBtn = "h-11 w-11 shrink-0 rounded-xl grid place-items-center bg-[var(--color-fill-2)] text-[var(--color-label)] hover:bg-[var(--color-fill)] active:scale-95 transition disabled:opacity-40";
+
+/* ── the page ───────────────────────────────────────────────────────────────────────────────── */
+export function SignageClient({ base, storage, initial, error }: { base: string; storage: string; initial: SignBoard | null; error: string | null }) {
+  if (!initial) return <Card className="max-w-[720px]" data-signage-error><p className="text-[15px]">{error ?? "Could not read the TV screens."}</p></Card>;
+  return <Board base={base} storage={storage} initial={initial} />;
+}
+
+function Board({ base, storage, initial }: { base: string; storage: string; initial: SignBoard }) {
+  const toast = useToast();
+  const [screens, setScreens] = useState<SignScreen[]>(initial.screens);
+  const [loops, setLoops] = useState<Loop[]>(initial.playlists);
+  const [media, setMedia] = useState<SignMedia[]>(initial.media);
+  const [used, setUsed] = useState(initial.used);
+  const cap = initial.cap;
+  const [sel, setSel] = useState<string | null>(initial.playlists[0]?.id ?? null);
+  const [drafts, setDrafts] = useState<Record<string, Draft>>(() => Object.fromEntries(initial.playlists.map((l) => [l.id, toDraft(l)])));
+  const [saving, setSaving] = useState(false);
+  const [busyNew, setBusyNew] = useState<"tv" | "loop" | null>(null);
+  const [preview, setPreview] = useState(false);
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [dropOver, setDropOver] = useState(false);
+  const [now, setNow] = useState(() => Date.parse(initial.at) || 0);
+
+  // the status dots: re-read every 30 s (the TV asks for its feed about that often)
+  useEffect(() => { setNow(Date.now()); const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t); }, []);
+
+  const mediaMap = useMemo(() => new Map(media.map((m) => [m.id, m])), [media]);
+  const loop = loops.find((l) => l.id === sel) ?? null;
+  const draft = loop ? drafts[loop.id] ?? null : null;
+  const dirtyOf = (l: Loop) => { const d = drafts[l.id]; return !!d && sig(d) !== sig(toDraft(l)); };
+  const setDraft = (id: string, fn: (d: Draft) => Draft) => setDrafts((p) => (p[id] ? { ...p, [id]: fn(p[id]) } : p));
+
+  /* ── TVs ── */
+  const addTv = async () => {
+    setBusyNew("tv");
+    const r = await signageScreenSave({ id: null, name: `TV ${screens.length + 1}`, playlist_id: loops[0]?.id ?? null, orientation: "landscape" });
+    setBusyNew(null);
+    if ("error" in r) { toast(r.error, "err"); return; }
+    setScreens((s) => [...s, r.screen]); toast("TV added");
+  };
+
+  /* ── loops ── */
+  const newLoop = async () => {
+    setBusyNew("loop");
+    const r = await signageLoopSave({ id: null, name: "New loop", loop: true, transition: "fade", fit: "cover", seconds: 8, items: [] });
+    setBusyNew(null);
+    if ("error" in r) { toast(r.error, "err"); return; }
+    setLoops((l) => [...l, r.loop]); setDrafts((p) => ({ ...p, [r.loop.id]: toDraft(r.loop) })); setSel(r.loop.id);
+  };
+  const saveLoop = async () => {
+    if (!loop || !draft) return;
+    if (!okSeconds(draft.seconds)) { toast("A picture stays between 2 and 600 seconds", "err"); return; }
+    if (draft.items.some((i) => i.seconds !== null && !okSeconds(i.seconds))) { toast("A picture's own seconds are between 2 and 600 — or leave it empty", "err"); return; }
+    setSaving(true);
+    const r = await signageLoopSave({
+      id: loop.id, name: draft.name.trim() || "Loop", loop: draft.loop, transition: draft.transition, fit: draft.fit, seconds: Number(draft.seconds),
+      items: draft.items.map((i) => ({ media_id: i.media_id, seconds: mediaMap.get(i.media_id)?.kind === "video" ? null : i.seconds })),
+    });
+    setSaving(false);
+    if ("error" in r) { toast(r.error, "err"); return; }
+    setLoops((l) => l.map((x) => (x.id === r.loop.id ? r.loop : x))); setDrafts((p) => ({ ...p, [r.loop.id]: toDraft(r.loop) }));
+    toast("Loop saved");
+  };
+  const removeLoop = async () => {
+    if (!loop) return;
+    if (!(await ask({ title: `Delete “${loop.name}”?`, body: "A TV that plays it shows nothing until you pick another loop for it.", ok: "Delete", tone: "danger", icon: "trash" }))) return;
+    const r = await signageLoopRemove(loop.id);
+    if ("error" in r) { toast(r.error, "err"); return; }
+    const rest = loops.filter((l) => l.id !== loop.id);
+    setLoops(rest); setDrafts((p) => { const n = { ...p }; delete n[loop.id]; return n; });
+    setScreens((s) => s.map((x) => (x.playlist_id === loop.id ? { ...x, playlist_id: null } : x)));
+    setSel(rest[0]?.id ?? null); toast("Loop deleted");
+  };
+  const addToLoop = (mediaId: string) => {
+    if (!loop) { toast("Make a loop first", "err"); return; }
+    if ((draft?.items.length ?? 0) >= 100) { toast("A loop holds 100 items at most", "err"); return; }
+    setDraft(loop.id, (d) => ({ ...d, items: [...d.items, { k: newKey(), media_id: mediaId, seconds: null }] }));
+    toast("Added to the loop");
+  };
+
+  /* ── library ── */
+  const removeMedia = async (m: SignMedia) => {
+    if (!(await ask({ title: `Delete “${m.name}”?`, body: "It also leaves every loop it is in.", ok: "Delete", tone: "danger", icon: "trash" }))) return;
+    const r = await signageMediaRemove(m.id);
+    if ("error" in r) { toast(r.error, "err"); return; }
+    setMedia((l) => l.filter((x) => x.id !== m.id)); setUsed((u) => Math.max(0, u - m.bytes));
+    setLoops((ls) => ls.map((l) => ({ ...l, items: l.items.filter((i) => i.media_id !== m.id) })));
+    setDrafts((p) => Object.fromEntries(Object.entries(p).map(([id, d]) => [id, { ...d, items: d.items.filter((i) => i.media_id !== m.id) }])));
+    toast("File deleted");
+  };
+
+  const mirror = useRef({ used, count: media.length }); mirror.current = { used, count: media.length };
+  const jobSeq = useRef(0); const chain = useRef<Promise<void>>(Promise.resolve());
+  const upload = (files: File[]) => {
+    if (!files.length) return;
+    chain.current = chain.current.then(async () => {
+      const { createClient } = await import("@/lib/supabase/client"); const sb = createClient();
+      for (const f of files) {
+        const id = ++jobSeq.current;
+        setJobs((j) => [...j, { id, name: f.name, state: "sending", text: "Sending…" }]);
+        const fail = (text: string) => { setJobs((j) => j.map((x) => (x.id === id ? { ...x, state: "error", text } : x))); toast(`${f.name}: ${text}`, "err"); };
+        try {
+          const kind = kindOf(f.type);
+          if (!kind) { fail("Only pictures (JPG, PNG, WebP, GIF) and videos (MP4, WebM) can go on a TV."); continue; }
+          if (f.size > SIGN_FILE_MAX) { fail(`${fmtSize(f.size)} — a file is 50 MB at most.`); continue; }
+          if (mirror.current.count >= 300) { fail("The library holds 300 files at most — remove some first."); continue; }
+          if (mirror.current.used + f.size > cap) { fail("The TV library is full — remove something first."); continue; }
+          let blob: Blob = f, name = f.name, mime = f.type, w: number | null = null, h: number | null = null, ms: number | null = null;
+          if (kind === "image") { const p = await prepareImage(f); blob = p.blob; name = p.name; mime = p.mime; w = p.w; h = p.h; }
+          else {
+            const v = await readVideo(f); w = v.w; h = v.h; ms = v.ms;
+            if (!document.createElement("video").canPlayType(f.type)) toast("This TV browser may not play this video — MP4 (H.264) plays everywhere", "info");
+          }
+          const a = await signageUploadUrl(name, blob.size, mime);
+          if ("error" in a) { fail(a.error); continue; }
+          const up = await sb.storage.from("signage").uploadToSignedUrl(a.path, a.token, blob, { contentType: mime, cacheControl: "3600" });
+          if (up.error) { fail(up.error.message); continue; }
+          const r = await signageMediaAdd(a.path, f.name, w, h, ms);
+          if ("error" in r) { fail(r.error); continue; }
+          mirror.current = { used: mirror.current.used + r.media.bytes, count: mirror.current.count + 1 };
+          setMedia((l) => [r.media, ...l]); setUsed((u) => u + r.media.bytes);
+          setJobs((j) => j.map((x) => (x.id === id ? { ...x, state: "done", text: "Done" } : x)));
+        } catch (e) { fail(e instanceof Error ? e.message : "The file could not be sent."); }
+      }
+      setTimeout(() => setJobs((j) => j.filter((x) => x.state === "error")), 2500);
+    });
+  };
+
+  const pct = cap > 0 ? Math.min(100, Math.round((used / cap) * 100)) : 0;
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  return (
+    <div className="space-y-4 max-w-[1500px]" data-signage>
+      {/* A · TVs */}
+      <Card className="min-w-0" data-signage-tvs>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="h-11 w-11 shrink-0 rounded-xl grid place-items-center bg-[var(--color-fill)]"><Tv size={20} aria-hidden /></span>
+          <div className="min-w-0 flex-1"><div className="text-[17px] font-extrabold">TVs</div>
+            <p className="text-[13.5px] text-steel mt-0.5">One link for each TV. Pick the loop it plays.</p></div>
+          <button type="button" disabled={busyNew === "tv"} onClick={() => void addTv()} className="svc-btn go sm !px-4" data-add-tv><Plus size={16} aria-hidden /> Add TV</button>
+        </div>
+        <div className="mt-4 grid grid-cols-1 xl:grid-cols-2 gap-3">
+          {screens.map((s) => (
+            <ScreenCard key={s.id} s={s} base={base} loops={loops} now={now}
+              onUpdate={(n) => setScreens((l) => l.map((x) => (x.id === n.id ? n : x)))} onGone={(id) => setScreens((l) => l.filter((x) => x.id !== id))} />
+          ))}
+        </div>
+        {screens.length === 0 && <p className="mt-3 text-[14px] text-steel">No TV yet. Add one to get its link.</p>}
+        <p className="mt-3 text-[12.5px] text-steel">Open the link on the TV&apos;s browser, then tap the screen once for full screen.</p>
+      </Card>
+
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-4 items-start">
+        {/* B · loops */}
+        <Card className="min-w-0" data-signage-loops>
+          <div className="text-[17px] font-extrabold">Loops</div>
+          <p className="text-[13.5px] text-steel mt-0.5">The order your pictures and videos play in.</p>
+          <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Loops">
+            {loops.map((l) => (
+              <button key={l.id} type="button" aria-pressed={sel === l.id} data-signage-loop={l.id} onClick={() => setSel(l.id)}
+                className={cn("!min-h-11 max-w-full rounded-full px-4 text-[13.5px] font-extrabold inline-flex items-center gap-2", sel === l.id ? "bg-[var(--color-label)] text-[var(--color-on-label)]" : "bg-[var(--color-fill)]")}>
+                <span className="truncate max-w-[40vw] sm:max-w-[220px]">{drafts[l.id]?.name || l.name}</span>
+                {dirtyOf(l) && <span className="h-2 w-2 rounded-full shrink-0 bg-[var(--color-orange)]" aria-label="Unsaved changes" />}
+              </button>
+            ))}
+            <button type="button" disabled={busyNew === "loop"} onClick={() => void newLoop()} className="svc-btn quiet sm !px-4" data-new-loop><Plus size={16} aria-hidden /> New loop</button>
+          </div>
+
+          {loop && draft
+            ? <LoopEditor key={loop.id} loop={loop} draft={draft} dirty={dirtyOf(loop)} saving={saving} media={mediaMap} storage={storage}
+                set={(fn) => setDraft(loop.id, fn)} onSave={() => void saveLoop()} onRemove={() => void removeLoop()} onPreview={() => setPreview(true)} />
+            : <p className="mt-4 text-[14px] text-steel">No loop yet. Make one to start.</p>}
+        </Card>
+
+        {/* C · library */}
+        <Card className={cn("min-w-0 transition-shadow", dropOver && "ring-2 ring-[var(--color-tint)]")} data-signage-library
+          onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDropOver(true); } }}
+          onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropOver(false); }}
+          onDrop={(e) => { if (!e.dataTransfer.files?.length) return; e.preventDefault(); setDropOver(false); upload([...e.dataTransfer.files]); }}>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="min-w-0 flex-1 basis-40"><div className="text-[17px] font-extrabold">Library</div>
+              <p className="text-[13.5px] text-steel mt-0.5">300 files at most · 50 MB a file</p></div>
+            <button type="button" onClick={() => fileInput.current?.click()} className="svc-btn go sm !px-4" data-upload-button><Upload size={16} aria-hidden /> Upload</button>
+            <input ref={fileInput} type="file" multiple accept={SIGN_ACCEPT} className="hidden" tabIndex={-1} aria-label="Pictures and videos" data-signage-upload
+              onChange={(e) => { const list = [...(e.target.files ?? [])]; e.target.value = ""; upload(list); }} />
+          </div>
+          <div className="mt-3" data-signage-space>
+            <div className="flex items-baseline justify-between gap-2 text-[13px]"><span className="font-bold">{fmtSize(used)} of {fmtSize(cap)}</span><span className="text-steel">{pct}% used</span></div>
+            <div className="mt-1.5 h-2 rounded-full overflow-hidden bg-[var(--color-fill)]" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="Space used">
+              <div className="h-full rounded-full bg-[var(--color-tint)]" style={{ width: `${pct}%` }} />
+            </div>
+          </div>
+
+          {jobs.length > 0 && (
+            <ul className="mt-3 space-y-1.5" data-signage-jobs>
+              {jobs.map((j) => (
+                <li key={j.id} className="flex items-center gap-2 rounded-xl bg-[var(--color-fill)] px-3 py-2 text-[13px] min-w-0">
+                  <span className="truncate min-w-0 flex-1 font-semibold">{j.name}</span>
+                  <span className={cn("shrink-0 max-w-[55%] text-right", j.state === "error" ? "text-[var(--color-red)]" : j.state === "done" ? "text-[var(--color-green)]" : "text-steel")}>{j.text}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {media.length === 0
+            ? <div className="mt-4"><Empty icon="list" title="No pictures or videos yet" hint="Upload pictures or videos — offers, today's specials, your ads." /></div>
+            : (
+              <ul className="mt-4 grid grid-cols-2 2xl:grid-cols-3 gap-3" aria-label="Files">
+                {media.map((m) => (
+                  <li key={m.id} className="min-w-0 rounded-2xl bg-[var(--color-fill)] p-2 flex flex-col gap-2" data-signage-media={m.id}>
+                    <div className="relative">
+                      <Thumb m={m} storage={storage} />
+                      <button type="button" aria-label={`Delete ${m.name}`} onClick={() => void removeMedia(m)} className={cn(iconBtn, "absolute right-1 top-1 !bg-[var(--color-bg-2)]")}><Trash2 size={17} aria-hidden /></button>
+                    </div>
+                    <div className="min-w-0 px-0.5">
+                      <div className="truncate text-[13.5px] font-bold" title={m.name}>{m.name}</div>
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1"><KindBadge m={m} /><span className="text-[12.5px] text-steel">{fmtSize(m.bytes)}</span></div>
+                    </div>
+                    <button type="button" disabled={!loop} onClick={() => addToLoop(m.id)} className="svc-btn quiet sm w-full !px-2 !bg-[var(--color-fill-2)]" data-add-to-loop><Plus size={16} aria-hidden /> Add to loop</button>
+                  </li>
+                ))}
+              </ul>
+            )}
+        </Card>
+      </div>
+
+      <Sheet open={preview && !!loop && !!draft} onClose={() => setPreview(false)} title="Preview" wide>
+        {loop && draft && preview && (
+          <Preview storage={storage} loop={draft.loop} transition={draft.transition} fit={draft.fit} seconds={okSeconds(draft.seconds) ? Number(draft.seconds) : 8}
+            items={draft.items.flatMap((i) => { const m = mediaMap.get(i.media_id); return m ? [{ m, seconds: i.seconds }] : []; })} />
+        )}
+      </Sheet>
+    </div>
+  );
+}
+
+/* ── one TV ─────────────────────────────────────────────────────────────────────────────────── */
+function ScreenCard({ s, base, loops, now, onUpdate, onGone }: { s: SignScreen; base: string; loops: Loop[]; now: number; onUpdate: (s: SignScreen) => void; onGone: (id: string) => void }) {
+  const toast = useToast();
+  const [name, setName] = useState(s.name);
+  const [busy, setBusy] = useState(false);
+  const [qr, setQr] = useState(false);
+  useEffect(() => setName(s.name), [s.name]);
+  const link = tvLink(base, s);
+  const st = screenStatus(s.last_seen_at, now);
+
+  const save = async (patch: { name?: string; playlist_id?: string | null; orientation?: Orientation }) => {
+    setBusy(true);
+    const r = await signageScreenSave({
+      id: s.id, name: patch.name ?? s.name, orientation: patch.orientation ?? s.orientation,
+      playlist_id: patch.playlist_id === undefined ? s.playlist_id : patch.playlist_id,
+    });
+    setBusy(false);
+    if ("error" in r) { toast(r.error, "err"); setName(s.name); return; }
+    onUpdate(r.screen);
+  };
+  const commitName = () => { const n = name.trim(); if (!n) { setName(s.name); return; } if (n !== s.name) void save({ name: n }); };
+  const copy = () => { void navigator.clipboard?.writeText(link).then(() => toast("Link copied")); };
+  const rotate = async () => {
+    if (!(await ask({ title: "Make a new link?", body: "The TV on the old link stops. Open the new link on it.", ok: "New link", tone: "danger", icon: "alert" }))) return;
+    setBusy(true); const r = await signageScreenRotate(s.id); setBusy(false);
+    if ("error" in r) { toast(r.error, "err"); return; }
+    onUpdate({ ...s, key: r.key, last_seen_at: null }); toast("New link made");
+  };
+  const remove = async () => {
+    if (!(await ask({ title: `Remove “${s.name}”?`, body: "Its link stops working.", ok: "Remove", tone: "danger", icon: "trash" }))) return;
+    setBusy(true); const r = await signageScreenRemove(s.id); setBusy(false);
+    if ("error" in r) { toast(r.error, "err"); return; }
+    onGone(s.id); toast("TV removed");
+  };
+
+  return (
+    <div className="min-w-0 rounded-2xl bg-[var(--color-fill)] p-3.5" data-signage-screen={s.id} data-status={st}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <input value={name} maxLength={60} aria-label="TV name" onChange={(e) => setName(e.target.value)} onBlur={commitName} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+          className="!min-h-11 min-w-0 flex-1 basis-40 font-bold" data-screen-name />
+        <span className="inline-flex items-center gap-2 text-[13px] font-semibold min-w-0" data-screen-status>
+          <span className={cn("h-2.5 w-2.5 shrink-0 rounded-full", st === "never" && "bg-[var(--color-label-3)]")}
+            style={st === "online" ? { background: "var(--color-green)" } : st === "offline" ? { background: "var(--color-red)" } : undefined} aria-hidden />
+          <span className={cn("min-w-0", st === "online" && "text-[var(--color-green)]")}>
+            {st === "online" ? "Online" : st === "offline" ? `Offline · last seen ${fmtSeen(s.last_seen_at ?? "")}` : "Not opened yet"}
+          </span>
+        </span>
+      </div>
+      <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <Field label="Plays">
+          <Select value={s.playlist_id ?? ""} disabled={busy} onChange={(v) => void save({ playlist_id: v || null })}
+            options={[{ value: "", label: "Nothing" }, ...loops.map((l) => ({ value: l.id, label: l.name }))]} />
+        </Field>
+        <Field label="Mounted" hint={s.orientation === "landscape" ? undefined : "Upside down on the TV? Pick the other portrait."}>
+          <Select value={s.orientation} disabled={busy} onChange={(v) => void save({ orientation: v as Orientation })} options={ORIENTATIONS.map((o) => ({ value: o.key, label: o.label }))} />
+        </Field>
+      </div>
+      <div className="mt-3 rounded-2xl bg-[var(--color-bg-2)] px-4 py-3 text-[13.5px] font-semibold break-all" data-screen-link>{link}</div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" className="svc-btn go sm !px-4" onClick={copy}><Copy size={16} aria-hidden /> Copy link</button>
+        <a href={link} target="_blank" rel="noreferrer" className="svc-btn quiet sm !px-4 !bg-[var(--color-fill-2)]"><ExternalLink size={16} aria-hidden /> Open</a>
+        <button type="button" className="svc-btn quiet sm !px-4 !bg-[var(--color-fill-2)]" onClick={() => setQr(true)}><QrCode size={16} aria-hidden /> QR</button>
+        <button type="button" disabled={busy} className="svc-btn quiet sm !px-4 !bg-[var(--color-fill-2)]" onClick={() => void rotate()} data-rotate-screen><RefreshCw size={16} aria-hidden /> New link</button>
+        <button type="button" disabled={busy} className="svc-btn quiet sm !px-4 !bg-[var(--color-fill-2)] !text-[var(--color-red)]" onClick={() => void remove()} data-remove-screen><Trash2 size={16} aria-hidden /> Remove</button>
+      </div>
+      <Sheet open={qr} onClose={() => setQr(false)} title="Scan to open on the TV">
+        <div className="flex flex-col items-center gap-3 pb-2">
+          <div className="rounded-2xl bg-[var(--color-bg-2)] p-3 shadow-[0_0_0_1px_var(--color-separator)]"><QR value={link} size={220} /></div>
+          <p className="text-[13.5px] text-steel text-center">Point the phone at the TV, then send the page to it.</p>
+          <div className="w-full rounded-2xl bg-[var(--color-fill)] px-4 py-3 text-[13px] font-semibold break-all">{link}</div>
+        </div>
+      </Sheet>
+    </div>
+  );
+}
+
+/* ── the selected loop ──────────────────────────────────────────────────────────────────────── */
+function LoopEditor({ loop, draft, dirty, saving, media, storage, set, onSave, onRemove, onPreview }: {
+  loop: Loop; draft: Draft; dirty: boolean; saving: boolean; media: Map<string, SignMedia>; storage: string;
+  set: (fn: (d: Draft) => Draft) => void; onSave: () => void; onRemove: () => void; onPreview: () => void;
+}) {
+  const [drag, setDrag] = useState<{ from: number | null; over: number | null }>({ from: null, over: null });
+  const secs = okSeconds(draft.seconds) ? Number(draft.seconds) : 8;
+  const total = loopSeconds(draft.items, media, secs);
+  const n = draft.items.length;
+  const move = (from: number, to: number) => {
+    if (from === to || to < 0 || to >= n) return;
+    set((d) => { const items = [...d.items]; const [it] = items.splice(from, 1); items.splice(to, 0, it); return { ...d, items }; });
+  };
+  const patchItem = (k: string, seconds: number | null) => set((d) => ({ ...d, items: d.items.map((i) => (i.k === k ? { ...i, seconds } : i)) }));
+
+  return (
+    <div className="mt-4 space-y-4" data-signage-editor={loop.id}>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <Field label="Loop name"><input value={draft.name} maxLength={60} onChange={(e) => set((d) => ({ ...d, name: e.target.value }))} className="!min-h-11" data-loop-name /></Field>
+        <Field label="When it reaches the end">
+          <div data-loop-mode={draft.loop ? "loop" : "once"}>
+            <Segmented className="w-full [&>button]:flex-1 [&>button]:min-w-0 [&>button]:!px-2" value={draft.loop ? "loop" : "once"} onChange={(v) => set((d) => ({ ...d, loop: v === "loop" }))}
+              options={[{ value: "loop", label: "Loop forever" }, { value: "once", label: "Play once" }]} />
+          </div>
+        </Field>
+        <Field label="Change picture with">
+          <div data-loop-transition={draft.transition}>
+            <Segmented className="w-full [&>button]:flex-1 [&>button]:min-w-0 [&>button]:!px-2" value={draft.transition} onChange={(v) => set((d) => ({ ...d, transition: v }))}
+              options={TRANSITIONS.map((t) => ({ value: t.key, label: t.label }))} />
+          </div>
+        </Field>
+        <Field label="Picture size">
+          <div data-loop-fit={draft.fit}>
+            <Segmented className="w-full [&>button]:flex-1 [&>button]:min-w-0 [&>button]:!px-2" value={draft.fit} onChange={(v) => set((d) => ({ ...d, fit: v }))}
+              options={FITS.map((f) => ({ value: f.key, label: f.label }))} />
+          </div>
+        </Field>
+        <Field label="Each picture shows for (seconds)" hint="From 2 to 600.">
+          <input type="number" inputMode="numeric" min={2} max={600} step={1} value={draft.seconds} className="!min-h-11 num" data-loop-seconds
+            onChange={(e) => set((d) => ({ ...d, seconds: e.target.value === "" ? "" : Math.round(Number(e.target.value)) }))} />
+        </Field>
+      </div>
+
+      {n === 0
+        ? <p className="rounded-2xl bg-[var(--color-fill)] px-4 py-5 text-[14px] text-steel text-center">This loop is empty. Use Add to loop on a file in the library.</p>
+        : (
+          <ol className="space-y-2" aria-label="Items in this loop">
+            {draft.items.map((it, i) => {
+              const m = media.get(it.media_id);
+              return (
+                <li key={it.k} data-signage-item={it.media_id} data-index={i}
+                  onDragOver={(e) => { if (drag.from === null) return; e.preventDefault(); if (drag.over !== i) setDrag((d) => ({ ...d, over: i })); }}
+                  onDrop={(e) => { if (drag.from === null) return; e.preventDefault(); move(drag.from, i); setDrag({ from: null, over: null }); }}
+                  className={cn("rounded-2xl bg-[var(--color-fill)] p-2.5 flex flex-wrap items-center gap-x-3 gap-y-2", drag.from !== null && drag.over === i && drag.from !== i && "ring-2 ring-[var(--color-tint)]", drag.from === i && "opacity-50")}>
+                  <span draggable aria-hidden title="Drag to move"
+                    onDragStart={(e) => { setDrag({ from: i, over: i }); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(i)); const row = e.currentTarget.closest("li"); if (row) e.dataTransfer.setDragImage(row, 24, 24); }}
+                    onDragEnd={() => setDrag({ from: null, over: null })}
+                    className="hidden [@media(pointer:fine)]:grid h-11 w-6 shrink-0 place-items-center cursor-grab text-[var(--color-label-3)]"><GripVertical size={18} /></span>
+                  <span className="w-5 shrink-0 text-center text-[13px] font-extrabold text-steel">{i + 1}</span>
+                  <div className="w-24 sm:w-28 shrink-0">{m ? <Thumb m={m} storage={storage} /> : <div className="aspect-video rounded-xl bg-[var(--color-fill-2)]" />}</div>
+                  <div className="min-w-0 flex-1 basis-32">
+                    <div className="truncate text-[13.5px] font-bold" title={m?.name}>{m?.name ?? "Missing file"}</div>
+                    {m && <div className="mt-1"><KindBadge m={m} seconds={it.seconds ?? secs} /></div>}
+                    {m?.kind === "image" && (
+                      <input type="number" inputMode="numeric" min={2} max={600} step={1} value={it.seconds ?? ""} placeholder={`${secs}`} aria-label="Seconds for this picture"
+                        onChange={(e) => patchItem(it.k, e.target.value === "" ? null : Math.round(Number(e.target.value)))} className="mt-1.5 !min-h-11 !w-28 num" data-item-seconds />
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button type="button" aria-label="Move up" disabled={i === 0} onClick={() => move(i, i - 1)} className={iconBtn} data-move-up><ArrowUp size={18} aria-hidden /></button>
+                    <button type="button" aria-label="Move down" disabled={i === n - 1} onClick={() => move(i, i + 1)} className={iconBtn} data-move-down><ArrowDown size={18} aria-hidden /></button>
+                    <button type="button" aria-label="Take out of the loop" onClick={() => set((d) => ({ ...d, items: d.items.filter((x) => x.k !== it.k) }))} className={cn(iconBtn, "text-[var(--color-red)]")} data-remove-item><Trash2 size={18} aria-hidden /></button>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[var(--color-separator)] pt-3">
+        <div className="min-w-0 flex-1 basis-40 text-[13.5px]">
+          <span className="font-bold">{n === 1 ? "1 item" : `${n} items`}</span><span className="text-steel"> · {fmtLength(total)} long</span>
+          {dirty && <span className="ml-2 font-bold text-[var(--color-orange)]" data-unsaved>Unsaved changes</span>}
+        </div>
+        <button type="button" disabled={n === 0} onClick={onPreview} className="svc-btn quiet sm !px-4" data-preview-loop><Play size={16} aria-hidden /> Preview</button>
+        <button type="button" onClick={onRemove} className="svc-btn quiet sm !px-4 !text-[var(--color-red)]" data-delete-loop><Trash2 size={16} aria-hidden /> Delete loop</button>
+        <button type="button" disabled={!dirty || saving} onClick={onSave} className="svc-btn go sm !px-5" data-save-loop><Save size={16} aria-hidden /> {saving ? "Saving…" : "Save loop"}</button>
+      </div>
+    </div>
+  );
+}
+
+/* ── preview: the loop played in the page, a rough copy of what the TV does ───────────────────── */
+function Preview({ items, loop, transition, fit, seconds, storage }: { items: { m: SignMedia; seconds: number | null }[]; loop: boolean; transition: Transition; fit: Fit; seconds: number; storage: string }) {
+  const [pos, setPos] = useState({ i: 0, t: 0, done: false });
+  const n = items.length;
+  const cur = items[Math.min(pos.i, Math.max(0, n - 1))];
+  const advance = useCallback(() => setPos((p) => { const nx = nextIndex(p.i, n, loop); return nx < 0 ? { ...p, done: true } : { i: nx, t: p.t + 1, done: false }; }), [n, loop]);
+  const hold = cur ? holdMs({ kind: cur.m.kind, seconds: cur.seconds ?? seconds, duration_ms: cur.m.duration_ms }) : 0;
+  useEffect(() => {
+    if (pos.done || !hold) return;
+    const t = setTimeout(advance, hold);
+    return () => clearTimeout(t);
+  }, [pos.t, pos.done, hold, advance]);
+
+  if (!cur) return <p className="py-6 text-center text-[14px] text-steel">Nothing in this loop yet.</p>;
+  const url = mediaUrl(storage, cur.m.path);
+  const fitCls = fit === "cover" ? "object-cover" : "object-contain";
+  const dur = transition === "none" ? 0 : 0.5;
+  return (
+    <div className="space-y-3" data-signage-preview>
+      <div className="relative aspect-video w-full overflow-hidden rounded-2xl" style={{ background: "black" }}>
+        <AnimatePresence initial={false}>
+          <motion.div key={pos.t} className="absolute inset-0"
+            initial={transition === "slide" ? { x: "100%" } : transition === "fade" ? { opacity: 0 } : false}
+            animate={{ x: 0, opacity: 1 }} exit={transition === "slide" ? { x: "-100%" } : { opacity: 0 }} transition={{ duration: dur, ease: "easeInOut" }}>
+            {cur.m.kind === "video"
+              ? <video src={url} autoPlay muted playsInline onEnded={advance} onError={advance} className={cn("h-full w-full", fitCls)} />
+              : <img src={url} alt="" className={cn("h-full w-full", fitCls)} />}
+          </motion.div>
+        </AnimatePresence>
+        {pos.done && (
+          <div className="absolute inset-0 z-10 grid place-items-center" style={{ background: "color-mix(in srgb, black 70%, transparent)" }}>
+            <button type="button" onClick={() => setPos((p) => ({ i: 0, t: p.t + 1, done: false }))} className="svc-btn go sm !px-5"><RotateCcw size={16} aria-hidden /> Play again</button>
+          </div>
+        )}
+      </div>
+      <div className="flex items-center justify-between gap-3 text-[13.5px]">
+        <span className="font-bold">{pos.done ? "Finished" : `${Math.min(pos.i + 1, n)} of ${n}`}</span>
+        <span className="text-steel">{loop ? "Loops forever" : "Plays once"}</span>
+      </div>
+    </div>
+  );
+}

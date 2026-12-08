@@ -207,6 +207,7 @@ export const subLinksFor = (parent: Section, rows: Section[], ctx: { role: strin
     settings: [
       { key: "settings-printers", href: "/settings/printers", label: "Printers" },
       { key: "settings-screens", href: "/settings/screens", label: "Screens" },
+      ...(["owner", "manager"].includes(ctx.role) && featureOpens("signage", ctx.features) ? [{ key: "settings-signage", href: "/settings/signage", label: "TV signage" }] : []),
       ...(has("orders") ? [{ key: "settings-table-qr", href: "/settings/table-qr", label: "Table QR" }] : []),
       ...(has("rooms") ? [{ key: "settings-room-qr", href: "/settings/room-qr", label: "Room QR" }, { key: "settings-booking", href: "/settings/booking-page", label: "Booking page" }] : []),
       { key: "settings-storefront", href: "/settings/storefront", label: "Storefront" },

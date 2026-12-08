@@ -1445,3 +1445,22 @@ alone with `migrate.mjs --live` after the disk check (pg_timezone_names warm 68�
 425–630 ms); the API answered anon *permission denied* straight after each (schema reloaded). Live through the API as fresh
 demo owners (`same.mjs`): all three equal to the old reads, 38/38. Statements per open: Control room 36 → 6, Kitchen 18 → 6,
 Billing 15 → 6. [dashboard.md](dashboard.md) · [kitchen.md](kitchen.md) · [billing-and-invoices.md](billing-and-invoices.md)
+
+## 0218 — TV signage (2026-12-08, the owner's choice during the freeze, applied live)
+Tables `signage_media`, `signage_playlists` (the loop flag is the column `repeats` — `loop` is a PL/pgSQL word and
+`p.loop` fails inside a function; the JSON still says `loop`), `signage_items`, `signage_screens` (each with its own
+random `key`). RLS on; `revoke all` from anon and authenticated, `select` back to authenticated with a policy of this
+property + owner/manager; every write is a security definer RPC (search_path pinned) that checks the role and
+`has_feature('signage')` itself (`_signage_rid()`). The public bucket `signage` (50 MB a file, pictures and MP4/WebM
+only) with storage policies for owner/manager inside `<auth_restaurant_id()>/`. `signage_media_add` reads the size and
+type from `storage.objects`, not the browser; 250 MB and 300 files a property, 100 items a loop, 20 loops, 20 TVs.
+`signage_feed(p_key, p_have)` is anon (like `screen_feed`): null for an unknown key, a closed place or the add-on off;
+`{same:true}` when the version matches; `last_seen_at` written at most once a minute. `default_features()` re-made
+with `signage` (features.test.ts reads this file).
+Dry run (rolled back): `dry0218.mjs` 54/54 — the first visit's Main loop and Main TV, the stored size and type, another
+property's path / a missing object / a text file / `..` refused, the 250 MB and 50 MB caps, 100 items, the feed's
+same / changed / wrong key / new link / no loop answers, a waiter and another owner refused, no direct writes, anon
+refused on everything but the feed, the storage policies, the add-on off. (The 300-file, 20-loop and 20-TV limits are
+not exercised.) Applied
+alone with `migrate.mjs --live` after the disk check (pg_timezone_names ~80 ms): 227 ms; the API answered straight after.
+[signage.md](signage.md)

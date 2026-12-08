@@ -1374,3 +1374,8 @@ compute is on.
   /login 96 / 100 / 100 / 100. Mobile: Accessibility, Best practices, SEO 100 on all three; Performance /login 93,
   /dashboard 80–85, /orders 71–76. What is left on mobile is **Total Blocking Time** (0.6–2.2 s on Lighthouse's 4×-slowed
   phone CPU): the JavaScript each screen runs while it starts. Lowering that is its own job — less script per screen.
+- **The worker no longer empties every cache it does not own (2026-12-08, signage):** `sw.js` `activate` deleted
+  every cache but its own `V` — that included `df-signage-v1`, where a TV keeps its pictures and videos, so each app
+  update made every TV download its whole loop again (found by the signage probe: Cache Storage empty after a reload).
+  It now deletes only caches that are not `V` **and** do not start with `df-signage`. `V` was not bumped (the shell's
+  own files did not change). The player also re-checks its files every 10 minutes. [signage.md](signage.md)
