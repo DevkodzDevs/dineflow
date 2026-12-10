@@ -66,7 +66,8 @@ export function MoreReports({ x }: { x: Extra | null }) {
           <Card data-taxes>
             <div className={h3}>The bill lines</div>
             <dl className="text-[14px] space-y-1.5">
-              {[["Food & drink", t.gross], ["Discounts", Number(t.discount) ? -Number(t.discount) : 0], ["Service charge", t.service], ["CGST", t.cgst], ["SGST", t.sgst], ["Round off", t.round_off]].map(([k, v]) => (
+              {/* 0221: liquor's VAT is part of the total — its own line, only when there is any */}
+              {[["Food & drink", t.gross], ["Discounts", Number(t.discount) ? -Number(t.discount) : 0], ["Service charge", t.service], ["CGST", t.cgst], ["SGST", t.sgst], ...(Number(t.vat ?? 0) ? [["VAT on liquor", t.vat]] : []), ["Round off", t.round_off]].map(([k, v]) => (
                 <div key={k as string} className="flex justify-between gap-2"><dt className="text-steel">{k}</dt><dd className="num">{formatINR(Number(v))}</dd></div>))}
               <div className="flex justify-between gap-2 border-t border-line pt-1.5 font-bold"><dt>Total · {t.bills} bills</dt><dd className="num">{formatINR(Number(t.total))}</dd></div>
             </dl>

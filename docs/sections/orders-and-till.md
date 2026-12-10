@@ -588,3 +588,13 @@ with tables to clean) are unchanged. **Measured:** database statements per `/ord
 replays each, live vs the new build); the floor drawn the same — 12 cards' state and words, the QR order, the alerts, the
 whole text (`floorsame.mjs` 14/14, with ten other screens 200 and no page error). A list added to the floor goes into
 `orders_floor()` **and** the fallback.
+
+## 2026-12-11 — liquor lines on the till (0221, the Bar — dry-run only)
+- A dish whose `tax_class` is `liquor` (menu.md) is outside GST and carries the state's VAT on the bill
+  (billing-and-invoices.md, 2026-12-11). The till itself rings it like any dish — the line's `vat_rate` is pinned by
+  `order_item_tax` on the server, as the GST rate is.
+- **For the offline bill only**, `orders/new/page.tsx` reads the menu with `tax_class, vat_rate` and gives each dish
+  `liquor_vat` (its own VAT %, else the property's `bar_vat_rate`; `null` for a GST dish), and `PosClient` puts it on the lines
+  it keeps for `/billing/local` (`vatRate`, `gstRate` 0) so the provisional bill splits food and liquor as the server will.
+  If that read fails (0221 not applied), the page reads the menu as before. `orders_floor()` carries each line's `vat_rate`
+  for an order taken on another device. Nothing else on the till changed: no liquor badge, no VAT on the ticket.

@@ -1,5 +1,6 @@
 import type { BillData, KotData } from "./escpos";
 import { taxLabels, COMPOSITION_NOTE } from "@dineflow/shared";
+import { vatPrint } from "./vatPrint";
 const m = (n: number) => Number(n).toFixed(2);
 /** Every value from the database goes through this before it is written into the print window.
  *  Item names, notes, the guest's name and address reach it from public orders (a storefront note
@@ -9,13 +10,17 @@ const m = (n: number) => Number(n).toFixed(2);
 const e = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 /* the pay QR is a data: URL the app builds itself; anything else is dropped rather than trusted */
 const img = (src: string) => (/^data:image\/(png|jpeg|gif|webp);base64,[a-z0-9+/=]+$/i.test(src) ? src : "");
-export const billHtml = (d: BillData) => { const lab = taxLabels(d.restaurant.stateCode), half = d.gstRate ? d.gstRate / 2 : null, comp = d.restaurant.gstScheme === "composition"; const tn = (k: "central" | "state") => lab[k] + (half !== null ? " @ " + half + "%" : ""); return `
-<h1>${e(d.restaurant.name)}</h1>${d.restaurant.address ? `<div class="c">${e(d.restaurant.address)}</div>` : ""}${d.restaurant.gstin ? `<div class="c">GSTIN ${e(d.restaurant.gstin)}</div>` : ""}${d.title ? `<div class="c b">${e(d.title.toUpperCase())}</div>` : ""}
+export const billHtml = (d: BillData) => { const lab = taxLabels(d.restaurant.stateCode), half = d.gstRate ? d.gstRate / 2 : null, comp = d.restaurant.gstScheme === "composition"; const tn = (k: "central" | "state") => lab[k] + (half !== null ? " @ " + half + "%" : "");
+  // 0221: a bill with liquor prints the food with its GST and the liquor with its VAT, each under its own heading
+  const bar = vatPrint(d, d.items), gst = !bar || bar.foodBase !== 0 || d.cgst > 0 || d.sgst > 0;
+  const item = (i: BillData["items"][number]) => `<div class="r"><span>${e(i.name)}</span><span>${e(i.qty)} x ${m(i.price)}</span><span>${m(i.qty * i.price)}</span></div>${i.note ? `<div style="padding-left:8px">${e(i.note)}</div>` : ""}`;
+  return `
+<h1>${e(d.restaurant.name)}</h1>${d.restaurant.address ? `<div class="c">${e(d.restaurant.address)}</div>` : ""}${d.restaurant.gstin ? `<div class="c">GSTIN ${e(d.restaurant.gstin)}</div>` : ""}${bar && d.vatTin ? `<div class="c">VAT TIN ${e(d.vatTin)}</div>` : ""}${d.title ? `<div class="c b">${e(d.title.toUpperCase())}</div>` : ""}
 <hr><div class="r"><span>${e(d.billNo)}</span><span>${e(d.tableOrType)}</span></div><div class="r"><span>${e(d.when)}</span><span>${d.cashier ? "by " + e(d.cashier) : ""}</span></div>
 ${d.offline ? '<div class="c b">** OFFLINE COPY **</div>' : ""}<hr>
-${d.items.map((i) => `<div class="r"><span>${e(i.name)}</span><span>${e(i.qty)} x ${m(i.price)}</span><span>${m(i.qty * i.price)}</span></div>${i.note ? `<div style="padding-left:8px">${e(i.note)}</div>` : ""}`).join("")}
+${bar ? bar.sections.map((s) => `<div class="b">${e(s.title.toUpperCase())}</div>${s.items.map(item).join("")}`).join("") : d.items.map(item).join("")}
 <hr><div class="r"><span>Subtotal</span><span>${m(d.subtotal)}</span></div>${d.discount > 0 ? `<div class="r"><span>Discount</span><span>-${m(d.discount)}</span></div>` : ""}${d.promiseWaived ? `<div class="r"><span>Promise missed — meal free</span><span>-${m(d.promiseWaived)}</span></div>` : ""}${d.promiseFee ? `<div class="r"><span>On-time promise</span><span>${m(d.promiseFee)}</span></div>` : ""}${d.service ? `<div class="r"><span>Service charge</span><span>${m(d.service)}</span></div>` : ""}${d.charges ? `<div class="r"><span>Packing &amp; delivery</span><span>${m(d.charges)}</span></div>` : ""}
-${!comp || d.cgst > 0 ? `<div class="r"><span>${e(tn("central"))}</span><span>${m(d.cgst)}</span></div>` : ""}${!comp || d.sgst > 0 ? `<div class="r"><span>${e(tn("state"))}</span><span>${m(d.sgst)}</span></div>` : ""}${d.roundOff ? `<div class="r"><span>Round off</span><span>${m(d.roundOff)}</span></div>` : ""}
+${bar && bar.foodBase !== 0 ? `<div class="r"><span>Food taxable value</span><span>${m(bar.foodBase)}</span></div>` : ""}${gst && (!comp || d.cgst > 0) ? `<div class="r"><span>${e(tn("central"))}</span><span>${m(d.cgst)}</span></div>` : ""}${gst && (!comp || d.sgst > 0) ? `<div class="r"><span>${e(tn("state"))}</span><span>${m(d.sgst)}</span></div>` : ""}${bar ? `<div class="r"><span>Liquor value for VAT</span><span>${m(bar.vatBase)}</span></div>${bar.rows.map((r) => `<div class="r"><span>${e(r.label)}</span><span>${m(r.amount)}</span></div>`).join("")}` : ""}${d.roundOff ? `<div class="r"><span>Round off</span><span>${m(d.roundOff)}</span></div>` : ""}
 <hr><div class="r big"><span>TOTAL</span><span>${m(d.total)}</span></div>${(d.payments ?? []).map((p) => `<div class="r"><span>${e(String(p.method).toUpperCase())}</span><span>${m(p.amount)}</span></div>`).join("")}
 ${d.qrPng && img(d.qrPng) ? `<div class="c" style="margin-top:8px"><img src="${img(d.qrPng)}" width="150" height="150" alt=""><div>Scan to pay (UPI / card)</div></div>` : ""}
 <div style="font-size:10px;margin-top:6px">${d.sac ? `SAC ${e(d.sac)} · ` : ""}${lab.stateName ? `Place of supply: ${e(lab.stateName)} (${e(d.restaurant.stateCode)}) · ` : ""}Reverse charge: No</div>${comp ? `<div class="b" style="font-size:10px">${e(COMPOSITION_NOTE)}</div>` : ""}${(d.taxLines?.length ?? 0) > 1 ? d.taxLines!.map((t) => `<div class="r" style="font-size:10px"><span>GST ${e(t.rate)}% on ${m(t.base)}</span><span>${m(t.cgst + t.sgst)}</span></div>`).join("") : ""}${d.operatorNote ? `<div class="b" style="font-size:10px">${e(d.operatorNote)}</div>` : ""}

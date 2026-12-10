@@ -106,3 +106,32 @@ describe("Tally export — credit notes and charges (2026-11-09)", () => {
     expect(l.find((x) => x.ledger === "Other Income")).toBeUndefined();
   });
 });
+
+/* 0221 — the bar. The dry run's mixed bill: a thali 500 and a whisky 1000 at 10% off with the 10% service charge — food
+   495 (450 + its 45 of the service charge) at 5% GST, liquor 990 (900 + 90) at 14.5% VAT, round off −0.31, total 1653. */
+describe("Tally export with liquor (0221)", () => {
+  const bar: SaleDay = { day: "2026-12-11", bills: 1, first: 21, last: 21, taxable: 1350, service: 135, cgst: 12.38, sgst: 12.38, round_off: -0.31, total: 1653, paid: { upi: 1653 }, liquor: 900, vat: 143.55 };
+  it("liquor goes to Liquor Sales and its VAT to Output VAT; food keeps Food Sales; the voucher balances to the paisa", () => {
+    const l = saleLines(bar, DEFAULT_LEDGERS);
+    expect(balances(l)).toBe(true);
+    expect(l).toEqual([
+      { ledger: "UPI Collections", amount: -1653 }, { ledger: "Food Sales", amount: 450 }, { ledger: "Liquor Sales", amount: 900 }, { ledger: "Service Charge", amount: 135 },
+      { ledger: "Output CGST", amount: 12.38 }, { ledger: "Output SGST", amount: 12.38 }, { ledger: "Output VAT", amount: 143.55 }, { ledger: "Round Off", amount: -0.31 },
+    ]);
+    expect(l.find((x) => x.ledger === "Other Income")).toBeUndefined();   // the VAT is not other income
+  });
+  it("a bill that is all liquor: no GST, no food sales, still balanced", () => {
+    const l = saleLines({ ...bar, taxable: 1000, service: 0, cgst: 0, sgst: 0, round_off: 0, total: 1145, paid: { cash: 1145 }, liquor: 1000, vat: 145 }, DEFAULT_LEDGERS);
+    expect(balances(l)).toBe(true);
+    expect(l).toEqual([{ ledger: "Cash", amount: -1145 }, { ledger: "Liquor Sales", amount: 1000 }, { ledger: "Output VAT", amount: 145 }]);
+  });
+  it("a day without liquor is exactly as before, and the masters file only names the bar's ledgers when asked", () => {
+    expect(saleLines({ ...day, liquor: 0, vat: 0 }, L)).toEqual(saleLines(day, L));
+    expect(tallyLedgers("", [], L)).not.toMatch(/Liquor Sales|Output VAT/);
+    const xml = tallyLedgers("", [], L, true);
+    expect(xml).toContain('<LEDGER NAME="Liquor Sales" ACTION="Create"><NAME.LIST><NAME>Liquor Sales</NAME></NAME.LIST><PARENT>Sales Accounts</PARENT>');
+    expect(xml).toContain('<LEDGER NAME="Output VAT" ACTION="Create"><NAME.LIST><NAME>Output VAT</NAME></NAME.LIST><PARENT>Duties &amp; Taxes</PARENT>');
+    const { xml: v } = tallyVouchers("", [bar], [], L);
+    expect(v).toContain("<LEDGERNAME>Output VAT</LEDGERNAME><ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE><AMOUNT>143.55</AMOUNT>");
+  });
+});

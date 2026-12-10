@@ -10,6 +10,8 @@ import { PosClient } from "./PosClient";
 
 export const metadata = { title: "New order" };
 
+const MENU = "id, name, price, gst_rate, is_veg, category_id, is_available, is_combo, image_url, station, prep_minutes, categories(station)";
+
 export default async function NewOrderPage({ searchParams }: { searchParams: Promise<{ table?: string; type?: string; add?: string }> }) {
   const { table, type, add } = await searchParams;
   const s = await createClient(); const held = holdDue(s);   // a booking due now holds its table or room (0154)
@@ -17,7 +19,8 @@ export default async function NewOrderPage({ searchParams }: { searchParams: Pro
   const [session, { data: categories }, { data: items }, { data: tables }, { data: inHouse }, { data: stock }, { data: running }, v0, g0, l0, c0, { data: pairings }, { data: sold }, { data: booked }, { data: cleans }, { data: addRow }] = await Promise.all([
     requireSession(),
     s.from("categories").select("id, name").order("sort_order"),
-    s.from("menu_items").select("id, name, price, gst_rate, is_veg, category_id, is_available, is_combo, image_url, station, prep_minutes, categories(station)").order("name"),
+    // 0221: how each dish is taxed — liquor carries VAT, not GST (the offline bill draws it before the server pins it)
+    s.from("menu_items").select(`${MENU}, tax_class, vat_rate`).order("name"),
     s.from("dining_tables").select("id, name, status").order("sort_order"),
     s.from("bookings").select("id, booking_no, rooms(number), guests(full_name)").eq("status", "checked_in"),
     // how many portions of each dish the pantry can still cover, so the till can say so before a
@@ -59,7 +62,13 @@ export default async function NewOrderPage({ searchParams }: { searchParams: Pro
   for (const r of (sold ?? []) as { menu_item_id: string; qty: number }[]) popular[r.menu_item_id] = (popular[r.menu_item_id] ?? 0) + Number(r.qty);
   const pairs: Record<string, { id: string; n: number }[]> = {};
   for (const p of (pairings ?? []) as { item: string; pair: string; together: number }[]) (pairs[p.item] ??= []).push({ id: p.pair, n: p.together });
-  const menu = withOptions(items ?? [], (variants ?? []) as never, (groups ?? []) as never, links ?? [], combos ?? []);
+  /* 0221: before the migration the read with tax_class fails — read the menu as before (every dish is then GST). A liquor dish
+     carries the VAT % the server will pin on its line (order_item_tax: the dish's own, else the property's Bar VAT %) as
+     liquor_vat, for the bill this device draws while a ticket waits offline. */
+  type Row = { id: string; name: string; price: number; is_combo?: boolean; tax_class?: string | null; vat_rate?: number | null };
+  const rows = ((items ?? (await s.from("menu_items").select(MENU).order("name")).data ?? []) as Row[])
+    .map(({ tax_class, vat_rate, ...m }) => ({ ...m, liquor_vat: tax_class === "liquor" ? Number(vat_rate ?? session.restaurant.bar_vat_rate ?? 0) : null }));
+  const menu = withOptions(rows, (variants ?? []) as never, (groups ?? []) as never, links ?? [], combos ?? []);
   // 0166 (the owner): a table takes one open order and none while it is being cleaned. Opened on a table whose order is
   // still open with no bill, the till adds to that order; opened on a table being cleaned, it starts with no table chosen.
   type Run = { id: string; order_no: number; table_id: string | null; type: string; bills: { status: string }[] | null };

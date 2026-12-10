@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { wrote } from "@/lib/wrote";
-import { menuItemSchema, findStandardRecipe } from "@dineflow/shared";
+import { menuItemSchema, findStandardRecipe, parseRecipeMult } from "@dineflow/shared";
 import { z } from "zod/v4";
 import { askJson, aiEnabled, VOICE } from "@/lib/ai";
 import { requireSession, featureOn } from "@/lib/auth";
@@ -38,7 +38,15 @@ export async function saveMenuItem(fd: FormData) {
   const gr = String(fd.get("gst_rate") ?? "").trim(), hsn = String(fd.get("hsn") ?? "").replace(/s/g, "");
   if (gr !== "" && ![0, 5, 12, 18, 28, 40].includes(Number(gr))) return { error: "GST is 0, 5, 12, 18, 28 or 40%" };
   if (hsn && !/^[0-9]{4,8}$/.test(hsn)) return { error: "HSN / SAC is 4 to 8 digits" };
-  const tax: { gst_rate?: number | null; hsn?: string | null } = fd.has("gst_rate") ? { gst_rate: gr === "" ? null : Number(gr), hsn: hsn || null } : {};
+  const tax: { gst_rate?: number | null; hsn?: string | null; tax_class?: "gst" | "liquor"; vat_rate?: number | null } = fd.has("gst_rate") ? { gst_rate: gr === "" ? null : Number(gr), hsn: hsn || null } : {};
+  /* 0221 (bar): GST or liquor (outside GST, with VAT — the dish's own %, blank = the property's Bar VAT %). Sent only by the
+     editor of an owner or a manager once the bar's columns exist; the database holds the same line (guard_menu_item_write). */
+  if (fd.has("tax_class")) {
+    const tc = String(fd.get("tax_class")), vr = String(fd.get("vat_rate") ?? "").trim();
+    if (tc !== "gst" && tc !== "liquor") return { error: "Tax is GST or Liquor (VAT)" };
+    if (tc === "liquor" && vr !== "" && !(Number(vr) >= 0 && Number(vr) <= 100)) return { error: "VAT is 0 to 100%" };
+    tax.tax_class = tc; tax.vat_rate = tc === "liquor" && vr !== "" ? Math.round(Number(vr) * 100) / 100 : null;
+  }
   const id = fd.get("id") as string | null;
   // the photo rides along as three hidden fields; empty means none (0088)
   const url = String(fd.get("image_url") ?? "").trim();
@@ -59,16 +67,38 @@ export async function saveMenuItem(fd: FormData) {
 /* ── options: sizes, add-on groups, combo parts ─────────────────────────────────────────── */
 /** Replace the sizes a dish is sold in. Rows that still carry an id are updated, so past order
  *  lines keep pointing at the size they were sold as; rows that are gone are deleted. */
-export async function saveVariants(menuItemId: string, rows: { id?: string; name: string; price: number; is_default: boolean }[]) {
+/**
+ * A dish's sizes. Each keeps how many times one of it draws the dish's recipe (`recipe_mult`, 0220) — written here with
+ * the price, so whoever may change a size's price may change its multiple (the Menu wall on menu_variants) and nobody
+ * else. A number is written. null is the column's own 1, nothing written (the dish editor's new ×1 size). Not said at
+ * all keeps what it had: a size saved by id is left as it was, and a size re-created by name (the photo import sends no
+ * ids) takes the multiple of the old size of that name, else the column's 1. So nothing here needs 0220 until a
+ * multiple other than the one a size has is asked for.
+ */
+export async function saveVariants(menuItemId: string, rows: { id?: string; name: string; price: number; is_default: boolean; recipe_mult?: number | string | null }[]) {
   const s = await createClient();
-  const clean = rows.map((r, i) => ({ id: r.id, name: r.name.trim().slice(0, 40), price: Math.max(0, Number(r.price) || 0), is_default: !!r.is_default, sort_order: i })).filter((r) => r.name);
+  const clean: { id?: string; name: string; price: number; is_default: boolean; sort_order: number; recipe_mult?: number; carry: boolean }[] = [];
+  for (const [i, r] of rows.entries()) {
+    const name = r.name.trim().slice(0, 40); if (!name) continue;
+    const said = r.recipe_mult !== undefined && r.recipe_mult !== null;
+    const mult = said ? parseRecipeMult(r.recipe_mult) : undefined;
+    if (mult === null) return { error: `${name}: Uses × is 0.25 to 10,000` };
+    clean.push({ id: r.id, name, price: Math.max(0, Number(r.price) || 0), is_default: !!r.is_default, sort_order: i, recipe_mult: mult, carry: !r.id && r.recipe_mult === undefined });
+  }
   if (clean.length && !clean.some((r) => r.is_default)) clean[0].is_default = true;
+  // read before the old sizes go: only when a new size does not say its multiple
+  const before = new Map<string, number>();
+  if (clean.some((r) => r.carry)) {
+    const { data } = await s.from("menu_variants").select("name, recipe_mult").eq("menu_item_id", menuItemId);
+    for (const v of data ?? []) if (Number(v.recipe_mult) > 0) before.set(String(v.name).trim().toLowerCase(), Number(v.recipe_mult));
+  }
   const keep = clean.map((r) => r.id).filter((x): x is string => !!x);
   const gone = s.from("menu_variants").delete().eq("menu_item_id", menuItemId);
   const { error: e1 } = await (keep.length ? gone.not("id", "in", `(${keep.join(",")})`) : gone);
   if (e1) return { error: e1.message };
   for (const r of clean) {
-    const row = { menu_item_id: menuItemId, name: r.name, price: r.price, is_default: r.is_default, sort_order: r.sort_order, is_active: true };
+    const mult = r.recipe_mult ?? (r.carry ? before.get(r.name.toLowerCase()) : undefined);
+    const row = { menu_item_id: menuItemId, name: r.name, price: r.price, is_default: r.is_default, sort_order: r.sort_order, is_active: true, ...(mult === undefined ? {} : { recipe_mult: mult }) };
     const { error } = await (r.id ? s.from("menu_variants").update(row).eq("id", r.id) : s.from("menu_variants").insert(row));
     if (error) return { error: error.message };
   }

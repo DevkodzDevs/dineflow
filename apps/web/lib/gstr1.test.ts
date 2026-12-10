@@ -110,6 +110,31 @@ describe("GSTR-1 JSON — the file", () => {
     const { json, summary } = buildGstr1({ ...base(), bills: [bill({ no: 1, total: 300, parts: [{ rate: 0, taxable: 300, cgst: 0, sgst: 0 }], items: [] })] });
     expect(json.b2cs).toEqual([]); expect(json.nil).toEqual({ inv: [{ sply_ty: "INTRAB2C", expt_amt: 0, nil_amt: 300, ngsup_amt: 0 }] }); expect(summary.nil).toBe(300);
   });
+  /* 0221: the dry run's bills — a thali with a whisky (10% off, 10% service charge: food 495 at 5%, liquor 990 at 14.5% VAT)
+     and a whisky alone (liquor 1000, no GST part). Liquor is a non-GST supply: table 8 ngsup_amt, never b2cs or hsn. */
+  it("liquor is a non-GST supply: its value in nil.ngsup_amt, none of it in b2cs or hsn", () => {
+    const mixed = bill({ no: 1, total: 1653, parts: [{ rate: 5, taxable: 495, cgst: 12.38, sgst: 12.38 }], vatBase: 990, vat: 143.55,
+      items: [{ hsn: null, name: "Thali", qty: 1, value: 500, rate: 5 }, { hsn: "2208", name: "Whisky 60 ml", qty: 1, value: 1000, rate: 0, liquor: true }] });
+    const whisky = bill({ no: 2, total: 1145, parts: [], vatBase: 1000, vat: 145, items: [{ hsn: "2208", name: "Whisky 60 ml", qty: 1, value: 1000, rate: 0, liquor: true }] });
+    const { json, summary } = buildGstr1({ ...base(), bills: [mixed, whisky, bill({ no: 3 })] });
+    expect(json.b2cs).toEqual([{ sply_ty: "INTRA", rt: 5, typ: "OE", pos: "33", txval: 1495, iamt: 0, camt: 37.38, samt: 37.38, csamt: 0 }]);
+    expect(json.nil).toEqual({ inv: [{ sply_ty: "INTRAB2C", expt_amt: 0, nil_amt: 0, ngsup_amt: 1990 }] });
+    expect(json.hsn.data.map((r) => r.hsn_sc)).toEqual(["996331"]);   // no 2208 row: liquor is not in table 12
+    expect(r2(json.hsn.data.reduce((a, r) => a + r.txval, 0))).toBe(1495);
+    expect(summary.nonGst).toEqual({ count: 2, value: 1990, vat: 288.55 });
+    expect(summary.nil).toBe(0); expect(summary.totals).toEqual({ taxable: 1495, cgst: 37.38, sgst: 37.38 });
+  });
+  it("a liquor line beside a 0% dish (composition) is not that dish's HSN row; 0% food stays nil_amt", () => {
+    const b = bill({ no: 1, total: 1500, parts: [{ rate: 0, taxable: 500, cgst: 0, sgst: 0 }], vatBase: 1000, vat: 145,
+      items: [{ hsn: "1006", name: "Rice", qty: 1, value: 500, rate: 0 }, { hsn: "2208", name: "Whisky", qty: 1, value: 1000, rate: 0, liquor: true }] });
+    const { json } = buildGstr1({ ...base(), bills: [b] });
+    expect(json.nil).toEqual({ inv: [{ sply_ty: "INTRAB2C", expt_amt: 0, nil_amt: 500, ngsup_amt: 1000 }] });
+    expect(json.hsn.data).toEqual([{ num: 1, hsn_sc: "1006", desc: "Rice", uqc: "NOS", qty: 1, txval: 500, rt: 0, iamt: 0, camt: 0, samt: 0, csamt: 0 }]);
+  });
+  it("a month with no liquor writes no ngsup and reports nonGst as nothing", () => {
+    const { json, summary } = buildGstr1({ ...base(), bills: [bill({ no: 1 })] });
+    expect(json.nil).toBeUndefined(); expect(summary.nonGst).toEqual({ count: 0, value: 0, vat: 0 });
+  });
   it("an older bill (no items, no tax lines) still reaches hsn under 996331", () => {
     const { json } = buildGstr1({ ...base(), bills: [bill({ no: 1, items: [], parts: [{ rate: 5, taxable: 1000, cgst: 25, sgst: 25 }] })] });
     expect(json.hsn.data).toEqual([{ num: 1, hsn_sc: "996331", desc: "Restaurant service", uqc: "OTH", qty: 0, txval: 1000, rt: 5, iamt: 0, camt: 25, samt: 25, csamt: 0 }]);

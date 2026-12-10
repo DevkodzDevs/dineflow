@@ -399,3 +399,11 @@ build: no advance, no row; ₹2,000 shows the row with Cash chosen; the booking'
 - While the sheet is open the screen is **busy** (`markBusy("booking")`, lib/buildGate.ts): a deploy no longer reloads the
   front desk under it — shell-and-nav.md, 2026-12-01. Probe `skew.mjs`: Confirm on a screen older than the deploy reloads
   and the form comes back with the guest's name.
+
+## 2026-12-11 — liquor is not charged to a room (0221, the Bar — dry-run only)
+- Liquor is outside GST and carries the state's VAT (billing-and-invoices.md, 2026-12-11); the folio's charges carry GST only,
+  so in this first version **an order with a liquor line is billed at the counter, never posted to a stay**:
+  `post_order_to_room` refuses it (*this order has liquor — make its bill at the counter; liquor cannot be charged to a room
+  yet*), and the bill page shows *Liquor: bill here, not to a room* instead of the room picker (`[data-no-room-liquor]`). `_post_room_order` (the served-room-service trigger) leaves such an
+  order open instead of raising, so the kitchen's *Served* still works; check-out then asks for it to be billed first, as for
+  any open room-service order. A room's QR cannot order liquor (`dine_order`). Posting liquor to a folio with its VAT is not built.

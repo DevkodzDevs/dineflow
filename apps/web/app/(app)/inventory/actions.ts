@@ -10,7 +10,12 @@ const ok = () => { revalidatePath("/inventory"); revalidatePath("/dashboard"); r
 
 export async function saveIngredient(fd: FormData) {
   const s = await createClient();
-  const parsed = ingredientSchema.safeParse({ name: fd.get("name"), unit: fd.get("unit"), reorder_level: fd.get("reorder_level"), cost_per_unit: fd.get("cost_per_unit"), barcode: fd.get("barcode") || null, category: fd.get("category") || null, brand: fd.get("brand") || null, pack_qty: fd.get("pack_qty") || null });
+  // 0220: a bottle's liquor type and price are kept for a line counted in ml and cleared when its unit is anything else —
+  // written only when there is something to keep or to clear, so a line that never had them saves exactly as before
+  const ml = fd.get("unit") === "ml";
+  const kind = ml ? fd.get("liquor_kind") || null : null, cost = ml ? fd.get("pack_cost") || null : null;
+  const bottle = kind !== null || cost !== null || fd.get("had_bottle") === "1" ? { liquor_kind: kind, pack_cost: cost } : {};
+  const parsed = ingredientSchema.safeParse({ name: fd.get("name"), unit: fd.get("unit"), reorder_level: fd.get("reorder_level"), cost_per_unit: fd.get("cost_per_unit"), barcode: fd.get("barcode") || null, category: fd.get("category") || null, brand: fd.get("brand") || null, pack_qty: fd.get("pack_qty") || null, ...bottle });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const id = fd.get("id") as string | null;
   const q = id ? s.from("ingredients").update(parsed.data).eq("id", id) : s.from("ingredients").insert(parsed.data);

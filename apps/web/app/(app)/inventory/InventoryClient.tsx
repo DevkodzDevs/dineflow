@@ -7,7 +7,7 @@ import { Say } from "@/components/ui/Say";
 import { SvcHead } from "@/components/ui/Service";
 import type { Word } from "@/lib/say";
 import { formatINR, fmtTime, fmtDate } from "@/lib/format";
-import { UNITS, INGREDIENT_CATEGORIES, WASTE_REASONS } from "@dineflow/shared";
+import { UNITS, INGREDIENT_CATEGORIES, WASTE_REASONS, LIQUOR_KINDS, LIQUOR_LABEL, costPerUnit, measureCost } from "@dineflow/shared";
 import { saveIngredient, archiveIngredient, moveStock, recordPurchase, ingredientPrices, readSupplierBill, type PriceHistory, type BillLine } from "./actions";
 import { photoToDataUrl } from "@/lib/photo";
 import { PurchaseOrders, Suppliers, WastageView, type Ing, type Supplier, type Po, type Wastage } from "./Purchasing";
@@ -15,7 +15,7 @@ import { ViewSwitch, useViewPref } from "@/components/ui/ViewSwitch";
 
 type Led = { id: string; ingredient_id: string; qty: number; reason: string; sub_reason?: string | null; note: string | null; created_at: string };
 type Pur = { id: string; supplier: string | null; invoice_no: string | null; total: number; purchased_at: string; po_id?: string | null };
-type IngRow = Ing & { barcode?: string | null; category?: string | null; brand?: string | null };
+type IngRow = Ing & { barcode?: string | null; category?: string | null; brand?: string | null; liquor_kind?: string | null; pack_cost?: number | null };
 type Tab = "stock" | "purchases" | "orders" | "suppliers" | "wastage" | "ledger";
 const TAB_ICON: Record<Tab, LucideIcon> = { stock: Boxes, purchases: Receipt, orders: ClipboardList, suppliers: Store, wastage: Trash2, ledger: BookOpen };
 type Lvl = "out" | "low" | "ok";
@@ -46,6 +46,12 @@ function IngIcon({ cat, level }: { cat: string | null | undefined; level: Lvl })
 export function InventoryClient({ ingredients, ledger, purchases, suppliers = [], orders = [], wastage = null, restaurant = "" }: { ingredients: IngRow[]; ledger: Led[]; purchases: Pur[]; suppliers?: Supplier[]; orders?: Po[]; wastage?: Wastage; restaurant?: string }) {
   const [tab, setTab] = useState<Tab>("stock");
   const [editing, setEditing] = useState<Partial<IngRow> | null>(null);
+  /* 0220: a bottle's fields show when the unit is ml, and its cost line follows what is typed. The form stays uncontrolled;
+     its changes are noted against the ingredient being edited, so opening another starts from that one's own values. */
+  const [typed, setTyped] = useState<{ for: Partial<IngRow> | null; v: Record<string, string> }>({ for: null, v: {} });
+  const typedOr = (k: "unit" | "pack_qty" | "pack_cost", was: unknown) => (typed.for === editing && k in typed.v ? typed.v[k] : String(was ?? ""));
+  const bottle = { unit: typedOr("unit", editing?.unit ?? "kg"), qty: typedOr("pack_qty", editing?.pack_qty), cost: typedOr("pack_cost", editing?.pack_cost) };
+  const perMl = costPerUnit(bottle.cost, bottle.qty), peg = measureCost(bottle.cost, bottle.qty, 30);
   const [move, setMove] = useState<IngRow | null>(null);
   const [reason, setReason] = useState("adjustment");
   const [purchase, setPurchase] = useState(false);
@@ -230,9 +236,11 @@ export function InventoryClient({ ingredients, ledger, purchases, suppliers = []
           <ItemDetail i={i} l={l} stock={fmtStock(i)} pct={barOf(i, l)} moves={ledger.filter((v) => v.ingredient_id === i.id)}
             onMove={(why) => { setDetail(null); setReason(why); setMove(i); }} onEdit={() => { setDetail(null); setEditing(i); }} />); })()}
       </Sheet>
-      <Sheet open={!!editing} onClose={() => setEditing(null)} title={editing?.id ? "Edit ingredient" : "New ingredient"}>
-        <form className="space-y-4" action={(fd) => start(async () => { setErr(null); const r = await saveIngredient(fd); if (r && "error" in r) setErr(r.error!); else setEditing(null); })}>
+      <Sheet open={!!editing} onClose={() => { setEditing(null); setTyped({ for: null, v: {} }); }} title={editing?.id ? "Edit ingredient" : "New ingredient"}>
+        <form className="space-y-4" action={(fd) => start(async () => { setErr(null); const r = await saveIngredient(fd); if (r && "error" in r) setErr(r.error!); else { setEditing(null); setTyped({ for: null, v: {} }); } })}
+          onChange={(e) => { const t = e.target as unknown as HTMLInputElement; if (t.name === "unit" || t.name === "pack_qty" || t.name === "pack_cost") setTyped((p) => ({ for: editing, v: { ...(p.for === editing ? p.v : {}), [t.name]: t.value } })); }}>
           {editing?.id && <input type="hidden" name="id" value={editing.id} />}
+          {(editing?.liquor_kind || editing?.pack_cost != null) && <input type="hidden" name="had_bottle" value="1" />}
           <Field label="Name"><input name="name" defaultValue={editing?.name} required autoFocus placeholder="Basmati rice" /></Field>
           <div className="grid grid-cols-3 gap-3">
             <Field label="Unit"><select name="unit" defaultValue={editing?.unit ?? "kg"}>{UNITS.map((u) => <option key={u}>{u}</option>)}</select></Field>
@@ -244,6 +252,16 @@ export function InventoryClient({ ingredients, ledger, purchases, suppliers = []
             <Field label="Brand"><input name="brand" defaultValue={editing?.brand ?? ""} /></Field>
             <Field label="Pack qty" hint="Per pack or scan"><input name="pack_qty" type="number" step="0.001" className="num" defaultValue={editing?.pack_qty ?? ""} /></Field>
           </div>
+          {/* 0220: a bottle — liquor is kept in ml; its kind, and the price of one full pack (Pack qty ml) */}
+          {bottle.unit === "ml" && (
+            <div className="space-y-1.5" data-bottle>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Liquor type"><select name="liquor_kind" defaultValue={editing?.liquor_kind ?? ""}><option value="">Not liquor</option>{LIQUOR_KINDS.map((k) => <option key={k} value={k}>{LIQUOR_LABEL[k]}</option>)}</select></Field>
+                <Field label="Bottle price"><input name="pack_cost" type="number" step="0.01" min="0" inputMode="decimal" className="num" placeholder="₹" defaultValue={editing?.pack_cost ?? ""} /></Field>
+              </div>
+              <p className="footnote" data-bottle-cost>{perMl !== null && peg !== null ? `${formatINR(perMl)} a ml · ${formatINR(peg, { whole: true })} a 30 ml peg` : "Bottle price is for one full pack of Pack qty ml"}</p>
+            </div>
+          )}
           <Field label="Barcode" hint="From Scan page"><input name="barcode" className="num" defaultValue={editing?.barcode ?? ""} /></Field>
           {editing?.id && <PriceHistoryPanel id={editing.id} unit={editing.unit ?? ""} />}
           {err && <p className="text-sm text-chili">{err}</p>}

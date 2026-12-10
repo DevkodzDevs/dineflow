@@ -17,13 +17,19 @@
 import type { Job } from "./db";
 
 /** One dish as the till queued it: what it was called and what it cost on the device at that moment. */
-export type LocalLine = { name: string; qty: number; price: number; gstRate: number | null; note?: string | null; extras?: string[] | null };
+export type LocalLine = { name: string; qty: number; price: number; gstRate: number | null; note?: string | null; extras?: string[] | null;
+  /** 0221: a liquor line's VAT % (outside GST); absent on a dish, and on jobs queued before the bar */
+  vatRate?: number | null };
 /** `Job.show` of a place_order job. */
 export type OrderShow = { type: string; table_id: string | null; where: string; customer?: string | null; lines: LocalLine[] };
 /** `Job.show` of a bill_settle job. */
-export type PaidShow = { where: string; total: number; payments: { method: string; amount: number }[]; lines: LocalLine[]; discount: number; service: number; cgst: number; sgst: number; roundOff: number; subtotal: number };
+export type PaidShow = { where: string; total: number; payments: { method: string; amount: number }[]; lines: LocalLine[]; discount: number; service: number; cgst: number; sgst: number; roundOff: number; subtotal: number;
+  /** 0221: the liquor's share, its VAT and the VAT per rate, as the device worked them out */
+  vatBase?: number; vat?: number; vatLines?: { rate: number; base: number; vat: number }[] };
 
-export type FloorItem = { id: string; name_snapshot: string; qty: number; price_snapshot: number; status: string; created_at?: string | null; gst_rate?: number | null; notes?: string | null };
+export type FloorItem = { id: string; name_snapshot: string; qty: number; price_snapshot: number; status: string; created_at?: string | null; gst_rate?: number | null; notes?: string | null;
+  /** 0221: set on a liquor line (orders_floor carries it) */
+  vat_rate?: number | null };
 export type FloorOrder = { id: string; order_no: number; type: string; table_id: string | null; customer_name: string | null; created_at: string; token_no?: number | null; order_items: FloorItem[]; bills?: { status: string }[] | null;
   /** an order that is only on this device: the till's own word for where it is, for a device with no copy of the floor */
   where?: string };
@@ -41,7 +47,7 @@ const show = (j: Job) => (j.show ?? null) as (OrderShow & PaidShow) | null;
 const iso = (at: number) => new Date(at).toISOString();
 const items = (j: Job): FloorItem[] => (show(j)?.lines ?? []).map((l, i) => ({
   // a Manual bill's lines never go to a kitchen: they are served as they are typed (manual_order)
-  id: `${j.id}:${i}`, name_snapshot: l.name, qty: l.qty, price_snapshot: l.price, status: j.kind === "manual_order" ? "served" : "pending", created_at: iso(j.at), gst_rate: l.gstRate, notes: l.note ?? null,
+  id: `${j.id}:${i}`, name_snapshot: l.name, qty: l.qty, price_snapshot: l.price, status: j.kind === "manual_order" ? "served" : "pending", created_at: iso(j.at), gst_rate: l.gstRate, notes: l.note ?? null, ...(l.vatRate != null ? { vat_rate: l.vatRate } : {}),
 }));
 const byTime = (a: Job, b: Job) => a.at - b.at;
 

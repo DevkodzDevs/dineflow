@@ -17,7 +17,10 @@ import { InstallApp } from "@/components/InstallApp";
 import { saveRestaurant, saveTable, deleteTable, loadDemoData, removeDemoData, issueBoxToken, savePayments, saveLoyalty } from "./actions";
 import { copyText } from "@/lib/clipboard";
 
-type Rest = { id: string; name: string; stock_block?: boolean; booking_slug?: string | null; loyalty_enabled?: boolean; loyalty_earn_pct?: number; loyalty_point_value?: number; loyalty_min_redeem?: number; kds_stations?: string[] | null; kds_warn_minutes?: number; kds_target_minutes?: number; hk_inspect_required?: boolean; late_checkout_on?: boolean; late_half_after_min?: number; late_full_after_min?: number; room_gst_rate_high?: number; room_gst_threshold?: number; facility_gst_rate?: number; promise_enabled?: boolean; promise_minutes?: number; promise_pct?: number; upi_vpa?: string | null; upi_payee?: string | null; logo_url?: string | null; brand_colour?: string | null; gstin: string | null; address: string | null; phone: string | null; gst_rate: number; service_charge_pct: number; plan: string; property_type: string; room_gst_rate: number; check_in_time: string; check_out_time: string; membership: string; membership_plan: string | null; membership_ends_at: string | null; trial_ends_at: string; prep_buffer_pct: number; brief_whatsapp: string | null; runs_on_box?: boolean; box_last_seen?: string | null; attendance_methods?: string[]; attend_lat?: number | null; attend_lng?: number | null; attend_radius_m?: number; stock_draw?: "ticket" | "cook"; manual_billing?: boolean };
+type Rest = { id: string; name: string; stock_block?: boolean; booking_slug?: string | null; loyalty_enabled?: boolean; loyalty_earn_pct?: number; loyalty_point_value?: number; loyalty_min_redeem?: number; kds_stations?: string[] | null; kds_warn_minutes?: number; kds_target_minutes?: number; hk_inspect_required?: boolean; late_checkout_on?: boolean; late_half_after_min?: number; late_full_after_min?: number; room_gst_rate_high?: number; room_gst_threshold?: number; facility_gst_rate?: number; promise_enabled?: boolean; promise_minutes?: number; promise_pct?: number; upi_vpa?: string | null; upi_payee?: string | null; logo_url?: string | null; brand_colour?: string | null; gstin: string | null; address: string | null; phone: string | null; gst_rate: number; service_charge_pct: number; plan: string; property_type: string; room_gst_rate: number; check_in_time: string; check_out_time: string; membership: string; membership_plan: string | null; membership_ends_at: string | null; trial_ends_at: string; prep_buffer_pct: number; brief_whatsapp: string | null; runs_on_box?: boolean; box_last_seen?: string | null; attendance_methods?: string[]; attend_lat?: number | null; attend_lng?: number | null; attend_radius_m?: number; stock_draw?: "ticket" | "cook"; manual_billing?: boolean;
+  /* 0221 (bar): the state VAT on liquor, added on top of the menu price (0 until set), and the VAT registration printed on a bill
+     with liquor — owner only (guard_restaurant_update); absent until the migration */
+  bar_vat_rate?: number; bar_vat_tin?: string | null };
 type Table = { id: string; name: string; capacity: number; zone: string; sort_order: number; qr_token?: string | null };
 type Tab = "general" | "payments" | "whatsapp" | "tables" | "attendance" | "advanced";
 
@@ -191,6 +194,14 @@ export function SettingsClient({ restaurant, tables, gateway, signInId, contactE
                   <Field label="Service charge %"><input name="service_charge_pct" type="number" step="0.01" defaultValue={restaurant.service_charge_pct} className="num" /></Field>
                   {isHotel && <Field label="Room GST % below slab" hint="5% since 22 Sep 2025"><input name="room_gst_rate" type="number" step="0.01" defaultValue={restaurant.room_gst_rate} className="num" /></Field>}
                 </div>
+                {/* 0221 (bar): liquor is outside GST — its bill lines carry this VAT on top of the menu price (a dish may have its own,
+                    Menu → dish → Tax). Shown once the bar's columns exist. */}
+                {"bar_vat_rate" in restaurant && (
+                  <div className="grid gap-3 mt-3 sm:grid-cols-2" data-bar-vat>
+                    <Field label="Bar VAT %" hint="Liquor · on top of price"><input name="bar_vat_rate" type="number" min="0" max="100" step="0.01" inputMode="decimal" defaultValue={Number(restaurant.bar_vat_rate ?? 0)} className="num" /></Field>
+                    <Field label="VAT TIN" hint="Printed on liquor bills"><input name="bar_vat_tin" maxLength={30} defaultValue={restaurant.bar_vat_tin ?? ""} className="num uppercase" /></Field>
+                  </div>
+                )}
                 {isHotel && (
                   <div className="grid sm:grid-cols-3 gap-3 mt-3">
                     <Field label="Slab at ₹ / night" hint="Higher rate above this">

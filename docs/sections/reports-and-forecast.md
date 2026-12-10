@@ -68,6 +68,11 @@ so the button simply is not drawn); `waDate` / `waTime` write "Fri, 9 Oct" and "
   real .xlsx, no library — a stored zip of SpreadsheetML; text cells are inline strings, never formulas), PDF by
   `lib/tablePdf.ts` (jsPDF, Latin-1: ₹ prints as "Rs"). Both load only when pressed. A zero discount shows ₹0,
   not −₹0.
+- **Liquor's VAT (0221, 2026-12-11 — the Bar; dry-run only).** `report_extra`'s totals carry `vat` (the state VAT on liquor,
+  outside GST — billing-and-invoices.md, 2026-12-11) and *Sales before tax* (`net.sales`) leaves it out as it leaves CGST and
+  SGST out. *The bill lines* and the export's *Summary* add a **VAT on liquor** row only when there is any, so a month with
+  liquor still adds up to *Total billed*. Before 0221 there is no `vat` and nothing changes. Every other figure here —
+  sales, the dashboard, payments, the cash-up — is money billed or taken, which includes VAT as it includes GST.
 
 - **Pulse, redesigned for the host at the door (2026-10-20, the owner: "good concept, not user-friendly enough").**
   Every block has a title and one plain line saying what it is for. Top to bottom:
