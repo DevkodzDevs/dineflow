@@ -1,4 +1,4 @@
-import { ShieldAlert, Plug, Armchair, HeartHandshake, Landmark, LayoutDashboard, ClipboardList, Flame, Receipt, UtensilsCrossed, Boxes, BarChart3, Users, Settings, BedDouble, ConciergeBell, Sparkles, Contact, Waves, ScanLine, FileText, HardHat, Bike, Radio, Sun, Users2, BadgeCheck, CalendarCheck, Activity, BrainCircuit, Wallet, ScrollText, IndianRupee, ListChecks, Store, HandCoins, SprayCan, ListTodo, ClipboardCheck, QrCode, Tv, MessagesSquare, MessageCircle, UserRoundCog, LifeBuoy, MonitorSmartphone, FolderOpen, type LucideIcon } from "lucide-react";
+import { ShieldAlert, Plug, Armchair, HeartHandshake, Landmark, LayoutDashboard, ClipboardList, Flame, Receipt, UtensilsCrossed, Boxes, BarChart3, Users, Settings, BedDouble, ConciergeBell, Sparkles, Contact, Waves, ScanLine, FileText, HardHat, Bike, Radio, Sun, Users2, BadgeCheck, CalendarCheck, Activity, BrainCircuit, Wallet, ScrollText, IndianRupee, ListChecks, Store, HandCoins, SprayCan, ListTodo, ClipboardCheck, QrCode, Tv, MessagesSquare, MessageCircle, UserRoundCog, LifeBuoy, MonitorSmartphone, FolderOpen, Wine, type LucideIcon } from "lucide-react";
 import { positionByKey, featureByKey, hasFeature, type Role } from "@dineflow/shared";
 
 /** A menu row. `key` names it (React, the phone bar's pins); `mod` is the module whose tick opens it when that is
@@ -76,6 +76,8 @@ const MONEY = ["service", "front_office", "finance", "management"];
 /** The teams that turn tables and rooms round after a guest — and the front desk (by job), who hands out the rooms
  *  checked out; not the rest of the front office (a bellboy, a driver). */
 const CLEANERS = ["service", "housekeeping"];
+/** The teams that work the bar (0222): the floor (Restaurant & bar service), the stores that buy for it, accounts, and management. */
+const BAR_TEAMS = ["service", "stores", "finance", "management"];
 const FRESH: Fresh[] = [
   { key: "intelligence", href: "/intelligence", label: "Intelligence", Icon: BrainCircuit, roles: ["owner", "manager"] },
   { key: "controls", href: "/controls", label: "Cash & controls", Icon: Wallet, roles: ["owner", "manager", "supervisor", "cashier"], depts: MONEY },
@@ -98,6 +100,9 @@ const FRESH: Fresh[] = [
   { key: "lock", href: "/lock", label: "Display lock", Icon: MonitorSmartphone, roles: ["owner", "manager"] },
   // 0192: the property's own folders and files (licences, agreements, menus) — the owner and managers; an add-on, on by default
   { key: "files", href: "/files", label: "File Manager", Icon: FolderOpen, roles: ["owner", "manager"] },
+  // 0222 (the Bar, 2026-12-11): the bottles, the pegs and the bar's setup — an add-on, off until Master control switches it on. The
+  // floor teams that serve it, the stores that buy for it, accounts and management; not a chef, a guard or housekeeping.
+  { key: "bar", href: "/bar", label: "Bar", Icon: Wine, roles: ["owner", "manager", "supervisor", "supervisor_2", "cashier", "waiter", "store"], depts: BAR_TEAMS },
 ];
 /** A person's team: the one set on their profile, else their position's, else their role's — the database's
  *  _my_dept() (0116) plus the position, so a cleaner whose profile carries no team still reads as Housekeeping. */
@@ -149,7 +154,7 @@ export const MENU_GROUPS: { title: string | null; keys: string[] }[] = [
   { title: null, keys: ["dashboard", "tomorrow", "scan"] },
   { title: "Rooms & stays", keys: ["frontdesk", "rooms", "housekeeping", "guests", "facilities"] },
   { title: "Guests & tables", keys: ["tables", "reservations", "pulse", "pulse-qr", "customers"] },
-  { title: "Orders & kitchen", keys: ["orders", "online-orders", "kitchen", "order-board", "billing"] },
+  { title: "Orders & kitchen", keys: ["orders", "online-orders", "kitchen", "order-board", "bar", "billing"] },
   { title: "Menu & stock", keys: ["menu", "inventory"] },
   { title: "Team & work", keys: ["staff", "tasks", "cleaning", "work", "work-records", "labour", "payroll"] },
   { title: "Money", keys: ["invoices", "expenses", "controls", "tax"] },

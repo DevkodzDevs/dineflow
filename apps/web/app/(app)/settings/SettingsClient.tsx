@@ -61,9 +61,9 @@ function QuickLink({ href, icon, label, hint }: { href: string; icon: React.Reac
   );
 }
 
-export function SettingsClient({ restaurant, tables, gateway, signInId, contactEmail, owner = false, phoneReady = true, wa = null, website = null }:
+export function SettingsClient({ restaurant, tables, gateway, signInId, contactEmail, owner = false, phoneReady = true, wa = null, website = null, bar = false }:
   { restaurant: Rest; tables: Table[]; gateway: { key_id: string; hasSecret: boolean; hasWebhook: boolean };
-    signInId: string; contactEmail: string | null; owner?: boolean; phoneReady?: boolean; wa?: WaProps | null; website?: WebsiteProps | null }) {
+    signInId: string; contactEmail: string | null; owner?: boolean; phoneReady?: boolean; wa?: WaProps | null; website?: WebsiteProps | null; bar?: boolean }) {
   const [promise, setPromise] = useState<boolean>(restaurant.promise_enabled ?? false);
   const [gstinOn, setGstinOn] = useState<boolean>(!!restaurant.gstin?.trim());
   const [msg, setMsg] = useState<string | null>(null);
@@ -200,6 +200,8 @@ export function SettingsClient({ restaurant, tables, gateway, signInId, contactE
                   <div className="grid gap-3 mt-3 sm:grid-cols-2" data-bar-vat>
                     <Field label="Bar VAT %" hint="Liquor · on top of price"><input name="bar_vat_rate" type="number" min="0" max="100" step="0.01" inputMode="decimal" defaultValue={Number(restaurant.bar_vat_rate ?? 0)} className="num" /></Field>
                     <Field label="VAT TIN" hint="Printed on liquor bills"><input name="bar_vat_tin" maxLength={30} defaultValue={restaurant.bar_vat_tin ?? ""} className="num uppercase" /></Field>
+                    {/* 0222: the Bar add-on is on — its bottles, measures and brands live on their own screen */}
+                    {bar && <Link href="/bar" className="sm:col-span-2 tap inline-flex items-center gap-1.5 min-h-[44px] text-sm font-semibold text-[var(--color-tint)]" data-bar-link>Set up the bar: bottles, measures, brands <ChevronRight size={14} /></Link>}
                   </div>
                 )}
                 {isHotel && (

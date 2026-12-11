@@ -28,13 +28,13 @@ sidebar renders exactly what this returns.
 
 **A fifth filter, for the rows that are add-ons (0175, 2026-11-09).** A menu row whose key names an add-on in
 `packages/shared/src/features.ts` — the "fresh" links (Intelligence, Cash & controls, Audit trail, Outlets, Payroll,
-Expenses, Checklists, Cleaning, Work records, Display lock), Connections, the Tables screen and Staff feedback — shows only
+Expenses, Checklists, Cleaning, Work records, Display lock, **Bar**), Connections, the Tables screen and Staff feedback — shows only
 while the property has it on: `rowsFor`, `freshFor`, `seesFresh` and `endFor` take `features` (`session.features`, resolved
 in `requireSession` from the property's own list, else its plan's, else the defaults — [admin-and-membership.md](admin-and-membership.md),
 *Add-ons*). A row that is no add-on (Work, My day, Help) ignores the list, and no list at all (tests, the flow-test
 catalogue) switches nothing off. The layout enforces it on the server: `featureForPath(path)` maps a route to its add-on
 (`FEATURE_ROUTES` — `/frontdesk/night-audit` before `/frontdesk`) and a switched-off one redirects like a locked module
-(`?locked=<key>`; the Cleaning board and Work records to `/work`). `FeaturesProvider` hands the list to client components
+(`?locked=<key>`; the Cleaning board and Work records to `/work`). **Bar** (`/bar`, 2026-12-11) is a "fresh" row under *Orders & kitchen* after the Order board, for the owner, managers, supervisors, cashiers, waiters and the stores — by team (`BAR_TEAMS`: service, stores, finance, management), so a chef or housekeeping supervisor never sees it; [bar.md](bar.md). `FeaturesProvider` hands the list to client components
 (`useFeature(key)`: the receipt's extras and branding, the channel cards' push buttons). Each "fresh" page still asks
 `seesFresh` / `featureOn` itself, as before.
 

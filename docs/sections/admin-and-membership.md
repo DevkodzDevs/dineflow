@@ -146,7 +146,7 @@ way into the property. The tab carries a red count of requests whose latest word
 **Add-ons (0175, 2026-11-09 — the owner: "everything the review called unwanted: make each one an option, switched here,
 per property, set by the subscription").** Finer than a module: a screen that was never one (Intelligence, Cash & controls,
 Audit trail, Outlets, Payroll, Expenses, Checklists, Work records, Staff feedback, the Cleaning board, the Tables screen,
-Display lock, Connections, Night audit), a piece inside a screen (the on-time promise, "Goes well with", the receipt's
+Display lock, Connections, Night audit, the **Bar** — 0222, off by default, any kind of property: [bar.md](bar.md)), a piece inside a screen (the on-time promise, "Goes well with", the receipt's
 extras, "Say the order", photo recognition, ID-card reading, the OTA push buttons) or a paid thing (AI help, White label).
 The list is `FEATURES` in `packages/shared/src/features.ts`, grouped as the sheet shows it. **Who decides:** the property's
 own list (`restaurants.enabled_features`, the Access sheet's *Add-ons* block — *Follow plan* is NULL, *Custom* saves a list,
@@ -154,7 +154,7 @@ own list (`restaurants.enabled_features`, the Access sheet's *Add-ons* block —
 *Defaults* is NULL), else the defaults (`on: true` in features.ts = `default_features()` in SQL — a unit test keeps them
 equal). `session_bundle` carries `plan_features`; `requireSession` resolves the three into `session.features`;
 `effective_features()` / `has_feature(key)` answer the same in the database (the scan and assist routes ask it). Off by
-default: *ID card reading* (personal data), *Push rates & menu* (the connection is not built), *White label*. **A saved list
+default: *ID card reading* (personal data), *Push rates & menu* (the connection is not built), *White label*, *Bar* (a licence matter — the owner switches it on; it needs no change to `default_features()`). **A saved list
 is explicit**: an add-on added to features.ts later is off for a plan or property with a saved list until it is ticked;
 NULL picks it up. Both columns are the master's: `guard_restaurant_update` refuses them through the API and
 `audit_restaurant` records a change. Saving the Access sheet makes two calls (modules, add-ons); either refusal is shown.

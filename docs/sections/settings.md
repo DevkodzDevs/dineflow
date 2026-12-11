@@ -274,3 +274,6 @@ pnpm --filter @dineflow/web typecheck
   (billing-and-invoices.md, 2026-12-11). `saveRestaurant` sends the two only when the form has them, so a page from before
   0221 saves as it did. **Owner only**: `guard_restaurant_update` leaves a column it does not list to the owner — a manager
   who changes either gets the guard's refusal, like Manual billing. `audit_restaurant` records the change.
+  With the **Bar** add-on on, an owner or manager also sees *Set up the bar: bottles, measures, brands* under the two fields
+  (`[data-bar-link]`, a link to `/bar`; `SettingsClient`'s `bar` prop from `page.tsx`). The Bar's own Setup tab saves the same VAT
+  through `bar_setup_save` — [bar.md](bar.md).

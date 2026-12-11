@@ -1510,3 +1510,24 @@ line; the Bar VAT change is audited. Afterwards no column, no new body, the trig
 function in 0221 from the new body with the same 0221 edits (each is marked `-- 0221`), and dry-run again. Apply 0220 first.
 **Code and migration ship in either order**: every new read falls back on a missing column, the Settings and dish fields show
 only when the columns are there. [billing-and-invoices.md](billing-and-invoices.md) · [tax-and-compliance.md](tax-and-compliance.md)
+
+## 0222 — bar setup: pour sizes, the Bar category, a brand in one call (2026-12-11, the Bar's T3, dry-run only)
+
+- `restaurants.bar_measures jsonb not null` (default 30 ml + 60 ml, must be an array; SELECT granted like 0221's columns).
+  `guard_restaurant_update` is re-created **from the live body** plus two lines: owner or manager may write it, and a direct
+  write is cleaned to the same rules (`_bar_measures_clean`). `audit_restaurant` (0221's body) also watches it.
+  0221 did not touch the guard — `bar_vat_rate`/`bar_vat_tin` are owner-only by the guard's default rule for unlisted columns.
+- `bar_setup_save(p_vat_rate, p_vat_tin, p_measures) → jsonb` and `bar_add_brand(p jsonb) → uuid`: definer, `search_path
+  public`, revoked from public/anon. Order of checks: signed in → owner/manager → `has_feature('bar')`. The VAT rate and TIN
+  stay the owner's (a manager sending a different value gets 42501). One advisory lock per property serialises them.
+  `_bar_category(rid)` (no client may run it) reuses a station spelt "bar" in any case and a category called Bar, else adds them.
+  A brand = a pantry line (ml, `pack_qty`, `liquor_kind`, `pack_cost`, `cost_per_unit` rounded to the paisa — the column is
+  numeric(12,2), so the Pantry's value of a bottle can be off by a few rupees; the Bar screen values by `pack_cost`), a dish
+  in Bar (`tax_class 'liquor'`, not online, station from the category), one recipe line of the smallest size, one variant per
+  size with `recipe_mult = ml / smallest`, and opening stock as one `stock_ledger` row, reason `opening`.
+  Through the Bar a manager can add a dish and a pantry line without the Menu or Pantry module — the Bar is its own module.
+- Dry run `dry0222.mjs` **27/27** — 0220, 0221, 0222 in one transaction: pg_timezone_names 75 ms warm, 0 other active
+  queries; applied in 195 / 148 / 44 ms, locks held 977 ms. Bar off → both refuse; no second category on a second save;
+  manager VAT change refused; waiter and cashier refused; 10 bad measure lists refused; a 750 ml brand gives ×1/×2/×25 and
+  1500 ml, a 60 ml peg sold leaves 1440, a full bottle then 690; 22 refusals created nothing; another property sees nothing.
+  Rolled back: no columns, functions, sandboxes or logins left; guard and audit back to their live md5. Apply 0220 → 0221 → 0222.

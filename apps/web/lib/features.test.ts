@@ -68,4 +68,30 @@ describe("add-ons (0175)", () => {
     // every ITEMS row that is an add-on is a screen add-on
     for (const i of ITEMS) { const f = FEATURES.find((x) => x.key === i.key); if (f) expect(f.kind).toBe("screen"); }
   });
+  /** The Bar (0222): an add-on, off until Master control switches it on — so default_features() in the database does not change. */
+  it("the Bar is a screen add-on, off by default, for every kind of property, and /bar needs it", () => {
+    const bar = FEATURES.find((f) => f.key === "bar");
+    expect(bar?.kind).toBe("screen");
+    expect(bar?.on).toBe(false);
+    expect(bar?.types).toBeUndefined();
+    expect(DEFAULT_FEATURES).not.toContain("bar");
+    expect(featureForPath("/bar")).toBe("bar");
+    expect(featureForPath("/bar/anything")).toBe("bar");
+    for (const t of ["restaurant", "hotel", "resort"] as const) {
+      expect(featuresFor(t, null, null)).not.toContain("bar");
+      expect(featuresFor(t, ["bar", "audit"], null)).toContain("bar");
+    }
+    // the menu row follows the add-on, and is for the floor, the stores, accounts and management — not a chef or housekeeping
+    expect(freshFor("owner", null, ["audit"]).map((i) => i.key)).not.toContain("bar");
+    expect(freshFor("owner", null, ["bar"]).map((i) => i.key)).toContain("bar");
+    expect(seesFresh("bar", "manager", null, ["bar"])).toBe(true);
+    expect(seesFresh("bar", "waiter", "service", ["bar"])).toBe(true);
+    expect(seesFresh("bar", "cashier", "service", ["bar"])).toBe(true);
+    expect(seesFresh("bar", "store", "stores", ["bar"])).toBe(true);
+    expect(seesFresh("bar", "supervisor", "kitchen", ["bar"])).toBe(false);
+    expect(seesFresh("bar", "supervisor", "housekeeping", ["bar"])).toBe(false);
+    expect(seesFresh("bar", "chef", "kitchen", ["bar"])).toBe(false);
+    expect(seesFresh("bar", "housekeeping", "housekeeping", ["bar"])).toBe(false);
+    expect(seesFresh("bar", "waiter", "service", [])).toBe(false);   // the add-on off: nobody
+  });
 });
