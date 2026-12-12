@@ -26,6 +26,7 @@ export const LOCK_PAGES: Record<string, string> = {
   staff: "/staff", tables: "/tables", intelligence: "/intelligence", controls: "/controls", audit: "/audit", security: "/security", chain: "/chain",
   payroll: "/payroll", expenses: "/expenses", tasks: "/tasks", cleaning: "/cleaning", work: "/work", "work-records": "/work-records",
   home: "/home", files: "/files",   // 0192: the File Manager — a reception screen may be pinned to the property's folders
+  bar: "/bar",   // 0222: the Bar's stock, on a screen at the bar
 };
 /** Never lockable: where the lock is set and released, the settings, the account. */
 export const NEVER_LOCK = ["settings", "lock", "me", "voice", "chat", "help", "connections"];

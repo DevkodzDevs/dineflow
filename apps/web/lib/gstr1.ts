@@ -29,12 +29,19 @@
  *           **kept out** of b2cs and hsn, as gst_summary keeps it out. Table 14(b) (`supeco.paytx`) wants the operator's
  *           GSTIN; DineFlow does not hold one, so the entry is written only when the caller supplies it, and the total is
  *           always reported in `summary.eco` for the CA.
+ *   ngsup   0221 (bar): liquor for human consumption is outside GST — a non-GST supply. A bill's liquor share (`vatBase`,
+ *           bills.vat_base: after the discount, with its part of the service charge, before the state's VAT) is table 8's
+ *           `ngsup_amt`, never b2cs or hsn; the VAT on it is not a GST figure and is reported only in `summary.nonGst`.
+ *           Liquor lines (`liquor`) are kept out of the HSN table. Whether the value should carry the VAT is the CA's call;
+ *           the file reports the value before VAT.
  */
 
 export type TaxPart = { rate: number; taxable: number; cgst: number; sgst: number };
-export type Gstr1Item = { hsn: string | null; name: string; qty: number; value: number; rate: number | null };
+export type Gstr1Item = { hsn: string | null; name: string; qty: number; value: number; rate: number | null; liquor?: boolean };
 /** A paid dining bill. `parts` is its tax per rate (bills.tax_lines; one part for an older bill). */
-export type Gstr1Bill = { id: string; no: number; date: string; total: number; parts: TaxPart[]; byOperator: boolean; operator?: string | null; items: Gstr1Item[] };
+export type Gstr1Bill = { id: string; no: number; date: string; total: number; parts: TaxPart[]; byOperator: boolean; operator?: string | null; items: Gstr1Item[];
+  /** 0221: the liquor share of the bill (bills.vat_base) and the state VAT on it — outside GST */
+  vatBase?: number; vat?: number };
 export type Gstr1Line = { sac: string | null; description: string; qty: number; taxable: number; rate: number; gst: number };
 /** A stay or facility invoice, or a dining tax invoice that names a buyer's GSTIN. */
 export type Gstr1Invoice = { id: string; no: number; kind: "stay" | "facility" | "dining"; date: string; billId: string | null; buyerGstin: string | null; buyerName: string | null;
@@ -63,6 +70,8 @@ export type Gstr1Json = {
 type Sum = { count: number; taxable: number; cgst: number; sgst: number };
 export type Gstr1Summary = {
   b2b: Sum; b2cs: Sum; cdnr: Sum; netted: Sum; nil: number; eco: { count: number; value: number; operators: string[] };
+  /** 0221: liquor — the bills with any, its value (table 8 ngsup_amt) and the state VAT on it (not a GST figure) */
+  nonGst: { count: number; value: number; vat: number };
   totals: { taxable: number; cgst: number; sgst: number }; hsnRows: number;
 };
 
@@ -134,7 +143,7 @@ const add = (s: Sum, p: TaxPart) => { s.taxable = r2(s.taxable + p.taxable); s.c
 export function buildGstr1(input: Gstr1Input): { json: Gstr1Json; summary: Gstr1Summary; fileName: string } {
   const month = input.month; const inMonth = (d: string) => (d ?? "").slice(0, 7) === month;
   const pos = (input.stateCode || input.gstin.slice(0, 2) || "").padStart(2, "0").slice(0, 2);
-  const summary: Gstr1Summary = { b2b: sum0(), b2cs: sum0(), cdnr: sum0(), netted: sum0(), nil: 0, eco: { count: 0, value: 0, operators: [] }, totals: { taxable: 0, cgst: 0, sgst: 0 }, hsnRows: 0 };
+  const summary: Gstr1Summary = { b2b: sum0(), b2cs: sum0(), cdnr: sum0(), netted: sum0(), nil: 0, eco: { count: 0, value: 0, operators: [] }, nonGst: { count: 0, value: 0, vat: 0 }, totals: { taxable: 0, cgst: 0, sgst: 0 }, hsnRows: 0 };
 
   // ── b2b: tax invoices with a buyer GSTIN, by that GSTIN ──
   const b2bByCtin = new Map<string, B2bInv[]>(); const b2bBills = new Set<string>();
@@ -158,6 +167,12 @@ export function buildGstr1(input: Gstr1Input): { json: Gstr1Json; summary: Gstr1
   };
   const dining = input.bills.filter((b) => inMonth(b.date) && !b.byOperator && !b2bBills.has(b.id));
   for (const b of dining) { summary.b2cs.count++; for (const p of b.parts) take({ rate: r2(p.rate), taxable: r2(p.taxable), cgst: r2(p.cgst), sgst: r2(p.sgst) }, summary.b2cs); }
+  // 0221: a bill's liquor is a non-GST supply — its value goes to table 8's ngsup_amt (B2B when the bill has a buyer's invoice)
+  let ngsupB2b = 0, ngsupB2c = 0;
+  for (const b of input.bills.filter((x) => inMonth(x.date) && !x.byOperator && Number(x.vatBase ?? 0) !== 0)) {
+    const v = r2(Number(b.vatBase)); if (b2bBills.has(b.id)) ngsupB2b = r2(ngsupB2b + v); else ngsupB2c = r2(ngsupB2c + v);
+    summary.nonGst.count++; summary.nonGst.value = r2(summary.nonGst.value + v); summary.nonGst.vat = r2(summary.nonGst.vat + Number(b.vat ?? 0));
+  }
   const stays = input.invoices.filter((i) => inMonth(i.date) && i.kind !== "dining" && !cleanGstin(i.buyerGstin));
   for (const inv of stays) { summary.b2cs.count++; for (const p of invoiceParts(inv)) take(p, summary.b2cs); }
 
@@ -195,7 +210,8 @@ export function buildGstr1(input: Gstr1Input): { json: Gstr1Json; summary: Gstr1
   for (const b of hsnBills) {
     for (const p of b.parts) {
       const rate = r2(p.rate);
-      const its = (b.items ?? []).filter((it) => r2(it.rate ?? input.defaultRate) === rate && (Number(it.value) || 0) > 0);
+      // 0221: liquor is not a GST supply — never an HSN row, even beside a 0% dish
+      const its = (b.items ?? []).filter((it) => !it.liquor && r2(it.rate ?? input.defaultRate) === rate && (Number(it.value) || 0) > 0);
       if (its.length === 0) { putHsn(DEFAULT_SAC, "Restaurant service", rate, 0, r2(p.taxable), r2(p.cgst), r2(p.sgst)); continue; }
       const tx = spread(p.taxable, its.map((it) => it.value)), cg = spread(p.cgst, its.map((it) => it.value)), sg = spread(p.sgst, its.map((it) => it.value));
       its.forEach((it, i) => putHsn(it.hsn ?? DEFAULT_SAC, it.hsn ? it.name : "Restaurant service", rate, Number(it.qty) || 0, tx[i], cg[i], sg[i]));
@@ -235,8 +251,8 @@ export function buildGstr1(input: Gstr1Input): { json: Gstr1Json; summary: Gstr1
     doc_issue: { doc_det },
   };
   const nilRows: NonNullable<Gstr1Json["nil"]>["inv"] = [];
-  if (nilB2b.v) nilRows.push({ sply_ty: "INTRAB2B", expt_amt: 0, nil_amt: r2(nilB2b.v), ngsup_amt: 0 });
-  if (nilB2c) nilRows.push({ sply_ty: "INTRAB2C", expt_amt: 0, nil_amt: r2(nilB2c), ngsup_amt: 0 });
+  if (nilB2b.v || ngsupB2b) nilRows.push({ sply_ty: "INTRAB2B", expt_amt: 0, nil_amt: r2(nilB2b.v), ngsup_amt: ngsupB2b });
+  if (nilB2c || ngsupB2c) nilRows.push({ sply_ty: "INTRAB2C", expt_amt: 0, nil_amt: r2(nilB2c), ngsup_amt: ngsupB2c });
   if (nilRows.length) json.nil = { inv: nilRows };
   if (paytx.length) json.supeco = { paytx };
   summary.nil = r2(nilB2b.v + nilB2c); summary.hsnRows = json.hsn.data.length;

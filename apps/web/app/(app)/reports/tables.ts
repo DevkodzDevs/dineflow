@@ -9,7 +9,9 @@ import { departmentTables, type Dept } from "./deptSpec";
 
 export type Extra = {
   from: string; to: string;
-  totals: { bills: number; gross: number; discount: number; service: number; cgst: number; sgst: number; round_off: number; total: number };
+  totals: { bills: number; gross: number; discount: number; service: number; cgst: number; sgst: number; round_off: number; total: number;
+    /** 0221: VAT on liquor (outside GST) — absent before the migration */
+    vat?: number };
   payments: { method: string; count: number; amount: number }[];
   items: { name: string; variant: string | null; qty: number; amount: number }[];
   staff: { name: string; bills: number; amount: number }[];
@@ -31,7 +33,7 @@ export function reportTables(summary: Summary, breakdown: Breakdown | null, extr
     const x = extra.totals;
     t.push({ title: "Summary", head: ["", "Amount"], widths: [3, 1.4], rows: [
       ["Bills paid", n(x.bills)], ["Food & drink (before discount)", n(x.gross)], ["Discounts", n(x.discount) ? -n(x.discount) : 0], ["Service charge", n(x.service)],
-      ["CGST", n(x.cgst)], ["SGST", n(x.sgst)], ["Round off", n(x.round_off)], ["Total billed", n(x.total)],
+      ["CGST", n(x.cgst)], ["SGST", n(x.sgst)], ...(n(x.vat) ? [["VAT on liquor", n(x.vat)] as [string, number]] : []), ["Round off", n(x.round_off)], ["Total billed", n(x.total)],
       ["Sales before tax", n(extra.net.sales)], ["Expenses before GST", n(extra.net.expenses) ? -n(extra.net.expenses) : 0], ["Sales less expenses", n(extra.net.sales - extra.net.expenses)],
       ["GST paid on expenses (input)", n(extra.net.expense_gst)], ["Cancelled lines", n(extra.cancelled.lines)], ["Cancelled value", n(extra.cancelled.amount)],
       ["Voided bills", n(extra.voids.bills)], ["Voided value", n(extra.voids.amount)],

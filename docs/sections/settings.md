@@ -265,3 +265,15 @@ pnpm --filter @dineflow/web typecheck
 - A checkbox card in *Tax & billing* (`[data-manual-billing]`, `name=manual_billing`, saved by `saveRestaurant`): "Type items and
   prices by hand · owner, manager, cashier". Only the owner can change it (guard_restaurant_update); the change is audited.
   What it turns on: billing-and-invoices.md (0198). *Save changes* carries `data-kbd-save` (Ctrl Enter / F10).
+
+## 2026-12-11 — Tax & billing → Bar VAT % and VAT TIN (0221, the Bar)
+- Under Service charge, once 0221 is there (`"bar_vat_rate" in restaurant` — `session_bundle`'s `to_jsonb(r)` brings the new
+  columns): **Bar VAT %** (`restaurants.bar_vat_rate`, 0–100, step 0.01, default 0) and **VAT TIN** (`bar_vat_tin`, up to 30,
+  upper case, blank = none), `[data-bar-vat]`. Liquor is outside GST; this VAT is added on top of a liquor dish's price on the
+  bill (a dish may have its own %, menu.md) and the TIN is printed under the GSTIN on a bill with liquor
+  (billing-and-invoices.md, 2026-12-11). `saveRestaurant` sends the two only when the form has them, so a page from before
+  0221 saves as it did. **Owner only**: `guard_restaurant_update` leaves a column it does not list to the owner — a manager
+  who changes either gets the guard's refusal, like Manual billing. `audit_restaurant` records the change.
+  With the **Bar** add-on on, an owner or manager also sees *Set up the bar: bottles, measures, brands* under the two fields
+  (`[data-bar-link]`, a link to `/bar`; `SettingsClient`'s `bar` prop from `page.tsx`). The Bar's own Setup tab saves the same VAT
+  through `bar_setup_save` — [bar.md](bar.md).

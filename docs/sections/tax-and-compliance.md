@@ -111,6 +111,32 @@ The property's CA can be recorded (`ca_name`, `ca_firm`, `ca_membership_no`, `ca
   Other income (they are part of the taxable supply). `tallyVouchers(…, stays, credits)`; 4 more tests (14 in all). The
   day book has a *Credit notes* sheet; the totals tile reads *Stays · credit notes*.
 
+- **Liquor: outside GST, the state's VAT on top (0221, 2026-12-11 — the Bar, T2; applied live 2026-12-12).** A bill's liquor part is
+  `bills.vat_base`, the VAT on it `vat`, per rate `vat_lines` ([billing-and-invoices.md](billing-and-invoices.md),
+  2026-12-11); `tax_lines` stays GST only. Everything here keeps it out of GST and reports it apart:
+  - **`gst_summary`** — `dining_totals` leave the liquor out (taxable − `vat_base`, value − `vat_base` − `vat`), and a new
+    `vat` {count, base, vat, rates [{rate, count, base, vat}], tin}. Returns shows **Liquor · state VAT**
+    (`[data-gst-vat]`, a row a VAT rate and the total, the VAT TIN in the title; only when the month has liquor), and the
+    CSV for the CA gets the same rows. The *Outward supplies* table was already "Excludes alcohol (no GST)".
+  - **GSTR-1** — a bill's `vat_base` goes to table 8 as **`ngsup_amt`** (non-GST supply; `INTRAB2C`, `INTRAB2B` only for a
+    bill with a buyer's invoice — which 0221 refuses for a bill with liquor), never to b2cs or hsn; a liquor line
+    (`order_items.vat_rate` set → `Gstr1Item.liquor`) is never an HSN row, even beside a 0% dish; a liquor-only bill
+    (`tax_lines` []) does not fall back to a blended GST part. `summary.nonGst` {count, value, vat}; the result line adds
+    *liquor ₹… in table 8 as non-GST (VAT ₹… goes in the state VAT return)* (`[data-gstr1-nongst]`). `gstr1Month` reads
+    `vat_base, vat` in its own request (a missing column → as before) and `order_items.vat_rate` only when that worked.
+    `gstr1.test.ts` 16 (+3).
+  - **Tally** — `tallyDays` reads the paid bills with `vat_base ≠ 0`, paged (`allRows` — a bar has more than 1,000 in a
+    quarter; a missing column → none, any other failure is shown, never passed over as "no VAT") and, per IST day, the
+    liquor's share of the taxable sales — `vat_base × (base − service charge) / base` — and the VAT. `lib/tally.ts` splits
+    the day's sales into *Food sales* and **Liquor Sales** and credits the VAT to **Output VAT** (Duties & Taxes); before,
+    the VAT would have fallen into *Other income*. The Ledgers file carries the two only when a day has liquor
+    (`tallyLedgers(…, bar)`); their names are fixed (`BAR_LEDGERS`) and are not in the editable names, because
+    `tally_settings_save` keeps only the keys it knows (renaming them needs a migration). The day book gets *Liquor* and
+    *VAT* columns when there is any. `tally.test.ts` 17 (+3): a mixed day balances to the paisa (UPI −1,653 = Food 450 +
+    Liquor 900 + Service 135 + CGST 12.38 + SGST 12.38 + Output VAT 143.55 − 0.31).
+  - **The CA's calls, left as built:** the non-GST value in table 8 is before VAT; the service charge's liquor share carries
+    VAT, not GST. The state VAT return itself is not built — the card and the CSV are its figures.
+
 - **Overview → Registration is a `dl` with an `auto` label column and short labels** ("GST rates",
   "CA"). The rates are a wrapping row of chips. As one line in the display face they could not
   break and ran out of the card at every width, 1920 to 412. The month's three figures are tiles
@@ -162,7 +188,7 @@ The property's CA can be recorded (`ca_name`, `ca_firm`, `ca_membership_no`, `ca
 ## Verify
 
 ```
-pnpm --filter @dineflow/web test      # the shared tax maths; gstr1.test.ts (13) and tally.test.ts (14)
+pnpm --filter @dineflow/web test      # the shared tax maths; gstr1.test.ts (16) and tally.test.ts (17)
 pnpm --filter @dineflow/web typecheck
 node diag.mjs "/tax?tab=overview@1194|…"   # all six tabs × 1366/1194/1024/834/412: 0 spill,
                                            # 0 overlapping text, 0 text past its card

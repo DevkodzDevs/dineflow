@@ -25,6 +25,7 @@ note is a bug: fix the note in the same commit as the change that outdated it.
 | `app/(app)/work/**` — every job on the property, routed to its department; `cleaning/JobCard.tsx`; `app/(app)/work-records/**` — the owner's and managers' record | [work.md](work.md) |
 | `app/(app)/guests/**`, `app/(app)/customers/**` | [guests-and-customers.md](guests-and-customers.md) |
 | `app/(app)/inventory/**` | [inventory.md](inventory.md) |
+| `app/(app)/bar/**` — the Bar add-on: bottles in stock, VAT, measures, a new brand (and, to come, the register, the count, tabs); `lib/liquor` in `packages/shared` | [bar.md](bar.md) |
 | `app/(app)/staff/**`, `app/(app)/labour/**`, `app/(app)/attendance/**`, `app/attend/**`, `lib/attendance.ts`, `components/attendance/**` | [staff-and-labour.md](staff-and-labour.md) |
 | `app/(app)/online-orders/**`, `app/(app)/channels/**` | [online-and-channels.md](online-and-channels.md) |
 | `app/(app)/connections/**` — every outside link in one page, the owner's; `app/track/**`, `app/ride/**` — the customer's and the rider's delivery pages | [connections.md](connections.md) · [online-and-channels.md](online-and-channels.md) |

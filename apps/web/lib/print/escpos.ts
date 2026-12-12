@@ -1,5 +1,6 @@
 import { taxLabels, COMPOSITION_NOTE } from "@dineflow/shared";
 import { fold } from "./rasterCore";
+import { vatPrint } from "./vatPrint";
 /** ESC/POS builder — produces the raw bytes a thermal printer understands (58 mm = 32 chars, 48 on 80 mm).
  *  This is the TEXT path: code page 0, so only ASCII prints as written — a Tamil or Hindi name needs the
  *  raster path (`raster.ts`), which `script.ts` picks when the content asks for it. */
@@ -40,20 +41,23 @@ export class Escpos {
 }
 
 const money = (n: number) => Number(n).toFixed(2);
-export type BillData = { restaurant: { name: string; address?: string | null; phone?: string | null; gstin?: string | null; legalName?: string | null; gstScheme?: string | null; stateCode?: string | null }; billNo: string; when: string; tableOrType: string; cashier?: string; items: { name: string; qty: number; price: number; note?: string | null; extras?: string[] }[]; subtotal: number; discount: number; cgst: number; sgst: number; service?: number; promiseFee?: number; promiseWaived?: number; roundOff: number; total: number; payments?: { method: string; amount: number }[]; footer?: string; upiQr?: string; qrPng?: string; offline?: boolean; gstRate?: number; sac?: string; loyalty?: string; charges?: number; taxLines?: { rate: number; base: number; cgst: number; sgst: number }[]; operatorNote?: string; title?: string };   // 0146: packing & delivery; the tax per rate; the 9(5) line   // upiQr: the pay link, drawn by the printer itself; qrPng: the same code pre-drawn, for the browser fallback   // title: "Tax invoice" / "Bill of supply" / "Bill" — billTitle() in @dineflow/shared, the same words as the screen receipt
+export type BillData = { restaurant: { name: string; address?: string | null; phone?: string | null; gstin?: string | null; legalName?: string | null; gstScheme?: string | null; stateCode?: string | null }; billNo: string; when: string; tableOrType: string; cashier?: string; items: { name: string; qty: number; price: number; note?: string | null; extras?: string[]; liquor?: boolean }[]; subtotal: number; discount: number; cgst: number; sgst: number; service?: number; promiseFee?: number; promiseWaived?: number; roundOff: number; total: number; payments?: { method: string; amount: number }[]; footer?: string; upiQr?: string; qrPng?: string; offline?: boolean; gstRate?: number; sac?: string; loyalty?: string; charges?: number; taxLines?: { rate: number; base: number; cgst: number; sgst: number }[]; operatorNote?: string; title?: string; vatBase?: number; vat?: number; vatLines?: { rate: number; base: number; vat: number }[]; vatTin?: string | null };   // 0221: the liquor on the bill — its value, its VAT per rate, the bar's VAT TIN (vatPrint.ts)   // 0146: packing & delivery; the tax per rate; the 9(5) line   // upiQr: the pay link, drawn by the printer itself; qrPng: the same code pre-drawn, for the browser fallback   // title: "Tax invoice" / "Bill of supply" / "Bill" — billTitle() in @dineflow/shared, the same words as the screen receipt
 
 export function buildBill(d: BillData, width: 58 | 80 = 80) {
-  const p = new Escpos(width);
+  const p = new Escpos(width), bar = vatPrint(d, d.items);
   p.align("c").size(2).bold(true).line(d.restaurant.name).size(1).bold(false);
   if (d.restaurant.address) p.wrap(d.restaurant.address);
   if (d.restaurant.phone) p.line(d.restaurant.phone);
   if (d.restaurant.legalName && d.restaurant.legalName !== d.restaurant.name) p.line(d.restaurant.legalName);
   if (d.restaurant.gstin) p.line("GSTIN " + d.restaurant.gstin);
+  if (bar && d.vatTin) p.line("VAT TIN " + d.vatTin);   // 0221: the bar's VAT registration, on a bill with liquor
   if (d.title) p.bold(true).line(d.title.toUpperCase()).bold(false);   // the legal name of the document, as the screen receipt shows it
   p.rule("=").align("l").row(d.billNo, d.tableOrType).row(d.when, d.cashier ? "by " + d.cashier : "");
   if (d.offline) p.align("c").bold(true).line("** OFFLINE COPY **").bold(false).align("l");
   p.rule();
-  d.items.forEach((i) => { p.cols3(i.name, `${i.qty} x ${money(i.price)}`, money(i.qty * i.price)); i.extras?.forEach((x) => p.wrap("  " + x, 2)); if (i.note) p.wrap("  " + i.note, 2); });
+  const item = (i: BillData["items"][number]) => { p.cols3(i.name, `${i.qty} x ${money(i.price)}`, money(i.qty * i.price)); i.extras?.forEach((x) => p.wrap("  " + x, 2)); if (i.note) p.wrap("  " + i.note, 2); };
+  // 0221: a bill with liquor lists the food and the liquor under their own headings
+  if (bar) bar.sections.forEach((s) => { p.bold(true).line(s.title.toUpperCase()).bold(false); s.items.forEach(item); }); else d.items.forEach(item);
   p.rule().row("Subtotal", money(d.subtotal));
   if (d.discount > 0) p.row("Discount", "-" + money(d.discount));
   if (d.promiseWaived) p.row("Promise missed - meal free", "-" + money(d.promiseWaived));
@@ -62,8 +66,12 @@ export function buildBill(d: BillData, width: 58 | 80 = 80) {
   if (d.charges) p.row("Packing & delivery", money(d.charges));
   const lab = taxLabels(d.restaurant.stateCode), half = d.gstRate ? d.gstRate / 2 : null, comp = d.restaurant.gstScheme === "composition";
   const tn = (k: "central" | "state") => lab[k] + (half !== null ? " @" + half + "%" : "");
-  if (!comp || d.cgst > 0) p.row(tn("central"), money(d.cgst));
-  if (!comp || d.sgst > 0) p.row(tn("state"), money(d.sgst));
+  // 0221: with liquor, GST is on the food's share and VAT on the liquor's; a bill that is all liquor has no GST rows
+  const gst = !bar || bar.foodBase !== 0 || d.cgst > 0 || d.sgst > 0;
+  if (bar && bar.foodBase !== 0) p.row("Food taxable value", money(bar.foodBase));
+  if (gst && (!comp || d.cgst > 0)) p.row(tn("central"), money(d.cgst));
+  if (gst && (!comp || d.sgst > 0)) p.row(tn("state"), money(d.sgst));
+  if (bar) { p.row("Liquor value for VAT", money(bar.vatBase)); bar.rows.forEach((r) => p.row(r.label, money(r.amount))); }
   if (d.roundOff) p.row("Round off", money(d.roundOff));
   p.rule().size(2).bold(true).row("TOTAL", money(d.total)).size(1).bold(false);
   d.payments?.forEach((x) => p.row(x.method.toUpperCase(), money(x.amount)));

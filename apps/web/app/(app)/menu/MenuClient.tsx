@@ -22,12 +22,16 @@ import { MenuImport } from "./MenuImport";
 import type { VariantRow, GroupRow, LinkRow, ComboRow } from "@/lib/menuOptions";
 
 type Cat = { id: string; name: string; sort_order: number; station?: string | null };
-type Item = { id: string; name: string; category_id: string | null; price: number; is_veg: boolean; is_available: boolean; online_available?: boolean; prep_minutes: number; description: string | null; station?: string | null; gst_rate?: number | null; hsn?: string | null; is_combo?: boolean; image_url?: string | null; image_credit?: string | null; image_source?: string | null };
+type Item = { id: string; name: string; category_id: string | null; price: number; is_veg: boolean; is_available: boolean; online_available?: boolean; prep_minutes: number; description: string | null; station?: string | null; gst_rate?: number | null; hsn?: string | null; is_combo?: boolean; image_url?: string | null; image_credit?: string | null; image_source?: string | null;
+  /* 0221: how the dish is taxed — "liquor" is outside GST and carries VAT (its own %, or the property's Bar VAT %) */
+  tax_class?: string | null; vat_rate?: number | null };
 type Ing = { id: string; name: string; unit: string };
 type Rec = { menu_item_id: string; ingredient_id: string; qty: number };
 
-export function MenuClient({ categories, items, ingredients, recipes, std = {}, ai = false, stations = [], variants = [], groups = [], links = [], combos = [], canOnline = false, gstRate = 5 }:
-  { canOnline?: boolean; categories: Cat[]; items: Item[]; ingredients: Ing[]; recipes: Rec[]; std?: Record<string, StandardRecipe>; ai?: boolean; stations?: string[]; variants?: VariantRow[]; groups?: GroupRow[]; links?: LinkRow[]; combos?: ComboRow[]; gstRate?: number }) {
+export function MenuClient({ categories, items, ingredients, recipes, std = {}, ai = false, stations = [], variants = [], groups = [], links = [], combos = [], canOnline = false, gstRate = 5, bar = null }:
+  { canOnline?: boolean; categories: Cat[]; items: Item[]; ingredients: Ing[]; recipes: Rec[]; std?: Record<string, StandardRecipe>; ai?: boolean; stations?: string[]; variants?: VariantRow[]; groups?: GroupRow[]; links?: LinkRow[]; combos?: ComboRow[]; gstRate?: number;
+    /** 0221: set once the bar's columns exist — the property's Bar VAT %, and whether this login may change how a dish is taxed */
+    bar?: { vat: number; canTax: boolean } | null }) {
   const [cat, setCat] = useState<string>("all");
   const [importing, setImporting] = useState(false);
   const [editing, setEditing] = useState<Partial<Item> | null>(null);
@@ -84,7 +88,9 @@ export function MenuClient({ categories, items, ingredients, recipes, std = {}, 
   // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on the first open with dishes missing photos
   }, []);
   const catName = (id: string | null | undefined) => categories.find((c) => c.id === id)?.name ?? null;
-  const openEditor = (it: Partial<Item>) => { setPhoto(it.image_url ? { url: it.image_url, credit: it.image_credit, source: it.image_source } : null); setDishName(it.name ?? ""); setDishCat(it.category_id ?? null); setEditing(it); setCombo(!!it.is_combo); setParts(it.id ? combos.filter((c) => c.combo_id === it.id).map((c) => ({ menu_item_id: c.menu_item_id, qty: c.qty })) : []); };
+  // 0221: the dish's tax — GST (the default) or liquor, outside GST with VAT; the GST rate is left as it was for liquor
+  const [taxClass, setTaxClass] = useState<"gst" | "liquor">("gst");
+  const openEditor = (it: Partial<Item>) => { setTaxClass(it.tax_class === "liquor" ? "liquor" : "gst"); setPhoto(it.image_url ? { url: it.image_url, credit: it.image_credit, source: it.image_source } : null); setDishName(it.name ?? ""); setDishCat(it.category_id ?? null); setEditing(it); setCombo(!!it.is_combo); setParts(it.id ? combos.filter((c) => c.combo_id === it.id).map((c) => ({ menu_item_id: c.menu_item_id, qty: c.qty })) : []); };
   const variantsOf = (id: string) => variants.filter((v) => v.menu_item_id === id);
   const groupsOf = (id: string) => links.filter((l) => l.menu_item_id === id).map((l) => l.group_id);
   const [err, setErr] = useState<string | null>(null);
@@ -314,11 +320,22 @@ export function MenuClient({ categories, items, ingredients, recipes, std = {}, 
               <select name="station" defaultValue={editing?.station ?? ""}><option value="">— same as its category —</option>{stations.map((s) => <option key={s} value={s}>{s}</option>)}</select>
             </Field>
           )}
+          {/* 0221 (bar): how the dish is taxed. Liquor is outside GST — its bill line carries the state's VAT instead, the dish's own
+              % or the property's Bar VAT % (Settings). Only the owner or a manager may change it (guard_menu_item_write); anyone
+              else sees what it is. For liquor the GST rate is not asked and is kept as it was. */}
+          {bar && (bar.canTax ? (
+            <div className="grid grid-cols-2 gap-3" data-dish-taxclass>
+              <Field label="Tax"><select name="tax_class" value={taxClass} onChange={(e) => setTaxClass(e.target.value === "liquor" ? "liquor" : "gst")}><option value="gst">GST</option><option value="liquor">Liquor (VAT)</option></select></Field>
+              {taxClass === "liquor" && <Field label="VAT %" hint="Blank = Bar VAT"><input name="vat_rate" type="number" min="0" max="100" step="0.01" inputMode="decimal" className="num" placeholder={`${bar.vat}`} defaultValue={editing?.vat_rate == null ? "" : String(Number(editing.vat_rate))} /></Field>}
+            </div>
+          ) : taxClass === "liquor" && <p className="text-sm text-steel rounded-xl bg-[var(--color-fill)] px-3 py-2.5" data-dish-liquor>Liquor · VAT {editing?.vat_rate == null ? bar.vat : Number(editing.vat_rate)}% · owner or manager changes it</p>)}
           {/* 0146: the dish's own GST rate (a packaged drink at 18%, say) and its HSN / SAC for the tax invoice; left as they are,
               the property's rate and restaurant service (SAC 996331) */}
           <div className="grid grid-cols-2 gap-3" data-dish-tax>
-            <Field label="GST"><select name="gst_rate" defaultValue={editing?.gst_rate == null ? "" : String(Number(editing.gst_rate))}><option value="">As the property ({gstRate}%)</option>{[0, 5, 12, 18, 28, 40].map((r) => <option key={r} value={r}>{r === 0 ? "0% — no GST" : `${r}%`}</option>)}</select></Field>
-            <Field label="HSN / SAC" hint="Packaged goods only"><input name="hsn" inputMode="numeric" maxLength={8} pattern="[0-9]{4,8}" className="num" placeholder="996331" defaultValue={editing?.hsn ?? ""} /></Field>
+            {bar && taxClass === "liquor"
+              ? <input type="hidden" name="gst_rate" value={editing?.gst_rate == null ? "" : String(Number(editing.gst_rate))} />
+              : <Field label="GST"><select name="gst_rate" defaultValue={editing?.gst_rate == null ? "" : String(Number(editing.gst_rate))}><option value="">As the property ({gstRate}%)</option>{[0, 5, 12, 18, 28, 40].map((r) => <option key={r} value={r}>{r === 0 ? "0% — no GST" : `${r}%`}</option>)}</select></Field>}
+            <Field label="HSN / SAC" hint="Packaged goods only"><input name="hsn" inputMode="numeric" maxLength={8} pattern="[0-9]{4,8}" className="num" placeholder={bar && taxClass === "liquor" ? "2208" : "996331"} defaultValue={editing?.hsn ?? ""} /></Field>
           </div>
           <Field label="Description"><textarea name="description" rows={2} defaultValue={editing?.description ?? ""} /></Field>
           <div className="space-y-1.5"><label>Photo</label>

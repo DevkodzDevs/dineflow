@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ORDER_TYPES, PAYMENT_METHODS, ROLES, UNITS } from "./constants";
+import { LIQUOR_KINDS } from "./liquor";
 
 export const menuItemSchema = z.object({
   name: z.string().min(1).max(80),
@@ -24,6 +25,9 @@ export const ingredientSchema = z.object({
   category: z.string().max(30).optional().nullable(),
   brand: z.string().max(60).optional().nullable(),
   pack_qty: z.coerce.number().min(0).optional().nullable(),
+  /** 0220: a bottle's kind of liquor (none = not liquor) and the price of one full pack (pack_qty of it) */
+  liquor_kind: z.enum(LIQUOR_KINDS).optional().nullable(),
+  pack_cost: z.coerce.number().min(0).optional().nullable(),
 });
 export const labourerSchema = z.object({
   full_name: z.string().min(1).max(80), phone: z.string().max(20).optional().nullable(), skill: z.string().max(40).optional().nullable(),

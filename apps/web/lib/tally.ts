@@ -7,25 +7,39 @@
  * balances to the paisa; anything that does not fit a named ledger (a promise fee, an over-payment) goes to
  * "Other income" so the voucher still balances rather than being refused.
  *
+ * 0221 (bar): liquor is outside GST. A day with liquor credits its liquor to "Liquor Sales" (the liquor after the discount,
+ * without its share of the service charge, which stays in Service charge) and the state VAT on it to "Output VAT" (Duties &
+ * Taxes); the food keeps "Food Sales". A day without liquor is exactly as before, and the two ledgers are in the masters
+ * file only when the period has liquor. Their names are fixed for now (tally_settings_save keeps only the older names).
+ *
  * Tally's sign rule: a debit line has ISDEEMEDPOSITIVE Yes and a negative AMOUNT; a credit line No and positive.
  */
-export type Ledgers = { sales: string; service: string; cgst: string; sgst: string; round_off: string; other_income: string; cash: string; upi: string; card: string; other: string; bank: string; expense_prefix: string; input_gst: string; room_sales: string; guest_services: string; discount: string; debtors: string };
+export type Ledgers = { sales: string; service: string; cgst: string; sgst: string; round_off: string; other_income: string; cash: string; upi: string; card: string; other: string; bank: string; expense_prefix: string; input_gst: string; room_sales: string; guest_services: string; discount: string; debtors: string;
+  /** 0221: the bar's two — fixed names for now (not saved by tally_settings_save) */
+  liquor_sales: string; vat: string };
+/** 0221: the ledgers only a period with liquor uses, and that the screen does not offer to rename yet */
+export const BAR_LEDGERS = ["liquor_sales", "vat"] as const;
 export const DEFAULT_LEDGERS: Ledgers = {
   sales: "Food Sales", service: "Service Charge", cgst: "Output CGST", sgst: "Output SGST", round_off: "Round Off",
   other_income: "Other Income", cash: "Cash", upi: "UPI Collections", card: "Card Collections", other: "Other Collections",
   bank: "Bank Account", expense_prefix: "", input_gst: "Input GST",
   room_sales: "Room Revenue", guest_services: "Guest Services", discount: "Discount Allowed", debtors: "Sundry Debtors",
+  liquor_sales: "Liquor Sales", vat: "Output VAT",
 };
 /** Which Tally group each default ledger belongs in, for the masters file. */
 const GROUP: Record<keyof Omit<Ledgers, "expense_prefix">, string> = {
   sales: "Sales Accounts", service: "Indirect Incomes", cgst: "Duties & Taxes", sgst: "Duties & Taxes", round_off: "Indirect Expenses",
   other_income: "Indirect Incomes", cash: "Cash-in-Hand", upi: "Bank Accounts", card: "Bank Accounts", other: "Bank Accounts", bank: "Bank Accounts", input_gst: "Duties & Taxes",
   room_sales: "Sales Accounts", guest_services: "Sales Accounts", discount: "Indirect Expenses", debtors: "Sundry Debtors",
+  liquor_sales: "Sales Accounts", vat: "Duties & Taxes",
 };
 
 export type SaleDay = { day: string; bills: number; first: number; last: number; taxable: number; service: number; cgst: number; sgst: number; round_off: number; total: number; paid: Record<string, number>;
   /** the day's packing & delivery charges (bills.charges, 0146) — read beside tally_days by the action; part of sales */
-  charges?: number };
+  charges?: number;
+  /** 0221: the day's liquor after the discount, without its share of the service charge, and the state VAT on it — read
+   *  beside tally_days by the action (bills.vat_base / vat); absent or 0 on a day without liquor */
+  liquor?: number; vat?: number };
 /** A credit note (0146): the refund, its taxable part and tax, and how the money went back. */
 export type CreditVoucher = { id: string; no: number; day: string; amount: number; taxable: number; cgst: number; sgst: number; method: string; bill_no: number | null };
 export type Expense = { id: string; day: string; category: string; payee: string | null; amount: number; gst: number; method: string; ref: string | null };
@@ -43,8 +57,9 @@ export function saleLines(d: SaleDay, L: Ledgers): Line[] {
   for (const [m, a] of Object.entries(d.paid ?? {})) if (r2(a)) lines.push({ ledger: pay[m] ?? L.other, amount: -r2(a) });
   const credit = (ledger: string, a: number) => { if (r2(a)) lines.push({ ledger, amount: r2(a) }); };
   const charges = r2(d.charges ?? 0);   // packing & delivery: a taxable part of the sale, not other income
-  credit(L.sales, r2(d.taxable) + charges); credit(L.service, d.service); credit(L.cgst, d.cgst); credit(L.sgst, d.sgst); credit(L.round_off, d.round_off);
-  credit(L.other_income, r2(d.total) - r2(d.taxable) - charges - r2(d.service) - r2(d.cgst) - r2(d.sgst) - r2(d.round_off));
+  const liquor = r2(d.liquor ?? 0), vat = r2(d.vat ?? 0);   // 0221: the bar's sale and its VAT, out of GST
+  credit(L.sales, r2(r2(d.taxable) + charges - liquor)); credit(L.liquor_sales, liquor); credit(L.service, d.service); credit(L.cgst, d.cgst); credit(L.sgst, d.sgst); credit(L.vat, vat); credit(L.round_off, d.round_off);
+  credit(L.other_income, r2(d.total) - r2(d.taxable) - charges - r2(d.service) - r2(d.cgst) - r2(d.sgst) - vat - r2(d.round_off));
   const off = r2(lines.reduce((a, l) => a + l.amount, 0));
   if (off) lines.push({ ledger: L.other_income, amount: -off });   // paid ≠ billed: the gap, so it balances
   return merge(lines);
@@ -131,10 +146,11 @@ export function tallyVouchers(company: string, days: SaleDay[], expenses: Expens
   return { xml: envelope(company, "Vouchers", v.join("")), count: v.length };
 }
 
-/** The masters file: every ledger the vouchers use, under its usual group (import once, before the vouchers). */
-export function tallyLedgers(company: string, expenses: Expense[], L: Ledgers) {
+/** The masters file: every ledger the vouchers use, under its usual group (import once, before the vouchers). The bar's two
+ *  only when the period has liquor (`bar`), so a file for a place without a bar is as it was. */
+export function tallyLedgers(company: string, expenses: Expense[], L: Ledgers, bar = false) {
   const want = new Map<string, string>();
-  for (const k of Object.keys(GROUP) as (keyof typeof GROUP)[]) want.set(L[k], GROUP[k]);
+  for (const k of Object.keys(GROUP) as (keyof typeof GROUP)[]) if (bar || !(BAR_LEDGERS as readonly string[]).includes(k)) want.set(L[k], GROUP[k]);
   for (const e of expenses) want.set(`${L.expense_prefix}${e.category}`.trim(), "Indirect Expenses");
   const body = [...want].map(([name, group]) => `<TALLYMESSAGE xmlns:UDF="TallyUDF"><LEDGER NAME="${esc(name)}" ACTION="Create"><NAME.LIST><NAME>${esc(name)}</NAME></NAME.LIST><PARENT>${esc(group)}</PARENT></LEDGER></TALLYMESSAGE>`).join("");
   return envelope(company, "All Masters", body);

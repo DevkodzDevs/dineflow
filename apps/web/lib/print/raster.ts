@@ -11,6 +11,7 @@
 import { taxLabels, COMPOSITION_NOTE } from "@dineflow/shared";
 import type { BillData, KotData } from "./escpos";
 import { DOTS, rasterCommand, thresholdRows, trimBlankTail, wrapText } from "./rasterCore";
+import { vatPrint } from "./vatPrint";
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 const FONT = '"Noto Sans Tamil", "Noto Sans Devanagari", "Noto Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
@@ -115,17 +116,19 @@ function frame(rows: Uint8Array[], widthPx: number, feedBefore = 0) {
 /** The bill as a picture. Mirrors `buildBill` line for line. */
 export async function renderBillRaster(d: BillData, width: 58 | 80 = 80): Promise<Uint8Array> {
   await fontsReady();
-  const s = new Sheet(DOTS[width], width), b = s.base;
+  const s = new Sheet(DOTS[width], width), b = s.base, bar = vatPrint(d, d.items);
   s.text(d.restaurant.name, { size: Math.round(b * 1.5), bold: true, align: "c" });
   if (d.restaurant.address) s.text(d.restaurant.address, { align: "c" });
   if (d.restaurant.phone) s.text(d.restaurant.phone, { align: "c" });
   if (d.restaurant.legalName && d.restaurant.legalName !== d.restaurant.name) s.text(d.restaurant.legalName, { align: "c" });
   if (d.restaurant.gstin) s.text("GSTIN " + d.restaurant.gstin, { align: "c" });
+  if (bar && d.vatTin) s.text("VAT TIN " + d.vatTin, { align: "c" });
   if (d.title) s.text(d.title.toUpperCase(), { align: "c", bold: true });
   s.rule(true).row(d.billNo, d.tableOrType).row(d.when, d.cashier ? "by " + d.cashier : "");
   if (d.offline) s.text("** OFFLINE COPY **", { align: "c", bold: true });
   s.rule();
-  for (const i of d.items) { s.cols3(i.name, `${i.qty} x ${money(i.price)}`, money(i.qty * i.price)); i.extras?.forEach((x) => s.text(x, { indent: 16 })); if (i.note) s.text(i.note, { indent: 16 }); }
+  const item = (i: BillData["items"][number]) => { s.cols3(i.name, `${i.qty} x ${money(i.price)}`, money(i.qty * i.price)); i.extras?.forEach((x) => s.text(x, { indent: 16 })); if (i.note) s.text(i.note, { indent: 16 }); };
+  if (bar) bar.sections.forEach((g) => { s.text(g.title.toUpperCase(), { bold: true }); g.items.forEach(item); }); else d.items.forEach(item);
   s.rule().row("Subtotal", money(d.subtotal));
   if (d.discount > 0) s.row("Discount", "-" + money(d.discount));
   if (d.promiseWaived) s.row("Promise missed - meal free", "-" + money(d.promiseWaived));
@@ -134,8 +137,11 @@ export async function renderBillRaster(d: BillData, width: 58 | 80 = 80): Promis
   if (d.charges) s.row("Packing & delivery", money(d.charges));
   const lab = taxLabels(d.restaurant.stateCode), half = d.gstRate ? d.gstRate / 2 : null, comp = d.restaurant.gstScheme === "composition";
   const tn = (k: "central" | "state") => lab[k] + (half !== null ? " @" + half + "%" : "");
-  if (!comp || d.cgst > 0) s.row(tn("central"), money(d.cgst));
-  if (!comp || d.sgst > 0) s.row(tn("state"), money(d.sgst));
+  const gst = !bar || bar.foodBase !== 0 || d.cgst > 0 || d.sgst > 0;
+  if (bar && bar.foodBase !== 0) s.row("Food taxable value", money(bar.foodBase));
+  if (gst && (!comp || d.cgst > 0)) s.row(tn("central"), money(d.cgst));
+  if (gst && (!comp || d.sgst > 0)) s.row(tn("state"), money(d.sgst));
+  if (bar) { s.row("Liquor value for VAT", money(bar.vatBase)); bar.rows.forEach((r) => s.row(r.label, money(r.amount))); }
   if (d.roundOff) s.row("Round off", money(d.roundOff));
   s.rule().row("TOTAL", money(d.total), { size: Math.round(b * 1.4), bold: true });
   d.payments?.forEach((x) => s.row(x.method.toUpperCase(), money(x.amount)));

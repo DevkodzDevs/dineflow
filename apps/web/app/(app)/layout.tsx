@@ -83,7 +83,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   }
   /* Add-ons (0175): a screen Master control switched off for this property — by its plan or by hand — is not reachable by
      its URL either (features.ts FEATURE_ROUTES: Intelligence, Cash & controls, the Audit trail, Outlets, Payroll, Expenses,
-     Checklists, Work records, Staff feedback, the Cleaning board, the Tables screen, Display lock, Connections, Night audit).
+     Checklists, Work records, Staff feedback, the Cleaning board, the Tables screen, Display lock, Connections, Night audit, the Bar).
      The same note as a locked module; the menu never offered the row (sections.ts asks the same list). */
   const needs = featureForPath(path);
   if (needs && !hasFeature(s.features, needs)) {

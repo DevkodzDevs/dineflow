@@ -25,8 +25,15 @@ export async function saveRestaurant(fd: FormData) {
     const half = toMin("late_half_after_h", 3), full = Math.max(half, toMin("late_full_after_h", 6));
     return { late_checkout_on: fd.get("late_checkout_on") === "on", late_half_after_min: half, late_full_after_min: full };
   })() : {};
+  /* 0221 (bar): the VAT on liquor and the bar's VAT TIN — only when the form carries them (it does once the columns exist), so a
+     save before the migration is as it was. 0 to 100, two decimals; a blank TIN is none. The database keeps both to the owner
+     (guard_restaurant_update leaves a column it does not list to the owner). */
+  const barVat = fd.has("bar_vat_rate") ? {
+    bar_vat_rate: Math.round(Math.min(100, Math.max(0, Number(fd.get("bar_vat_rate")) || 0)) * 100) / 100,
+    bar_vat_tin: String(fd.get("bar_vat_tin") ?? "").trim().toUpperCase().slice(0, 30) || null,
+  } : {};
   const { error } = await s.from("restaurants").update({
-    kds_stations: stations, kds_warn_minutes: warnAt, kds_target_minutes: lateAt, stock_draw: fd.get("stock_draw") === "cook" ? "cook" : "ticket", stock_block: fd.get("stock_block") === "on", manual_billing: fd.get("manual_billing") === "on",hk_inspect_required: fd.get("hk_inspect_required") === "on", ...late,
+    ...barVat, kds_stations: stations, kds_warn_minutes: warnAt, kds_target_minutes: lateAt, stock_draw: fd.get("stock_draw") === "cook" ? "cook" : "ticket", stock_block: fd.get("stock_block") === "on", manual_billing: fd.get("manual_billing") === "on",hk_inspect_required: fd.get("hk_inspect_required") === "on", ...late,
     promise_enabled: fd.get("promise_enabled") === "on", promise_minutes: promiseMinutes, promise_pct: promisePct,
     room_gst_rate_high: Number(fd.get("room_gst_rate_high") || 18), room_gst_threshold: Number(fd.get("room_gst_threshold") || 7500),
     facility_gst_rate: Number(fd.get("facility_gst_rate") || 18), name: String(fd.get("name")), logo_url: /^https:\/\//i.test(String(fd.get("logo_url") ?? "").trim()) ? String(fd.get("logo_url")).trim() : null, /* https only (2026-10-25 audit) */ brand_colour: (String(fd.get("brand_colour") ?? "").trim().match(/^#[0-9a-f]{6}$/i)?.[0]) ?? null, gstin: fd.get("gstin") || null, address: fd.get("address") || null, phone: fd.get("phone") || null, gst_rate: Number(fd.get("gst_rate")), service_charge_pct: Number(fd.get("service_charge_pct")), property_type: String(fd.get("property_type")), room_gst_rate: Number(fd.get("room_gst_rate") || 5), check_in_time: String(fd.get("check_in_time") || "12:00"), check_out_time: String(fd.get("check_out_time") || "11:00"), prep_buffer_pct: Number(fd.get("prep_buffer_pct") || 10), brief_whatsapp: (fd.get("brief_whatsapp") as string) || null }).eq("id", String(fd.get("id")));

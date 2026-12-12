@@ -24,7 +24,9 @@ type Row = { sac: string; kind: string; rate: number; count: number; taxable: nu
 type Totals = { count: number; taxable: number; cgst: number; sgst: number; total: number };
 type Summary = { from: string; to: string; dining: Row[]; stay: Row[]; b2b: { gstin: string; name: string | null; count: number; taxable: number; cgst: number; sgst: number; total: number }[]; dining_totals: Totals; stay_totals: Totals;
   /* 0146: food sold through Swiggy / Zomato / ONDC (the operator paid the GST, section 9(5)) and credit notes issued */
-  eco?: { count: number; total: number }; credit_notes?: Totals } | null;
+  eco?: { count: number; total: number }; credit_notes?: Totals;
+  /* 0221: liquor — outside GST; its value and the state VAT on it, per VAT rate (absent before the migration) */
+  vat?: { count: number; base: number; vat: number; rates?: { rate: number; count: number; base: number; vat: number }[]; tin?: string | null } } | null;
 /** the GST inside the month's expenses (input credit, an estimate) — null when this login cannot read expenses */
 type Itc = { count: number; gst: number } | null;
 
@@ -146,6 +148,7 @@ function Returns({ r, lab, month, today, summary, error, itc, go, monthly, statu
   const t = (k: keyof Totals) => Number(summary?.dining_totals?.[k] ?? 0) + Number(summary?.stay_totals?.[k] ?? 0);
   const cn = { count: Number(summary?.credit_notes?.count ?? 0), taxable: Number(summary?.credit_notes?.taxable ?? 0), cgst: Number(summary?.credit_notes?.cgst ?? 0), sgst: Number(summary?.credit_notes?.sgst ?? 0), total: Number(summary?.credit_notes?.total ?? 0) };
   const eco = { count: Number(summary?.eco?.count ?? 0), total: Number(summary?.eco?.total ?? 0) };
+  const vat = { count: Number(summary?.vat?.count ?? 0), base: Number(summary?.vat?.base ?? 0), vat: Number(summary?.vat?.vat ?? 0), rates: summary?.vat?.rates ?? [], tin: summary?.vat?.tin ?? null };
   // GSTR-1 JSON (2026-11-09): the server action gathers the month (lib/gstr1.ts shapes it); the file is saved here and
   // the figures it holds are shown under the button so the owner can see them agree with the table above.
   const [building, setBuilding] = useState(false); const [built, setBuilt] = useState<{ fileName: string; summary: Gstr1Summary } | { error: string } | null>(null);
@@ -167,7 +170,11 @@ function Returns({ r, lab, month, today, summary, error, itc, go, monthly, statu
       ["", "Total", "", t("count"), n2(t("taxable")), n2(t("cgst")), n2(t("sgst")), n2(t("total"))], [], ["B2B (recipient GSTIN)", "Name", "Invoices", "Taxable value", lab.central, lab.state, "Invoice value"],
       ...(summary?.b2b ?? []).map((b) => [b.gstin, b.name ?? "", b.count, n2(b.taxable), n2(b.cgst), n2(b.sgst), n2(b.total)]),
       [], ["Credit notes issued", "", "", cn.count, n2(-cn.taxable), n2(-cn.cgst), n2(-cn.sgst), n2(-cn.total)],
-      ["Through an e-commerce operator, u/s 9(5)", "", "", eco.count, "", "", "", n2(eco.total)]];
+      ["Through an e-commerce operator, u/s 9(5)", "", "", eco.count, "", "", "", n2(eco.total)],
+      // 0221: liquor is outside GST — its value (GSTR-1 table 8, non-GST) and the state VAT on it, for the VAT return
+      ...(vat.count ? [[], ["Liquor (outside GST)", "VAT rate %", "", "Bills", "Liquor value", "VAT", "", "Value with VAT"],
+        ...vat.rates.map((v) => ["", v.rate, "", v.count, n2(v.base), n2(v.vat), "", n2(Number(v.base) + Number(v.vat))]),
+        ["", "Total", "", vat.count, n2(vat.base), n2(vat.vat), "", n2(vat.base + vat.vat)]] : [])];
     const blob = new Blob([lines.map((l) => l.map(csvCell).join(",")).join("\n")], { type: "text/csv" });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `gst-${month}-${(r.gstin ?? r.name).replace(/\W+/g, "")}.csv`; a.click(); URL.revokeObjectURL(a.href);
     keepDownload(a.download, blob);
@@ -199,6 +206,8 @@ function Returns({ r, lab, month, today, summary, error, itc, go, monthly, statu
             <span className="text-[var(--color-label)]">{built.fileName}</span> · B2B {built.summary.b2b.count} · B2CS ₹{n2(built.summary.b2cs.taxable)}
             {built.summary.cdnr.count + built.summary.netted.count > 0 && <> · credit notes {built.summary.cdnr.count + built.summary.netted.count}</>} · HSN rows {built.summary.hsnRows}
             {built.summary.eco.count > 0 && <> · 9(5) ₹{n2(built.summary.eco.value)} kept out — table 14(b) needs the operator&apos;s GSTIN</>}
+            {/* 0221: liquor is outside GST — its value goes in table 8 as non-GST supply; the VAT on it is the state's return */}
+            {built.summary.nonGst.count > 0 && <span data-gstr1-nongst> · liquor ₹{n2(built.summary.nonGst.value)} in table 8 as non-GST (VAT ₹{n2(built.summary.nonGst.vat)} goes in the state VAT return)</span>}
           </p>)}
       {error && <p className="text-sm text-[var(--color-red)]">Could not build the summary: {error}</p>}
       <Card>
@@ -220,6 +229,18 @@ function Returns({ r, lab, month, today, summary, error, itc, go, monthly, statu
               {eco.count > 0 && <tr data-gst-eco><td className="py-2">Through Swiggy · Zomato · ONDC</td><td className="py-2 text-right num">{eco.count}</td><td className="py-2 text-right num">—</td><td className="py-2 text-right num">—</td><td className="py-2 text-right num">—</td><td className="py-2 text-right num">{n2(eco.total)}</td></tr>}
             </tbody></table></div>
           <p className="footnote mt-3">Credit notes reduce tax · 9(5) sales: value only</p>
+        </Card>
+      )}
+      {/* 0221: liquor is outside GST — the month's liquor value and the state VAT on it, per rate, for the VAT return */}
+      {vat.count > 0 && (
+        <Card data-gst-vat>
+          <div className="card-title"><h3>Liquor · state VAT</h3><span className="footnote">Outside GST · GSTR-1 table 8{vat.tin ? ` · VAT TIN ${vat.tin}` : ""}</span></div>
+          <div className="table-wrap"><table className="w-full text-sm"><thead className="text-xs uppercase tracking-wide text-[var(--color-label-2)] border-b border-[var(--color-separator)]"><tr><th className="text-left py-2">VAT rate</th><th className="text-right py-2">Bills</th><th className="text-right py-2">Liquor value</th><th className="text-right py-2">VAT</th></tr></thead>
+            <tbody>
+              {vat.rates.map((v) => <tr key={v.rate} className="border-b border-[var(--color-separator)]/60" data-gst-vat-rate><td className="py-2 num">{v.rate}%</td><td className="py-2 text-right num">{v.count}</td><td className="py-2 text-right num">{n2(v.base)}</td><td className="py-2 text-right num">{n2(v.vat)}</td></tr>)}
+              <tr className="font-semibold"><td className="py-2">Total</td><td className="py-2 text-right num">{vat.count}</td><td className="py-2 text-right num">{n2(vat.base)}</td><td className="py-2 text-right num">{n2(vat.vat)}</td></tr>
+            </tbody></table></div>
+          <p className="footnote mt-3">For the state VAT return</p>
         </Card>
       )}
       {/* input credit (GSTR-3B table 4): the GST inside the month's expenses, set against the output tax above — an

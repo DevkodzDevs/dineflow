@@ -20,7 +20,7 @@ describe("the menu's headings (2026-10-21)", () => {
     const flat = m.flatMap(([, k]) => k);
     expect(flat).not.toContain("settings");
     expect(flat).not.toContain("frontdesk");
-    expect(m.find(([t]) => t === "Orders & kitchen")?.[1]).toEqual(["orders", "online-orders", "kitchen", "order-board", "billing"]);
+    expect(m.find(([t]) => t === "Orders & kitchen")?.[1]).toEqual(["orders", "online-orders", "kitchen", "order-board", "bar", "billing"]);   // 0222: Bar sits after the Order board (no list of add-ons: nothing is off)
   });
   it("a resort owner gets Rooms & stays second, and no row is lost to a More group", () => {
     const m = menu("owner", "resort");

@@ -3,14 +3,14 @@ import { useEffect, useState, useTransition } from "react";
 import { FileCode2, FileSpreadsheet, BookOpen, Loader2, Check } from "lucide-react";
 import { Card, cn } from "@/components/ui";
 import { formatINR } from "@/lib/format";
-import { DEFAULT_LEDGERS, withDefaults, tallyVouchers, tallyLedgers, saleLines, stayLines, creditLines, balances, payMethodOf, type Ledgers, type SaleDay, type Expense, type StayInvoice, type CreditVoucher } from "@/lib/tally";
+import { DEFAULT_LEDGERS, BAR_LEDGERS, withDefaults, tallyVouchers, tallyLedgers, saleLines, stayLines, creditLines, balances, payMethodOf, type Ledgers, type SaleDay, type Expense, type StayInvoice, type CreditVoucher } from "@/lib/tally";
 import { tallyDays, saveTallyNames } from "./actions";
 
 const LABEL: Record<keyof Ledgers, string> = {
   sales: "Food sales", service: "Service charge", cgst: "Output CGST", sgst: "Output SGST", round_off: "Round off", other_income: "Other income",
   cash: "Cash", upi: "UPI", card: "Card", other: "Other payments", bank: "Bank (non-cash expenses)", input_gst: "Input GST (expenses)",
   room_sales: "Room revenue (stays)", guest_services: "Guest services", discount: "Discount allowed (stays)", debtors: "Guest dues (stays)",
-  expense_prefix: "Expense prefix (optional)",
+  expense_prefix: "Expense prefix (optional)", liquor_sales: "Liquor sales (bar)", vat: "Output VAT (bar)",
 };
 const lastDay = (ym: string) => { const [y, m] = ym.split("-").map(Number); return `${ym}-${String(new Date(y, m, 0).getDate()).padStart(2, "0")}`; };
 
@@ -31,6 +31,8 @@ export function TallyTab({ month, company: company0, ledgers: ledgers0, canEdit 
     void tallyDays(from, to).then((r) => { if (!on) return; setLoading(false); if ("data" in r && r.data) setData(r.data); else { setData(null); setErr("error" in r ? r.error! : "Could not read the period"); } });
     return () => { on = false; };
   }, [from, to]);
+  // 0221: a period with liquor puts the bar's two ledgers in the masters file and its liquor and VAT in the day book
+  const bar = !!data && data.sales.some((d) => Number(d.vat ?? 0) !== 0 || Number(d.liquor ?? 0) !== 0);
   const totals = data ? data.sales.reduce((a, d) => ({ bills: a.bills + Number(d.bills), total: a.total + Number(d.total), gst: a.gst + Number(d.cgst) + Number(d.sgst) }), { bills: 0, total: 0, gst: 0 }) : null;
   const unbalanced = data ? data.sales.filter((d) => !balances(saleLines(d, L))).length + (data.stays ?? []).filter((x) => !balances(stayLines(x, L))).length + (data.credits ?? []).filter((c) => !balances(creditLines(c, L))).length : 0;
   const file = async (kind: "vouchers" | "ledgers" | "daybook") => {
@@ -38,10 +40,10 @@ export function TallyTab({ month, company: company0, ledgers: ledgers0, canEdit 
     const { download, xlsx, XLSX_TYPE } = await import("@/lib/xlsx");
     const base = `tally-${from}-to-${to}`;
     if (kind === "vouchers") download(`${base}-vouchers.xml`, tallyVouchers(company, data.sales, data.expenses, L, data.stays ?? [], data.credits ?? []).xml, "application/xml");
-    else if (kind === "ledgers") download(`tally-ledgers.xml`, tallyLedgers(company, data.expenses, L), "application/xml");
+    else if (kind === "ledgers") download(`tally-ledgers.xml`, tallyLedgers(company, data.expenses, L, bar), "application/xml");
     else download(`${base}-daybook.xlsx`, xlsx([
-      { name: "Sales by day", rows: [["Day", "Bills", "First bill", "Last bill", "Taxable", "Service", "CGST", "SGST", "Round off", "Total", "Cash", "UPI", "Card", "Other"],
-        ...data.sales.map((d) => [d.day, d.bills, d.first, d.last, Number(d.taxable), Number(d.service), Number(d.cgst), Number(d.sgst), Number(d.round_off), Number(d.total), Number(d.paid?.cash ?? 0), Number(d.paid?.upi ?? 0), Number(d.paid?.card ?? 0), Number(d.paid?.other ?? 0)])] },
+      { name: "Sales by day", rows: [["Day", "Bills", "First bill", "Last bill", "Taxable", "Service", "CGST", "SGST", ...(bar ? ["Liquor", "VAT"] : []), "Round off", "Total", "Cash", "UPI", "Card", "Other"],
+        ...data.sales.map((d) => [d.day, d.bills, d.first, d.last, Number(d.taxable), Number(d.service), Number(d.cgst), Number(d.sgst), ...(bar ? [Number(d.liquor ?? 0), Number(d.vat ?? 0)] : []), Number(d.round_off), Number(d.total), Number(d.paid?.cash ?? 0), Number(d.paid?.upi ?? 0), Number(d.paid?.card ?? 0), Number(d.paid?.other ?? 0)])] },
       { name: "Stays", rows: [["Day", "Invoice", "Kind", "Guest", "GSTIN", "Subtotal", "Discount", "CGST", "SGST", "Round off", "Total", "Paid", "Owing", "Paid by"],
         ...(data.stays ?? []).map((x) => [x.day, x.no, x.kind, x.guest ?? "", x.gstin ?? "", Number(x.subtotal), Number(x.discount), Number(x.cgst), Number(x.sgst), Number(x.round_off), Number(x.total), Number(x.paid), Math.round((Number(x.total) - Number(x.paid)) * 100) / 100, [...new Set((x.payments ?? []).map((p) => payMethodOf(p.description)))].join(", ")])] },
       { name: "Expenses", rows: [["Day", "Head", "Paid to", "Amount", "GST in it", "Paid by", "Ref"], ...data.expenses.map((e) => [e.day, e.category, e.payee ?? "", Number(e.amount), Number(e.gst), e.method.toUpperCase(), e.ref ?? ""])] },
@@ -88,7 +90,7 @@ export function TallyTab({ month, company: company0, ledgers: ledgers0, canEdit 
         <p className="text-[13px] text-steel mt-1 mb-3">Must match Tally exactly</p>
         <label className="block"><span className="text-[13px] font-semibold text-steel">Company (as in Tally)</span><input className="mt-1" value={company} disabled={!canEdit} onChange={(e) => setCompany(e.target.value)} maxLength={80} placeholder="Blank = open company" /></label>
         <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {(Object.keys(DEFAULT_LEDGERS) as (keyof Ledgers)[]).map((k) => (
+          {(Object.keys(DEFAULT_LEDGERS) as (keyof Ledgers)[]).filter((k) => !(BAR_LEDGERS as readonly string[]).includes(k)).map((k) => (
             <label key={k} className={cn("min-w-0", k === "expense_prefix" && "sm:col-span-2")}><span className="text-[12.5px] font-semibold text-steel">{LABEL[k]}</span>
               <input className="mt-1" value={names[k] ?? ""} disabled={!canEdit} onChange={(e) => setNames((n) => ({ ...n, [k]: e.target.value }))} placeholder={DEFAULT_LEDGERS[k] || "e.g. Exp - "} maxLength={60} /></label>))}
         </div>

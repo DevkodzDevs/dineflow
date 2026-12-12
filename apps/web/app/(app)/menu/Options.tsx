@@ -3,6 +3,7 @@ import { useState, useTransition } from "react";
 import { Plus, Trash2, Check } from "lucide-react";
 import { Button, Field, cn, useToast, ask } from "@/components/ui";
 import { formatINR } from "@/lib/format";
+import { parseRecipeMult } from "@dineflow/shared";
 import type { VariantRow, GroupRow } from "@/lib/menuOptions";
 import { saveVariants, setItemGroups, saveAddonGroup, deleteAddonGroup, saveAddon, deleteAddon, toggleAddon, addGroupToCategory } from "./actions";
 
@@ -12,20 +13,29 @@ const rule = (g: GroupRow) => (g.min_select > 0 ? (g.max_select === 1 ? "pick on
 /** The sizes one dish is sold in, and which add-on groups it offers. */
 export function OptionsEditor({ itemId, itemName, variants, groups, linked, onDone, onManageGroups }:
   { itemId: string; itemName: string; variants: VariantRow[]; groups: GroupRow[]; linked: string[]; onDone: () => void; onManageGroups: () => void }) {
-  const [rows, setRows] = useState<{ id?: string; name: string; price: number; is_default: boolean }[]>(variants.map((v) => ({ id: v.id, name: v.name, price: Number(v.price), is_default: v.is_default })));
+  // recipe_mult (0220) is kept as typed — "" is 1, "12.5" stays a string until Save — so a half-typed number is not reset;
+  // `was` is what a saved size had, so Save sends Uses × only when it changed
+  const [rows, setRows] = useState<{ id?: string; name: string; price: number; is_default: boolean; recipe_mult: string; was?: number }[]>(variants.map((v) => ({ id: v.id, name: v.name, price: Number(v.price), is_default: v.is_default, recipe_mult: String(Number(v.recipe_mult ?? 1)), was: Number(v.recipe_mult ?? 1) })));
   const [picked, setPicked] = useState<string[]>(linked);
   const [pending, start] = useTransition(); const toast = useToast();
-  const set = (i: number, patch: Partial<{ name: string; price: number }>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const set = (i: number, patch: Partial<{ name: string; price: number; recipe_mult: string }>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   return (
     <div className="space-y-6">
       <section>
-        <div className="flex items-baseline justify-between gap-3 mb-2"><div className="text-xs font-semibold uppercase tracking-wide text-steel">Sizes</div><span className="text-[11px] text-steel">Price per size</span></div>
+        <div className="flex items-baseline justify-between gap-3 mb-2"><div className="text-xs font-semibold uppercase tracking-wide text-steel">Sizes</div><span className="text-[11px] text-steel">Price · Uses ×</span></div>
         {rows.length === 0 && <p className="text-sm text-steel mb-2">One size only</p>}
         <div className="space-y-2">
           {rows.map((r, i) => (
             <div key={i} className="flex flex-wrap items-center gap-2">
-              <input className="flex-1 min-w-[9rem]" value={r.name} onChange={(e) => set(i, { name: e.target.value })} placeholder="Half" />
+              {/* on a phone the name has the first line and the numbers the second (four boxes do not fit 412 px) */}
+              <input className="flex-1 min-w-[8.5rem] max-sm:basis-full" value={r.name} onChange={(e) => set(i, { name: e.target.value })} placeholder="Half" />
               <input type="number" min={0} step="0.01" className="num !w-[6.5rem]" value={r.price || ""} onChange={(e) => set(i, { price: Number(e.target.value) })} placeholder="₹" />
+              {/* 0220: how many times one of this size draws the dish's recipe from the pantry — a 60 ml peg of a 30 ml recipe is 2 */}
+              <div className="relative shrink-0 w-[6rem]" title="How many times one of this size uses the dish's recipe">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-label-3)]" aria-hidden>×</span>
+                <input type="number" inputMode="decimal" min={0.25} step={0.25} className="num text-right !pl-7 !pr-2.5 w-full min-w-0" value={r.recipe_mult} placeholder="1"
+                  onChange={(e) => set(i, { recipe_mult: e.target.value })} aria-label={`Uses × — ${r.name || "this size"}`} aria-invalid={parseRecipeMult(r.recipe_mult) === null || undefined} />
+              </div>
               <button type="button" title="The size taken when nobody chooses" aria-pressed={r.is_default} onClick={() => setRows(rows.map((x, j) => ({ ...x, is_default: j === i })))}
                 className={cn("icon-btn border", r.is_default ? "bg-ink text-on-label border-ink" : "border-line")}><Check size={14} /></button>
               <button type="button" onClick={() => setRows(rows.filter((_, j) => j !== i))} className="icon-btn icon-btn-danger" aria-label="Remove"><Trash2 size={15} /></button>
@@ -33,10 +43,10 @@ export function OptionsEditor({ itemId, itemName, variants, groups, linked, onDo
           ))}
         </div>
         <div className="flex gap-2 mt-2">
-          <Button variant="outline" size="sm" onClick={() => setRows([...rows, { name: "", price: 0, is_default: rows.length === 0 }])}><Plus size={14} /> Size</Button>
-          {rows.length === 0 && <Button variant="outline" size="sm" onClick={() => setRows([{ name: "Half", price: 0, is_default: false }, { name: "Full", price: 0, is_default: true }])}>Half / Full</Button>}
+          <Button variant="outline" size="sm" onClick={() => setRows([...rows, { name: "", price: 0, is_default: rows.length === 0, recipe_mult: "1" }])}><Plus size={14} /> Size</Button>
+          {rows.length === 0 && <Button variant="outline" size="sm" onClick={() => setRows([{ name: "Half", price: 0, is_default: false, recipe_mult: "1" }, { name: "Full", price: 0, is_default: true, recipe_mult: "1" }])}>Half / Full</Button>}
         </div>
-        {rows.length > 0 && <p className="text-[11px] text-steel mt-2">Tick = default</p>}
+        {rows.length > 0 && <p className="text-[11px] text-steel mt-2">Tick = default · Uses ×: a 60 ml peg uses 2× the 30 ml recipe</p>}
       </section>
       <section>
         <div className="flex items-baseline justify-between mb-2"><div className="text-xs font-semibold uppercase tracking-wide text-steel">Add-on groups</div><button type="button" onClick={onManageGroups} className="text-[11px] font-semibold underline text-steel">Manage groups</button></div>
@@ -50,7 +60,10 @@ export function OptionsEditor({ itemId, itemName, variants, groups, linked, onDo
         )}
       </section>
       <Button className="w-full" disabled={pending} onClick={() => start(async () => {
-        const r1 = await saveVariants(itemId, rows); if ("error" in r1) { toast(r1.error!, "err"); return; }
+        const bad = rows.find((r) => r.name.trim() && parseRecipeMult(r.recipe_mult) === null);
+        if (bad) { toast(`${bad.name.trim()}: Uses × is 0.25 to 10,000`, "err"); return; }
+        // a saved size sends its multiple only when it changed; a new one only when it is not ×1 (null = the column's 1)
+        const r1 = await saveVariants(itemId, rows.map(({ was, ...r }) => { const m = parseRecipeMult(r.recipe_mult) ?? 1; return { ...r, recipe_mult: r.id ? (m === was ? undefined : m) : (m === 1 ? null : m) }; })); if ("error" in r1) { toast(r1.error!, "err"); return; }
         const r2 = await setItemGroups(itemId, picked); if ("error" in r2) { toast(r2.error!, "err"); return; }
         toast(`${itemName} saved`); onDone();
       })}>Save options</Button>

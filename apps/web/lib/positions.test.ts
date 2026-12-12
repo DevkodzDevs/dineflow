@@ -164,13 +164,13 @@ describe("each job sees its own sections (2026-10-20)", () => {
   it("the control links follow the job", () => {
     const keys = (role: Parameters<typeof freshFor>[0], dept: string | null) => freshFor(role, dept).map((i) => i.key);
     expect(keys("owner", null)).toEqual(expect.arrayContaining(["intelligence", "audit", "chain", "payroll", "controls", "expenses", "cleaning", "work-records"]));
-    expect(keys("waiter", "service")).toEqual(["tasks", "cleaning", "work"]);
+    expect(keys("waiter", "service")).toEqual(["tasks", "cleaning", "work", "bar"]);   // 0222: the Bar is the floor's (add-on on: no list means nothing is off)
     expect(keys("chef", "kitchen")).toEqual(["tasks", "work"]);
     expect(keys("employee", "security")).toEqual(["tasks", "work"]);
     expect(keys("employee", "housekeeping")).toEqual(["tasks", "cleaning", "work"]);
-    expect(keys("cashier", "service")).toEqual(["controls", "expenses", "tasks", "cleaning", "work"]);
+    expect(keys("cashier", "service")).toEqual(["controls", "expenses", "tasks", "cleaning", "work", "bar"]);
     expect(keys("supervisor", "kitchen")).toEqual(["tasks", "work"]);
-    expect(keys("supervisor", null)).toEqual(["controls", "expenses", "tasks", "cleaning", "work"]);
+    expect(keys("supervisor", null)).toEqual(["controls", "expenses", "tasks", "cleaning", "work", "bar"]);
     for (const k of ["intelligence", "audit", "chain"]) expect(seesFresh(k, "supervisor", null), k).toBe(false);
     expect(seesFresh("cleaning", "employee", "engineering")).toBe(false);
     expect(seesFresh("cleaning", "housekeeping", "housekeeping")).toBe(true);

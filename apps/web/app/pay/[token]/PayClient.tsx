@@ -126,7 +126,8 @@ export function PayClient({ token, initial, gatewayReady, back = null }: { token
               {Number(info.service) > 0 && <div className="flex justify-between"><span>Service charge</span><span className="num">{formatINR(Number(info.service))}</span></div>}
               {Number(info.charges ?? 0) > 0 && <div className="flex justify-between"><span>Packing &amp; delivery</span><span className="num">{formatINR(Number(info.charges))}</span></div>}
               {info.eco ? <div className="text-[12px]">GST paid by the delivery platform (section 9(5))</div>
-                : <div className="flex justify-between"><span>CGST + SGST</span><span className="num">{formatINR(Number(info.cgst) + Number(info.sgst))}</span></div>}
+                : (Number(info.cgst) + Number(info.sgst) > 0 || !Number(info.vat ?? 0)) && <div className="flex justify-between"><span>CGST + SGST</span><span className="num">{formatINR(Number(info.cgst) + Number(info.sgst))}</span></div>}
+              {Number(info.vat ?? 0) > 0 && <div className="flex justify-between" data-pay-vat><span>VAT on liquor</span><span className="num">{formatINR(Number(info.vat))}</span></div>}
               {Number(info.round_off) !== 0 && <div className="flex justify-between"><span>Round off</span><span className="num">{formatINR(Number(info.round_off))}</span></div>}
             </div>
           </div>

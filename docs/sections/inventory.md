@@ -66,6 +66,20 @@ it is cooked, and the leak report cannot see it. See [menu.md](menu.md).
   and a property switched from `cook` to `ticket` mid-service still draws its pending lines when they
   start or are billed (billing marks lines served). Settings → Kitchen holds the switch. Dry run
   `dry92.cjs` (14).
+- **A bottle, and a size's share of the recipe (0220, 2026-12-11 — the Bar's first piece).** A line kept in **ml** shows
+  two more fields in the ingredient editor (`[data-bottle]`, under Category / Brand / Pack qty): **Liquor type**
+  (`ingredients.liquor_kind`: *Not liquor*, or whisky, rum, vodka, gin, brandy, tequila, wine, beer, liqueur, other —
+  `LIQUOR_KINDS` in `packages/shared/src/liquor.ts`, the same list as the database's check, a test reads both) and
+  **Bottle price** (`ingredients.pack_cost`, one full pack of *Pack qty* ml), with a live line *₹2.67 a ml · ₹80 a 30 ml
+  peg* (`measureCost`: from the bottle, never from a rounded per-ml price). `saveIngredient` keeps both for a line in ml
+  and clears them when the unit is anything else, and writes them only when there is something to keep or to clear
+  (`had_bottle`), so a line that never had them saves exactly as before; Cost / unit is not filled from the bottle.
+  **A dish's size draws `recipe_mult` times its recipe** ([menu.md](menu.md)): a 30 ml recipe sold as 30 ml / 60 ml /
+  Bottle (×1 / ×2 / ×25)
+  moves the bottle −30 / −60 / −750, and a pending line cancelled is credited exactly that (the ledger's own net, as
+  before). **The stock block counts it too**: from one 750 ml bottle 25 pegs pass and the 26th is refused; 13 × 60 ml is
+  refused *· 60 ml (12 left)*; the cover is compared unrounded, so the last 375 ml still sells a ×12.5 half bottle. With
+  no multiples it answers exactly as before. Dry run `dry0220.mjs` 30/30; `lib/liquor.test.ts` (5).
 - **The Stock tab says when something is at or below its reorder level** (`[data-low-strip]`): names,
   "already on Tomorrow's buy list", *Tomorrow's list* and *Draft a purchase order* (→ the Orders tab,
   where `po_suggest` drafts from reorder levels). Tomorrow's list (`forecast_day`, 0092) now carries

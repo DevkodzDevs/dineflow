@@ -520,3 +520,13 @@ Confirm by hand: `/legal/terms` and `/get` return 200 with **no** auth round tri
 - Already fine and left alone: `/api/pay/[token]/order` and `/qr` (fixed words, the reason in the log; 10 and 12 tries per
   10 minutes per bill — the "no rate limit" of the 2026-11-29 review was already closed), `/api/dine/pay/[token]/qr`,
   `/api/screen/*`, `/api/webhooks/*` (one answer for a wrong token and a wrong signature).
+
+## 2026-12-11 — liquor stays off the guest's phone; the pay page shows the VAT (0221, the Bar — dry-run only)
+- **`/dine` never sells liquor.** `dine_storefront` leaves a dish whose `tax_class` is `liquor` out of every category, and
+  `dine_order` skips a liquor dish's id like an unavailable one — a mixed basket is placed without it, a basket of only liquor
+  is refused as empty: table QR, room QR and online ordering alike. Liquor is ordered from staff (decisions.md, 2026-12-11).
+- **Not yet:** the property's website (`website_public`, `/site`) and the TV menu (`screen_feed`, `/screen`) still list a
+  liquor dish with its price (menu.md).
+- **`/pay/<token>`**: `pay_link` also returns `vat`; the page shows *VAT on liquor* (`[data-pay-vat]`) and hides the CGST + SGST
+  row when the bill has VAT and no GST (all liquor, or a composition property), so the lines add up to the total
+  (billing-and-invoices.md, 2026-12-11).

@@ -14,7 +14,7 @@ import { usePrinters } from "@/lib/print/usePrinter";
 import { PrinterOutput } from "@/components/receipt/PrinterOutput";
 import type { ReceiptData } from "@/components/receipt/Receipt";
 
-type Rest = { name: string; gstin: string | null; address: string | null; phone: string | null; gst_rate: number; service_charge_pct: number; legal_name?: string | null; gst_scheme?: string | null; gst_state_code?: string | null; fssai_no?: string | null };
+type Rest = { name: string; gstin: string | null; address: string | null; phone: string | null; gst_rate: number; service_charge_pct: number; legal_name?: string | null; gst_scheme?: string | null; gst_state_code?: string | null; fssai_no?: string | null; bar_vat_tin?: string | null };
 
 const PROVISIONAL = "PROVISIONAL";
 const FOOT = "Provisional bill. The bill number is given when this device is back online.";
@@ -50,8 +50,9 @@ export function LocalBill({ restaurant, cashier }: { restaurant: Rest; cashier: 
   const scPct = Number(restaurant.service_charge_pct); const [scOn, setScOn] = useState(true);
   // as the live bill decides it (BillClient): a composition dealer or an unregistered business collects no tax
   const collect = gstCollectable(restaurant.gst_scheme, restaurant.gstin) && Number(restaurant.gst_rate) > 0;
-  const lines: LocalLine[] = (order?.order_items ?? []).filter((i) => i.status !== "cancelled").map((i) => ({ name: i.name_snapshot, qty: i.qty, price: Number(i.price_snapshot), gstRate: i.gst_rate ?? null, note: i.notes ?? null }));
-  const bill = computeBill({ lines: lines.map((l) => ({ price: l.price, qty: l.qty, gstRate: l.gstRate })), discountPct: discPct, discountAmount: discAmt, serviceChargePct: scPct, serviceCharge: scOn, gstRate: Number(restaurant.gst_rate), collectGst: collect });
+  // 0221: a liquor line carries its VAT % (orders_floor, or the till's queued line) — outside GST, as generate_bill will make it
+  const lines: LocalLine[] = (order?.order_items ?? []).filter((i) => i.status !== "cancelled").map((i) => ({ name: i.name_snapshot, qty: i.qty, price: Number(i.price_snapshot), gstRate: i.gst_rate ?? null, note: i.notes ?? null, ...(i.vat_rate != null ? { vatRate: Number(i.vat_rate) } : {}) }));
+  const bill = computeBill({ lines: lines.map((l) => ({ price: l.price, qty: l.qty, gstRate: l.gstRate, vatRate: l.vatRate ?? null })), discountPct: discPct, discountAmount: discAmt, serviceChargePct: scPct, serviceCharge: scOn, gstRate: Number(restaurant.gst_rate), collectGst: collect });
   const [pays, setPays] = useState<{ method: PaymentMethod; amount: number; ref: string }[]>([{ method: "cash", amount: 0, ref: "" }]);
   // one untouched row follows the total as the discount changes; a row someone typed in is theirs
   const [touched, setTouched] = useState(false);
@@ -65,14 +66,16 @@ export function LocalBill({ restaurant, cashier }: { restaurant: Rest; cashier: 
   const stamp = (at: number) => new Date(at).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" });
   /** what the paper and the preview carry: the open bill as it stands, or the one already paid here */
   const sheet = (p: PaidShow | null, at: number) => {
-    const s = p ?? { where: whereLine, total: bill.total, payments: [] as { method: string; amount: number }[], lines, discount: bill.discount, service: bill.serviceCharge, cgst: bill.cgst, sgst: bill.sgst, roundOff: bill.roundOff, subtotal: bill.subtotal };
+    const s: PaidShow = p ?? { where: whereLine, total: bill.total, payments: [] as { method: string; amount: number }[], lines, discount: bill.discount, service: bill.serviceCharge, cgst: bill.cgst, sgst: bill.sgst, roundOff: bill.roundOff, subtotal: bill.subtotal, vatBase: bill.vatBase, vat: bill.vat, vatLines: bill.vatLines };
     const rate = bill.taxLines.length === 1 ? bill.taxLines[0].rate : undefined;
+    // 0221: the liquor and its VAT, as the live bill prints them (vatPrint.ts)
+    const vat = { vatBase: s.vatBase ?? 0, vat: s.vat ?? 0, vatLines: s.vatLines ?? [], vatTin: restaurant.bar_vat_tin ?? null };
     const receipt: ReceiptData = { restaurant: printRest, title: "Provisional bill", sac: SAC.restaurant, gstRate: p ? undefined : rate, no: PROVISIONAL, when: stamp(at), where: s.where, cashier,
-      lines: s.lines.map((l) => ({ name: l.name, qty: l.qty, price: l.price, note: l.note ?? null, extras: l.extras ?? undefined })), subtotal: s.subtotal, discount: s.discount, service: s.service, cgst: s.cgst, sgst: s.sgst, roundOff: s.roundOff, total: s.total,
-      taxLines: p ? undefined : bill.taxLines, payments: p ? s.payments.map((x) => ({ method: x.method, amount: x.amount })) : undefined, footer: FOOT, offline: true, copyLabel: "Customer copy" } as ReceiptData;
+      lines: s.lines.map((l) => ({ name: l.name, qty: l.qty, price: l.price, note: l.note ?? null, extras: l.extras ?? undefined, liquor: l.vatRate != null })), subtotal: s.subtotal, discount: s.discount, service: s.service, cgst: s.cgst, sgst: s.sgst, roundOff: s.roundOff, total: s.total,
+      taxLines: p ? undefined : bill.taxLines, ...vat, payments: p ? s.payments.map((x) => ({ method: x.method, amount: x.amount })) : undefined, footer: FOOT, offline: true, copyLabel: "Customer copy" } as ReceiptData;
     const paper = { restaurant: printRest, title: "Provisional bill", sac: SAC.restaurant, gstRate: p ? undefined : rate, taxLines: p ? undefined : bill.taxLines, billNo: PROVISIONAL, when: stamp(at), tableOrType: s.where, cashier,
-      items: s.lines.map((l) => ({ name: l.name, qty: l.qty, price: l.price, note: l.note ?? null, extras: l.extras ?? undefined })), subtotal: s.subtotal, discount: s.discount, service: s.service, cgst: s.cgst, sgst: s.sgst, roundOff: s.roundOff, total: s.total,
-      payments: s.payments, footer: FOOT, offline: true };
+      items: s.lines.map((l) => ({ name: l.name, qty: l.qty, price: l.price, note: l.note ?? null, extras: l.extras ?? undefined, liquor: l.vatRate != null })), subtotal: s.subtotal, discount: s.discount, service: s.service, cgst: s.cgst, sgst: s.sgst, roundOff: s.roundOff, total: s.total,
+      ...vat, payments: s.payments, footer: FOOT, offline: true };
     return { receipt, paper };
   };
   const [err, setErr] = useState<string | null>(null);
@@ -84,7 +87,8 @@ export function LocalBill({ restaurant, cashier }: { restaurant: Rest; cashier: 
     const over = Math.max(0, paidSum - bill.total);
     // cash given over the total is change, not takings — what is kept is what the bill came to
     const settled = pays.filter((p) => Number(p.amount) > 0).map((p) => ({ method: p.method, amount: Math.round((p.method === "cash" && over > 0 ? Math.max(0, p.amount - over) : p.amount) * 100) / 100, ref: p.ref || null }));
-    const show: PaidShow = { where: whereLine, total: bill.total, payments: settled.map((p) => ({ method: p.method, amount: p.amount })), lines, discount: bill.discount, service: bill.serviceCharge, cgst: bill.cgst, sgst: bill.sgst, roundOff: bill.roundOff, subtotal: bill.subtotal };
+    const show: PaidShow = { where: whereLine, total: bill.total, payments: settled.map((p) => ({ method: p.method, amount: p.amount })), lines, discount: bill.discount, service: bill.serviceCharge, cgst: bill.cgst, sgst: bill.sgst, roundOff: bill.roundOff, subtotal: bill.subtotal,
+      ...(bill.vatBase || bill.vat ? { vatBase: bill.vatBase, vat: bill.vat, vatLines: bill.vatLines } : {}) };
     try { await printBill(sheet(show, Date.now()).paper); } catch { /* printer trouble must not stop the payment */ }
     if (settled.some((p) => p.method === "cash" && p.amount > 0)) { try { await openDrawer(); } catch { /* a drawer that will not open is not a payment problem */ } }
     await enqueue("bill_settle", { ...(isLocal(ref) ? { order_client: cidOf(ref) } : { order_id: ref }), disc_pct: discPct, disc_amt: discAmt, ...(scPct > 0 ? { service_on: scOn } : {}), payments: settled, total: bill.total, client_id: crypto.randomUUID() },

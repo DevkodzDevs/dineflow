@@ -40,6 +40,10 @@ a reading pane beside the list; on a phone that pane becomes a sheet.
 
 ## Before you edit
 
+- **A bill can carry VAT (0221, 2026-12-11 — the Bar).** A liquor line (`order_items.vat_rate` set) is outside GST:
+  `bills.vat_base / vat / vat_lines` hold its part, and `bills.total` includes the VAT. Anything that reads `total` (or
+  `subtotal − discount + service`) as GST sales must take `vat_base` / `vat` out, as `gst_summary`, GSTR-1, Tally and
+  `report_extra` now do. A bill with no liquor is exactly as before. The section at the end has the rules.
 - **UPI that marks the bill paid by itself (0178, 2026-11-09).** With Razorpay connected (Settings → Payments / Connections) the
   bill screen's *Scan to pay* code is a **dynamic UPI QR Razorpay issues for exactly the UPI amount** — `POST
   /api/pay/<token>/qr` (service role; `single_use`, `fixed_amount`, closes itself after 2 h; remembered on the bill as
@@ -384,3 +388,48 @@ payments, the last day close, the property's people) — two round trips and fou
 the business day, as before. Who billed / who took the payment are still named from the property's own people.
 **Measured:** database statements per open **15 → 6** (`pfcost.mjs`). `same.mjs`: the four lists equal to the old reads
 through the API (with a paid bill and its payment), restaurant and resort.
+
+## 2026-12-11 — Liquor on the bill: GST on the food, VAT on the liquor (0221, the Bar, T2 — applied live 2026-12-12)
+
+The owner (decisions.md, 2026-12-11): liquor is outside GST; the state's VAT is **added on top of the menu price** at the
+rate the owner types (Settings → Tax & billing → *Bar VAT %*, 0 until set); food and drinks at one table are **one bill**,
+GST on the food and VAT on the liquor, shown as separate sections on the screen and on every print.
+
+- **A liquor line.** `menu_items.tax_class = 'liquor'` (menu.md: the dish editor's *Tax*, owner or manager).
+  `order_item_tax` pins the line at insert as it pins the GST rate (0146): `vat_rate` = the dish's own `vat_rate`, else
+  `restaurants.bar_vat_rate`, else 0; `gst_rate` = 0, so anything that still groups lines by GST rate cannot tax it.
+  `order_items.vat_rate` null = a GST line (every line before 0221).
+- **`generate_bill`.** The base it always built (dishes − discount, + service charge, on-time fee, packing) is shared between
+  food and liquor by their value, the larger part taking the paise; GST (`bill_tax`) on the food part at the dishes' rates,
+  VAT (`bill_vat`, new: the liquor base shared across VAT rates by value, the largest taking the paise, each part × its
+  rate) on the liquor part — whatever the GST scheme (composition and unregistered still add VAT; 9(5) does not change it).
+  `total = round(base + CGST + SGST + VAT)`; `bills.vat_base`, `vat`, `vat_lines [{rate, base, vat}]`; `tax_lines` stays
+  GST only. With no liquor line: liquor part 0, VAT 0, `vat_lines` [] — the bill exactly as before.
+- **The same sum on the device.** `@dineflow/shared` `billVat`, `liquorBase` and `computeBill` (a line's `vatRate`) are the
+  SQL line for line; `lib/billing.test.ts` +7 pins them to the dry run: food ₹500 at 5% + whisky ₹1,000 at 14.5%, 10% off,
+  10% service → food 495 (CGST 12.38 + SGST 12.38), liquor 990 (VAT 143.55), round-off −0.31, **₹1,653**; whisky alone
+  ₹1,000 → ₹1,145; a composition property collects no GST but still adds the VAT (₹500 + ₹1,000 → ₹1,645); Bar VAT not
+  set (0%) adds nothing; a food-only bill is unchanged.
+- **Every print says it the same way** — `lib/print/vatPrint.ts` `vatPrint(d, items)`, used by the screen receipt
+  (`Receipt.tsx`), the thermal text (`escpos.ts`), the raster (`raster.ts`) and the browser print (`html.ts`). When a bill
+  has liquor: the items under **FOOD** and **LIQUOR (VAT)** headings (`[data-receipt-section]`); *Food taxable value*;
+  CGST / SGST only when there is food or GST; *Liquor value for VAT*; *VAT @14.5%* (one row a rate when there are several:
+  *VAT @10% on 613.80*, `[data-vat-row]`); the VAT TIN under the GSTIN (`restaurants.bar_vat_tin`, `[data-vat-tin]`). The
+  screen receipt titles its GST table *GST summary · food* and adds *VAT summary · liquor* (`[data-vat-summary]`).
+  **A bill with no liquor prints byte for byte as before**: six food-only bills × 58 mm, 80 mm and HTML against HEAD's
+  builders, 18 identical, 0 different. `lib/print/vat.test.ts` (9) pins the rows.
+- **Bill page** (`BillClient.tsx`): the preview passes each line's `vat_rate`; the hint reads *VAT on liquor x%*
+  (`[data-vat-hint]`); the receipt and thermal data mark each liquor line and carry the bill's VAT figures and TIN.
+- **Refused for a bill with liquor, in this first version** — the screen says so instead of offering the button: charge to a
+  room (`[data-no-room-liquor]`; `post_order_to_room` refuses; `_post_room_order`, run by a trigger, leaves such an order
+  open for a counter bill instead of raising), the GST tax invoice (`[data-no-invoice-liquor]`; `generate_dining_invoice`
+  refuses — its lines would carry GST on the drinks; the printed bill is the record), a credit note (no Refund button;
+  `issue_credit_note` refuses). The guest's phone cannot order liquor (`dine_storefront` / `dine_order`).
+- **Offline.** `orders_floor` carries each line's `vat_rate`; the till's own lines carry it (`liquor_vat` from
+  `orders/new/page.tsx`, read only when 0221 is there); `/billing/local` makes the same split and its provisional paper
+  prints the sections. The server's `generate_bill` sets the real figures on sync.
+- **The pay link** (`pay_link` → `/pay/<token>`): a *VAT on liquor* row (`[data-pay-vat]`), so the page adds up.
+- **Code and 0221 ship in either order**: every new read falls back (a missing column), the new settings and dish fields
+  show only when the columns are there, and the prints draw the sections only when a line is marked liquor.
+- **The CA's calls, left as built:** the service charge's liquor share carries VAT (the base is shared by value); a
+  liquor-only bill's title still comes from `billTitle()` (*Tax invoice* when registered).

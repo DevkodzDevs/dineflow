@@ -1483,3 +1483,93 @@ times and loops (each loop once; the TV's own not repeated), an edit to a schedu
 transaction `now()` stands still — the dry run ages `updated_at` first), a loop or TV removed taking its times. Applied
 alone after the disk check (pg_timezone_names 82 ms warm): 172 ms; the API knew the function straight after.
 [signage.md](signage.md)
+## 0220 — bar measures: a size draws its share of the recipe, a bottle knows its price (2026-12-11, the Bar's first piece; applied live 2026-12-12)
+Three columns, three functions re-made from their live bodies; **no table, no policy, no grant**. `menu_variants.recipe_mult
+numeric(10,4) not null default 1` (check > 0: how many times one of the size draws the dish's recipe — every existing size
+is 1, so nothing sold today draws differently), `ingredients.liquor_kind text` (null, or whisky, rum, vodka, gin, brandy,
+tequila, wine, beer, liqueur, other — a check) and `ingredients.pack_cost numeric(12,2)` (≥ 0, one full pack). Who may write
+them is who may write the row: `menu_variants` keeps `tenant_all` + the Menu wall (0098), so a size's multiple has its
+price's rule; `ingredients` keeps `tenant_all` + the Pantry/Scan wall (0209). `consume_recipe()` multiplies the recipe and a
+combo's parts (not add-ons) by the line's size's multiple — by `variant_id`, else by `variant_name` within the dish
+(`accept_online_order_for` writes only the name), else 1; the cancel credit is untouched (the ledger's own net for the
+line). `_stock_short()` counts a line as qty × its size's multiple (no size named = the default, `price_line`'s rule) and
+compares the pantry's cover **unrounded** — `menu_stock()`'s rule without its floor, so the last 375 ml sells a ×12.5 half
+bottle; with every multiple 1 it answers exactly as before (for whole n, n > ⌊c⌋ ⟺ n > c). `_copy_menu()` carries the
+multiple under its `p_prices` rule. CREATE OR REPLACE kept owner, grants, definer and search_path (checked in the dry run).
+**Not changed:** `kots_needs` and `menu_stock` still count one recipe a line.
+Dry run `dry0220.mjs` **30/30** in one transaction, rolled back, two demo sandboxes made inside it: pg_timezone_names 73 ms
+warm; the DDL 169 ms, the two tables locked 628 ms (DDL → rollback; the checks ran server-side in one 427 ms round trip). One
+ticket of 30 ml / 60 ml / Bottle moved the bottle −30 / −60 / −750 (1 500 → 660 ml); cancelling the three pending lines
+credited +30 / +60 / +750; a dish with no sizes drew exactly as before (8 lines with a combo and an add-on, 14 ledger rows
+identical) and the stock block answered 18 of 18 inputs word for word as before; from one 750 ml bottle 25 pegs passed and
+the 26th was refused (*Probe Peg (0 left — Probe Whisky is out)*, through `order_add_items` too); 13 × 60 ml refused
+*Probe Peg · 60 ml (12 left)*; a line naming only the size (an online order's) drew 3 × 60 ml = −180; an offline order
+(`placed_at`) never refused; a waiter changed 0 / 0 / 0 rows, a chef 1 / 1 / 1, a store keeper 0 / 0 / 1 (a size's price,
+its multiple, a bottle's price); 0, −2, *whiskey* and −1 refused by the checks (23514); afterwards no column, no 0220
+body, no sandbox left. **Code and migration ship in either order**: without 0220 the Menu page falls back to its old sizes
+read, and the dish and pantry editors write the new columns only when a value is set, changed or cleared — and that needs
+0220. [menu.md](menu.md) · [inventory.md](inventory.md)
+
+## 0221 — bar VAT: liquor outside GST, the state's VAT on top (2026-12-11, the Bar's T2; applied live 2026-12-12)
+Eight columns, one new function, fifteen re-made from their live bodies (`pg_get_functiondef`, 2026-12-11); **no table, no
+policy**. `menu_items.tax_class text not null default 'gst'` (check gst | liquor) and `vat_rate numeric(5,2)` (null = the
+property's; 0–100); `restaurants.bar_vat_rate numeric(5,2) not null default 0` (0–100) and `bar_vat_tin text` (≤ 30), with
+**`grant select (bar_vat_rate, bar_vat_tin) on restaurants to anon, authenticated`** — 0098 built the column grant from the
+columns then present, so a new column is unreadable without it; `order_items.vat_rate numeric(5,2)` (null = a GST line);
+`bills.vat_base`, `vat numeric(12,2) not null default 0` and `vat_lines jsonb not null default '[]'`. Who writes them:
+`guard_menu_item_write` lets only the owner or a manager set or change `tax_class` / `vat_rate` (anyone else holding the Menu
+keeps every other edit); the two settings are the owner's (`guard_restaurant_update` leaves a column it does not list to the
+owner); `order_item_tax` pins a line's `vat_rate` (and `gst_rate` 0 for liquor) at insert and keeps it on update — its trigger
+now fires on `update of gst_rate, hsn, vat_rate`. **New:** `bill_vat(groups, base)` (immutable, invoker, `authenticated` and
+`service_role` only, as `bill_tax`). **Re-made:** `order_item_tax`, `guard_menu_item_write`, `audit_restaurant` (watches the
+two settings), `generate_bill` (the base split food / liquor by value, the larger taking the paise; GST on food, VAT on
+liquor; `total = round(base + CGST + SGST + VAT)`), `post_order_to_room` and `_post_room_order` (no liquor to a room — the
+trigger one leaves the order open), `issue_credit_note` and `generate_dining_invoice` (refuse a bill with VAT),
+`dine_storefront` and `dine_order` (no liquor), `gst_summary` (liquor out of the GST totals, `vat` apart), `orders_floor`
+(a line's `vat_rate`), `pay_link` (`vat`), `report_extra` (`vat`; net sales without it), `selftest_integrity` (a bill's sum
+counts VAT). CREATE OR REPLACE kept owner, grants, definer, search_path and volatility (checked: 15 of 15).
+Dry run `dry0221.mjs` **26/26** — 0220 then 0221 in one transaction, a demo sandbox made inside it, rolled back:
+pg_timezone_names 77 ms warm, 0 other active queries; 0220 applied in 43 ms, 0221 in 84 ms; locks held 575 ms (DDL → checks
+in one 414 ms round trip → rollback); whole transaction 2.3 s. Every existing dish, line, bill and property read gst / no VAT
+(0 rows off the default). Two food-only bills made before the migration and again after: every money column the same to the
+paisa (800.00, 1,536.00). Whisky ₹1,000 at 14.5% → VAT 145, GST 0, **₹1,145**; ₹500 food + ₹1,000 whisky, 10% off, service
+10% → food 495 + CGST 12.38 + SGST 12.38, liquor 990 + VAT 143.55, round-off −0.31, **₹1,653**; two GST and two VAT rates
+(base 2,271.06 = food 634.26 + liquor 1,636.80; VAT 61.38 + 148.34) → **₹2,528**; composition → GST 0, VAT 145, ₹1,645. A chef
+holding the Menu still edits a price but cannot make a dish liquor; a waiter's direct write of a line's VAT is ignored (pinned);
+a manager sets a dish's VAT but not the Bar VAT; tax_class *beer*, VAT 101 and Bar VAT −1 refused (23514). A liquor order to a
+room refused (order left open), a food one still posts (₹500 + ₹25); room service with liquor not posted when served; a refund
+and a tax invoice on a liquor bill refused, on a food bill both still work; the storefront lists 0 liquor dishes, a whisky-only
+basket is "empty", a mixed one loses the whisky. `gst_summary` dining taxable 1,861.86 (expected), VAT base 3,626.80 / VAT
+498.27 per rate with the TIN; `report_extra` net sales 5,487.77 = 6,126 − 69.98 − 69.98 − 498.27; `selftest_integrity` flags 0
+of 4; `orders_floor` carries the VAT rate; `pay_link`'s lines add up to 1,653; a dish's VAT changed later reaches only the next
+line; the Bar VAT change is audited. Afterwards no column, no new body, the trigger as before, no sandbox, no login.
+**Before applying:** re-read the fifteen live bodies — if another migration has changed one since 2026-12-11, re-make that
+function in 0221 from the new body with the same 0221 edits (each is marked `-- 0221`), and dry-run again. Apply 0220 first.
+**Code and migration ship in either order**: every new read falls back on a missing column, the Settings and dish fields show
+only when the columns are there. [billing-and-invoices.md](billing-and-invoices.md) · [tax-and-compliance.md](tax-and-compliance.md)
+
+## 0222 — bar setup: pour sizes, the Bar category, a brand in one call (2026-12-11, the Bar's T3; applied live 2026-12-12)
+
+- `restaurants.bar_measures jsonb not null` (default 30 ml + 60 ml, must be an array; SELECT granted like 0221's columns).
+  `guard_restaurant_update` is re-created **from the live body** plus two lines: owner or manager may write it, and a direct
+  write is cleaned to the same rules (`_bar_measures_clean`). `audit_restaurant` (0221's body) also watches it.
+  0221 did not touch the guard — `bar_vat_rate`/`bar_vat_tin` are owner-only by the guard's default rule for unlisted columns.
+- `bar_setup_save(p_vat_rate, p_vat_tin, p_measures) → jsonb` and `bar_add_brand(p jsonb) → uuid`: definer, `search_path
+  public`, revoked from public/anon. Order of checks: signed in → owner/manager → `has_feature('bar')`. The VAT rate and TIN
+  stay the owner's (a manager sending a different value gets 42501). One advisory lock per property serialises them.
+  `_bar_category(rid)` (no client may run it) reuses a station spelt "bar" in any case and a category called Bar, else adds them.
+  A brand = a pantry line (ml, `pack_qty`, `liquor_kind`, `pack_cost`, `cost_per_unit` rounded to the paisa — the column is
+  numeric(12,2), so the Pantry's value of a bottle can be off by a few rupees; the Bar screen values by `pack_cost`), a dish
+  in Bar (`tax_class 'liquor'`, not online, station from the category), one recipe line of the smallest size, one variant per
+  size with `recipe_mult = ml / smallest`, and opening stock as one `stock_ledger` row, reason `opening`.
+  Through the Bar a manager can add a dish and a pantry line without the Menu or Pantry module — the Bar is its own module.
+- Dry run `dry0222.mjs` **27/27** — 0220, 0221, 0222 in one transaction: pg_timezone_names 75 ms warm, 0 other active
+  queries; applied in 195 / 148 / 44 ms, locks held 977 ms. Bar off → both refuse; no second category on a second save;
+  manager VAT change refused; waiter and cashier refused; 10 bad measure lists refused; a 750 ml brand gives ×1/×2/×25 and
+  1500 ml, a 60 ml peg sold leaves 1440, a full bottle then 690; 22 refusals created nothing; another property sees nothing.
+  Rolled back: no columns, functions, sandboxes or logins left; guard and audit back to their live md5. Apply 0220 → 0221 → 0222.
+- **Applied live 2026-12-12** (the owner's go), one file at a time, each in one transaction with lock_timeout 3 s, after the
+  disk check (pg_timezone_names 70 ms warm; earlier the same day 1.6–7.3 s while a full walk loaded the database — nothing
+  was applied then): 0220 in 388 ms, 0221 in 342 ms, 0222 in 265 ms; the API (dine_storefront) answered 200 straight after
+  each, and at +2 s and +5 s. No migration had touched the fifteen 0221 functions since 2026-12-11 (the log's last entry
+  before was 0219, 2026-12-08, which re-makes none of them). The code went live with them (Dineflow-main, same day).

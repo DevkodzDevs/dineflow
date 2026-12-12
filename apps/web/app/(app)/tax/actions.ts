@@ -99,7 +99,8 @@ export async function unmarkFiled(form: string, period: string) {
 /** A period's paid dining bills a day and its expenses, for the Tally file (0105 tally_days; owner or manager).
  *  Since 2026-11-09 also the period's credit notes (a Credit Note voucher each) and each day's packing & delivery
  *  charges (0146 bills.charges), which go to the sales ledger — tally_days carries neither, so they are read here,
- *  pinned to the property for the master. */
+ *  pinned to the property for the master. 0221: and each day's liquor and its VAT (bills.vat_base / vat), the same way —
+ *  the liquor after the discount without its share of the service charge goes to Liquor Sales, the VAT to Output VAT. */
 export async function tallyDays(from: string, to: string) {
   const s = await createClient();
   const { data, error } = await s.rpc("tally_days", { p_from: from, p_to: to });
@@ -107,17 +108,32 @@ export async function tallyDays(from: string, to: string) {
   const session = await requireSession(); const rid = session.restaurant.id;
   const pin = pinTo(session.isAdmin, rid);
   const out = data as { sales: SaleDay[]; expenses: Expense[]; stays: StayInvoice[]; credits?: CreditVoucher[] };
-  const [{ data: cns }, { data: charged }] = await Promise.all([
+  const [{ data: cns }, { data: charged }, barBills] = await Promise.all([
     pin(s.from("credit_notes").select("id, cn_no, amount, taxable, cgst, sgst, refund_method, created_at, bills(bill_no)"))
       .gte("created_at", `${from}T00:00:00+05:30`).lt("created_at", `${nextDay(to)}T00:00:00+05:30`).order("created_at").limit(1000),
     pin(s.from("bills").select("paid_at, charges")).eq("status", "paid").gt("charges", 0)
       .gte("paid_at", `${from}T00:00:00+05:30`).lt("paid_at", `${nextDay(to)}T00:00:00+05:30`).limit(1000),
+    // 0221: paged — a bar has more than PostgREST's 1,000 rows of liquor bills in a quarter. A missing column is a database
+    // without the bar (no bill has liquor there); any other failure is said, not passed over as "no VAT"
+    allRows((a, b) => pin(s.from("bills").select("paid_at, subtotal, discount_amount, promise_waived, service_charge, promise_fee, charges, vat_base, vat")).eq("status", "paid").neq("vat_base", 0)
+      .gte("paid_at", `${from}T00:00:00+05:30`).lt("paid_at", `${nextDay(to)}T00:00:00+05:30`).order("bill_no").range(a, b))
+      .catch((e: unknown) => (missingColumn(e) ? [] : { error: e instanceof Error ? e.message : String(e) })),
   ]);
+  if (!Array.isArray(barBills)) return { error: barBills.error };
   out.credits = ((cns ?? []) as unknown as { id: string; cn_no: number; amount: number; taxable: number; cgst: number; sgst: number; refund_method: string; created_at: string; bills: { bill_no: number } | null }[])
     .map((c) => ({ id: c.id, no: c.cn_no, day: istDate(c.created_at), amount: Number(c.amount), taxable: Number(c.taxable), cgst: Number(c.cgst), sgst: Number(c.sgst), method: c.refund_method, bill_no: c.bills?.bill_no ?? null }));
   const byDay = new Map<string, number>();
   for (const b of (charged ?? []) as { paid_at: string; charges: number }[]) { const d = istDate(b.paid_at); byDay.set(d, Math.round(((byDay.get(d) ?? 0) + Number(b.charges)) * 100) / 100); }
   for (const d of out.sales ?? []) d.charges = byDay.get(String(d.day).slice(0, 10)) ?? 0;
+  const bar = new Map<string, { liquor: number; vat: number }>();
+  for (const b of barBills as unknown as { paid_at: string; subtotal: number; discount_amount: number; promise_waived: number | null; service_charge: number; promise_fee: number | null; charges: number | null; vat_base: number; vat: number }[]) {
+    // the bill's base (generate_bill), and the liquor's part of it less its share of the service charge
+    const base = Number(b.subtotal) - Number(b.discount_amount) - Number(b.promise_waived ?? 0) + Number(b.service_charge) + Number(b.promise_fee ?? 0) + Number(b.charges ?? 0);
+    const liquor = base > 0 ? Number(b.vat_base) * (base - Number(b.service_charge)) / base : 0;
+    const d = istDate(b.paid_at), cur = bar.get(d) ?? { liquor: 0, vat: 0 };
+    bar.set(d, { liquor: Math.round((cur.liquor + Math.round(liquor * 100) / 100) * 100) / 100, vat: Math.round((cur.vat + Number(b.vat)) * 100) / 100 });
+  }
+  for (const d of out.sales ?? []) { const x = bar.get(String(d.day).slice(0, 10)); if (x) { d.liquor = x.liquor; d.vat = x.vat; } }
   return { ok: true as const, data: out as { sales: SaleDay[]; expenses: Expense[]; stays: StayInvoice[]; credits: CreditVoucher[] } };
 }
 /** The master's read, pinned to the property it is standing in (lib/scoped.ts); anyone else's rows are already only theirs (RLS). */
@@ -140,6 +156,8 @@ async function allRows<T extends Row>(page: (from: number, to: number) => Promis
   }
 }
 const num = (v: unknown) => Number(v ?? 0) || 0;
+/** 0221: a column the bar's migration adds is not there yet — read on as before (no bill has liquor without it) */
+const missingColumn = (e: unknown) => /does not exist|schema cache|could not find/i.test(e instanceof Error ? e.message : String(e ?? ""));
 const parts = (tl: unknown): TaxPart[] | null => Array.isArray(tl) ? (tl as Row[]).map((l) => ({ rate: num(l.rate), taxable: num(l.base ?? l.taxable), cgst: num(l.cgst), sgst: num(l.sgst) })) : null;
 
 /** The month's GSTR-1 JSON for the portal's offline tool, and the figures in it. */
@@ -151,7 +169,7 @@ export async function gstr1Month(month: string) {
   const s = await createClient(); const rid = r.id; const w = monthWindow(month);
   const pin = pinTo(session.isAdmin, rid);
   try {
-    const [bills, invoices, credits, series, invoiceNos] = await Promise.all([
+    const [bills, invoices, credits, series, invoiceNos, vatRows] = await Promise.all([
       allRows((a, b) => pin(s.from("bills").select("id, bill_no, order_id, paid_at, subtotal, discount_amount, service_charge, promise_fee, charges, cgst, sgst, total, tax_lines, gst_by_operator"))
         .eq("status", "paid").gte("paid_at", w.fromTs).lt("paid_at", w.toTs).order("bill_no").range(a, b)),
       allRows((a, b) => pin(s.from("invoices").select("id, invoice_no, kind, bill_id, guest_gstin, guest_name, lines, subtotal, discount, cgst, sgst, total, status, issued_at"))
@@ -160,18 +178,26 @@ export async function gstr1Month(month: string) {
         .gte("created_at", w.fromTs).lt("created_at", w.toTs).order("cn_no").range(a, b)),
       allRows((a, b) => pin(s.from("bills").select("bill_no, status")).gte("created_at", w.fromTs).lt("created_at", w.toTs).order("bill_no").range(a, b)),
       allRows((a, b) => pin(s.from("invoices").select("invoice_no, status")).gte("issued_at", w.fromTs).lt("issued_at", w.toTs).order("invoice_no").range(a, b)),
+      // 0221: each paid bill's liquor share and the VAT on it — outside GST; null before the migration
+      allRows((a, b) => pin(s.from("bills").select("id, vat_base, vat")).eq("status", "paid").gte("paid_at", w.fromTs).lt("paid_at", w.toTs).neq("vat_base", 0).order("bill_no").range(a, b))
+        .catch((e) => { if (missingColumn(e)) return null; throw e; }),
     ]);
+    const vatOf = new Map((vatRows ?? []).map((v) => [String(v.id), { base: num(v.vat_base), vat: num(v.vat) }]));
     // the dishes on each bill's order, for the HSN table (order_items.hsn / gst_rate are the dish's at the time, 0146)
     const orderIds = [...new Set(bills.filter((b) => !b.gst_by_operator).map((b) => String(b.order_id)))];
-    const items: Row[] = [];
+    const items: Row[] = []; const ITEMS = "order_id, qty, price_snapshot, hsn, gst_rate, status, name_snapshot, menu_items(hsn)";
     for (let i = 0; i < orderIds.length; i += 150) {
-      items.push(...await allRows((a, b) => pin(s.from("order_items").select("order_id, qty, price_snapshot, hsn, gst_rate, status, name_snapshot, menu_items(hsn)"))
-        .in("order_id", orderIds.slice(i, i + 150)).neq("status", "cancelled").range(a, b)));
+      const ids = orderIds.slice(i, i + 150);
+      // 0221: a dish with a VAT rate is liquor (outside GST, kept out of the HSN table) — the column is read only once it is there
+      items.push(...(vatRows
+        ? await allRows((a, b) => pin(s.from("order_items").select(`${ITEMS}, vat_rate`)).in("order_id", ids).neq("status", "cancelled").range(a, b))
+        : await allRows((a, b) => pin(s.from("order_items").select(ITEMS)).in("order_id", ids).neq("status", "cancelled").range(a, b))));
     }
     const itemsByOrder = new Map<string, Gstr1Item[]>();
     for (const it of items) {
       const mi = it.menu_items as { hsn?: string | null } | null; const list = itemsByOrder.get(String(it.order_id)) ?? []; itemsByOrder.set(String(it.order_id), list);
-      list.push({ hsn: (it.hsn as string | null) ?? mi?.hsn ?? null, name: String(it.name_snapshot ?? ""), qty: num(it.qty), value: Math.round(num(it.price_snapshot) * num(it.qty) * 100) / 100, rate: it.gst_rate == null ? null : num(it.gst_rate) });
+      list.push({ hsn: (it.hsn as string | null) ?? mi?.hsn ?? null, name: String(it.name_snapshot ?? ""), qty: num(it.qty), value: Math.round(num(it.price_snapshot) * num(it.qty) * 100) / 100, rate: it.gst_rate == null ? null : num(it.gst_rate),
+        ...(it.vat_rate != null ? { liquor: true } : {}) });
     }
     // which operator a 9(5) bill came through — a label for the CA; the file needs the operator's GSTIN, which is not held
     const ecoIds = bills.filter((b) => b.gst_by_operator).map((b) => String(b.id)); const operatorOf = new Map<string, string>();
@@ -192,13 +218,15 @@ export async function gstr1Month(month: string) {
     const input: Gstr1Input = {
       gstin: r.gstin ?? "", stateCode: r.gst_state_code ?? (r.gstin ?? "").slice(0, 2), month, defaultRate,
       bills: bills.map((b) => {
-        // 0146: the bill's tax per rate; an older bill as gst_summary reads it — one part at its blended rate
+        // 0146: the bill's tax per rate; an older bill as gst_summary reads it — one part at its blended rate. 0221: a bill that is
+        // all liquor records no GST part (tax_lines []) and must not fall back to one — its value is a non-GST supply (vatBase)
         const base = num(b.subtotal) - num(b.discount_amount) + num(b.service_charge);
-        const tl = parts(b.tax_lines);
+        const tl = parts(b.tax_lines); const v = vatOf.get(String(b.id));
         return {
           id: String(b.id), no: num(b.bill_no), date: istDate(String(b.paid_at)), total: num(b.total), byOperator: !!b.gst_by_operator, operator: operatorOf.get(String(b.id)) ?? null,
-          parts: tl && tl.length ? tl : [{ rate: base > 0 ? Math.round(((num(b.cgst) + num(b.sgst)) / base) * 1000) / 10 : 0, taxable: Math.round(base * 100) / 100, cgst: num(b.cgst), sgst: num(b.sgst) }],
+          parts: tl && (tl.length || v) ? tl : [{ rate: base > 0 ? Math.round(((num(b.cgst) + num(b.sgst)) / base) * 1000) / 10 : 0, taxable: Math.round(base * 100) / 100, cgst: num(b.cgst), sgst: num(b.sgst) }],
           items: itemsByOrder.get(String(b.order_id)) ?? [],
+          ...(v ? { vatBase: v.base, vat: v.vat } : {}),
         };
       }),
       invoices: invoices.filter((i) => String(i.status ?? "") !== "void").map((i) => ({

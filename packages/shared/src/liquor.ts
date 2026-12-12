@@ -1,0 +1,151 @@
+/**
+ * Bar measures (0220). A bottle is a pantry line in ml: its size is `pack_qty` (750), and for liquor it has a kind and the
+ * price of one full bottle (`pack_cost`). A drink is a dish whose recipe is one measure (30 ml of the bottle) and whose
+ * sizes say how many times that recipe they pour (`menu_variants.recipe_mult`): 30 ml ×1, 60 ml ×2, the bottle ×25.
+ */
+
+/** The kinds the database accepts (ingredients_liquor_kind_check, 0220). No kind = not liquor. */
+export const LIQUOR_KINDS = ["whisky", "rum", "vodka", "gin", "brandy", "tequila", "wine", "beer", "liqueur", "other"] as const;
+export type LiquorKind = (typeof LIQUOR_KINDS)[number];
+
+export const LIQUOR_LABEL: Record<LiquorKind, string> = {
+  whisky: "Whisky", rum: "Rum", vodka: "Vodka", gin: "Gin", brandy: "Brandy",
+  tequila: "Tequila", wine: "Wine", beer: "Beer", liqueur: "Liqueur", other: "Other",
+};
+
+export const isLiquorKind = (v: unknown): v is LiquorKind => typeof v === "string" && (LIQUOR_KINDS as readonly string[]).includes(v);
+
+/** The range a size's "Uses ×" may take. The database asks only > 0 (numeric(10,4)); the screen keeps to sane pours. */
+export const RECIPE_MULT_MIN = 0.25;
+export const RECIPE_MULT_MAX = 10000;
+
+/**
+ * A size's "Uses ×" as typed: blank is 1 (the recipe once, as every size drew before 0220); otherwise a number from 0.25
+ * to 10,000, kept to the 4 decimals the column holds (a 1 litre bottle of a 30 ml recipe is 33.3333). Anything else is
+ * null, and the caller refuses it.
+ */
+export function parseRecipeMult(v: unknown): number | null {
+  if (v === null || v === undefined) return 1;
+  if (typeof v !== "number" && typeof v !== "string") return null;
+  const s = typeof v === "number" ? v : v.trim();
+  if (s === "") return 1;
+  const n = Number(s);
+  if (!Number.isFinite(n)) return null;
+  const r = Math.round(n * 10000) / 10000;
+  return r >= RECIPE_MULT_MIN && r <= RECIPE_MULT_MAX ? r : null;
+}
+
+const known = (n: number | string | null | undefined): number | null => {
+  if (n === null || n === undefined || n === "") return null;
+  const x = Number(n);
+  return Number.isFinite(x) ? x : null;
+};
+
+/** What one ml (one unit) of a pack costs: the pack's price over its size. Null without both, or for an empty pack. */
+export function costPerUnit(packCost: number | string | null | undefined, packQty: number | string | null | undefined): number | null {
+  const c = known(packCost), q = known(packQty);
+  if (c === null || q === null || c < 0 || q <= 0) return null;
+  return c / q;
+}
+
+/**
+ * What a measure costs, to the paisa, worked out from the bottle and not from a rounded per-ml price: a 30 ml peg of a
+ * ₹2,000 bottle of 750 ml is ₹80 (₹2.67 a ml × 30 would say ₹80.10).
+ */
+export function measureCost(packCost: number | string | null | undefined, packQty: number | string | null | undefined, qty: number): number | null {
+  const c = known(packCost), q = known(packQty);
+  if (c === null || q === null || c < 0 || q <= 0 || !Number.isFinite(qty) || qty < 0) return null;
+  return Math.round((c * qty / q) * 100) / 100;
+}
+
+/* ───────── the Bar screen (0222, T3): stock in bottles, the pour sizes, a new brand ───────── */
+
+/** A bar's pour sizes until the owner saves its own (restaurants.bar_measures, 0222). */
+export const DEFAULT_BAR_MEASURES: { name: string; ml: number }[] = [{ name: "30 ml", ml: 30 }, { name: "60 ml", ml: 60 }];
+export const BAR_MEASURES_MAX = 8;
+export const BAR_MEASURE_NAME_MAX = 20;
+export const BAR_MEASURE_ML_MAX = 3000;
+export const BAR_BOTTLE_ML_MAX = 5000;
+export const BAR_SIZES_MAX = 8;
+/** The bottle sizes a bar buys, offered as chips (a custom size is typed). */
+export const BOTTLE_SIZES_ML = [180, 375, 750, 1000] as const;
+
+const trimMl = (n: number) => Math.round(n * 10) / 10;
+
+/**
+ * What is on the shelf, in the words a bar uses: "12 bottles + 450 ml". A bottle's size is `pack_qty`; with none, or for an
+ * empty or oversold shelf, it is plain ml ("Empty", "-30 ml").
+ */
+export function bottlesLabel(stockMl: number | string | null | undefined, packQty: number | string | null | undefined): string {
+  const s = known(stockMl), q = known(packQty);
+  if (s === null) return "—";
+  if (s === 0) return "Empty";
+  if (s < 0) return `${trimMl(s)} ml`;
+  if (q === null || q <= 0) return `${trimMl(s)} ml`;
+  const whole = Math.floor(s / q + 1e-9);
+  const rest = trimMl(Math.max(0, s - whole * q));
+  const bottles = whole + (rest >= q ? 1 : 0), ml = rest >= q ? 0 : rest;
+  const b = bottles === 1 ? "1 bottle" : `${bottles} bottles`;
+  return bottles === 0 ? `${ml} ml` : ml === 0 ? b : `${b} + ${ml} ml`;
+}
+
+export type BarMeasure = { name: string; ml: number };
+export type Checked<T> = { ok: true; value: T } | { ok: false; error: string };
+const fail = (error: string): { ok: false; error: string } => ({ ok: false, error });
+
+/** The measures as the database keeps them (bar_setup_save, 0222): 1–8, a name of 1–20 characters unique ignoring case, ml > 0 and ≤ 3000. */
+export function validateMeasures(input: unknown): Checked<BarMeasure[]> {
+  if (!Array.isArray(input)) return fail("Add at least one measure");
+  if (input.length < 1) return fail("Add at least one measure");
+  if (input.length > BAR_MEASURES_MAX) return fail(`At most ${BAR_MEASURES_MAX} measures`);
+  const out: BarMeasure[] = []; const seen = new Set<string>();
+  for (const m of input as { name?: unknown; ml?: unknown }[]) {
+    const name = typeof m?.name === "string" ? m.name.trim() : "";
+    if (name.length < 1) return fail("Every measure needs a name");
+    if (name.length > BAR_MEASURE_NAME_MAX) return fail(`A measure's name is at most ${BAR_MEASURE_NAME_MAX} characters`);
+    const key = name.toLowerCase();
+    if (seen.has(key)) return fail(`Two measures are called "${name}"`);
+    seen.add(key);
+    const ml = known(m?.ml as number | string | null | undefined);
+    if (ml === null || ml <= 0) return fail(`Enter the ml of "${name}"`);
+    if (ml > BAR_MEASURE_ML_MAX) return fail(`"${name}" is more than ${BAR_MEASURE_ML_MAX} ml`);
+    out.push({ name, ml: Math.round(ml * 100) / 100 });
+  }
+  return { ok: true, value: out };
+}
+
+export type BrandInput = { name: string; kind: LiquorKind; bottle_ml: number; bottle_cost?: number | null; vat_rate?: number | null; opening_bottles?: number | null; sizes: { name: string; ml: number; price: number }[] };
+
+/** One brand for bar_add_brand (0222): a name of 1–80 characters, a bottle of > 0 and ≤ 5,000 ml, 1–8 sizes none bigger than the bottle, no price below 0. */
+export function validateBrand(input: unknown): Checked<BrandInput> {
+  const p = (input ?? {}) as Record<string, unknown>;
+  const name = typeof p.name === "string" ? p.name.trim() : "";
+  if (name.length < 1) return fail("Enter the brand's name");
+  if (name.length > 80) return fail("The name is at most 80 characters");
+  if (!isLiquorKind(p.kind)) return fail("Choose what kind of drink it is");
+  const bottle = known(p.bottle_ml as number | string | null | undefined);
+  if (bottle === null || bottle <= 0) return fail("Enter the bottle's size in ml");
+  if (bottle > BAR_BOTTLE_ML_MAX) return fail(`A bottle is at most ${BAR_BOTTLE_ML_MAX} ml`);
+  const cost = p.bottle_cost === null || p.bottle_cost === undefined || p.bottle_cost === "" ? null : known(p.bottle_cost as number | string);
+  if (p.bottle_cost !== null && p.bottle_cost !== undefined && p.bottle_cost !== "" && (cost === null || cost < 0)) return fail("The bottle's cost cannot be below 0");
+  const vat = p.vat_rate === null || p.vat_rate === undefined || p.vat_rate === "" ? null : known(p.vat_rate as number | string);
+  if (p.vat_rate !== null && p.vat_rate !== undefined && p.vat_rate !== "" && (vat === null || vat < 0 || vat > 100)) return fail("VAT is between 0 and 100 %");
+  const open = p.opening_bottles === null || p.opening_bottles === undefined || p.opening_bottles === "" ? null : known(p.opening_bottles as number | string);
+  if (p.opening_bottles !== null && p.opening_bottles !== undefined && p.opening_bottles !== "" && (open === null || open < 0 || open > 100000)) return fail("Opening bottles cannot be below 0");
+  if (!Array.isArray(p.sizes) || p.sizes.length < 1) return fail("Price at least one size");
+  if (p.sizes.length > BAR_SIZES_MAX) return fail(`At most ${BAR_SIZES_MAX} sizes`);
+  const sizes: BrandInput["sizes"] = []; const seen = new Set<string>();
+  for (const z of p.sizes as { name?: unknown; ml?: unknown; price?: unknown }[]) {
+    const sn = typeof z?.name === "string" ? z.name.trim() : "";
+    if (sn.length < 1 || sn.length > BAR_MEASURE_NAME_MAX) return fail("A size's name is 1 to 20 characters");
+    if (seen.has(sn.toLowerCase())) return fail(`Two sizes are called "${sn}"`);
+    seen.add(sn.toLowerCase());
+    const ml = known(z?.ml as number | string | null | undefined);
+    if (ml === null || ml <= 0) return fail(`Enter the ml of "${sn}"`);
+    if (ml > bottle) return fail(`"${sn}" is bigger than the bottle`);
+    const price = known(z?.price as number | string | null | undefined);
+    if (price === null || price < 0) return fail(`Enter a price for "${sn}"`);
+    sizes.push({ name: sn, ml: Math.round(ml * 100) / 100, price: Math.round(price * 100) / 100 });
+  }
+  return { ok: true, value: { name, kind: p.kind, bottle_ml: Math.round(bottle * 100) / 100, ...(cost !== null ? { bottle_cost: Math.round(cost * 100) / 100 } : {}), ...(vat !== null ? { vat_rate: Math.round(vat * 100) / 100 } : {}), ...(open !== null && open > 0 ? { opening_bottles: Math.round(open * 1000) / 1000 } : {}), sizes } };
+}

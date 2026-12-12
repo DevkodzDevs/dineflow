@@ -85,3 +85,12 @@ detail.)
   dinner at night), its own loop at every other time. Times are India time, may run past midnight, may not overlap on
   one TV. The TV keeps the times and changes loop by the server's clock, so it changes on time even with no internet.
   [signage.md](sections/signage.md)
+- 2026-12-11 — A Bar, built during the freeze by the owner's choice ("Bar setup option venum"): an add-on, off by default,
+  for any property kind (in Tamil Nadu only a hotel with rooms or a club can hold a bar licence — the owner switches it on).
+  Liquor is outside GST: state **VAT is added on top of the menu price** (rate typed by the owner, 0 until set); food and
+  drinks at one table get **one bill**, GST on the food and VAT on the liquor shown as separate sections. At the bar the
+  bartender takes orders; **money is taken by the bar manager or a cashier**, not the bartender. The closing count is
+  **blind**: the bartender counts, only the owner, managers and the bar manager see the gap in ml and ₹. bar.md.
+- 2026-12-11 — In the Bar's first version a bill carrying liquor VAT is paid at the counter: it cannot be charged to a room,
+  refunded by credit note or given a GST tax invoice (each refuses in plain words), and liquor is not offered on the public
+  or table-QR menu. Room charging and the credit note's VAT share are the Bar's task T7. billing-and-invoices.md.

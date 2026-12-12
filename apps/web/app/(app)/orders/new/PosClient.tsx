@@ -26,7 +26,7 @@ import { hasOptions, defaultVariant, linePrice, lineKey, lineName, lineExtras, o
 import Link from "next/link";
 
 type Cat = { id: string; name: string };
-type Item = Optioned & { gst_rate?: number | null; prep_minutes?: number | null; is_veg: boolean; category_id: string | null; is_available: boolean; image_url: string | null; station?: string | null; categories?: { station: string | null } | null };
+type Item = Optioned & { gst_rate?: number | null; liquor_vat?: number | null; prep_minutes?: number | null; is_veg: boolean; category_id: string | null; is_available: boolean; image_url: string | null; station?: string | null; categories?: { station: string | null } | null };
 type Table = { id: string; name: string; status: string };
 type Guest = { id: string; booking_no: number; rooms: { number: string } | null; guests: { full_name: string } | null };
 /** What the pantry can still cover, keyed by dish. A dish that is absent has no recipe: it moves no
@@ -406,9 +406,9 @@ export function PosClient({ categories, items, tables, initialTable, initialType
     const clientId = crypto.randomUUID();
     const savedHere = () => { dropDraft(); clearTicket(); toast("Saved on this device · sends when online"); };
     /* what the floor and the offline bill draw for this ticket while it waits on the device (lib/offline/local.ts): the dishes
-       by name, at the price the till showed, with the dish's own GST rate — never sent */
+       by name, at the price the till showed, with the dish's own GST rate — or, for liquor (0221), GST 0 and its VAT % — never sent */
     const show: OrderShow = { type, table_id: payload.table_id, where: label ?? "", customer: customer.name || null,
-      lines: lines.map((l) => ({ name: lineName(l.item, l.variant), qty: l.qty, price: unit(l), gstRate: l.item.gst_rate ?? null, note: l.note || null, extras: lineExtras({ addons: l.addons, components: l.item.components }) })) };
+      lines: lines.map((l) => ({ name: lineName(l.item, l.variant), qty: l.qty, price: unit(l), gstRate: l.item.liquor_vat != null ? 0 : l.item.gst_rate ?? null, ...(l.item.liquor_vat != null ? { vatRate: l.item.liquor_vat } : {}), note: l.note || null, extras: lineExtras({ addons: l.addons, components: l.item.components }) })) };
     // more dishes for an order that is still on this device: queued behind it — the outbox sends the order first, then these
     if (adding?.local) {
       await enqueue("place_order", { ...payload, add_to_client: adding.local, client_id: clientId, placed_at: new Date().toISOString() }, `Add to ${label} · ${count} items`, show);

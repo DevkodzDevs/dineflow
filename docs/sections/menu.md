@@ -26,6 +26,19 @@ when any dish is off (`data-cat="soldout"`, a filter).
 groups it offers), `GroupsManager` (the groups themselves, shared across dishes) and `ComboParts`.
 A dish card shows what it has as small pills — `combo · 3`, `Half / Full`, `2 add-ons`.
 
+**A size draws its share of the recipe** (0220, 2026-12-11 — the Bar's first piece). Each size row in `OptionsEditor` has
+**Uses ×** after the price (`menu_variants.recipe_mult`, default 1, step 0.25, from 0.25; a `×` inside the box, the header
+reads *Price · Uses ×*): how many times one of this size draws the dish's recipe from the pantry. A whisky dish with a
+30 ml recipe sells *30 ml* ×1, *60 ml* ×2, *Bottle* ×25 (750 ml); the line under the rows says *a 60 ml peg uses 2× the
+30 ml recipe*. A value outside 0.25–10 000 rings red and Save says which size (`parseRecipeMult`, `packages/shared/src/
+liquor.ts`). On a phone the size's name takes the first line and price, Uses ×, default and remove the second — four boxes
+do not fit 412 px. Only Menu reads the multiple (`OPTION_SELECTS.variantsWithMult`, passed through `optionReads(s, rid,
+sizes)` / `optionsFor(…, sizes)`); the till and kiosk keep the plain select. `saveVariants` writes it with the price, so
+the Menu wall decides both. The editor sends it only for a size whose Uses × changed and a new size other than ×1 (a
+new ×1 is `null`: the column's own 1, nothing written); a size that does not say keeps what it had — by id, untouched;
+re-created by name (the photo import's update sends no ids and re-inserts the sizes), it takes the old size of that
+name's multiple.
+
 **The dishes** (`MenuClient.tsx`, `data-dish`; 2026-10-15, after the owner marked the first cards "not looking
 good"). **On a phone a list** (`[data-dish-list]`, `sm:hidden`): one row per dish — a 64px photo (tap to change it)
 with the veg chip on its corner, the name, the price with *Available* / *Sold out*, "15 min · N ingredients" (or
@@ -149,6 +162,16 @@ See online-and-channels.md, *Dishes online*.
 
 - **A price comes from the cheapest variant when variants exist** — the card shows `from ₹X`. Do not
   read `menu_items.price` as the sell price without checking `menu_variants`.
+- **A size's Uses × moves stock** (0220). `consume_recipe` multiplies the dish's recipe and a combo's parts — not
+  add-ons — by the line's size's `recipe_mult`: by `variant_id`, else by `variant_name` within the dish (an accepted
+  online order's line carries only the name), else 1. The stock block (`_stock_short`) counts a line as qty × multiple
+  and names the size when one size of a multiple other than 1 is asked for: *Black Dog · 60 ml (12 left)*. Still one
+  recipe a line: the Kitchen's *needs* (`kots_needs`), the till's *N left* (`menu_stock`) and the till's own warning in
+  `PosClient` — the server refuses, the till does not warn first. **Code and 0220 ship in either order**: if the read with
+  `recipe_mult` fails (0220 not applied), the page reads the sizes without it — never a dish in sizes shown as one size,
+  which Save would turn into one — and the editor sends Uses × only when it is changed or a new size's is not ×1, which
+  needs 0220.
+  [inventory.md](inventory.md) · [data-and-rls.md](data-and-rls.md)
 - **`is_available` is the sold-out switch, not stock.** See [orders-and-till.md](orders-and-till.md).
 - **Deleting a category does not delete its dishes**; they fall back to uncategorised.
 - **The AI buttons only appear when `ai` is true** — since 2026-11-09 that is the key **and** the property's `ai`
@@ -275,6 +298,18 @@ A new place that shows a dish photo uses `DishImage`, not a bare `<img src={imag
   property (5%)" (null) or 0 · 5 · 12 · 18 · 28 · 40%; **HSN / SAC** — 4 to 8 digits, for packaged goods (blank = restaurant
   service, SAC 996331). `saveMenuItem` checks both and only writes them when the form sends them (an import or Scan leaves a
   dish's rate alone). The rate is copied onto each order line when it is ordered (billing-and-invoices.md).
+- **GST or Liquor (VAT) per dish (0221, 2026-12-11 — the Bar, T2).** Once 0221 is there (`"bar_vat_rate" in
+  session.restaurant` → MenuClient's `bar` prop), the editor's tax row starts with **Tax** (`[data-dish-taxclass]`,
+  `name="tax_class"`: *GST* or *Liquor (VAT)*) for the owner or a manager; for liquor a **VAT %** box (`menu_items.vat_rate`,
+  0–100, blank = the property's Bar VAT %, shown as the placeholder) takes the GST select's place — the GST rate is sent
+  back unchanged as a hidden field, and HSN's placeholder reads 2208. Anyone else sees *Liquor · VAT x% · owner or manager
+  changes it* (`[data-dish-liquor]`); `guard_menu_item_write` refuses `tax_class` / `vat_rate` from any other role.
+  `saveMenuItem` writes the two only when the form sends `tax_class` (an import, Scan or an older page leaves them alone);
+  a GST dish's `vat_rate` is cleared. Liquor is outside GST: the line carries VAT on the bill, not GST, and the dish
+  cannot be ordered from the guest's phone — `dine_storefront` / `dine_order` (`/dine`: table QR, room QR, online
+  ordering) leave it out (billing-and-invoices.md, 2026-12-11). **Not done:** the property's own website
+  (`website_public`, `/site`) and the TV menu (`screen_feed`) still list a liquor dish; `_copy_menu` (0220) does not copy
+  `tax_class` / `vat_rate` to an outlet; the till and the cards show no liquor badge.
 - **Shorter copy (2026-10-29, the owner: "maximum 3 or 4 words, try 2 or 3 — clean and neat").** Subtitles, hints, helper
   lines and empty-state hints cut to two–four words, or removed where they said the obvious. Error and refusal messages,
   steps to follow outside the app, printed and exported text, WhatsApp bodies and tooltips were left as they were.

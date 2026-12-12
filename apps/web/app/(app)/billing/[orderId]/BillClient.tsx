@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Printer, Plus, Trash2, QrCode, Smartphone, Timer, MessageCircle, Ticket as TicketIcon, UserRound, Coins, Copy, Check, ExternalLink, X, Package, Undo2, Percent, ChevronDown } from "lucide-react";
 import { Button, Field, Card, cn, Pill, PhoneInput } from "@/components/ui";
 import { ReasonDialog } from "@/components/ui/ReasonDialog";
-import { computeBill, formatINR, PAYMENT_METHODS, billTitle, SAC, gstCollectable, lineExtras, type PaymentMethod, type TaxLine } from "@dineflow/shared";
+import { computeBill, formatINR, PAYMENT_METHODS, billTitle, SAC, gstCollectable, lineExtras, type PaymentMethod, type TaxLine, type VatLine } from "@dineflow/shared";
 import { RefundSheet } from "./RefundSheet";
 import { generateBill, settleBill, voidBill, lookupCustomer, checkCoupon, type Customer, type Coupon } from "../actions";
 import { enqueue, sendOrQueue } from "@/lib/offline/sync";
@@ -22,14 +22,16 @@ import { postOrderToRoom } from "../../frontdesk/actions";
 import { BedDouble, FileText } from "lucide-react";
 import { diningInvoice } from "../../invoices/actions";
 
-type Item = { id: string; name_snapshot: string; qty: number; price_snapshot: number; gst_rate?: number | null; status: string; notes?: string | null; addons?: { name: string; price: number }[] | null; components?: { name: string; qty: number }[] | null };
+type Item = { id: string; name_snapshot: string; qty: number; price_snapshot: number; gst_rate?: number | null; vat_rate?: number | null; status: string; notes?: string | null; addons?: { name: string; price: number }[] | null; components?: { name: string; qty: number }[] | null };
 type Order = { id: string; order_no: number; status: string; type: string; customer_name: string | null; customer_phone?: string | null; created_at: string; promised_at?: string | null; served_at?: string | null; promise_minutes?: number | null; promise_pct?: number | null; token_no?: number | null; delivery_address?: string | null; dining_tables: { name: string } | null; order_items: Item[];
   /* 0146: what an online order brought — its offer's money off, packing & delivery — and the channel it came through */
   discount_amount?: number | null; extra_charges?: number | null; offer_title?: string | null; channel_id?: string | null; order_channels?: { kind: string } | null };
 type CreditNote = { id: string; cn_no: number; amount: number; taxable: number; cgst: number; sgst: number; refund_method: string; reason: string; created_at: string };
 type Bill = { id: string; bill_no: number; promise_fee?: number; promise_waived?: number; promise_kept?: boolean | null; points_redeemed?: number; points_earned?: number; coupon_code?: string | null; subtotal: number; discount_pct: number; discount_amount: number; service_charge: number; cgst: number; sgst: number; round_off: number; total: number; status: string; created_at: string; paid_at: string | null; pay_token?: string | null; pay_claim_ref?: string | null; pay_claimed_at?: string | null; pay_qr_id?: string | null; pay_qr_url?: string | null; pay_qr_amount?: number | null; payments: { method: string; amount: number; ref: string | null }[];
-  charges?: number | null; service_charge_on?: boolean | null; tax_lines?: TaxLine[] | null; gst_by_operator?: boolean | null; credit_notes?: CreditNote[] } | null;
-type Rest = { name: string; gstin: string | null; address: string | null; phone: string | null; gst_rate: number; service_charge_pct: number; legal_name?: string | null; gst_scheme?: string | null; gst_state_code?: string | null; fssai_no?: string | null; loyalty_enabled?: boolean; loyalty_point_value?: number; loyalty_min_redeem?: number; upi_vpa?: string | null; upi_payee?: string | null };
+  charges?: number | null; service_charge_on?: boolean | null; tax_lines?: TaxLine[] | null; gst_by_operator?: boolean | null; credit_notes?: CreditNote[];
+  /* 0221: the liquor's share of the base, its VAT and the VAT per rate — absent before the migration, 0 on a bill without liquor */
+  vat_base?: number | null; vat?: number | null; vat_lines?: VatLine[] | null } | null;
+type Rest = { name: string; gstin: string | null; address: string | null; phone: string | null; gst_rate: number; service_charge_pct: number; legal_name?: string | null; gst_scheme?: string | null; gst_state_code?: string | null; fssai_no?: string | null; loyalty_enabled?: boolean; loyalty_point_value?: number; loyalty_min_redeem?: number; upi_vpa?: string | null; upi_payee?: string | null; bar_vat_tin?: string | null };
 
 const OPERATOR_NOTE = "GST on this supply is paid by the e-commerce operator under section 9(5) of the CGST Act.";
 
@@ -70,7 +72,8 @@ export function BillClient({ order, bill, restaurant, cashier, inHouse = [], bil
     when: new Date(bill?.created_at ?? Date.now()).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }),
     where: order.dining_tables?.name ? `Table ${order.dining_tables.name}` : order.type === "takeaway" ? "Takeaway" : order.type === "room_service" ? "Room service" : "Delivery",
     cashier,
-    lines: order.order_items.filter((i) => i.status !== "cancelled").map((i) => ({ name: i.name_snapshot, qty: i.qty, price: Number(i.price_snapshot), note: i.notes ?? null, extras: lineExtras(i) })),
+    lines: order.order_items.filter((i) => i.status !== "cancelled").map((i) => ({ name: i.name_snapshot, qty: i.qty, price: Number(i.price_snapshot), note: i.notes ?? null, extras: lineExtras(i), liquor: i.vat_rate != null })),
+    vatBase: Number(totals.vatBase ?? 0), vat: Number(totals.vat ?? 0), vatLines: shownVat, vatTin: restaurant.bar_vat_tin ?? null,
     subtotal: Number(totals.subtotal ?? bill?.subtotal ?? 0), discount: Number(totals.discount ?? bill?.discount_amount ?? 0),
     service: Number(totals.serviceCharge ?? bill?.service_charge ?? 0),
     cgst: Number(totals.cgst ?? bill?.cgst ?? 0), sgst: Number(totals.sgst ?? bill?.sgst ?? 0), roundOff: Number(bill?.round_off ?? 0),
@@ -85,7 +88,7 @@ export function BillClient({ order, bill, restaurant, cashier, inHouse = [], bil
     loyalty: bill && Number(bill.points_earned ?? 0) > 0 ? `You earned ${Math.round(Number(bill.points_earned))} points on this visit` : undefined,
     offline: !online,
   });
-  const billData = () => ({ restaurant: printRest, title: billTitle(restaurant.gst_scheme, restaurant.gstin, bill?.status === "paid"), gstRate: printRate, sac: SAC.restaurant, charges: Number(bill?.charges ?? 0), taxLines: shownTax, operatorNote: eco ? OPERATOR_NOTE : undefined, billNo: bill ? `BILL-${String(bill.bill_no).padStart(4, "0")}` : "BILL", when: new Date(bill?.created_at ?? Date.now()).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }), tableOrType: order.dining_tables?.name ?? `${order.type === "takeaway" ? "Takeaway" : order.type === "room_service" ? "Room service" : "Delivery"}${order.token_no ? ` · Token ${order.token_no}` : ""}${order.delivery_address ? ` · ${order.delivery_address}` : ""}`, cashier, items: order.order_items.filter((i) => i.status !== "cancelled").map((i) => ({ name: i.name_snapshot, qty: i.qty, price: Number(i.price_snapshot), note: i.notes ?? null, extras: lineExtras(i) })), subtotal: Number(bill?.subtotal ?? 0), discount: Number(bill?.discount_amount ?? 0), service: Number(bill?.service_charge ?? 0), promiseFee: Number(bill?.promise_fee ?? 0), promiseWaived: Number(bill?.promise_waived ?? 0), cgst: Number(bill?.cgst ?? 0), sgst: Number(bill?.sgst ?? 0), roundOff: Number(bill?.round_off ?? 0), total: Number(bill?.total ?? 0), payments: pays.map((p) => ({ method: p.method, amount: Number(p.amount) })), offline: !online, upiQr: payUrl ?? undefined, qrPng, loyalty: bill && Number(bill.points_earned ?? 0) > 0 ? `You earned ${Math.round(Number(bill.points_earned))} points on this visit` : undefined });
+  const billData = () => ({ restaurant: printRest, title: billTitle(restaurant.gst_scheme, restaurant.gstin, bill?.status === "paid"), gstRate: printRate, sac: SAC.restaurant, charges: Number(bill?.charges ?? 0), taxLines: shownTax, operatorNote: eco ? OPERATOR_NOTE : undefined, billNo: bill ? `BILL-${String(bill.bill_no).padStart(4, "0")}` : "BILL", when: new Date(bill?.created_at ?? Date.now()).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }), tableOrType: order.dining_tables?.name ?? `${order.type === "takeaway" ? "Takeaway" : order.type === "room_service" ? "Room service" : "Delivery"}${order.token_no ? ` · Token ${order.token_no}` : ""}${order.delivery_address ? ` · ${order.delivery_address}` : ""}`, cashier, items: order.order_items.filter((i) => i.status !== "cancelled").map((i) => ({ name: i.name_snapshot, qty: i.qty, price: Number(i.price_snapshot), note: i.notes ?? null, extras: lineExtras(i), liquor: i.vat_rate != null })), vatBase: Number(bill?.vat_base ?? 0), vat: Number(bill?.vat ?? 0), vatLines: bill?.vat_lines ?? [], vatTin: restaurant.bar_vat_tin ?? null, subtotal: Number(bill?.subtotal ?? 0), discount: Number(bill?.discount_amount ?? 0), service: Number(bill?.service_charge ?? 0), promiseFee: Number(bill?.promise_fee ?? 0), promiseWaived: Number(bill?.promise_waived ?? 0), cgst: Number(bill?.cgst ?? 0), sgst: Number(bill?.sgst ?? 0), roundOff: Number(bill?.round_off ?? 0), total: Number(bill?.total ?? 0), payments: pays.map((p) => ({ method: p.method, amount: Number(p.amount) })), offline: !online, upiQr: payUrl ?? undefined, qrPng, loyalty: bill && Number(bill.points_earned ?? 0) > 0 ? `You earned ${Math.round(Number(bill.points_earned))} points on this visit` : undefined });
   const router = useRouter(); const [pending, start] = useTransition(); const [err, setErr] = useState<string | null>(null);
   /* A composition dealer or an unregistered business may not collect tax, so the preview must not
      show any — the bill the server raises will not have it either. */
@@ -137,12 +140,18 @@ export function BillClient({ order, bill, restaurant, cashier, inHouse = [], bil
   const lateBy = promisedAt && servedAt ? Math.round((servedAt.getTime() - promisedAt.getTime()) / 60000) : null;
   const hhmm = (d: Date) => d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" });
   const live = order.order_items.filter((i) => i.status !== "cancelled");
-  const preview = computeBill({ lines: live.map((i) => ({ price: Number(i.price_snapshot), qty: i.qty, gstRate: i.gst_rate ?? null })), discountPct: discPct + (coupon?.pct ?? 0), discountAmount: discAmt + (coupon?.amount ?? 0) + redeemAmt + onlineOff, serviceChargePct: scPct, serviceCharge: scOn, gstRate: Number(restaurant.gst_rate), collectGst: collect, charges: packing, promiseKept: kept, promisePct: Number(order.promise_pct ?? 0) });
-  const totals = bill ? { subtotal: Number(bill.subtotal), discount: Number(bill.discount_amount), serviceCharge: Number(bill.service_charge), cgst: Number(bill.cgst), sgst: Number(bill.sgst), roundOff: Number(bill.round_off), total: Number(bill.total), charges: Number(bill.charges ?? 0) } : preview;
+  // 0221: a liquor line (vat_rate pinned by order_item_tax) is outside GST — the preview shares the base the way generate_bill does
+  const preview = computeBill({ lines: live.map((i) => ({ price: Number(i.price_snapshot), qty: i.qty, gstRate: i.gst_rate ?? null, vatRate: i.vat_rate ?? null })), discountPct: discPct + (coupon?.pct ?? 0), discountAmount: discAmt + (coupon?.amount ?? 0) + redeemAmt + onlineOff, serviceChargePct: scPct, serviceCharge: scOn, gstRate: Number(restaurant.gst_rate), collectGst: collect, charges: packing, promiseKept: kept, promisePct: Number(order.promise_pct ?? 0) });
+  const totals = bill ? { subtotal: Number(bill.subtotal), discount: Number(bill.discount_amount), serviceCharge: Number(bill.service_charge), cgst: Number(bill.cgst), sgst: Number(bill.sgst), roundOff: Number(bill.round_off), total: Number(bill.total), charges: Number(bill.charges ?? 0), vatBase: Number(bill.vat_base ?? 0), vat: Number(bill.vat ?? 0) } : preview;
   // the tax per rate: as the bill recorded it, else as the preview makes it; one rate prints "CGST @ 2.5%", several print a table
   const shownTax: TaxLine[] = bill ? (bill.tax_lines ?? []) : preview.taxLines;
+  const shownVat: VatLine[] = bill ? (bill.vat_lines ?? []) : preview.vatLines;   // 0221: the liquor's VAT per rate
   const printRate = bill && !bill.tax_lines ? taxRate : shownTax.length === 1 ? shownTax[0].rate : shownTax.length ? undefined : taxRate;
-  const dishRates = [...new Set(live.map((i) => (i.gst_rate ?? Number(restaurant.gst_rate))))].sort((a, b) => a - b);
+  // 0221: liquor carries VAT, not GST — the hint names both, and a bill with liquor is refused a room, a refund and a GST invoice
+  const foodLines = live.filter((i) => i.vat_rate == null);
+  const dishRates = [...new Set(foodLines.map((i) => (i.gst_rate ?? Number(restaurant.gst_rate))))].sort((a, b) => a - b);
+  const vatRates = [...new Set(live.filter((i) => i.vat_rate != null).map((i) => Number(i.vat_rate)))].sort((a, b) => a - b);
+  const vatBill = vatRates.length > 0 || (!!bill && (Number(bill.vat_base ?? 0) !== 0 || Number(bill.vat ?? 0) !== 0));
   // credit notes on a paid bill, and what is still left to give back
   const notes = bill?.credit_notes ?? [];
   const refundLeft = bill ? Math.max(0, Math.round((Number(bill.total) - notes.reduce((t, n) => t + Number(n.amount), 0)) * 100) / 100) : 0;
@@ -305,15 +314,17 @@ export function BillClient({ order, bill, restaurant, cashier, inHouse = [], bil
                 </button>
               </div>
             )}
-            {!eco && <p className="text-xs text-steel mt-3">{dishRates.length > 1 ? <>GST by dish: {dishRates.map((x) => `${x}%`).join(", ")}</> : <>GST {dishRates[0] ?? restaurant.gst_rate}% (CGST + SGST)</>}</p>}
+            {!eco && <p className="text-xs text-steel mt-3">{(foodLines.length > 0 || vatRates.length === 0) && (dishRates.length > 1 ? <>GST by dish: {dishRates.map((x) => `${x}%`).join(", ")}</> : <>GST {dishRates[0] ?? restaurant.gst_rate}% (CGST + SGST)</>)}{foodLines.length > 0 && vatRates.length > 0 && " · "}{vatRates.length > 0 && <span data-vat-hint>VAT on liquor {vatRates.map((x) => `${x}%`).join(", ")}</span>}</p>}
             {live.some((i) => i.status === "pending" || i.status === "preparing") && <p className="text-xs text-chili mt-2">Items still in kitchen</p>}
             {err && <p className="text-sm text-chili mt-2">{err}</p>}
             <Button size="lg" className="w-full mt-5" data-kbd-primary disabled={pending || order.status !== "open"} onClick={() => start(async () => { const r = await generateBill(order.id, discPct, discAmt, kept, { phone: guest.phone, name: guest.name, redeem, coupon: coupon?.code }, scPct > 0 && !eco ? scOn : undefined); if ("error" in r) setErr(r.error!); else setPays([{ method: "upi", amount: 0, ref: "" }]); })}>Generate bill</Button>
             {inHouse.length > 0 && order.status === "open" && (
               <div className="mt-4 pt-4 border-t border-dashed border-line"><div className="text-xs font-semibold uppercase tracking-wide text-steel mb-2 flex items-center gap-1"><BedDouble size={12} /> Or charge to a room</div>
+                {/* 0221: post_order_to_room refuses an order with liquor — a room's bill has no VAT section yet */}
+                {vatBill ? <p className="text-xs text-steel" data-no-room-liquor>Liquor: bill here, not to a room</p> : (<>
                 <div className="flex gap-2"><select value={roomFor} onChange={(e) => setRoomFor(e.target.value)}><option value="">In-house guest</option>{inHouse.map((g) => <option key={g.id} value={g.id}>Room {g.rooms?.number} · {g.guests?.full_name}</option>)}</select>
                   <Button variant="outline" disabled={pending || !roomFor} onClick={() => start(async () => { const r = await postOrderToRoom(order.id, roomFor); if ("error" in r) setErr(r.error!); else router.push(`/frontdesk/${roomFor}`); })}>Post</Button></div>
-                <p className="text-xs text-steel mt-2">Paid at check-out</p></div>
+                <p className="text-xs text-steel mt-2">Paid at check-out</p></>)}</div>
             )}
           </Card>
         ) : bill.status === "unpaid" ? (<>
@@ -465,10 +476,14 @@ export function BillClient({ order, bill, restaurant, cashier, inHouse = [], bil
                 ))}
               </ul>
             )}
+            {/* 0221: generate_dining_invoice refuses a bill with liquor (it would put GST on the liquor) — the printed bill, with
+                its GST and VAT sections, is that sale's record */}
+            {vatBill ? <p className="mt-4 text-xs text-steel rounded-xl bg-[var(--color-fill)] px-3 py-2.5" data-no-invoice-liquor>Bill with liquor: the printed bill is the invoice</p> : (<>
             <div className="mt-4 grid grid-cols-2 gap-2"><input placeholder="Customer name (optional)" value={inv.name} onChange={(e) => setInv({ ...inv, name: e.target.value })} /><input placeholder="GSTIN (optional)" className="num uppercase" value={inv.gstin} onChange={(e) => setInv({ ...inv, gstin: e.target.value })} /></div>
-            <Button className="w-full mt-2" disabled={pending} onClick={() => start(async () => { const r = await diningInvoice(bill.id, { name: inv.name || order.customer_name || undefined, gstin: inv.gstin }); if ("id" in r) router.push(`/invoices/${r.id}`); else setErr(r.error!); })}><FileText size={16} /> Tax invoice</Button>
+            <Button className="w-full mt-2" disabled={pending} onClick={() => start(async () => { const r = await diningInvoice(bill.id, { name: inv.name || order.customer_name || undefined, gstin: inv.gstin }); if ("id" in r) router.push(`/invoices/${r.id}`); else setErr(r.error!); })}><FileText size={16} /> Tax invoice</Button></>)}
             <div className="flex gap-2 mt-2">{waPhone.length === 10 && payUrl && <a href={waHref(`Thank you for dining at ${restaurant.name}! Your receipt for ${formatINR(Number(bill.total))}: ${payUrl}`)} target="_blank" rel="noreferrer" className="btn btn-outline" aria-label="Send the receipt on WhatsApp" title="Send the receipt on WhatsApp"><MessageCircle size={16} /></a>}<Button variant="outline" className="flex-1" data-kbd-print onClick={() => { void printBill(billData()).catch((e) => setErr((e as Error).message)); }}><Printer size={16} /> {hasPrinter ? "Print receipt" : "Print"}</Button><Link href="/orders" className="flex-1"><Button variant="ink" className="w-full">Next order</Button></Link></div>
-            {refundLeft > 0 && <button type="button" className="mt-3 text-xs text-steel hover:text-chili w-full min-h-10" disabled={pending} onClick={() => setRefunding(true)} data-refund>Refund / credit note</button>}
+            {/* 0221: issue_credit_note refuses a bill with VAT in v1 — a credit note takes back GST only */}
+            {refundLeft > 0 && !vatBill && <button type="button" className="mt-3 text-xs text-steel hover:text-chili w-full min-h-10" disabled={pending} onClick={() => setRefunding(true)} data-refund>Refund / credit note</button>}
             <RefundSheet open={refunding} onClose={() => setRefunding(false)} billId={bill.id} billNo={bill.bill_no} left={refundLeft} method={bill.payments[0]?.method ?? "cash"} />
           </Card>
         )}

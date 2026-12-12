@@ -4,8 +4,9 @@ import { formatINR } from "@/lib/format";
 import { QR } from "@/components/QR";
 import { taxLabels, COMPOSITION_NOTE } from "@dineflow/shared";
 import { useFeature } from "@/components/shell/Features";
+import { vatPrint } from "@/lib/print/vatPrint";
 
-export type ReceiptLine = { name: string; qty: number; price: number; note?: string | null; gstRate?: number; extras?: string[] };
+export type ReceiptLine = { name: string; qty: number; price: number; note?: string | null; gstRate?: number; extras?: string[]; liquor?: boolean };
 export type ReceiptData = {
   restaurant: { name: string; address?: string | null; phone?: string | null; gstin?: string | null; fssai?: string | null; legalName?: string | null; gstScheme?: string | null; stateCode?: string | null };
   title?: string; no: string; when: string; where: string; cashier?: string; guest?: string | null;
@@ -22,6 +23,9 @@ export type ReceiptData = {
   charges?: number;              // 0146: packing & delivery an online order brought
   taxLines?: { rate: number; base: number; cgst: number; sgst: number }[];   // 0146: the bill's tax per rate, as raised
   operatorNote?: string;         // 0146: "GST paid by the e-commerce operator (section 9(5))"
+  vatBase?: number; vat?: number;                              // 0221: the liquor's share of the bill, and its VAT
+  vatLines?: { rate: number; base: number; vat: number }[];    // 0221: the VAT per rate, as raised
+  vatTin?: string | null;                                      // 0221: the bar's VAT registration, printed on a bill with liquor
 };
 
 export const PAPER_PX = { 58: 264, 80: 328 } as const;
@@ -59,8 +63,15 @@ export const Receipt = forwardRef<HTMLDivElement, { data: ReceiptData; className
   // rate out from that: a bill with a service charge printed a 19.8% "rate".)
   const base = d.subtotal - (d.discount ?? 0) - (d.promiseWaived ?? 0) + (d.service ?? 0) + (d.promiseFee ?? 0) + (d.charges ?? 0);
   const rates = [...new Set(d.lines.map((l) => l.gstRate).filter((x): x is number => x != null))];
+  /* 0221: liquor is outside GST — a bill with liquor prints the food with its GST and the liquor with its VAT, and its GST
+     summary is the food's alone (a bill that is all liquor has none). A bill with no liquor is exactly as it was. */
+  const bar = vatPrint(d, d.lines);
+  const gstRows = !bar || bar.foodBase !== 0 || d.cgst > 0 || d.sgst > 0;
+  const vatSummary: { rate: number | null; base: number; vat: number }[] = !bar ? [] : bar.lines.length ? bar.lines : [{ rate: null, base: bar.vatBase, vat: bar.vat }];
   // 0146: a bill that records its tax per rate prints exactly that
-  const groups: { rate: number; taxable: number; cgst?: number; sgst?: number }[] = d.taxLines?.length
+  const groups: { rate: number; taxable: number; cgst?: number; sgst?: number }[] = bar
+    ? (d.taxLines ?? []).map((t) => ({ rate: t.rate, taxable: t.base, cgst: t.cgst, sgst: t.sgst }))
+    : d.taxLines?.length
     ? d.taxLines.map((t) => ({ rate: t.rate, taxable: t.base, cgst: t.cgst, sgst: t.sgst }))
     : rates.length <= 1
     ? [{ rate: d.gstRate ?? rates[0] ?? (base > 0 ? Math.round(((d.cgst + d.sgst) / base) * 1000) / 10 : 0), taxable: base, cgst: d.cgst, sgst: d.sgst }]
@@ -80,6 +91,7 @@ export const Receipt = forwardRef<HTMLDivElement, { data: ReceiptData; className
           {d.restaurant.address && <div className="text-[10.5px] leading-snug opacity-80">{d.restaurant.address}</div>}
           {d.restaurant.phone && <div className="text-[10.5px] opacity-80">{d.restaurant.phone}</div>}
           {d.restaurant.gstin && <div className="text-[10.5px] mt-0.5">GSTIN {d.restaurant.gstin}</div>}
+          {bar && d.vatTin && <div className="text-[10.5px]" data-vat-tin>VAT TIN {d.vatTin}</div>}
           {d.title && <div className="mt-2 text-[11px] font-bold tracking-[0.28em] uppercase">{d.title}</div>}
         </div>
         <hr className="paper-rule" />
@@ -91,15 +103,18 @@ export const Receipt = forwardRef<HTMLDivElement, { data: ReceiptData; className
         {/* ── items ── */}
         <hr className="paper-rule" />
         <div className="paper-row text-[10.5px] uppercase tracking-wider opacity-70"><span>Item</span><span>Qty × Rate</span><span>Amount</span></div>
-        <div className="mt-1 space-y-0.5">
-          {d.lines.map((l, i) => (
-            <div key={i}>
-              <div className="paper-row"><span className="truncate" style={{ maxWidth: "46%" }}>{l.name}</span><span className="opacity-80">{l.qty} × {m(l.price)}</span><span>{m(l.qty * l.price)}</span></div>
-              {l.extras?.map((x, j) => <div key={j} className="pl-2 text-[10.5px] opacity-70">{x}</div>)}
-              {l.note && <div className="pl-2 text-[10.5px] opacity-70">{l.note}</div>}
-            </div>
-          ))}
-        </div>
+        {(bar ? bar.sections : [{ title: "", items: d.lines }]).map((s) => (
+          <div key={s.title || "all"} className="mt-1 space-y-0.5" data-receipt-section={s.title || undefined}>
+            {s.title && <div className="text-[10.5px] font-bold uppercase tracking-wider pt-0.5">{s.title}</div>}
+            {s.items.map((l, i) => (
+              <div key={i}>
+                <div className="paper-row"><span className="truncate" style={{ maxWidth: "46%" }}>{l.name}</span><span className="opacity-80">{l.qty} × {m(l.price)}</span><span>{m(l.qty * l.price)}</span></div>
+                {l.extras?.map((x, j) => <div key={j} className="pl-2 text-[10.5px] opacity-70">{x}</div>)}
+                {l.note && <div className="pl-2 text-[10.5px] opacity-70">{l.note}</div>}
+              </div>
+            ))}
+          </div>
+        ))}
 
         {/* ── totals ── */}
         <hr className="paper-rule" />
@@ -109,8 +124,13 @@ export const Receipt = forwardRef<HTMLDivElement, { data: ReceiptData; className
         {!!d.promiseFee && d.promiseFee > 0 && <div className="paper-row"><span className="opacity-80">On-time promise{d.promiseMinutes ? ` (${d.promiseMinutes} min)` : ""}</span><span>{m(d.promiseFee)}</span></div>}
         {!!d.service && <div className="paper-row"><span className="opacity-80">Service charge</span><span>{m(d.service)}</span></div>}
         {!!d.charges && <div className="paper-row"><span className="opacity-80">Packing &amp; delivery</span><span>{m(d.charges)}</span></div>}
-        {(!composition || d.cgst > 0) && <div className="paper-row"><span className="opacity-80">{taxName("central")}</span><span>{m(d.cgst)}</span></div>}
-        {(!composition || d.sgst > 0) && <div className="paper-row"><span className="opacity-80">{taxName("state")}</span><span>{m(d.sgst)}</span></div>}
+        {bar && bar.foodBase !== 0 && <div className="paper-row"><span className="opacity-80">Food taxable value</span><span>{m(bar.foodBase)}</span></div>}
+        {gstRows && (!composition || d.cgst > 0) && <div className="paper-row"><span className="opacity-80">{taxName("central")}</span><span>{m(d.cgst)}</span></div>}
+        {gstRows && (!composition || d.sgst > 0) && <div className="paper-row"><span className="opacity-80">{taxName("state")}</span><span>{m(d.sgst)}</span></div>}
+        {bar && (<>
+          <div className="paper-row"><span className="opacity-80">Liquor value for VAT</span><span>{m(bar.vatBase)}</span></div>
+          {bar.rows.map((r) => <div key={r.label} className="paper-row" data-vat-row><span className="opacity-80">{r.label}</span><span>{m(r.amount)}</span></div>)}
+        </>)}
         {!!d.roundOff && <div className="paper-row"><span className="opacity-80">Round off</span><span>{m(d.roundOff)}</span></div>}
         <div className="paper-hr-solid" />
         <div className="paper-row paper-total" style={{ fontSize: small ? 15 : 17 }}><span>TOTAL</span><span>{formatINR(d.total)}</span></div>
@@ -128,13 +148,25 @@ export const Receipt = forwardRef<HTMLDivElement, { data: ReceiptData; className
 
         {/* ── GST summary, as a compliant tax invoice must show ── */}
         <hr className="paper-rule" />
-        <div className="text-[10px] uppercase tracking-wider opacity-70">Tax summary</div>
-        <div className="paper-row text-[10px] opacity-70 mt-0.5"><span>Rate</span><span>Taxable</span><span>{lab.central}</span><span>{lab.state}</span></div>
-        {groups.map((g) => (
-          <div key={g.rate} className="paper-row text-[10.5px]">
-            <span>{g.rate}%</span><span>{m(g.taxable)}</span><span>{m(g.cgst ?? (g.taxable * g.rate) / 200)}</span><span>{m(g.sgst ?? (g.taxable * g.rate) / 200)}</span>
+        {groups.length > 0 && (<>
+          <div className="text-[10px] uppercase tracking-wider opacity-70">{bar ? "GST summary · food" : "Tax summary"}</div>
+          <div className="paper-row text-[10px] opacity-70 mt-0.5"><span>Rate</span><span>Taxable</span><span>{lab.central}</span><span>{lab.state}</span></div>
+          {groups.map((g) => (
+            <div key={g.rate} className="paper-row text-[10.5px]">
+              <span>{g.rate}%</span><span>{m(g.taxable)}</span><span>{m(g.cgst ?? (g.taxable * g.rate) / 200)}</span><span>{m(g.sgst ?? (g.taxable * g.rate) / 200)}</span>
+            </div>
+          ))}
+        </>)}
+        {/* 0221: the liquor's VAT, per rate — outside GST */}
+        {bar && (
+          <div className={groups.length > 0 ? "mt-1.5" : ""} data-vat-summary>
+            <div className="text-[10px] uppercase tracking-wider opacity-70">VAT summary · liquor</div>
+            <div className="paper-row text-[10px] opacity-70 mt-0.5"><span>Rate</span><span>Value</span><span>VAT</span></div>
+            {vatSummary.map((l) => (
+              <div key={String(l.rate)} className="paper-row text-[10.5px]"><span>{l.rate === null ? "—" : `${l.rate}%`}</span><span>{m(l.base)}</span><span>{m(l.vat)}</span></div>
+            ))}
           </div>
-        ))}
+        )}
 
         <div className="text-[9.5px] opacity-75 mt-1.5 leading-snug">
           {d.sac && <>SAC {d.sac} · </>}{lab.stateName && <>Place of supply: {lab.stateName} ({d.restaurant.stateCode}) · </>}Reverse charge: No
