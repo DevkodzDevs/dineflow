@@ -82,7 +82,8 @@ export function BillClient({ order, bill, restaurant, cashier, inHouse = [], bil
     promiseFee: Number(bill?.promise_fee ?? preview.promiseFee ?? 0),
     promiseWaived: Number(bill?.promise_waived ?? preview.promiseWaived ?? 0),
     promiseMinutes: order.promise_minutes ?? undefined,
-    payments: bill?.status === "paid" ? pays.map((p) => ({ method: p.method, amount: Number(p.amount), ref: p.ref })) : undefined,
+    // a paid bill prints what was recorded (bill.payments); the form's state is only a guess on a bill settled elsewhere or reopened
+    payments: bill?.status === "paid" ? (bill.payments?.length ? bill.payments : pays).map((p) => ({ method: p.method, amount: Number(p.amount), ref: p.ref ?? undefined })) : undefined,
     qr: payUrl,
     copyLabel: "Customer copy",
     loyalty: bill && Number(bill.points_earned ?? 0) > 0 ? `You earned ${Math.round(Number(bill.points_earned))} points on this visit` : undefined,

@@ -74,8 +74,8 @@ to everyone: read only, highlighted until seen, with *Seen by n of N* for the to
   empty; the box is 16 px text so iOS does not zoom. From md the two-pane box keeps `100dvh − 372px`, which leaves the
   Assist button room under Send — re-measure if the page header or Assist moves.
 - The search field overrides the global input look (`!border-0 !bg-transparent…`) — without it a second box is drawn.
-- In dev, a hydration warning about the root layout script's `nonce` shows on every page (Chrome hides `nonce` from the
-  DOM). It is not Chat's; the probe sets that one aside and fails on any other.
+- In dev, a hydration warning about the root layout script's `nonce` showed on every page until 2026-12-12 (Chrome hides `nonce`
+  from the DOM; fixed with `suppressHydrationWarning` — shell-and-nav.md). A probe should no longer need to set it aside.
 - Times through `fmtTime` / `fmtDate`, days by IST (`dayOf`) — a date shown without Asia/Kolkata is a hydration error.
 
 ## Verify

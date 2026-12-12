@@ -82,12 +82,14 @@ export const viewport: Viewport = { themeColor: "#0a0a0d", width: "device-width"
 export const dynamic = "force-dynamic";
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const nonce = (await headers()).get("x-nonce") ?? undefined;
+  // The browser hides a script's nonce once the page has loaded (getAttribute gives ""), so React would report a
+  // hydration mismatch on every page — suppressHydrationWarning on each nonce script (that element only), 2026-12-12.
   return (
     <html lang="en" data-theme="dark" suppressHydrationWarning className={`${oswald.variable} ${manrope.variable} ${jet.variable} deck`}>
       <head>
         {/* first in <head>: a build file that is gone (a tab older than the last deploy) reloads the page once onto the new
             build, instead of Next's bare "Application error" — components/shell/staleBoot.ts */}
-        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: STALE_BOOT }} />
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: STALE_BOOT }} />
         {/* installing: Chrome/Edge (Android, Windows, Mac) read the manifest; Safari (iPhone, iPad) reads
             these apple-* tags. Both only from <head> — see the metadata note above. The original
             apple-mobile-web-app-capable spelling is kept for iPads older than iOS 16.4. */}
@@ -98,7 +100,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <meta name="apple-mobile-web-app-title" content="DineFlow" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
         {LAUNCH_IMAGES.map(([f, m]) => <link key={f} rel="apple-touch-startup-image" href={`/splash/${f}`} media={`screen and ${m}`} />)}
-        {process.env.NEXT_PUBLIC_SUPABASE_URL && <><link rel="preconnect" href={process.env.NEXT_PUBLIC_SUPABASE_URL} crossOrigin="anonymous" /><link rel="dns-prefetch" href={process.env.NEXT_PUBLIC_SUPABASE_URL} /></>}<script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_BOOT }} /><script nonce={nonce} dangerouslySetInnerHTML={{ __html: LANG_BOOT }} /><script nonce={nonce} dangerouslySetInnerHTML={{ __html: SIDEBAR_BOOT }} /><script nonce={nonce} dangerouslySetInnerHTML={{ __html: SPLASH_BOOT }} /><script nonce={nonce} dangerouslySetInnerHTML={{ __html: INSTALL_CAPTURE }} /></head>
+        {process.env.NEXT_PUBLIC_SUPABASE_URL && <><link rel="preconnect" href={process.env.NEXT_PUBLIC_SUPABASE_URL} crossOrigin="anonymous" /><link rel="dns-prefetch" href={process.env.NEXT_PUBLIC_SUPABASE_URL} /></>}<script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: THEME_BOOT }} /><script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: LANG_BOOT }} /><script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: SIDEBAR_BOOT }} /><script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: SPLASH_BOOT }} /><script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: INSTALL_CAPTURE }} /></head>
       <body><NavProgress /><ThemeKeeper /><FullLanguage /><FirstPaint>{children}</FirstPaint><ServiceWorker /><ConfirmHost /></body>
     </html>
   );

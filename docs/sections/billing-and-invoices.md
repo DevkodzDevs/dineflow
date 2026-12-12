@@ -457,3 +457,10 @@ bill). With no table it said *Takeaway*, *Room service* or else *Delivery*, so a
 *Delivery*: a Manual bill's "Eat here" order (0198) and a bar tab (T5) both printed **Delivery** on the guest's bill. It now says
 *Eat here* for `dine_in`; *Delivery* is left only for `delivery`. The order page already names it (*Bar tab* while open with the Bar
 add-on, *Eat here* otherwise — [orders-and-till.md](orders-and-till.md)). Seen in the T6 walk's bill screenshot.
+
+## 2026-12-12 — a paid bill prints the payments it was paid with
+
+The receipt on the bill page took its payment lines from the payment form's state, which starts as *UPI · the total*. A bill
+settled anywhere else (another device, the offline queue, the probe) or opened again later printed **UPI** even when it was paid
+in cash (seen on the T7b walk's receipt: paid CASH, printed UPI 1526.00). `BillClient` now prints `bill.payments` — what
+`settle_bill` recorded — and falls back to the form only when the bill has none. A cash bill opened afresh prints *CASH 294.00*.

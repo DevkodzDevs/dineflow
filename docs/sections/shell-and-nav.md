@@ -1208,6 +1208,11 @@ compute is on.
   LANG, SIDEBAR, SPLASH, INSTALL_CAPTURE); `SiteView` on its speculation rules. `'strict-dynamic'` lets those load the rest
   (chunks, Razorpay's checkout.js — both are injected by our own code). 'self' / https: / 'unsafe-inline' are only for browsers
   too old to know nonces. JSON-LD blocks are data and need nothing. The old function is now `gate()`; `middleware()` wraps it.
+- **The dev "1 Issue" is gone (2026-12-12).** The browser hides a script's `nonce` once the page loads (`getAttribute` gives ""),
+  so React reported a hydration mismatch on the six boots on every page — the red *1 Issue* badge of `next dev` (production does
+  not report attribute mismatches). Each nonce script now has `suppressHydrationWarning` (that element only; the html element
+  already had it). Probe: /login, /dashboard, /billing on a fresh dev server — 0 console errors, no issues badge. A stale dev
+  compile can keep showing it on a route compiled before the change: restart `next dev`.
 - **Every page is drawn per request** — the price of a nonce. `/blog/[slug]`, `/for/[kind]` and `/book/[slug]` are
   `force-dynamic` (their prebuilt / 60 s copies would carry a stale nonce); only robots.txt and the sitemaps are built ahead.
   The service worker keeps a page **with its headers** (`kept()` copies them), so an offline copy's nonce matches its policy.

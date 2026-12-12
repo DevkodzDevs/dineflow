@@ -202,7 +202,7 @@ export async function SiteView({ d, url, lang = "en" }: { d: SiteData; url: stri
       {has("menu") && <SiteDishBox action={d.can.order ? { href: `/dine/${d.slug}?tab=order`, label: t("Order online") } : null} />}
       {/* the one or two things a guest does next are fetched as the pointer settles on them (where the browser can) — our
           own pages only: the Directions button wears the same class and must never be fetched from Google ahead of a tap */}
-      {actions.length > 0 && <script type="speculationrules" nonce={nonce} dangerouslySetInnerHTML={{ __html: JSON.stringify({ prefetch: [{ where: { and: [{ selector_matches: ".site a.site-btn-main" }, { href_matches: "/*" }] }, eagerness: "moderate" }] }) }} />}
+      {actions.length > 0 && <script type="speculationrules" nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: JSON.stringify({ prefetch: [{ where: { and: [{ selector_matches: ".site a.site-btn-main" }, { href_matches: "/*" }] }, eagerness: "moderate" }] }) }} />}
       <div className="site-progress" aria-hidden />
       <div className="site-curtain" aria-hidden data-site-curtain><span>
         {/* eslint-disable-next-line @next/next/no-img-element */}
