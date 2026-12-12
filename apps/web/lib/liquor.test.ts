@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { bottlesLabel, validateBrand, validateMeasures, DEFAULT_BAR_MEASURES, costPerUnit, ingredientSchema, isLiquorKind, LIQUOR_KINDS, LIQUOR_LABEL, measureCost, parseRecipeMult } from "@dineflow/shared";
+import { countedMl, validateCount, validateRegisterRange, spanDays, bottlesLabel, validateBrand, validateMeasures, DEFAULT_BAR_MEASURES, costPerUnit, ingredientSchema, isLiquorKind, LIQUOR_KINDS, LIQUOR_LABEL, measureCost, parseRecipeMult } from "@dineflow/shared";
 
 describe("bar measures (0220)", () => {
   it("a peg's cost comes from the bottle: ₹2,000 for 750 ml is ₹80 a 30 ml peg, ₹160 a 60 ml, ₹2,000 the bottle", () => {
@@ -120,5 +120,50 @@ describe("the Bar screen (0222, T3)", () => {
     expect(validateBrand({ ...brand, sizes: [{ name: "30 ml", ml: 30, price: -1 }] }).ok).toBe(false);
     expect(validateBrand({ ...brand, sizes: [{ name: "30 ml", ml: 30, price: "" }] }).ok).toBe(false);
     expect(validateBrand({ ...brand, sizes: [{ name: "A", ml: 30, price: 1 }, { name: "a", ml: 60, price: 2 }] }).ok).toBe(false);
+  });
+});
+
+describe("the closing count and the register (0223)", () => {
+  it("countedMl: bottles × size + the open bottle's ml", () => {
+    expect(countedMl(2, 450, 750)).toBe(1950);
+    expect(countedMl("3", "", 750)).toBe(2250);
+    expect(countedMl("", "120.5", 750)).toBe(120.5);
+    expect(countedMl(0, 0, 750)).toBe(0);
+    expect(countedMl("", 300, null)).toBe(300);          // no bottle size: ml only
+    expect(countedMl(1, 0, null)).toBeNull();            // bottles without a size mean nothing
+    expect(countedMl(-1, 0, 750)).toBeNull();
+    expect(countedMl(1, "abc", 750)).toBeNull();
+  });
+  const a = "11111111-1111-1111-1111-111111111111", b = "22222222-2222-2222-2222-222222222222";
+  it("validateCount: 1–300 lines, each once, numbers ≥ 0, a note of at most 200", () => {
+    const ok = validateCount([{ ingredient_id: a, counted_ml: 1500 }, { ingredient_id: b, counted_ml: 0 }], "  end of night ");
+    expect(ok.ok && ok.value.note).toBe("end of night");
+    expect(ok.ok && ok.value.counts.length).toBe(2);
+    expect(validateCount([{ ingredient_id: a, counted_ml: 1 }]).ok).toBe(true);
+    expect(validateCount([]).ok).toBe(false);
+    expect(validateCount("x").ok).toBe(false);
+    expect(validateCount([{ ingredient_id: a, counted_ml: 1 }, { ingredient_id: a, counted_ml: 2 }]).ok).toBe(false);
+    expect(validateCount([{ ingredient_id: a, counted_ml: -1 }]).ok).toBe(false);
+    expect(validateCount([{ ingredient_id: a, counted_ml: Number.NaN }]).ok).toBe(false);
+    expect(validateCount([{ ingredient_id: a, counted_ml: Infinity }]).ok).toBe(false);
+    expect(validateCount([{ ingredient_id: a, counted_ml: "5" }]).ok).toBe(false);
+    expect(validateCount([{ ingredient_id: a, counted_ml: 10_000_001 }]).ok).toBe(false);
+    expect(validateCount([{ ingredient_id: a, counted_ml: 10_000_000 }]).ok).toBe(true);
+    expect(validateCount([{ ingredient_id: "", counted_ml: 1 }]).ok).toBe(false);
+    expect(validateCount([{ ingredient_id: a, counted_ml: 1 }], "x".repeat(200)).ok).toBe(true);
+    expect(validateCount([{ ingredient_id: a, counted_ml: 1 }], "x".repeat(201)).ok).toBe(false);
+    const many = (n: number) => Array.from({ length: n }, (_, i) => ({ ingredient_id: `id${i}`, counted_ml: 1 }));
+    expect(validateCount(many(300)).ok).toBe(true);
+    expect(validateCount(many(301)).ok).toBe(false);
+  });
+  it("the register's range: real days, in order, at most 93", () => {
+    expect(spanDays("2026-12-01", "2026-12-01")).toBe(1);
+    expect(spanDays("2026-09-30", "2026-12-31")).toBe(93);
+    expect(validateRegisterRange("2026-12-01", "2026-12-12").ok).toBe(true);
+    expect(validateRegisterRange("2026-12-12", "2026-12-01").ok).toBe(false);
+    expect(validateRegisterRange("2026-09-30", "2026-12-31").ok).toBe(true);    // 93 days
+    expect(validateRegisterRange("2026-09-29", "2026-12-31").ok).toBe(false);   // 94
+    expect(validateRegisterRange("2026-13-01", "2026-12-01").ok).toBe(false);
+    expect(validateRegisterRange("", "").ok).toBe(false);
   });
 });

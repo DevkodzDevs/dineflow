@@ -181,3 +181,8 @@ Then receive a small PO on a demo property and confirm the ledger and the level 
   the change is counted + every non-count movement since − current stock, and an ingredient counted again after that time (or this very
   count already applied — a replay) is left alone; null is 0017's rule. The Leaks count goes through `sendOrQueue` and queues
   `counted_at`. Before, a count taken offline at 3 pm and synced at 6 pm erased three hours of sales.
+
+- **Who may count (0223, 2026-12-12).** `stock_count` now needs the owner, a manager or the Pantry module (`has_module('inventory')`);
+  before, anyone signed in could rewrite stock and read the gap. A liquor bottle is counted here only by the owner, a manager or the
+  bar manager; anyone else gets *Bottles are counted in Bar → Count.* (the Bar's blind count — [bar.md](bar.md)). A queued offline
+  count from someone without the Pantry now fails on sync with that message instead of applying.

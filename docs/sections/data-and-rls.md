@@ -1573,3 +1573,28 @@ only when the columns are there. [billing-and-invoices.md](billing-and-invoices.
   was applied then): 0220 in 388 ms, 0221 in 342 ms, 0222 in 265 ms; the API (dine_storefront) answered 200 straight after
   each, and at +2 s and +5 s. No migration had touched the fifteen 0221 functions since 2026-12-11 (the log's last entry
   before was 0219, 2026-12-08, which re-makes none of them). The code went live with them (Dineflow-main, same day).
+
+## 0223 — the Bar's blind count and register; the pantry count gets a role check (2026-12-12, the Bar's T4)
+
+- **What was wrong.** `stock_count` (0017/0169) had no role check: anyone signed in could rewrite any stock and was told the gap. The
+  owner's fourth Bar decision (2026-12-11) is a **blind** closing count — only the owner, managers and the bar manager see the gap.
+- **New.** `bar_counts` + `bar_count_lines` (RLS on; SELECT only for `_bar_sees_gap()`; no INSERT/UPDATE/DELETE grant — the RPC writes).
+  `_bar_can_count()` = the Bar page's rule (owner, manager; or supervisor/supervisor_2/cashier/waiter/store of service, stores, finance,
+  management via `_my_dept()`). `_bar_sees_gap()` = owner, manager, or an active profile with `position = 'bar_manager'`.
+  `bar_count(p_counts, p_note)` locks each bottle row, keeps expected and counted, writes one `adjustment` per bottle with a gap
+  (`ref_type 'bar_count'`, `ref_id` = the count, `unit_cost`), and answers the gap only to `_bar_sees_gap()`. `bar_register(from, to)`
+  (≤ 93 IST days; gap people only): per bottle opening/received/sold/wasted/count gap/other/closing in ml from the ledger; sold by
+  measure from the liquor `order_items` under the dish's own name (a line's `name_snapshot` already carries its size); the counts.
+- **`stock_count` re-made from its live body** (md5-checked in the dry run) with two blocks only: owner/manager or `has_module('inventory')`,
+  and a liquor bottle there only for `_bar_sees_gap()` ("Bottles are counted in Bar → Count."). A store keeper still counts the pantry.
+- **Known limit.** `ingredients.current_stock` stays readable to staff through the API (the pantry's RLS is unchanged); the blindness is
+  on the screens (Bar → Stock hides the shelf from anyone who may not see the gap).
+- Dry run `dry0223.mjs` **43/43** in one rolled-back transaction: applied in 75–148 ms; owner count 1,380 → 1,300 = −80 ml, −₹213.33;
+  a bartender's count saved with no gap in the answer, reads 0 counts, cannot open the register, cannot use the pantry count any more
+  (the old hole) or write `bar_counts`; the bar manager sees all three; a chef is refused; a store keeper counts the pantry but not a
+  bottle there; the register gives received 1,500 / sold 120 / count gap −80 / closing 1,300 and 60 ml × 2 = 120 ml, ₹700, VAT ₹70;
+  add-on off → both refused. After ROLLBACK nothing of 0223 was left and `stock_count` was byte-for-byte as before.
+- **Applied live 2026-12-12** with `apply1.mjs` (pg_timezone_names 670 / 486 / 162 ms, the only pending file, lock_timeout 3 s): 487 ms; the
+  API answered 200 at once, +2 s and +5 s; PostgREST sees both new functions (anon → 42501, not "function not found"). A browser walk
+  on a demo restaurant (owner 1440, bartender 412, bar manager 834) then passed 22 checks, including no non-zero `current_stock` in the
+  bartender's page payload.

@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireSession } from "@/lib/auth";
-import { modulesFor, landingFor, DEFAULT_BAR_MEASURES, type BarMeasure } from "@dineflow/shared";
+import { modulesFor, landingFor, DEFAULT_BAR_MEASURES, seesBarGap, type BarMeasure } from "@dineflow/shared";
 import { seesFresh, deptOf } from "@/components/shell/sections";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { BarClient, type Bottle } from "./BarClient";
@@ -24,6 +24,8 @@ export default async function BarPage({ searchParams }: { searchParams: Promise<
   const rid = session.restaurant.id;
   const canSetup = role === "owner" || role === "manager";
   const owner = role === "owner";
+  // the owner, a manager or the bar manager see the gap, the register and the shelf's quantity; everyone else counts blind
+  const seesGap = seesBarGap(role, session.profile.position ?? null);
   const { tab } = await searchParams;
   const s = await createClient();
 
@@ -38,7 +40,8 @@ export default async function BarPage({ searchParams }: { searchParams: Promise<
     owner ? s.from("restaurants").select("bar_vat_tin").eq("id", rid).maybeSingle() : Promise.resolve(null),
   ]);
   const needsDb = !!bottlesRead.error;
-  const bottles = (needsDb ? [] : (bottlesRead.data ?? [])) as Bottle[];
+  // blind: a person who may not see the gap never receives the shelf quantity at all (not merely hidden on the screen)
+  const bottles = (needsDb ? [] : (bottlesRead.data ?? [])).map((b) => (seesGap ? b : { ...b, current_stock: 0 })) as Bottle[];
 
   const saved = measuresRead && !measuresRead.error ? (measuresRead.data as { bar_measures?: BarMeasure[] | null } | null)?.bar_measures : null;
   const measures = Array.isArray(saved) && saved.length ? saved : DEFAULT_BAR_MEASURES;
@@ -47,10 +50,11 @@ export default async function BarPage({ searchParams }: { searchParams: Promise<
 
   return (
     <>
-      <PageHeader eyebrow="Bottles & pegs" title="Bar" sub="What is on the shelf, and how the bar is set up" />
+      <PageHeader eyebrow="Bottles & pegs" title="Bar" sub="What is on the shelf, the closing count, and how the bar is set up" />
       <BarClient
         bottles={bottles} needsDb={needsDb} canSetup={canSetup} owner={owner} showCost={canSetup}
-        initialTab={tab === "setup" && canSetup ? "setup" : "stock"}
+        seesGap={seesGap}
+        initialTab={tab === "setup" && canSetup ? "setup" : tab === "count" ? "count" : tab === "register" && seesGap ? "register" : "stock"}
         setup={canSetup ? { measures, measuresSaved: Array.isArray(saved) && saved.length > 0, measuresReady: !!measuresRead && !measuresRead.error, vatReady, vat: vatReady ? Number(session.restaurant.bar_vat_rate ?? 0) : 0, tin } : null} />
     </>
   );

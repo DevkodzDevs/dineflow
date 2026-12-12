@@ -149,3 +149,101 @@ export function validateBrand(input: unknown): Checked<BrandInput> {
   }
   return { ok: true, value: { name, kind: p.kind, bottle_ml: Math.round(bottle * 100) / 100, ...(cost !== null ? { bottle_cost: Math.round(cost * 100) / 100 } : {}), ...(vat !== null ? { vat_rate: Math.round(vat * 100) / 100 } : {}), ...(open !== null && open > 0 ? { opening_bottles: Math.round(open * 1000) / 1000 } : {}), sizes } };
 }
+
+/* ───────── the closing count and the register (0223, T4) ───────── */
+
+export const COUNT_LINES_MAX = 300;
+export const COUNT_NOTE_MAX = 200;
+export const COUNT_ML_MAX = 10_000_000;
+export const REGISTER_SPAN_MAX_DAYS = 93;
+
+/**
+ * What a counter has in front of them for one bottle, in ml: full bottles × the bottle's size + the ml in the open one. With no
+ * bottle size only the ml counts. A blank box is 0; anything that is not a number ≥ 0 gives null (the caller refuses the row).
+ */
+export function countedMl(bottles: number | string | null | undefined, ml: number | string | null | undefined, bottleMl: number | string | null | undefined): number | null {
+  const part = (v: number | string | null | undefined) => (v === null || v === undefined || (typeof v === "string" && v.trim() === "") ? 0 : Number(v));
+  const b = part(bottles), m = part(ml), size = known(bottleMl);
+  if (!Number.isFinite(b) || !Number.isFinite(m) || b < 0 || m < 0) return null;
+  const total = (size !== null && size > 0 ? b * size : 0) + m;
+  if (size === null || size <= 0) { if (b > 0) return null; }
+  return Math.round(total * 100) / 100;
+}
+
+export type CountLine = { ingredient_id: string; counted_ml: number };
+
+/** A count as bar_count takes it (0223): 1–300 bottles, each once, counted_ml a finite number ≥ 0 and ≤ 10,000,000, a note of at most 200 characters. */
+export function validateCount(lines: unknown, note?: unknown): Checked<{ counts: CountLine[]; note: string | null }> {
+  if (!Array.isArray(lines) || lines.length < 1) return fail("Count at least one bottle");
+  if (lines.length > COUNT_LINES_MAX) return fail(`At most ${COUNT_LINES_MAX} bottles in one count`);
+  const out: CountLine[] = []; const seen = new Set<string>();
+  for (const l of lines as { ingredient_id?: unknown; counted_ml?: unknown }[]) {
+    const id = typeof l?.ingredient_id === "string" ? l.ingredient_id.trim() : "";
+    if (!id) return fail("A line has no bottle");
+    if (seen.has(id)) return fail("A bottle is counted once in a count.");
+    seen.add(id);
+    const ml = typeof l?.counted_ml === "number" ? l.counted_ml : NaN;
+    if (!Number.isFinite(ml) || ml < 0) return fail("A count cannot be below 0");
+    if (ml > COUNT_ML_MAX) return fail("That count is too large to be right");
+    out.push({ ingredient_id: id, counted_ml: Math.round(ml * 100) / 100 });
+  }
+  const n = note === null || note === undefined ? "" : typeof note === "string" ? note.trim() : null;
+  if (n === null) return fail("The note must be text");
+  if (n.length > COUNT_NOTE_MAX) return fail(`The note is at most ${COUNT_NOTE_MAX} characters`);
+  return { ok: true, value: { counts: out, note: n === "" ? null : n } };
+}
+
+/** The days between two YYYY-MM-DD dates, from to to inclusive; null when either is not a date. */
+export function spanDays(from: string, to: string): number | null {
+  const ok = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`));
+  if (!ok(from) || !ok(to)) return null;
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000) + 1;
+}
+
+/** The register's dates: real days, from not after to, and at most 93 days (bar_register, 0223). */
+export function validateRegisterRange(from: unknown, to: unknown): Checked<{ from: string; to: string }> {
+  if (typeof from !== "string" || typeof to !== "string") return fail("Choose both dates");
+  const n = spanDays(from, to);
+  if (n === null) return fail("Choose both dates");
+  if (n < 1) return fail("The first date is after the last");
+  if (n > REGISTER_SPAN_MAX_DAYS) return fail(`The register covers at most ${REGISTER_SPAN_MAX_DAYS} days`);
+  return { ok: true, value: { from, to } };
+}
+
+/** Who may see the gap and the register (0223): the owner, a manager, or a person whose position is the bar manager. */
+export const seesBarGap = (role: string | null | undefined, position: string | null | undefined): boolean =>
+  role === "owner" || role === "manager" || position === "bar_manager";
+
+export type CountResult = { count_id: string | null; counted: number; short_lines?: number; gap_ml?: number; gap_value?: number };
+export type RegisterBottle = { ingredient_id: string; name: string; kind: string | null; bottle_ml: number | null; active: boolean; cost_per_ml: number | null; opening: number; received: number; sold: number; wasted: number; count_gap: number; other_adj: number; closing: number };
+export type RegisterMeasure = { dish: string; size: string; qty: number; ml: number; amount: number; vat: number };
+export type RegisterCount = { id: string; counted_at: string; by: string | null; note: string | null; lines: number; short_lines: number; gap_ml: number; gap_value: number;
+  detail: { ingredient_id: string; name: string; expected_ml: number; counted_ml: number; gap_ml: number; gap_value: number }[] };
+export type RegisterData = { from: string; to: string; bottles: RegisterBottle[]; measures: RegisterMeasure[]; counts: RegisterCount[] };
+
+const n0 = (v: unknown) => { const x = Number(v); return Number.isFinite(x) ? x : 0; };
+const nn = (v: unknown) => (v === null || v === undefined || v === "" ? null : Number.isFinite(Number(v)) ? Number(v) : null);
+const arr = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? (v as Record<string, unknown>[]) : []);
+
+/** The count RPC's answer with every number a number (numeric columns can arrive as text). The gap fields exist only when the database sent them. */
+export function asCountResult(d: unknown): CountResult {
+  const o = (d ?? {}) as Record<string, unknown>;
+  return {
+    count_id: typeof o.count_id === "string" ? o.count_id : null, counted: n0(o.counted),
+    ...("short_lines" in o ? { short_lines: n0(o.short_lines), gap_ml: n0(o.gap_ml), gap_value: n0(o.gap_value) } : {}),
+  };
+}
+
+/** The register RPC's answer, every ml and rupee value coerced to a number. */
+export function asRegister(d: unknown): RegisterData {
+  const o = (d ?? {}) as Record<string, unknown>;
+  return {
+    from: String(o.from ?? ""), to: String(o.to ?? ""),
+    bottles: arr(o.bottles).map((b) => ({ ingredient_id: String(b.ingredient_id ?? ""), name: String(b.name ?? ""), kind: typeof b.kind === "string" ? b.kind : null, bottle_ml: nn(b.bottle_ml), active: b.active !== false,
+      cost_per_ml: nn(b.cost_per_ml), opening: n0(b.opening), received: n0(b.received), sold: n0(b.sold), wasted: n0(b.wasted), count_gap: n0(b.count_gap), other_adj: n0(b.other_adj), closing: n0(b.closing) })),
+    measures: arr(o.measures).map((m) => ({ dish: String(m.dish ?? ""), size: String(m.size ?? ""), qty: n0(m.qty), ml: n0(m.ml), amount: n0(m.amount), vat: n0(m.vat) })),
+    counts: arr(o.counts).map((c) => ({ id: String(c.id ?? ""), counted_at: String(c.counted_at ?? ""), by: typeof c.by === "string" ? c.by : null, note: typeof c.note === "string" ? c.note : null,
+      lines: n0(c.lines), short_lines: n0(c.short_lines), gap_ml: n0(c.gap_ml), gap_value: n0(c.gap_value),
+      detail: arr(c.detail).map((x) => ({ ingredient_id: String(x.ingredient_id ?? ""), name: String(x.name ?? ""), expected_ml: n0(x.expected_ml), counted_ml: n0(x.counted_ml), gap_ml: n0(x.gap_ml), gap_value: n0(x.gap_value) })) })),
+  };
+}

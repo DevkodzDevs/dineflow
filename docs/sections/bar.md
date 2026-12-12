@@ -1,15 +1,15 @@
 # Bar — bottles, pegs, liquor VAT and the bar's stock
 
-**Routes** `/bar` · `/bar?tab=setup`
-**Files** `app/(app)/bar/page.tsx` · `BarClient.tsx` (tabs, Stock) · `BarSetup.tsx` (VAT, Measures, Add a brand) · `actions.ts` ·
-`packages/shared/src/liquor.ts` (kinds, `bottlesLabel`, `validateMeasures`, `validateBrand`, `measureCost`) ·
+**Routes** `/bar` · `/bar?tab=count` · `/bar?tab=register` · `/bar?tab=setup`
+**Files** `app/(app)/bar/page.tsx` · `BarClient.tsx` (tabs, Stock) · `BarCount.tsx` (the blind count) · `BarRegister.tsx` (the register) · `BarSetup.tsx` (VAT, Measures, Add a brand) · `actions.ts` ·
+`packages/shared/src/liquor.ts` (kinds, `bottlesLabel`, `validateMeasures`, `validateBrand`, `measureCost`, and for T4 `countedMl`, `validateCount`, `validateRegisterRange`, `seesBarGap`, `asRegister`) ·
 `packages/shared/src/features.ts` (the `bar` add-on) · `components/shell/sections.ts` (the menu row)
 **Reads** `ingredients` where `liquor_kind is not null` (0220), `restaurants.bar_measures` (0222), `restaurants.bar_vat_tin` (asked for the owner only)
-**Writes** `bar_setup_save`, `bar_add_brand` (both 0222; dry run `dry0222` 27/27 in one rolled-back transaction; applied live 2026-12-12 with 0220 and 0221)
+**Writes** `bar_setup_save`, `bar_add_brand` (both 0222; dry run `dry0222` 27/27 in one rolled-back transaction; applied live 2026-12-12 with 0220 and 0221) · `bar_count` (0223); reads `bar_register` (0223)
 
 Built 2026-12-11 in worktree `bar-0220`, in seven tasks. **T1** measures (0220) and **T2** liquor VAT (0221) are in the commit
-`ad97ce9`; **T3** (this screen, the add-on, 0222's two RPCs) is the one this note first covers. **None of it is live** until
-0220–0222 are applied.
+`ad97ce9`; **T3** (the Stock and Setup screens, the add-on, 0222's two RPCs) is committed `790aeab`; 0220–0222 are live since 2026-12-12.
+**T4** (the blind closing count and the register, 0223) is described under *Count, Register and the blind rule* below.
 
 ## What it is
 
@@ -51,8 +51,8 @@ alone also the TIN.
 managers also get each line's **value at cost** and a total (`measureCost(pack_cost, pack_qty, stock)`, else the pantry's
 `cost_per_unit`; a bottle with neither is "no bottle cost" and left out of the total, with a line saying how many). A **total row**
 closes the list; kind chips filter it when there is more than one kind. Wide screens show columns, a phone a two-line card.
-With no bottles: *No bottles yet* and, for the owner and managers, a button to Setup. The tab bar shows only when there is more
-than one tab (Setup is for the owner and managers), and Today, Count and Register arrive with T4/T5.
+With no bottles: *No bottles yet* and, for the owner and managers, a button to Setup. The tab bar (Stock · Count · Register · Setup) shows when there is more
+than one tab, which is always since Count is for everyone; `?tab=count|register|setup` opens that tab.
 
 **Setup (owner and manager).** Three cards, each saves on its own:
 - **VAT on liquor** — Bar VAT % and VAT TIN. **Only the owner edits.** A manager sees the rate and a line saying the owner sets
@@ -77,16 +77,46 @@ database holds the same rules): measures 1–8, a name of 1–20 characters uniq
 bottle > 0 and ≤ 5,000 ml, 1–8 sizes none bigger than the bottle, no price below 0. The database's plain-English refusals are
 shown inline as they come.
 
+## Count, Register and the blind rule (T4, 0223)
+
+**Count tab (everyone who can open /bar).** One row per active bottle: brand, kind, bottle size, two boxes — **full bottles** and **ml in
+the open bottle** (a bottle with no size has only the ml box). `countedMl` = bottles × bottle ml + ml. A row left blank is not sent; at least
+one row must be filled; an optional note (≤ 200). Saving calls `barCount` → `bar_count(p_counts, p_note)`, which sets each counted bottle's
+stock to the count and returns `{count_id, counted}` — and, **only to the owner, a manager or a person whose position is `bar_manager`**,
+also `{short_lines, gap_ml, gap_value}` (signed, negative = missing). Everyone else sees only *Count saved — N bottles counted.* The tab
+never shows current stock, expected stock or the gap to a counter.
+
+**The blind rule.** `seesGap` = role owner or manager, or `profile.position === 'bar_manager'` (decided in `page.tsx` by `seesBarGap`).
+For anyone else the **Stock tab hides the quantity** (the "In stock" column, the line on a phone, the litres total), and `page.tsx` does not
+even send `current_stock` (it is zeroed before it reaches the client); brand, kind and bottle size stay. Value at cost stays owner and
+manager. `barCount` also strips the gap from its answer for a non-gap person. **Known limit:** `ingredients.current_stock` is still readable
+through the API by staff (RLS on the pantry is unchanged), so the blindness is on the screens, not in the database.
+
+**Register tab (gap people only; the tab does not exist for others).** From / To dates (default today, `todayIST`; at most 93 days, checked in
+the browser by `validateRegisterRange` and again in `barRegister`) → `bar_register(p_from, p_to)`. Three sections: **Bottles** (opening,
+received, sold, wasted, count gap, other, closing per bottle as "2 bottles + 450 ml" — ml for negatives and for the signed gap/other columns —
+and a totals row in ml), **Sold by measure** (dish, size, qty, ml, amount, VAT, totals; money keeps paise), **Counts** (time in IST, who, lines,
+short lines, gap ml and ₹; each opens to its lines: expected, counted, gap ml, gap ₹). Wide screens show columns (the bottles table from 1024
+px), a phone stacked cards.
+
+**The RPCs (0223).** `bar_count(p_counts jsonb, p_note text) returns jsonb`: counts = `[{ingredient_id, counted_ml}]`, 1–300 bottles, each
+once, `counted_ml ≥ 0`; refusals are plain English ("Only the bar's team counts the bottles.", "A bottle is counted once in a count.", "The Bar
+add-on is off…") and shown as they come. `bar_register(p_from date, p_to date) returns jsonb`: owner, manager or bar manager only (others get
+42501 "The register is for the owner, managers and the bar manager."), IST business days, ≤ 93; returns `{from, to, bottles, measures, counts}`.
+`actions.ts` maps PGRST202 / 42883 / "could not find the function" to *The Bar needs a database update that has not been applied yet.* until
+0223 is applied. `barCount` revalidates `/bar` and `/inventory`.
+
 ## Who sees what
 
-| | Stock | Value at cost | Setup | VAT rate / TIN |
-| --- | --- | --- | --- | --- |
-| Owner | yes | yes | yes | edits both |
-| Manager | yes | yes | yes | sees the rate; never the TIN |
-| Supervisor, cashier, waiter, store of the teams above | yes | no | no | no |
-| Chef, housekeeping, anyone outside those teams | no row, `?locked=bar` | | | |
+| | Stock (quantity) | Value at cost | Count | Register | Setup | VAT rate / TIN |
+| --- | --- | --- | --- | --- | --- | --- |
+| Owner | yes | yes | yes, sees the gap | yes | yes | edits both |
+| Manager | yes | yes | yes, sees the gap | yes | yes | sees the rate; never the TIN |
+| Bar manager (position) | yes | no | yes, sees the gap | yes | no | no |
+| Supervisor, cashier, waiter, store of the teams above | no (brand, kind, size only) | no | yes, blind | no | no | no |
+| Chef, housekeeping, anyone outside those teams | no row, `?locked=bar` | | | | | |
 
-## Until 0222 is live (the screen still opens)
+## Until 0222 and 0223 are live (the screen still opens)
 
 Code and migrations ship in either order. Before 0220 the read of `liquor_kind` fails: Stock says *The Bar needs a database
 update that has not been applied yet*. Before 0221 (`"bar_vat_rate" in session.restaurant` is false) the VAT card says the
@@ -94,10 +124,9 @@ setting needs the update and its fields are off. Before 0222 `restaurants.bar_me
 30 ml and 60 ml with a quiet note that saving needs the update; saving anything, or adding a brand, answers **"The Bar needs a
 database update that has not been applied yet."** (`actions.ts` maps PGRST202 / 42883 / "could not find the function").
 
-## To come (T4–T7)
+## To come (T5–T7)
 
-T4–T5: the bar's register (what was sold, by measure), the **blind closing count** and the **variance** in ml and ₹ — Today, Count
-and Register tabs. T6: **bar tabs** and **happy hour**. T7: **liquor to a room** (posting to a folio) and the **credit note's VAT**.
+T5: a Today view. T6: **bar tabs** and **happy hour**. T7: **liquor to a room** (posting to a folio) and the **credit note's VAT**.
 
 ## Before you edit
 

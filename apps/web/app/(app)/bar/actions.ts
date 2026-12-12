@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requireSession } from "@/lib/auth";
-import { hasFeature, validateMeasures, validateBrand, type BarMeasure, type BrandInput } from "@dineflow/shared";
+import { hasFeature, validateMeasures, validateBrand, validateCount, validateRegisterRange, seesBarGap, asCountResult, asRegister, type BarMeasure, type BrandInput, type CountResult } from "@dineflow/shared";
 
 /** 0222 is not on the database yet (live has 0220–0222 only after they are applied): the function the Bar writes through is missing. */
 const NEEDS_DB = "The Bar needs a database update that has not been applied yet.";
@@ -67,4 +67,35 @@ export async function addBrand(input: BrandInput) {
   const { data, error } = await s.rpc("bar_add_brand", { p: v.value });
   if (error) return { error: said(error) };
   bump(); return { ok: true as const, id: typeof data === "string" ? data : null };
+}
+
+/**
+ * The blind closing count (0223, bar_count). Anyone who can open the Bar counts; the database says who may ("Only the bar's
+ * team counts the bottles.") and sets each bottle's stock to what was counted. The answer carries the gap only for the owner,
+ * a manager or the bar manager — a counter gets `{ count_id, counted }` and nothing about what the shelf should have held.
+ */
+export async function barCount(counts: { ingredient_id: string; counted_ml: number }[], note: string | null) {
+  const s = await requireSession();
+  if (!hasFeature(s.features, "bar")) return { error: "The Bar is not switched on for this property." };
+  const v = validateCount(counts, note); if (!v.ok) return { error: v.error };
+  const c = await createClient();
+  const { data, error } = await c.rpc("bar_count", { p_counts: v.value.counts, p_note: v.value.note });
+  if (error) return { error: said(error) };
+  ["/bar", "/inventory"].forEach((p) => revalidatePath(p));
+  const r = asCountResult(data);
+  // belt and braces: whoever may not see the gap is never handed it, whatever the database sent
+  if (!seesBarGap(s.profile.role, s.profile.position ?? null)) return { ok: true as const, result: { count_id: r.count_id, counted: r.counted } as CountResult };
+  return { ok: true as const, result: r };
+}
+
+/** The register for a span of business days (0223, bar_register): the owner, managers and the bar manager only. */
+export async function barRegister(from: string, to: string) {
+  const s = await requireSession();
+  if (!hasFeature(s.features, "bar")) return { error: "The Bar is not switched on for this property." };
+  if (!seesBarGap(s.profile.role, s.profile.position ?? null)) return { error: "The register is for the owner, managers and the bar manager." };
+  const v = validateRegisterRange(from, to); if (!v.ok) return { error: v.error };
+  const c = await createClient();
+  const { data, error } = await c.rpc("bar_register", { p_from: v.value.from, p_to: v.value.to });
+  if (error) return { error: said(error) };
+  return { ok: true as const, data: asRegister(data) };
 }
