@@ -1676,3 +1676,28 @@ only when the columns are there. [billing-and-invoices.md](billing-and-invoices.
   CGST 5.40 + SGST 5.40 + liquor 210 + VAT 21; *Whole* refunds the rest and the two notes equal the bill in every column; the
   button is gone; Returns' VAT card: *Credit notes 2 −700.00 −70.00*, total 0.00 / 0.00; 1440 dark and 412 paper, no sideways
   scroll. Demo deleted by id, 0 left.
+
+## 0227 — what Supabase's advisors flagged, fixed (2026-12-12; applied live 2026-12-12)
+
+The owner: "check every issue, fix every issue". Generated from the live catalog by `gen0227.mjs` (scratchpad), so the lists are
+exactly what the advisors named. No new table, nothing changes who may read or write what.
+
+- **search_path pinned** on `_data_node_id`, `_job_department`, `_job_target`, `_mirror_buckets`, `apply_ledger` (none is
+  definer; all read only `public`). Public functions with no pinned `search_path`: **0**.
+- **8 policies take `auth.uid()` once per statement** — `(select auth.uid())` in `admin_context.self`, `chat_announcement_reads_read`,
+  `chat_messages_read`, `platform_admins.self_read`, `profiles.self_read`, `staff_voice_read`, `staff_voice_authors_own`,
+  `user_prefs_read_own` (`alter policy` keeps names, roles, commands). A new policy writes `(select auth.uid())`, never bare.
+- **52 foreign-key indexes** (`<table>_<cols>_fk_idx`, `if not exists`): every FK in `public` now has an index under it. A new
+  FK gets its index in the same file.
+- **20 security-definer trigger functions** (`audit_*`, `consume_recipe`, `queue_kot_print`, `stamp_served_at`, …) revoked from
+  public/anon/authenticated. Postgres checks EXECUTE when a trigger is created, not when it fires. The other 54 anon-executable
+  definer functions are the guest pages' calls and stay.
+- **Left on purpose:** `btree_gist` in `public` (exclusion constraints use it), leaked-password protection (an Auth setting — the
+  owner's), the two permissive SELECT policies on `profiles` / `restaurants` (merging them is its own behaviour review), "unused"
+  indexes (the 52 new ones are unused by definition today), no primary key on `rate_hits` / `feedback_ip_hits` (append-only counters).
+- Dry run `dry0227.mjs` **11/11** in one rolled-back transaction (applied inside it in 79 ms): all four advisor counts to 0;
+  as a demo owner an order → bill → cash settle still works (₹756.00), the audit trigger still writes (13 → 14 rows), the owner reads
+  their own profile and no admin rows; anon calling `audit_bills()` is *permission denied*; after ROLLBACK the counts are back to
+  52/8/20/0. Deleting a demo property took 102 ms before and 106 ms after (small tables — the index matters as they grow).
+  Applied live in 224 ms (pg_timezone_names 231/72/71 ms, API 200 at +0/+2/+5 s). Advisors afterwards: unindexed foreign keys and
+  auth_rls_initplan gone; function_search_path_mutable gone.
