@@ -13,6 +13,7 @@ export function QR({ value, size = 140, label, className = "" }: { value: string
   }, [value, size]);
   return (
     <div className={`inline-flex flex-col items-center ${className}`}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- the QR is a data: URL; next/image would need every host listed */}
       {src ? <img src={src} width={size} height={size} alt={value} /> : <div className="shimmer rounded" style={{ width: size, height: size }} />}
       {label && <div className="text-xs mt-1">{label}</div>}
     </div>

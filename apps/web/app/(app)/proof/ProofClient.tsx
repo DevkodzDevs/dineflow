@@ -20,7 +20,7 @@ export function ProofClient({ base, record, links }: { base: string; record: Rec
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<string | null>(null); const [err, setErr] = useState<string | null>(null);
   const [sheet, setSheet] = useState(false);
-  const periods = record?.periods ?? [];
+  const periods = useMemo(() => record?.periods ?? [], [record]);
   const v = record?.verification;
   const growth = useMemo(() => {
     if (periods.length < 4) return null;

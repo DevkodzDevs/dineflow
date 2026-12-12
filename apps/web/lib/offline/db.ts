@@ -25,7 +25,7 @@ function open(): Promise<IDBDatabase> {
   if (typeof indexedDB === "undefined") return Promise.reject(new Error("no indexeddb"));
   return (dbp ??= new Promise((res, rej) => {
     const r = indexedDB.open(DB, VERSION);
-    r.onupgradeneeded = () => { const d = r.result; for (const s of ["outbox", "cache", "meta"]) if (!d.objectStoreNames.contains(s)) s === "outbox" ? d.createObjectStore(s, { keyPath: "id" }) : d.createObjectStore(s); };
+    r.onupgradeneeded = () => { const d = r.result; for (const s of ["outbox", "cache", "meta"]) if (!d.objectStoreNames.contains(s)) d.createObjectStore(s, s === "outbox" ? { keyPath: "id" } : undefined); };
     r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
   }));
 }

@@ -94,6 +94,7 @@ export function ScanClient({ categories, recent, aiEnabled, idScan = false, prop
         <div className="scan-stage" data-mode={mode} data-photo={!!photo}>
           <div className="scan-view">
             <video ref={videoRef} className={cn(mode !== "camera" && "hidden")} muted playsInline autoPlay />
+            {/* eslint-disable-next-line @next/next/no-img-element -- a camera photo as a data: URL; next/image would need every host listed */}
             {photo && mode === "result" && <img src={photo} alt="" />}
             <div className="scan-hud">
               <span className="scan-tag" data-live={mode === "camera" || undefined}><b />{mode === "camera" ? "Live" : mode === "result" ? "Result" : modes.find((m) => m.k === hint)?.label ?? "Auto"}</span>

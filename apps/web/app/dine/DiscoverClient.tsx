@@ -16,7 +16,7 @@ export function DiscoverClient({ initial, q: q0, city: c0, mode: m0 }: { initial
   useEffect(() => {
     const t = setTimeout(() => start(async () => { const r = await reach(() => discover(q, city, mode === "all" ? "" : mode)); if ("list" in r) setList(r.list as P[]); }), 300);
     return () => clearTimeout(t);
-  }, [q, city, mode]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [q, city, mode]);
 
   return (
     <div className="min-h-dvh bg-[var(--color-bg)]">
@@ -46,6 +46,7 @@ export function DiscoverClient({ initial, q: q0, city: c0, mode: m0 }: { initial
                 <motion.div key={p.slug} layout initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: .97 }} transition={{ delay: Math.min(i * 0.03, .3) }}>
                   <Link href={`/dine/${p.slug}`} className="card feather-lift block overflow-hidden h-full">
                     <div className="h-40 bg-gradient-to-br from-[var(--color-champagne)] to-[var(--color-ink)] relative">
+                      {/* eslint-disable-next-line @next/next/no-img-element -- a property's own photo, any host; next/image would need every host listed */}
                       {p.photo && <img src={p.photo} alt="" className="h-full w-full object-cover" />}
                       {p.offers.length > 0 && <span className="absolute bottom-3 left-3 pill pill-gold shadow"><Percent size={11} /> {p.offers[0].title}</span>}
                       {!p.open_now && <span className="absolute top-3 right-3 pill pill-alert">closed now</span>}

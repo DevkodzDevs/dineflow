@@ -63,7 +63,7 @@ export function StorefrontClient({ slug, d, initialSlots, tab, tableToken = null
   const [slotList, setSlotList] = useState<Slot[]>(initialSlots); const [slot, setSlot] = useState<Slot | null>(null);
   const [guest, setGuest] = useState({ full_name: "", phone: "", email: "" });
   const [occasion, setOccasion] = useState(""); const [note, setNote] = useState("");
-  useEffect(() => { start(async () => { const r = await reach(() => fetchSlots(slug, date, party)); if ("slots" in r) { setSlotList(r.slots as Slot[]); setSlot(null); } }); }, [slug, date, party]); // eslint-disable-line
+  useEffect(() => { start(async () => { const r = await reach(() => fetchSlots(slug, date, party)); if ("slots" in r) { setSlotList(r.slots as Slot[]); setSlot(null); } }); }, [slug, date, party]);
 
   /* ── ordering ── */
   const [cart, setCart] = useState<CartLine[]>([]);

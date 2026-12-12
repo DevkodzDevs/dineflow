@@ -69,7 +69,7 @@ transaction you roll back, then apply with `node scripts/migrate.mjs` — agains
 **Gates, all four, every time:**
 
 ```
-pnpm lint        # 0 errors (13 warnings are known)
+pnpm lint        # 0 errors, 0 warnings (2026-12-12)
 pnpm typecheck
 pnpm test        # 635 unit tests in 78 files (2026-12-12)
 pnpm build       # note: this clobbers .next and kills a running `next dev`

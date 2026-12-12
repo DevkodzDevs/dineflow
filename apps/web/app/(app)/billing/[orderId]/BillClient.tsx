@@ -115,7 +115,6 @@ export function BillClient({ order, bill, restaurant, cashier, inHouse = [], bil
     let on = true;
     lookupCustomer(guest.phone).then((r) => { if (!on || "error" in r) return; setKnown(r.customer); if (r.customer?.name) setGuest((g) => (g.name ? g : { ...g, name: r.customer!.name! })); });
     return () => { on = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [guest.phone]);
   const pointValue = Number(known?.point_value ?? restaurant.loyalty_point_value ?? 1);
   const minRedeem = Number(known?.min_redeem ?? restaurant.loyalty_min_redeem ?? 50);

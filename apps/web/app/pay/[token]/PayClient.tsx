@@ -228,6 +228,7 @@ function Shell({ info, children, back = null }: { info: PayInfo; children: React
         {back && <a href={back} className="-mt-3 mb-3 -ml-2 inline-flex items-center gap-1 h-11 px-2 rounded-xl text-[14px] font-semibold text-[var(--color-label-2)] hover:text-[var(--color-label)]" data-pay-back><ChevronLeft size={18} aria-hidden /> Back to the menu</a>}
         <div className="flex items-center gap-3">
           {r.logo_url
+            // eslint-disable-next-line @next/next/no-img-element -- the property's uploaded logo, any host; next/image would need every host listed
             ? <img src={r.logo_url} alt="" className="h-11 w-11 rounded-xl object-cover shrink-0" />
             : <span className="h-11 w-11 rounded-xl bg-[var(--color-label)] text-[var(--color-on-label)] grid place-items-center font-display text-lg shrink-0">{r.name.slice(0, 1)}</span>}
           <div className="min-w-0">
