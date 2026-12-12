@@ -1,7 +1,7 @@
 # Guest-facing pages (no sign-in)
 
 **Routes** `/dine` · `/dine/[slug]` · `/dine/track` · `/book/[slug]` · `/queue/[slug]` · `/checkin/[token]` ·
-`/pay/[token]` · `/record/[token]` · `/attend/[token]` · `/feedback/[slug]` · `/screen/[key]` · `/get` · `/offline`
+`/pay/[token]` · `/record/[token]` · `/attend/[token]` · `/feedback/[slug]` · `/screen/[key]` · `/screen/tv/[key]` · `/get` · `/offline`
 **Files** `app/dine/**` · `app/book/[slug]` · `app/queue/[slug]` · `app/checkin/[token]` · `app/pay/[token]` ·
 `app/record/[token]` · `app/feedback/**` · `app/screen/**` · `app/get` · `app/offline`
 **Writes** `checkin_view`, `checkin_submit`, `dine_storefront`, `dine_discover`, `dine_order`, `dine_reserve`,
@@ -27,6 +27,7 @@ owner installs the app.
 | `/attend/[token]` | a labourer, on their own phone | punch in/out by fingerprint or selfie — see [staff-and-labour.md](staff-and-labour.md) |
 | `/feedback/[slug]` | a diner (`?t=` from the table card, or the printed feedback QR) | a private 1–5 rating, tags, a note, an optional phone |
 | `/screen/[key]` | the TV by the counter | the menu and the parcel tokens (`?show=menu` / `tokens`); dark, no sign-in |
+| `/screen/tv/[key]` | any TV the owner set up (0218) | the property's own pictures and videos in a loop — [signage.md](signage.md); its own key per TV, no sign-in |
 | `/screen/[key]/queue` | the TV at the door (0179) | the waiting list: the join QR, the numbers called with their table, the numbers waiting; a voice calls each number (`?lang=ta` / `hi`, then English); the same key, dark, no sign-in |
 | `/get` | a new owner | install the app |
 | `/offline` | anyone | the service-worker fallback |

@@ -17,7 +17,7 @@ export default async function ScreensPage() {
       <div className="flex items-center gap-3 mb-6">
         <div><div className="text-xs font-semibold uppercase tracking-[0.14em] text-steel">Self-service</div><h1 className="text-3xl">Screens & feedback</h1></div>
       </div>
-      <ScreensClient base={base} name={session.restaurant.name} slug={session.restaurant.booking_slug ?? null} initialKey={"key" in r ? r.key! : null} />
+      <ScreensClient base={base} name={session.restaurant.name} slug={session.restaurant.booking_slug ?? null} initialKey={"key" in r ? r.key! : null} signage={session.features.includes("signage")} />
     </>
   );
 }

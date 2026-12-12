@@ -1445,3 +1445,41 @@ alone with `migrate.mjs --live` after the disk check (pg_timezone_names warm 68�
 425–630 ms); the API answered anon *permission denied* straight after each (schema reloaded). Live through the API as fresh
 demo owners (`same.mjs`): all three equal to the old reads, 38/38. Statements per open: Control room 36 → 6, Kitchen 18 → 6,
 Billing 15 → 6. [dashboard.md](dashboard.md) · [kitchen.md](kitchen.md) · [billing-and-invoices.md](billing-and-invoices.md)
+
+## 0218 — TV signage (2026-12-08, the owner's choice during the freeze, applied live)
+Tables `signage_media`, `signage_playlists` (the loop flag is the column `repeats` — `loop` is a PL/pgSQL word and
+`p.loop` fails inside a function; the JSON still says `loop`), `signage_items`, `signage_screens` (each with its own
+random `key`). RLS on; `revoke all` from anon and authenticated, `select` back to authenticated with a policy of this
+property + owner/manager; every write is a security definer RPC (search_path pinned) that checks the role and
+`has_feature('signage')` itself (`_signage_rid()`). The public bucket `signage` (50 MB a file, pictures and MP4/WebM
+only) with storage policies for owner/manager inside `<auth_restaurant_id()>/`. `signage_media_add` reads the size and
+type from `storage.objects`, not the browser; 250 MB and 300 files a property, 100 items a loop, 20 loops, 20 TVs.
+`signage_feed(p_key, p_have)` is anon (like `screen_feed`): null for an unknown key, a closed place or the add-on off;
+`{same:true}` when the version matches; `last_seen_at` written at most once a minute. `default_features()` re-made
+with `signage` (features.test.ts reads this file).
+Dry run (rolled back): `dry0218.mjs` 54/54 — the first visit's Main loop and Main TV, the stored size and type, another
+property's path / a missing object / a text file / `..` refused, the 250 MB and 50 MB caps, 100 items, the feed's
+same / changed / wrong key / new link / no loop answers, a waiter and another owner refused, no direct writes, anon
+refused on everything but the feed, the storage policies, the add-on off. (The 300-file, 20-loop and 20-TV limits are
+not exercised.) Applied
+alone with `migrate.mjs --live` after the disk check (pg_timezone_names ~80 ms): 227 ms; the API answered straight after.
+[signage.md](signage.md)
+
+## 0219 — TV signage times (2026-12-08, the owner's go after 0218, applied live)
+`signage_slots` (screen, loop, `days` 1–127 a bit each from Monday, `start_min` / `end_min` 0–1439 India time and not
+equal — `end` before `start` runs past midnight; position) with the 0218 pattern: RLS, `revoke all`, `select` to
+authenticated for this property's owner/manager, writes only through `signage_screen_schedule(screen, slots)` (definer,
+search_path pinned, `_signage_rid()`), which saves one TV's list whole: 24 at most, each loop this property's, and no two
+times sharing a minute of the week — each day ticked is a stretch `[from, from + length)` from Monday 00:00, past Sunday
+midnight carried on from Monday (`lib/signage.ts` `slotSpans` splits the same way). Screen and loop deleted → their
+times go (cascade). `signage_board()` gives each TV its `slots`; `signage_feed()` adds `slots` and `loops` (every
+other loop they name, with items) and puts the times and those loops' `updated_at` into its version — `playlist` /
+`items` unchanged, so a TV page from before still plays. A missing key's `jsonb_typeof` is null, so the shape check
+coalesces each (found by the dry run: a time with no loop got through to the loop check).
+Dry run (rolled back): `dry0219.mjs` 33/33 — times saved in order, back to back and other-day times allowed, overlaps
+refused (same day, past midnight, round the week), bad days / from = to / 24:00 / no loop / not a list / 25 times /
+another property's loop refused, a waiter and another owner refused, anon and direct writes refused, RLS, the feed's
+times and loops (each loop once; the TV's own not repeated), an edit to a scheduled loop changing the version (inside one
+transaction `now()` stands still — the dry run ages `updated_at` first), a loop or TV removed taking its times. Applied
+alone after the disk check (pg_timezone_names 82 ms warm): 172 ms; the API knew the function straight after.
+[signage.md](signage.md)
