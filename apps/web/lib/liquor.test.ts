@@ -196,3 +196,66 @@ describe("bar tabs (T5)", () => {
     expect(seesBarMoney(null, undefined)).toBe(false);
   });
 });
+
+import { happyHourPct, happyPrice, validateHappyHour, happyHourLabel, happyHourStatus, type HappyHour } from "@dineflow/shared";
+
+describe("happy hour (0224)", () => {
+  const at = (day: string, hm: string) => new Date(`2026-12-${day}T${hm}:00+05:30`);   // 2026-12-11 is a Friday
+  const late: HappyHour = { on: true, days: [5], from: "22:00", to: "01:00", pct: 20 };
+
+  it("a window past midnight: the evening is the ticked day's, the small hours belong to the day before", () => {
+    expect(happyHourPct(late, at("11", "23:00"))).toBe(20);
+    expect(happyHourPct(late, at("12", "00:30"))).toBe(20);
+    expect(happyHourPct(late, at("12", "01:00"))).toBe(0);   // to is exclusive
+    expect(happyHourPct(late, at("11", "22:00"))).toBe(20);  // from is inclusive
+    expect(happyHourPct(late, at("11", "21:59"))).toBe(0);
+    expect(happyHourPct(late, at("12", "23:00"))).toBe(0);   // Saturday evening: Saturday is not ticked
+    expect(happyHourPct(late, at("10", "23:00"))).toBe(0);   // Thursday
+    expect(happyHourPct(late, at("11", "00:30"))).toBe(0);   // Friday's small hours belong to Thursday
+  });
+  it("is read in India time, whatever zone the Date came from", () => {
+    expect(happyHourPct(late, new Date("2026-12-11T17:30:00Z"))).toBe(20);   // 23:00 IST
+    expect(happyHourPct(late, new Date("2026-12-11T22:00:00Z"))).toBe(0);    // 03:30 IST Saturday
+  });
+  it("a same-day window, and Sunday's small hours wrap to Monday", () => {
+    const h: HappyHour = { on: true, days: [1, 2, 3, 4, 5], from: "17:00", to: "19:00", pct: 30 };
+    expect(happyHourPct(h, at("11", "17:00"))).toBe(30);
+    expect(happyHourPct(h, at("11", "18:59"))).toBe(30);
+    expect(happyHourPct(h, at("11", "19:00"))).toBe(0);
+    expect(happyHourPct(h, at("12", "18:00"))).toBe(0);      // Saturday
+    expect(happyHourPct({ ...late, days: [7] }, at("14", "00:30"))).toBe(20);   // Monday 14 Dec 00:30 belongs to Sunday
+  });
+  it("off, unreadable, from = to or a % out of 1 to 90 is no happy hour", () => {
+    expect(happyHourPct({ ...late, on: false }, at("11", "23:00"))).toBe(0);
+    expect(happyHourPct(null, at("11", "23:00"))).toBe(0);
+    expect(happyHourPct(undefined, at("11", "23:00"))).toBe(0);
+    expect(happyHourPct({ ...late, pct: 95 }, at("11", "23:00"))).toBe(0);
+    expect(happyHourPct({ ...late, pct: 0 }, at("11", "23:00"))).toBe(0);
+    expect(happyHourPct({ ...late, from: "22:00", to: "22:00" }, at("11", "22:00"))).toBe(0);
+    expect(happyHourPct({ ...late, from: "25:00" }, at("11", "23:00"))).toBe(0);
+  });
+  it("the price is rounded to the paise like the database", () => {
+    expect(happyPrice(350, 50)).toBe(175);
+    expect(happyPrice(180, 33.33)).toBe(120.01);
+    expect(happyPrice(280, 20)).toBe(224);
+  });
+  it("validates in the database's words", () => {
+    expect(validateHappyHour({ on: false })).toEqual({ ok: true, value: { on: false } });
+    expect(validateHappyHour({ on: true, days: [], from: "17:00", to: "19:00", pct: 30 })).toEqual({ ok: false, error: "Tick at least one day." });
+    expect(validateHappyHour({ on: true, days: [8], from: "17:00", to: "19:00", pct: 30 })).toEqual({ ok: false, error: "A day is Monday (1) to Sunday (7)." });
+    expect(validateHappyHour({ on: true, days: [1], from: "5pm", to: "19:00", pct: 30 })).toEqual({ ok: false, error: "A time is HH:MM, 00:00 to 23:59." });
+    expect(validateHappyHour({ on: true, days: [1], from: "17:00", to: "17:00", pct: 30 })).toEqual({ ok: false, error: "The happy hour starts and ends at different times." });
+    expect(validateHappyHour({ on: true, days: [1], from: "17:00", to: "19:00", pct: 91 })).toEqual({ ok: false, error: "The happy hour takes 1 to 90 % off." });
+    expect(validateHappyHour({ on: true, days: [1], from: "17:00", to: "19:00", pct: "" })).toEqual({ ok: false, error: "The happy hour takes 1 to 90 % off." });
+    expect(validateHappyHour({ on: true, days: [3, 1, 3], from: "17:00", to: "19:00", pct: "30.456" })).toEqual({ ok: true, value: { on: true, days: [1, 3], from: "17:00", to: "19:00", pct: 30.46 } });
+  });
+  it("labels the window and says where it stands", () => {
+    expect(happyHourLabel({ on: true, days: [1, 2, 3, 4, 5], from: "17:00", to: "19:00", pct: 30 })).toBe("Mon–Fri · 17:00–19:00 · 30 % off liquor");
+    expect(happyHourLabel({ on: true, days: [5, 6], from: "22:00", to: "01:00", pct: 20 })).toBe("Fri, Sat · 22:00–01:00 · 20 % off liquor");
+    expect(happyHourStatus(late, at("11", "23:00"))).toBe("On now — 20 % off liquor until 01:00");
+    expect(happyHourStatus(late, at("11", "12:00"))).toBe("Next: Fri 22:00");
+    expect(happyHourStatus(late, at("11", "23:59")).startsWith("On now")).toBe(true);
+    expect(happyHourStatus({ ...late, on: false }, at("11", "23:00"))).toBe("Off");
+    expect(happyHourStatus(null, at("11", "23:00"))).toBe("Off");
+  });
+});

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Minus, Plus, Leaf, Drumstick, Check } from "lucide-react";
 import { Button, Sheet, cn } from "@/components/ui";
 import { formatINR } from "@/lib/format";
-import { defaultVariant, linePrice, optionProblem, type Addon, type AddonGroup, type Optioned, type Variant } from "@dineflow/shared";
+import { defaultVariant, linePrice, optionProblem, happyPrice, type Addon, type AddonGroup, type Optioned, type Variant } from "@dineflow/shared";
 
 /**
  * The question a dish asks before it goes on a ticket: which size, which extras, how many. Used by
@@ -11,18 +11,21 @@ import { defaultVariant, linePrice, optionProblem, type Addon, type AddonGroup, 
  * a group's minimum and maximum — are the ones price_line() enforces on the server; here they only
  * stop the button, so a waiter is never told "no" after pressing Send.
  */
-export function OptionChooser({ item, onClose, onAdd, initialQty = 1, initialNote = "", initialVariant, initialAddons, withNote = true, verb = "Add" }:
+export function OptionChooser({ item, onClose, onAdd, initialQty = 1, initialNote = "", initialVariant, initialAddons, withNote = true, verb = "Add", happyPct = 0 }:
   { item: Optioned | null; onClose: () => void; onAdd: (variant: Variant | null, addons: Addon[], qty: number, note: string) => void;
     initialQty?: number; initialNote?: string; withNote?: boolean; verb?: string;
     /** a line answered again opens on what it already has (2026-10-30), not on the dish's default */
-    initialVariant?: Variant | null; initialAddons?: Addon[] }) {
+    initialVariant?: Variant | null; initialAddons?: Addon[];
+    /** the till only (0224): the % a happy hour takes off this dish right now — 0 for none; the sizes and the button show the lower price */
+    happyPct?: number }) {
   const [variant, setVariant] = useState<Variant | null>(null);
   const [picked, setPicked] = useState<Addon[]>([]);
   const [qty, setQty] = useState(1);
   const [note, setNote] = useState("");
   useEffect(() => { if (item) { setVariant(initialVariant ?? defaultVariant(item)); setPicked(initialAddons ?? []); setQty(initialQty); setNote(initialNote); } }, [item, initialQty, initialNote, initialVariant, initialAddons]);
   const problem = item ? optionProblem(item, picked) : null;
-  const unit = item ? linePrice(item, variant, picked) : 0;
+  const happy = (p: number) => (happyPct > 0 ? happyPrice(p, happyPct) : p);
+  const unit = item ? happy(linePrice(item, variant, picked)) : 0;
   const toggle = (g: AddonGroup, a: Addon) => setPicked((p) => {
     if (p.some((x) => x.id === a.id)) return p.filter((x) => x.id !== a.id);
     const inGroup = p.filter((x) => g.addons.some((y) => y.id === x.id));
@@ -44,7 +47,7 @@ export function OptionChooser({ item, onClose, onAdd, initialQty = 1, initialNot
                 {item.variants!.map((v) => (
                   <button key={v.id} type="button" onClick={() => setVariant(v)} aria-pressed={variant?.id === v.id}
                     className={cn("h-11 rounded-xl border px-3 flex items-center justify-between text-sm font-semibold transition", variant?.id === v.id ? "border-ink bg-ink text-on-label" : "border-line hover:bg-porcelain")}>
-                    <span className="truncate">{v.name}</span><span className="num">{formatINR(Number(v.price))}</span>
+                    <span className="truncate">{v.name}</span><span className="num">{happyPct > 0 && <s className="mr-1.5 font-normal opacity-60">{formatINR(Number(v.price))}</s>}{formatINR(happy(Number(v.price)))}</span>
                   </button>
                 ))}
               </div>
@@ -74,6 +77,7 @@ export function OptionChooser({ item, onClose, onAdd, initialQty = 1, initialNot
           ))}
           {withNote && <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note for the kitchen (less spicy…)" maxLength={120} />}
           {problem && <p className="text-xs font-semibold text-[var(--color-orange)]">{problem}</p>}
+          {happyPct > 0 && <p className="text-xs font-semibold text-[var(--color-orange)]" data-happy-chooser>Happy hour · {happyPct} % off</p>}
           <div className="flex items-center gap-3 pt-1">
             <div className="flex items-center gap-1">
               <button type="button" onClick={() => setQty((q) => Math.max(1, q - 1))} className="h-11 w-11 rounded-xl border border-line grid place-items-center" aria-label="Fewer"><Minus size={16} /></button>

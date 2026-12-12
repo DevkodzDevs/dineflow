@@ -22,7 +22,7 @@ import { postOrderToRoom } from "../../frontdesk/actions";
 import { BedDouble, FileText } from "lucide-react";
 import { diningInvoice } from "../../invoices/actions";
 
-type Item = { id: string; name_snapshot: string; qty: number; price_snapshot: number; gst_rate?: number | null; vat_rate?: number | null; status: string; notes?: string | null; addons?: { name: string; price: number }[] | null; components?: { name: string; qty: number }[] | null };
+type Item = { id: string; name_snapshot: string; qty: number; price_snapshot: number; list_price?: number | null; gst_rate?: number | null; vat_rate?: number | null; status: string; notes?: string | null; addons?: { name: string; price: number }[] | null; components?: { name: string; qty: number }[] | null };
 type Order = { id: string; order_no: number; status: string; type: string; customer_name: string | null; customer_phone?: string | null; created_at: string; promised_at?: string | null; served_at?: string | null; promise_minutes?: number | null; promise_pct?: number | null; token_no?: number | null; delivery_address?: string | null; dining_tables: { name: string } | null; order_items: Item[];
   /* 0146: what an online order brought — its offer's money off, packing & delivery — and the channel it came through */
   discount_amount?: number | null; extra_charges?: number | null; offer_title?: string | null; channel_id?: string | null; order_channels?: { kind: string } | null };
@@ -140,6 +140,7 @@ export function BillClient({ order, bill, restaurant, cashier, inHouse = [], bil
   const lateBy = promisedAt && servedAt ? Math.round((servedAt.getTime() - promisedAt.getTime()) / 60000) : null;
   const hhmm = (d: Date) => d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" });
   const live = order.order_items.filter((i) => i.status !== "cancelled");
+  const happySaved = Math.round(live.reduce((n, i) => n + (i.list_price != null ? (Number(i.list_price) - Number(i.price_snapshot)) * i.qty : 0), 0) * 100) / 100;
   // 0221: a liquor line (vat_rate pinned by order_item_tax) is outside GST — the preview shares the base the way generate_bill does
   const preview = computeBill({ lines: live.map((i) => ({ price: Number(i.price_snapshot), qty: i.qty, gstRate: i.gst_rate ?? null, vatRate: i.vat_rate ?? null })), discountPct: discPct + (coupon?.pct ?? 0), discountAmount: discAmt + (coupon?.amount ?? 0) + redeemAmt + onlineOff, serviceChargePct: scPct, serviceCharge: scOn, gstRate: Number(restaurant.gst_rate), collectGst: collect, charges: packing, promiseKept: kept, promisePct: Number(order.promise_pct ?? 0) });
   const totals = bill ? { subtotal: Number(bill.subtotal), discount: Number(bill.discount_amount), serviceCharge: Number(bill.service_charge), cgst: Number(bill.cgst), sgst: Number(bill.sgst), roundOff: Number(bill.round_off), total: Number(bill.total), charges: Number(bill.charges ?? 0), vatBase: Number(bill.vat_base ?? 0), vat: Number(bill.vat ?? 0) } : preview;
@@ -316,6 +317,7 @@ export function BillClient({ order, bill, restaurant, cashier, inHouse = [], bil
             )}
             {!eco && <p className="text-xs text-steel mt-3">{(foodLines.length > 0 || vatRates.length === 0) && (dishRates.length > 1 ? <>GST by dish: {dishRates.map((x) => `${x}%`).join(", ")}</> : <>GST {dishRates[0] ?? restaurant.gst_rate}% (CGST + SGST)</>)}{foodLines.length > 0 && vatRates.length > 0 && " · "}{vatRates.length > 0 && <span data-vat-hint>VAT on liquor {vatRates.map((x) => `${x}%`).join(", ")}</span>}</p>}
             {live.some((i) => i.status === "pending" || i.status === "preparing") && <p className="text-xs text-chili mt-2">Items still in kitchen</p>}
+            {happySaved > 0 && <p className="text-xs text-steel mt-2" data-happy-bill><span className="inline-flex items-center rounded-full bg-[var(--color-orange)]/15 text-[var(--color-orange)] px-2 py-0.5 font-semibold mr-1.5">Happy hour</span>Liquor is charged {formatINR(happySaved)} under its menu price; VAT is on the lower price.</p>}
             {err && <p className="text-sm text-chili mt-2">{err}</p>}
             <Button size="lg" className="w-full mt-5" data-kbd-primary disabled={pending || order.status !== "open"} onClick={() => start(async () => { const r = await generateBill(order.id, discPct, discAmt, kept, { phone: guest.phone, name: guest.name, redeem, coupon: coupon?.code }, scPct > 0 && !eco ? scOn : undefined); if ("error" in r) setErr(r.error!); else setPays([{ method: "upi", amount: 0, ref: "" }]); })}>Generate bill</Button>
             {inHouse.length > 0 && order.status === "open" && (

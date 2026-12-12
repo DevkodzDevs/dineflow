@@ -1,11 +1,11 @@
 # Bar — bottles, pegs, liquor VAT and the bar's stock
 
 **Routes** `/bar` · `/bar?tab=tabs` · `/bar?tab=count` · `/bar?tab=register` · `/bar?tab=setup` · the till's `/orders/new?tab=1` (a new bar tab)
-**Files** `app/(app)/bar/page.tsx` · `BarClient.tsx` (tabs, Stock) · `BarCount.tsx` (the blind count) · `BarRegister.tsx` (the register) · `BarTabs.tsx` (the open tabs) · `BarSetup.tsx` (VAT, Measures, Add a brand) · `actions.ts` ·
+**Files** `app/(app)/bar/page.tsx` · `BarClient.tsx` (tabs, Stock) · `BarCount.tsx` (the blind count) · `BarRegister.tsx` (the register) · `BarTabs.tsx` (the open tabs) · `BarSetup.tsx` (VAT, Measures, Happy hour, Add a brand) · `actions.ts` ·
 `packages/shared/src/liquor.ts` (kinds, `bottlesLabel`, `validateMeasures`, `validateBrand`, `measureCost`, and for T4 `countedMl`, `validateCount`, `validateRegisterRange`, `seesBarGap`, `asRegister`; for T5 `TAB_NAME_MAX`, `validateTabName`, `isBarTab`, `seesBarMoney`) ·
 `packages/shared/src/features.ts` (the `bar` add-on) · `components/shell/sections.ts` (the menu row)
 **Reads** `orders` (open dine-in, no table) with `order_items` and `bills` for the Tabs tab · `ingredients` where `liquor_kind is not null` (0220), `restaurants.bar_measures` (0222), `restaurants.bar_vat_tin` (asked for the owner only)
-**Writes** `bar_setup_save`, `bar_add_brand` (both 0222; dry run `dry0222` 27/27 in one rolled-back transaction; applied live 2026-12-12 with 0220 and 0221) · `bar_count` (0223); reads `bar_register` (0223)
+**Writes** `bar_happy_hour_save` (0224, the happy hour) · `bar_setup_save`, `bar_add_brand` (both 0222; dry run `dry0222` 27/27 in one rolled-back transaction; applied live 2026-12-12 with 0220 and 0221) · `bar_count` (0223); reads `bar_register` (0223)
 
 Built 2026-12-11 in worktree `bar-0220`, in seven tasks. **T1** measures (0220) and **T2** liquor VAT (0221) are in the commit
 `ad97ce9`; **T3** (the Stock and Setup screens, the add-on, 0222's two RPCs) is committed `790aeab`; 0220–0222 are live since 2026-12-12.
@@ -137,6 +137,28 @@ a tab among the loose cards as **Bar tab · name**; the order page's title says 
 bartender from money (no Bill button, no phone). A tab opened at the till by someone with no `bar` add-on cannot happen from the screen, but a typed
 `?tab=1` is simply ignored without it.
 
+
+## Happy hour (T6, 0224)
+
+Setup → **Happy hour** (owner or manager; `HappyCard` in `BarSetup.tsx`): a switch, seven day chips (44 px), From, To and % off liquor, a status line
+(*On now — 50 % off liquor until 19:00* / *Next: Fri 22:00* / *Off*, read after mount and each minute) and a footnote. Save → `saveHappyHour` →
+`bar_happy_hour_save` (owner or manager, Bar add-on on; its plain-English errors are shown as they come, and `validateHappyHour` in `liquor.ts` says the
+same words first); switching it off keeps the window. It revalidates `/bar` and `/orders/new`. The setting is `restaurants.bar_happy_hour`
+`{on, days[1..7 Mon..Sun], from "HH:MM", to, pct 1–90}`, read from the session bundle (`"bar_happy_hour" in session.restaurant`); before 0224 the card shows
+*needs the database update* and its fields are off.
+
+- **One window a week, India time.** `from` is inclusive, `to` exclusive. If `to` is before `from` the window runs past midnight: the evening belongs to a ticked
+  day, the small hours (before `to`) to the day *before* — days [Fri], 22:00→01:00 is Fri 22:00 to Sat 01:00. `happyHourPct(h, at)` in `liquor.ts` mirrors
+  the SQL `_happy_hour_pct` exactly (0 when off, unreadable, `from = to`, or % outside 1–90); `liquor.test.ts` pins the edges.
+- **Liquor only, and it is the real price.** A BEFORE INSERT trigger stores a liquor line (`vat_rate` set) inserted in the window at the lower price in
+  `price_snapshot` and keeps the menu price in `order_items.list_price`. The bill, VAT, register and reports all see the charged price; no bill discount.
+  A typed (manual) line keeps its typed price. The till shows the same price before it sends (orders-and-till.md).
+- **Which moment.** An order made in the same transaction is priced at the time it was taken (so an order queued offline gets the window it was taken in);
+  an *Add items* on an open order is priced when it is inserted — an offline *Add items* synced later is priced at sync time.
+- **The receipt prints the price charged.** The print paths are unchanged; only the bill screen and the order page show *Happy hour* and the list price.
+- **Files:** `BarSetup.tsx` (the card), `actions.ts` (`saveHappyHour`), `page.tsx` (`happy`, `happyReady`), `components/OptionChooser.tsx` (`happyPct`),
+  `orders/new/PosClient.tsx`, `billing/[orderId]/BillClient.tsx`, `orders/[id]/OrderDetail.tsx`.
+
 ## Who sees what
 
 | | Stock (quantity) | Value at cost | Count | Register | Setup | VAT rate / TIN | Tabs |
@@ -156,9 +178,9 @@ setting needs the update and its fields are off. Before 0222 `restaurants.bar_me
 30 ml and 60 ml with a quiet note that saving needs the update; saving anything, or adding a brand, answers **"The Bar needs a
 database update that has not been applied yet."** (`actions.ts` maps PGRST202 / 42883 / "could not find the function").
 
-## To come (T6–T7)
+## To come (T7)
 
-T6 happy hour · T7 liquor to a room and the credit note's VAT. (T5 is now bar tabs, done.)
+T7 liquor to a room and the credit note's VAT. (T5 bar tabs and T6 happy hour are done.)
 
 ## Before you edit
 

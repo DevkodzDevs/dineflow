@@ -22,7 +22,7 @@ import { allJobs, cacheGet } from "@/lib/offline/db";
 import { localOrders, LOCAL, FLOOR_SNAP, type FloorSnap, type OrderShow } from "@/lib/offline/local";
 import { usePrinters } from "@/lib/print/usePrinter";
 import { OptionChooser } from "@/components/OptionChooser";
-import { hasOptions, defaultVariant, linePrice, lineKey, lineName, lineExtras, optionProblem, tilePrice, validateTabName, isBarTab, TAB_NAME_MAX, type Optioned, type Variant, type Addon } from "@dineflow/shared";
+import { hasOptions, defaultVariant, linePrice, lineKey, lineName, lineExtras, optionProblem, tilePrice, happyHourPct, happyPrice, validateTabName, isBarTab, TAB_NAME_MAX, type Optioned, type Variant, type Addon, type HappyHour } from "@dineflow/shared";
 import Link from "next/link";
 
 type Cat = { id: string; name: string };
@@ -50,7 +50,7 @@ const typedItem = (name: string, price: number): Item => ({ id: `manual:${name.t
 const LINE_NOTES = ["Less spicy", "Extra spicy", "No onion", "No garlic", "Jain", "Parcel", "Well done", "No ice"];
 const QUICK_NOTES = ["Less spicy", "Extra spicy", "No onion", "No garlic", "Jain", "Kids portion", "Serve together", "Pack separately"];
 
-export function PosClient({ categories, items, tables, initialTable, initialType = null, inHouse = [], stock = {}, running = [], ai = false, promise = null, pairs = {}, popular = {}, notFree = {}, stockBlock = true, addTo = null, manual = false, barTab = false }: { barTab?: boolean; manual?: boolean; addTo?: AddTo | null; categories: Cat[]; items: Item[]; tables: Table[]; initialTable: string | null; initialType?: "takeaway" | "delivery" | null; inHouse?: Guest[]; stock?: Record<string, Cover>; running?: Running[]; ai?: boolean; promise?: { minutes: number; pct: number } | null; pairs?: Record<string, { id: string; n: number }[]>; popular?: Record<string, number>; notFree?: Record<string, "occupied" | "reserved" | "cleaning">; stockBlock?: boolean }) {
+export function PosClient({ categories, items, tables, initialTable, initialType = null, inHouse = [], stock = {}, running = [], ai = false, promise = null, pairs = {}, popular = {}, notFree = {}, stockBlock = true, addTo = null, manual = false, barTab = false, happyHour = null }: { happyHour?: HappyHour | null; barTab?: boolean; manual?: boolean; addTo?: AddTo | null; categories: Cat[]; items: Item[]; tables: Table[]; initialTable: string | null; initialType?: "takeaway" | "delivery" | null; inHouse?: Guest[]; stock?: Record<string, Cover>; running?: Running[]; ai?: boolean; promise?: { minutes: number; pct: number } | null; pairs?: Record<string, { id: string; n: number }[]>; popular?: Record<string, number>; notFree?: Record<string, "occupied" | "reserved" | "cleaning">; stockBlock?: boolean }) {
   const router = useRouter();
   // a parcel or a delivery starts from Orders' header button (?type=), a table from the floor (?table=)
   const [type, setType] = useState<"dine_in" | "takeaway" | "delivery" | "room_service">(addTo?.type ?? initialType ?? "dine_in");
@@ -338,7 +338,12 @@ export function PosClient({ categories, items, tables, initialTable, initialType
   }, [items, cat, q, popularIds]);
   const searchRef = useRef<HTMLInputElement>(null);
   const catName = (id: string | null) => categories.find((c) => c.id === id)?.name ?? "";
-  const unit = (l: Line) => linePrice(l.item, l.variant, l.addons);
+  /* The Bar's happy hour (0224): while it is on, a LIQUOR dish is charged `happyPrice` — what the database will store on the line
+     (a typed line is not touched). Read after mount and each minute, so the server's render and the first client render agree (0). */
+  const [hhPct, setHhPct] = useState(0);
+  useEffect(() => { const tick = () => setHhPct(happyHourPct(happyHour, new Date())); tick(); const t = setInterval(tick, 30000); return () => clearInterval(t); }, [happyHour]);
+  const hp = (it: Item) => (hhPct > 0 && it.liquor_vat != null ? hhPct : 0);
+  const unit = (l: Line) => { const p = linePrice(l.item, l.variant, l.addons); return !l.manual && hp(l.item) > 0 ? happyPrice(p, hhPct) : p; };
   const total = lines.reduce((s, l) => s + unit(l) * l.qty, 0);
   const count = lines.reduce((s, l) => s + l.qty, 0);
   const coverOf = (id: string) => stock[id];
@@ -764,6 +769,7 @@ export function PosClient({ categories, items, tables, initialTable, initialType
                 <div className="flex-1 min-w-0 pt-0.5">
                   <div className="font-bold text-[14.5px] leading-tight line-clamp-2 break-words" title={nm}>{nm}</div>
                   {l.manual && <div className="mt-0.5 text-[12px] text-steel inline-flex items-center gap-1" data-line-typed><PenLine size={11} aria-hidden />Typed price · {formatINR(Number(l.item.price))}</div>}
+                  {!l.manual && hp(l.item) > 0 && <div className="mt-0.5 text-[12px] font-semibold text-[var(--color-orange)]" data-line-happy>Happy hour · {hhPct} % off</div>}
                   {lineExtras({ addons: l.addons, components: l.item.components }).map((x, j) => <div key={j} className="mt-0.5 text-[12px] text-steel truncate">{x}</div>)}
                   {l.note && <div className="mt-0.5 text-[12px] font-semibold text-[var(--color-orange)] truncate" title={l.note} data-line-request>“{l.note}”</div>}
                   {coverOf(l.item.id) && qtyOf(l.item.id) > coverOf(l.item.id)!.portions && <div className="mt-0.5 text-[12px] font-semibold text-[var(--color-orange)]">pantry covers {coverOf(l.item.id)!.portions}</div>}
@@ -982,10 +988,10 @@ export function PosClient({ categories, items, tables, initialTable, initialType
                         {/* the same three lines on every card (2026-10-23, the owner: "the empty space looks awkward — even card
                             heights"): the price row never wraps, and the prep / customisable line is always there (blank when
                             there is nothing to say), so no card has a gap between its name and its price */}
-                        <span className="flex items-center gap-1.5 min-w-0" data-tile-price>
+                        <span className="flex flex-wrap items-center gap-x-1.5 min-w-0" data-tile-price>
                           <VegMark veg={it.is_veg} big />
                           {tp.from && <span className="text-[11.5px] font-semibold text-steel">from</span>}
-                          <span className="font-display num text-[20px] leading-tight">{formatINR(tp.price, { whole: true })}</span>
+                          {hp(it) > 0 ? <><span className="font-display num text-[20px] leading-tight" data-happy-price>{formatINR(happyPrice(tp.price, hhPct), { whole: true })}</span><s className="num text-[12px] text-steel">{formatINR(tp.price, { whole: true })}</s><span className="rounded-full bg-[var(--color-orange-2)] text-[var(--color-orange)] px-1.5 text-[10.5px] font-bold leading-[18px]" data-happy-badge>Happy hour</span></> : <span className="font-display num text-[20px] leading-tight">{formatINR(tp.price, { whole: true })}</span>}
                         </span>
                         <span className="block h-4 text-[11.5px] leading-4 font-semibold text-steel truncate min-w-0" data-tile-meta>
                           {it.prep_minutes ? <><span className="num">{it.prep_minutes}</span> min</> : null}{asks ? <>{it.prep_minutes ? " · " : ""}customisable</> : null}</span>
@@ -1174,7 +1180,7 @@ export function PosClient({ categories, items, tables, initialTable, initialType
         })()}
       </Sheet>
       {/* the question a dish asks: size, extras, how many */}
-      <OptionChooser item={chooser?.item ?? null} initialQty={chooser?.qty ?? 1} initialNote={chooser?.note ?? ""} initialVariant={chooser?.variant} initialAddons={chooser?.addons} onClose={() => setChooser(null)} verb={chooser?.verb}
+      <OptionChooser item={chooser?.item ?? null} initialQty={chooser?.qty ?? 1} initialNote={chooser?.note ?? ""} initialVariant={chooser?.variant} initialAddons={chooser?.addons} onClose={() => setChooser(null)} verb={chooser?.verb} happyPct={chooser ? hp(chooser.item) : 0}
         onAdd={(v, a, n, note) => {
           if (!chooser) return;
           // a line answered again (Options in the preview, or a voice line owing a choice) keeps its course

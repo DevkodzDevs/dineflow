@@ -1,10 +1,10 @@
 "use client";
-import { useRef, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
-import { Percent, Ruler, Wine, Plus, Trash2, Check } from "lucide-react";
+import { Percent, Ruler, Wine, Plus, Trash2, Check, GlassWater } from "lucide-react";
 import { Button, Card, Field, cn, useToast } from "@/components/ui";
-import { formatINR, LIQUOR_KINDS, LIQUOR_LABEL, BOTTLE_SIZES_ML, BAR_MEASURES_MAX, BAR_MEASURE_NAME_MAX, BAR_SIZES_MAX, measureCost, validateBrand, validateMeasures, type BarMeasure, type LiquorKind } from "@dineflow/shared";
-import { addBrand, saveBarMeasures, saveBarVat } from "./actions";
+import { formatINR, LIQUOR_KINDS, LIQUOR_LABEL, BOTTLE_SIZES_ML, BAR_MEASURES_MAX, BAR_MEASURE_NAME_MAX, BAR_SIZES_MAX, measureCost, validateBrand, validateMeasures, validateHappyHour, happyHourLabel, happyHourStatus, HAPPY_DAYS, type BarMeasure, type HappyHour, type LiquorKind } from "@dineflow/shared";
+import { addBrand, saveBarMeasures, saveBarVat, saveHappyHour } from "./actions";
 
 export type SetupProps = {
   /** the pour sizes — the property's own, else the two defaults (30 and 60 ml) */
@@ -16,6 +16,10 @@ export type SetupProps = {
   /** restaurants.bar_vat_rate exists (0221) */
   vatReady: boolean;
   vat: number;
+  /** restaurants.bar_happy_hour (0224); null until one is saved */
+  happy: HappyHour | null;
+  /** the column exists — false until 0224 is applied */
+  happyReady: boolean;
   /** the owner's VAT TIN; null for anyone else (the column is the owner's alone) or when it could not be read */
   tin: string | null;
 };
@@ -39,7 +43,7 @@ function Head({ icon, title, hint }: { icon: ReactNode; title: string; hint?: st
   );
 }
 
-export function BarSetup({ measures, measuresSaved, measuresReady, vatReady, vat, tin, owner }: SetupProps & { owner: boolean }) {
+export function BarSetup({ measures, measuresSaved, measuresReady, vatReady, vat, happy, happyReady, tin, owner }: SetupProps & { owner: boolean }) {
   // the sizes the next brand is priced in follow what was last saved
   const [saved, setSaved] = useState<BarMeasure[]>(measures);
   return (
@@ -47,6 +51,7 @@ export function BarSetup({ measures, measuresSaved, measuresReady, vatReady, vat
       <div className="space-y-6 min-w-0">
         <VatCard owner={owner} vatReady={vatReady} vat={vat} tin={tin} />
         <MeasuresCard measures={saved} saved={measuresSaved} ready={measuresReady} onSaved={setSaved} />
+        <HappyCard happy={happy} ready={happyReady} />
       </div>
       <BrandCard measures={saved} vat={vat} vatReady={vatReady} />
     </div>
@@ -225,6 +230,62 @@ function BrandCard({ measures, vat, vatReady }: { measures: BarMeasure[]; vat: n
         </div>
       )}
       <div className="flex justify-end"><Button type="button" loading={pending} onClick={save} data-save="brand"><Plus size={16} /> Add brand</Button></div>
+    </Card>
+  );
+}
+
+/* ───────── (d) the happy hour (0224) ───────── */
+function HappyCard({ happy, ready }: { happy: HappyHour | null; ready: boolean }) {
+  // the window as last saved; a property that never set one starts from a Mon–Fri evening, off
+  const [cur, setCur] = useState<HappyHour | null>(happy);
+  const [on, setOn] = useState(happy?.on === true);
+  const [days, setDays] = useState<number[]>(happy?.days?.length ? happy.days : [1, 2, 3, 4, 5]);
+  const [from, setFrom] = useState(happy?.from || "17:00");
+  const [to, setTo] = useState(happy?.to || "19:00");
+  const [pct, setPct] = useState(happy?.pct ? String(happy.pct) : "20");
+  const [msg, setMsg] = useState<Msg>(null);
+  const [pending, start] = useTransition();
+  // the status line follows the clock: read after mount (the server's minute is not the browser's) and each minute after
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => { setNow(new Date()); const t = setInterval(() => setNow(new Date()), 60000); return () => clearInterval(t); }, []);
+  const toggle = (d: number) => setDays((x) => (x.includes(d) ? x.filter((y) => y !== d) : [...x, d].sort((a, b) => a - b)));
+  const save = () => start(async () => {
+    setMsg(null);
+    const v = validateHappyHour({ on, days, from, to, pct });
+    if (!v.ok) return setMsg({ err: true, text: v.error });
+    const res = await saveHappyHour(v.value);
+    if ("error" in res) return setMsg({ err: true, text: res.error ?? "Could not save." });
+    setCur(res.result);
+    setMsg({ err: false, text: on && res.result ? `Saved. ${happyHourLabel(res.result)}.` : "Saved. The happy hour is off." });
+  });
+  return (
+    <Card className="space-y-4" data-bar-happy-card>
+      <Head icon={<GlassWater size={16} />} title="Happy hour" hint="One weekly window, India time. Liquor only — food keeps its price" />
+      {!ready && <p className="footnote" data-bar-happy-note>The happy hour needs the database update that has not been applied yet.</p>}
+      <label className="flex items-center gap-3 min-h-[44px] cursor-pointer">
+        <input type="checkbox" role="switch" className="h-5 w-5" checked={on} disabled={!ready} onChange={(e) => setOn(e.target.checked)} data-happy-on />
+        <span className="text-sm font-semibold">Happy hour is {on ? "on" : "off"}</span>
+      </label>
+      <div className="space-y-1.5" role="group" aria-label="Days">
+        <span className="text-sm font-semibold">Days</span>
+        <div className="flex flex-wrap gap-2" data-happy-days>
+          {HAPPY_DAYS.map((n, i) => (
+            <button key={n} type="button" aria-pressed={days.includes(i + 1)} disabled={!ready} onClick={() => toggle(i + 1)}
+              className={cn("chip !min-h-[44px] !min-w-[44px] justify-center", days.includes(i + 1) && "on")}>{n}</button>
+          ))}
+        </div>
+      </div>
+      <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(0,1fr))] sm:grid-cols-3">
+        <Field label="From"><input type="time" value={from} onChange={(e) => setFrom(e.target.value)} disabled={!ready} className="num min-w-0" data-happy-from /></Field>
+        <Field label="To" hint="Before From runs past midnight"><input type="time" value={to} onChange={(e) => setTo(e.target.value)} disabled={!ready} className="num min-w-0" data-happy-to /></Field>
+        <Field label="% off liquor"><input type="number" min="1" max="90" step="0.01" inputMode="decimal" className="num min-w-0" value={pct} onChange={(e) => setPct(e.target.value)} disabled={!ready} data-happy-pct /></Field>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm min-w-0" data-happy-status>{now ? happyHourStatus(cur, now) : "\u00a0"}</p>
+        <Button type="button" loading={pending} disabled={!ready} onClick={save} data-save="happy">Save happy hour</Button>
+      </div>
+      <Note m={msg} />
+      <p className="footnote">The lower price is the real price on the bill and VAT is worked on it. The menu price stays on the line as the list price. A typed (manual) line keeps the price typed.</p>
     </Card>
   );
 }

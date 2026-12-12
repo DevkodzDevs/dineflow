@@ -94,3 +94,7 @@ detail.)
 - 2026-12-11 — In the Bar's first version a bill carrying liquor VAT is paid at the counter: it cannot be charged to a room,
   refunded by credit note or given a GST tax invoice (each refuses in plain words), and liquor is not offered on the public
   or table-QR menu. Room charging and the credit note's VAT share are the Bar's task T7. billing-and-invoices.md.
+- 2026-12-12 — The Bar's happy hour lowers the **real price of the line** at the moment a drink is ordered (liquor only, typed lines
+  untouched): the bill, its VAT and the register use the lower price, the menu price stays on the line as its list price, and no bill
+  discount is involved. One weekly window, India time, may run past midnight, 1–90 % off, set by the owner or a manager in Bar → Setup.
+  The storefront's old `happy_hour` offer kind stays as it was (it never changed a price). bar.md, data-and-rls.md.

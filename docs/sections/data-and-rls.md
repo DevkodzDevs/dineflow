@@ -1598,3 +1598,33 @@ only when the columns are there. [billing-and-invoices.md](billing-and-invoices.
   API answered 200 at once, +2 s and +5 s; PostgREST sees both new functions (anon → 42501, not "function not found"). A browser walk
   on a demo restaurant (owner 1440, bartender 412, bar manager 834) then passed 22 checks, including no non-zero `current_stock` in the
   bartender's page payload.
+
+## 0224 — the Bar's happy hour: the real price on the line (2026-12-12, the Bar's T6)
+
+- **What was wrong.** A bar could not sell drinks cheaper at set hours. The storefront's `happy_hour` offer kind (0015) changes no price
+  anywhere (every money path takes only `flat_pct` / `flat_amount`, an offer has no item scope, liquor never reaches the online paths), and
+  a bill discount typed at 7 pm came off the food too while the VAT and the register disagreed with what was poured.
+- **What is new.** `restaurants.bar_happy_hour jsonb` (null = never set; `{on, days[isodow], from, to, pct}`, one weekly window, India
+  time, `to` before `from` runs past midnight — the small hours belong to the day before; pct 1–90; column SELECT grant as 0222).
+  `order_items.list_price` — the menu price a happy hour lowered. `_happy_hour_pct(rid, at)` — the % off at a moment, 0 when off or
+  unreadable (never a failed order). Trigger **`zz_happy_hour`** BEFORE INSERT on `order_items`: a liquor line (`vat_rate` set — 0221
+  pins it) that is not manual is stored at `round(price × (100 − pct)/100, 2)` with `list_price` = the menu price. Named so it fires after
+  `money_fence`, `order_item_manual`, `order_item_tax`, `trg_set_rid` and before `zz_same_property` (same-event triggers fire by name). The
+  moment is the order's own `created_at` when the order was made in the same transaction (`place_order` stamps `synced_at = now()`), so an
+  order taken offline is priced at the time it was taken; otherwise `now()` (Add items — an offline Add items synced later is priced at
+  sync). `bar_happy_hour_save(jsonb)`: owner or manager, the add-on on, plain-English refusals; `{"on": false}` keeps the window.
+  `fence_order_items` re-made from its live (0198) body with `list_price` added to both sides — the API cannot change it.
+- **Why a trigger and not `price_line`.** `price_line` feeds the till, Add items, the QR paths and the offline replay; a trigger on the
+  insert covers every path with one rule and leaves `price_line`'s live body alone. Everything that reads `price_snapshot` — the bill
+  and its VAT base, the register's measures, sales breakdown, menu engineering — sees the charged price; no bill-level discount.
+- Dry run `dry0224.mjs` **30/30** in one rolled-back transaction (0224 applied in 46–84 ms): the fence's live body is 0198's and 0224's
+  is it + `list_price` only; trigger order `money_fence, order_item_manual, order_item_tax, trg_set_rid, zz_happy_hour, zz_same_property`;
+  six refusals; Fri 22:00→01:00 20 %: Fri 23:00 → 20, Sat 00:30 → 20, Sat 01:00 / Fri 21:59 / Sat 23:00 / Thu 23:00 → 0; on now 50 %:
+  a 60 ml peg ₹175 (list ₹350), the food beside it at its menu price, Add items 30 ml ₹90 (list ₹180), the bill's VAT base ₹440 → ₹44 at
+  10 %; outside the window ₹350; taken offline 2½ h ago inside the window → ₹175; the API cannot set `list_price` (42501); off → 0; a
+  bartender refused, a manager allowed, the add-on off refused. After ROLLBACK nothing of 0224 was left and the fence was as before.
+- **Applied live 2026-12-12** in 280 ms (pg_timezone_names 656 → 106 → 78 ms warm, lock_timeout 3 s); the API answered 200 at +0/+2/+5 s;
+  `bar_happy_hour_save` as anon → 401 42501. Browser walk on the branch against it **21/21**: the owner's refusal with no day ticked,
+  on now 50 %, the rum tile ₹90 struck ₹180, the size chooser ₹90 / ₹175, two 30 ml stored at ₹90 with list ₹180, the order page and
+  the bill say Happy hour (VAT 10 % on ₹180 = ₹18), off keeps the window and the tile is back to ₹180; Setup card at 412 paper, every
+  control ≥ 44 px, no sideways scroll. Demo deleted by id, 0 left.

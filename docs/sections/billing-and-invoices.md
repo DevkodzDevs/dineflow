@@ -433,3 +433,13 @@ GST on the food and VAT on the liquor, shown as separate sections on the screen 
   show only when the columns are there, and the prints draw the sections only when a line is marked liquor.
 - **The CA's calls, left as built:** the service charge's liquor share carries VAT (the base is shared by value); a
   liquor-only bill's title still comes from `billTitle()` (*Tax invoice* when registered).
+
+## 2026-12-12 — the happy hour is the line's real price (0224, the Bar's T6)
+
+`order_items.list_price` (0224) is the menu price a happy hour lowered; null on every other line. A BEFORE INSERT trigger stores a liquor line inserted
+inside the property's window at `round(price × (100 − pct) / 100, 2)` in `price_snapshot`, so **`computeBill`, `generate_bill`, the VAT base, the register
+and every report already use the charged price — there is no bill-level discount** and nothing in `bills` changes shape. A typed (manual) line keeps the
+typed price. The API cannot write `list_price` either (`fence_order_items`, 0224). Screens: the bill screen (`BillClient.tsx`) shows a *Happy hour* note
+under the totals with how far under the menu price the liquor was charged (`data-happy-bill`, from `order_items(*)`, so a database without the column
+shows nothing); the order page (`OrderDetail.tsx`) tags each such line *Happy hour* with the list price struck. **The four print paths (`lib/print/*`,
+`Receipt.tsx`) are unchanged: the printed receipt shows the price charged, with no list price.**

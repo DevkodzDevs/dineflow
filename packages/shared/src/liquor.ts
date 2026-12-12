@@ -271,3 +271,97 @@ export const isBarTab = (o: { type?: string | null; table_id?: string | null; st
 /** Who sees a tab's phone and may go on to bill it: the owner, a manager, a cashier, or the bar manager. */
 export const seesBarMoney = (role: string | null | undefined, position: string | null | undefined): boolean =>
   role === "owner" || role === "manager" || role === "cashier" || position === "bar_manager";
+
+/* ───────── happy hour (T6, 0224): one weekly window, India time, liquor only ───────── */
+
+/** restaurants.bar_happy_hour — null / absent = never set. `days` are ISO weekdays, Monday 1 to Sunday 7. */
+export type HappyHour = { on: boolean; days: number[]; from: string; to: string; pct: number };
+
+const HH_TIME = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
+const hhMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+const DAY_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
+const WEEKDAY_ISO: Record<string, number> = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 };
+export const HAPPY_DAYS = DAY_SHORT;
+
+/** The setting as the database holds it, read defensively: anything that does not read is null (no happy hour). */
+export function asHappyHour(v: unknown): HappyHour | null {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const o = v as Record<string, unknown>;
+  const days = Array.isArray(o.days) ? o.days.map(Number).filter((d) => Number.isInteger(d) && d >= 1 && d <= 7) : [];
+  return { on: o.on === true, days, from: String(o.from ?? ""), to: String(o.to ?? ""), pct: Number(o.pct) };
+}
+
+/** The clock in India at a moment: ISO weekday (1 Mon … 7 Sun) and minutes since midnight. */
+let ISTFMT: Intl.DateTimeFormat | null = null;
+function istClock(at: Date): { dow: number; min: number } {
+  ISTFMT ??= new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const p = ISTFMT.formatToParts(at);
+  const get = (t: string) => p.find((x) => x.type === t)?.value ?? "";
+  return { dow: WEEKDAY_ISO[get("weekday")] ?? 0, min: Number(get("hour")) * 60 + Number(get("minute")) };
+}
+
+/**
+ * The % off liquor at a moment — mirrors `_happy_hour_pct` (0224) exactly. 0 when it is off, does not read, from = to, or the
+ * % is outside 1 to 90. `from` is inclusive, `to` exclusive; when `to` is before `from` the window runs past midnight: the evening
+ * belongs to a ticked day, the small hours (before `to`) to the day before it.
+ */
+export function happyHourPct(h: HappyHour | null | undefined, at: Date): number {
+  if (!h || h.on !== true) return 0;
+  if (!HH_TIME.test(String(h.from)) || !HH_TIME.test(String(h.to))) return 0;
+  const pct = Math.round(Number(h.pct) * 100) / 100;
+  const f = hhMin(h.from), e = hhMin(h.to);
+  if (!Number.isFinite(pct) || pct <= 0 || pct > 90 || f === e) return 0;
+  const days = Array.isArray(h.days) ? h.days.map(Number) : [];
+  const { dow, min } = istClock(at);
+  if (!dow) return 0;
+  const prev = dow === 1 ? 7 : dow - 1;
+  if (f < e) return days.includes(dow) && min >= f && min < e ? pct : 0;
+  return (days.includes(dow) && min >= f) || (days.includes(prev) && min < e) ? pct : 0;
+}
+
+/** The price after a happy hour, to the paise: round(price × (100 − pct) / 100, 2), as the database stores it. */
+export function happyPrice(price: number, pct: number): number {
+  return Math.round(((Number(price) * (100 - Number(pct))) / 100 + Number.EPSILON) * 100) / 100;
+}
+
+/** The setting a person typed, checked with the words bar_happy_hour_save answers in. Off needs nothing else. */
+export function validateHappyHour(input: unknown): Checked<{ on: boolean; days?: number[]; from?: string; to?: string; pct?: number }> {
+  const o = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+  if (o.on !== true) return { ok: true, value: { on: false } };
+  const raw = Array.isArray(o.days) ? o.days : [];
+  if (!raw.length) return fail("Tick at least one day.");
+  if (raw.some((d) => !/^[1-7]$/.test(String(d)))) return fail("A day is Monday (1) to Sunday (7).");
+  const days = [...new Set(raw.map(Number))].sort((a, b) => a - b);
+  const from = String(o.from ?? ""), to = String(o.to ?? "");
+  if (!HH_TIME.test(from) || !HH_TIME.test(to)) return fail("A time is HH:MM, 00:00 to 23:59.");
+  if (from === to) return fail("The happy hour starts and ends at different times.");
+  const n = typeof o.pct === "string" && o.pct.trim() === "" ? NaN : Number(o.pct);
+  const pct = Math.round(n * 100) / 100;
+  if (!Number.isFinite(pct) || pct < 1 || pct > 90) return fail("The happy hour takes 1 to 90 % off.");
+  return { ok: true, value: { on: true, days, from, to, pct } };
+}
+
+/** "Mon–Fri · 17:00–19:00 · 30 % off liquor" — consecutive days run together, others are listed. */
+export function happyHourLabel(h: HappyHour): string {
+  const days = [...new Set(h.days)].filter((d) => d >= 1 && d <= 7).sort((a, b) => a - b);
+  const parts: string[] = [];
+  for (let i = 0; i < days.length; ) {
+    let j = i; while (j + 1 < days.length && days[j + 1] === days[j] + 1) j++;
+    parts.push(j - i >= 2 ? `${DAY_SHORT[days[i] - 1]}–${DAY_SHORT[days[j] - 1]}` : days.slice(i, j + 1).map((d) => DAY_SHORT[d - 1]).join(", "));
+    i = j + 1;
+  }
+  return `${parts.join(", ") || "No days"} · ${h.from}–${h.to} · ${h.pct} % off liquor`;
+}
+
+/** What the setup card says about now: on until when, the next start, or off. Pure of the clock but for `at`. */
+export function happyHourStatus(h: HappyHour | null | undefined, at: Date): string {
+  if (!h || h.on !== true) return "Off";
+  const pct = happyHourPct(h, at);
+  if (pct > 0) return `On now — ${pct} % off liquor until ${h.to}`;
+  // the next start within the coming week, to the minute
+  for (let m = 1; m <= 8 * 24 * 60; m++) {
+    const t = new Date(at.getTime() + m * 60000);
+    if (happyHourPct(h, t) > 0 && happyHourPct(h, new Date(t.getTime() - 60000)) === 0) return `Next: ${DAY_SHORT[istClock(t).dow - 1]} ${h.from}`;
+  }
+  return "On, but no day or time matches";
+}

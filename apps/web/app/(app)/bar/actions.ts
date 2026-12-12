@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requireSession } from "@/lib/auth";
-import { hasFeature, validateMeasures, validateBrand, validateCount, validateRegisterRange, seesBarGap, asCountResult, asRegister, type BarMeasure, type BrandInput, type CountResult } from "@dineflow/shared";
+import { hasFeature, validateHappyHour, asHappyHour, validateMeasures, validateBrand, validateCount, validateRegisterRange, seesBarGap, asCountResult, asRegister, type BarMeasure, type BrandInput, type CountResult } from "@dineflow/shared";
 
 /** 0222 is not on the database yet (live has 0220–0222 only after they are applied): the function the Bar writes through is missing. */
 const NEEDS_DB = "The Bar needs a database update that has not been applied yet.";
@@ -98,4 +98,19 @@ export async function barRegister(from: string, to: string) {
   const { data, error } = await c.rpc("bar_register", { p_from: v.value.from, p_to: v.value.to });
   if (error) return { error: said(error) };
   return { ok: true as const, data: asRegister(data) };
+}
+
+/**
+ * The happy hour (0224, bar_happy_hour_save): the owner or a manager. `{ on: false }` switches it off and keeps the window. The
+ * database's own words (a day not ticked, a time that is not HH:MM, a % outside 1 to 90) are shown as they come; a database
+ * without 0224 answers the usual "needs a database update". The till reads it on its next load.
+ */
+export async function saveHappyHour(input: { on: boolean; days?: number[]; from?: string; to?: string; pct?: number | string }) {
+  const g = await setupSession(); if ("error" in g) return { error: g.error };
+  const v = validateHappyHour(input); if (!v.ok) return { error: v.error };
+  const s = await createClient();
+  const { data, error } = await s.rpc("bar_happy_hour_save", { p_setting: v.value });
+  if (error) return { error: said(error) };
+  bump(); revalidatePath("/orders/new");
+  return { ok: true as const, result: asHappyHour(data) };
 }

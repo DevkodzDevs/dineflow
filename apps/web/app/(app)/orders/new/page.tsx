@@ -6,6 +6,7 @@ import { requireSession, featureOn } from "@/lib/auth";
 import { todayIST } from "@/lib/format";
 import { withOptions } from "@/lib/menuOptions";
 import { optionReads, optionsFor } from "@/lib/scoped";
+import { asHappyHour } from "@dineflow/shared";
 import { PosClient } from "./PosClient";
 
 export const metadata = { title: "New order" };
@@ -80,7 +81,9 @@ export default async function NewOrderPage({ searchParams }: { searchParams: Pro
      and never while adding to an order (that order already is what it is). */
   const barTab = tab === "1" && !add && featureOn(session, "bar");
   await held;
-  return <PosClient barTab={barTab} manual={manualAllowed(session.restaurant as { manual_billing?: boolean }, session.profile.role)} stockBlock={(session.restaurant as { stock_block?: boolean }).stock_block !== false} categories={categories ?? []} items={menu as never} tables={tables ?? []} initialTable={barTab ? null : first} addTo={barTab ? null : into} initialType={!barTab && (type === "takeaway" || type === "delivery") ? type : null}
+  /* 0224: the Bar's happy hour — the setting rides in the session bundle (absent until 0224 is applied); only where the add-on is on */
+  const happyHour = featureOn(session, "bar") ? asHappyHour((session.restaurant as { bar_happy_hour?: unknown }).bar_happy_hour) : null;
+  return <PosClient happyHour={happyHour} barTab={barTab} manual={manualAllowed(session.restaurant as { manual_billing?: boolean }, session.profile.role)} stockBlock={(session.restaurant as { stock_block?: boolean }).stock_block !== false} categories={categories ?? []} items={menu as never} tables={tables ?? []} initialTable={barTab ? null : first} addTo={barTab ? null : into} initialType={!barTab && (type === "takeaway" || type === "delivery") ? type : null}
     inHouse={(inHouse ?? []) as never} stock={(stock ?? {}) as never} running={(running ?? []) as never}
     /* 0175: the spoken order needs the server's key and the AI and "Say the order" add-ons; the promise its own add-on */
     ai={aiEnabled() && featureOn(session, "ai") && featureOn(session, "till-voice")}

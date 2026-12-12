@@ -13,7 +13,7 @@ import { formatINR, fmtTime, fmtSince } from "@/lib/format";
 import { lineExtras } from "@dineflow/shared";
 import { setItemStatus, cancelOrder, cancelLine, moveOrder, mergeOrders, splitOrder, fireKot } from "../actions";
 
-type Item = { id: string; kot_id: string | null; name_snapshot: string; qty: number; price_snapshot: number; status: string; notes: string | null; course?: number; addons?: { name: string; price: number }[] | null; components?: { name: string; qty: number }[] | null };
+type Item = { id: string; kot_id: string | null; name_snapshot: string; qty: number; price_snapshot: number; list_price?: number | null; status: string; notes: string | null; course?: number; addons?: { name: string; price: number }[] | null; components?: { name: string; qty: number }[] | null };
 type Kot = { id: string; kot_no: number; status: string; held?: boolean; created_at: string };
 type Order = { id: string; order_no: number; status: string; table_id: string | null; created_at: string; split_from?: string | null; type?: string; token_no?: number | null; customer_name?: string | null; customer_phone?: string | null; delivery_address?: string | null; kots: Kot[]; order_items: Item[] };
 type Table = { id: string; name: string; status: string };
@@ -122,7 +122,7 @@ export function OrderDetail({ order, tables = [], open = [] }: { order: Order; t
             {order.delivery_address && <div><span className="font-bold">Deliver to:</span> {order.delivery_address}{order.customer_phone ? <> · <a className="underline num" href={`tel:${order.customer_phone}`}>{order.customer_phone}</a></> : null}</div>}
           </div>
         )}
-        <ul className="mt-4 space-y-1.5 text-sm">{live.map((i) => <li key={i.id} className="flex justify-between"><span className="truncate">{i.qty}× {i.name_snapshot}</span><span className="num">{formatINR(Number(i.price_snapshot) * i.qty)}</span></li>)}</ul>
+        <ul className="mt-4 space-y-1.5 text-sm">{live.map((i) => <li key={i.id} className="flex justify-between"><span className="truncate">{i.qty}× {i.name_snapshot}</span><span className="num">{i.list_price != null && <><span className="mr-1.5 rounded-full bg-[var(--color-orange)]/15 text-[var(--color-orange)] px-1.5 py-0.5 text-[11px] font-semibold not-italic" data-happy-tag>Happy hour</span><s className="text-steel mr-1.5">{formatINR(Number(i.list_price) * i.qty)}</s></>}{formatINR(Number(i.price_snapshot) * i.qty)}</span></li>)}</ul>
 
         {isOpen && (
           <div className="mt-5 pt-4 border-t border-dashed border-line">

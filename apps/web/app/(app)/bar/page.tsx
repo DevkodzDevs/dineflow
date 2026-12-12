@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireSession } from "@/lib/auth";
-import { modulesFor, landingFor, DEFAULT_BAR_MEASURES, seesBarGap, seesBarMoney, type BarMeasure } from "@dineflow/shared";
+import { modulesFor, landingFor, DEFAULT_BAR_MEASURES, asHappyHour, seesBarGap, seesBarMoney, type BarMeasure } from "@dineflow/shared";
 import { seesFresh, deptOf } from "@/components/shell/sections";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { BarClient, type Bottle } from "./BarClient";
@@ -62,6 +62,9 @@ export default async function BarPage({ searchParams }: { searchParams: Promise<
   const saved = measuresRead && !measuresRead.error ? (measuresRead.data as { bar_measures?: BarMeasure[] | null } | null)?.bar_measures : null;
   const measures = Array.isArray(saved) && saved.length ? saved : DEFAULT_BAR_MEASURES;
   const vatReady = "bar_vat_rate" in session.restaurant;
+  // 0224: the happy hour rides in the session bundle with the rest of the property row (the column is absent until 0224 is applied)
+  const happyReady = "bar_happy_hour" in session.restaurant;
+  const happy = happyReady ? asHappyHour(session.restaurant.bar_happy_hour) : null;
   const tin = tinRead && !tinRead.error ? ((tinRead.data as { bar_vat_tin?: string | null } | null)?.bar_vat_tin ?? "") : null;
 
   return (
@@ -71,7 +74,7 @@ export default async function BarPage({ searchParams }: { searchParams: Promise<
         bottles={bottles} needsDb={needsDb} canSetup={canSetup} owner={owner} showCost={canSetup}
         seesGap={seesGap} tabs={tabs} canBill={seesMoney} tabsFailed={!!tabsRead.error}
         initialTab={tab === "setup" && canSetup ? "setup" : tab === "tabs" ? "tabs" : tab === "count" ? "count" : tab === "register" && seesGap ? "register" : "stock"}
-        setup={canSetup ? { measures, measuresSaved: Array.isArray(saved) && saved.length > 0, measuresReady: !!measuresRead && !measuresRead.error, vatReady, vat: vatReady ? Number(session.restaurant.bar_vat_rate ?? 0) : 0, tin } : null} />
+        setup={canSetup ? { measures, measuresSaved: Array.isArray(saved) && saved.length > 0, measuresReady: !!measuresRead && !measuresRead.error, vatReady, happy, happyReady, vat: vatReady ? Number(session.restaurant.bar_vat_rate ?? 0) : 0, tin } : null} />
     </>
   );
 }

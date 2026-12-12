@@ -611,3 +611,17 @@ instead of "Pick a table". It places through the same `placeOrder` (table null, 
 
 The order page (`orders/[id]/page.tsx`) shows **Bill** for the bar manager too (a profile whose position is `bar_manager`), and titles a tableless dine-in
 order *Bar tab* while it is open and the Bar add-on is on, *Eat here* otherwise (a Manual bill's "Eat here" order is also dine-in with no table; it used to fall through to "Delivery"); the Orders floor's loose card reads **Bar tab · name** only with the add-on on (`bar` prop from `orders/page.tsx`). The Tabs list and who sees what are in [bar.md](bar.md).
+
+## 2026-12-12 — the Bar's happy hour at the till (0224, the Bar's T6)
+
+`new/page.tsx` passes `happyHour` to `PosClient`: `restaurants.bar_happy_hour` (it rides in the session bundle, so no extra read; absent until 0224
+is applied), only while `featureOn(session, "bar")`. `PosClient` keeps `hhPct` in state: **0 on the server's render and the first client render**, then
+`happyHourPct(happyHour, new Date())` after mount and every 30 s (a clock read at render would be a hydration mismatch). `hp(item)` is `hhPct` for a
+**liquor** dish (`liquor_vat != null` — the till's own liquor mark, set only for `tax_class = 'liquor'`) and 0 for everything else. While it is above 0:
+the **dish tile** shows the happy price (`happyPrice`, rounded to the paise like the trigger) with the menu price struck and a *Happy hour* badge
+(`data-happy-price`, `data-happy-badge`); **`OptionChooser`** gets `happyPct` (its sizes show struck menu price + happy price and *Add · ₹…* uses it;
+the storefront passes none, so it is unchanged); the **ticket line** says *Happy hour · n % off* (`data-line-happy`); and `unit(l)` — the ticket total, the
+cart bar and the offline payload's `lines[].price` (what `/billing/local` draws) — uses the happy price, so the till's total equals what the trigger
+stores. A typed (manual) line is never touched; neither is any non-liquor dish. An order taken offline is priced by the server at the time it was
+taken (`placed_at`); an *Add items* synced later is priced at sync time (billing-and-invoices.md). The goes-well-with chips still show the menu price.
+Add-ons on a liquor dish are discounted with the dish (the till discounts its whole unit price; the trigger discounts `price_snapshot`).
