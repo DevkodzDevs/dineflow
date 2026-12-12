@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { lockRedirect, LOCK_COOKIE } from "@/lib/displayLock";
 import { NextResponse, type NextRequest } from "next/server";
 import { isOwnHost, siteForHost, domainRewrite } from "@/lib/siteDomain";
-import { DEAD_SESSION, authOutcome, isSessionCookie, reconnectingHtml, wantsPage } from "@/lib/authGate";
+import { DEAD_SESSION, authOutcome, isSessionCookie, reconnectingHtml, timedFetch, wantsPage } from "@/lib/authGate";
 
 const PUBLIC = ["/", "/login", "/signup", "/join", "/forgot", "/membership", "/offline", "/get"];
 /* The legal pages must answer a stranger. A payment gateway's reviewer, a regulator and someone
@@ -113,6 +113,8 @@ async function gate(req: NextRequest): Promise<NextResponse> {
    */
   const pending: { name: string; value: string; options?: Record<string, unknown> }[] = [];
   const supabase = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+    // a hung auth server ends in 8 s as a passing failure (the Reconnecting page), not Vercel's 25 s stop (lib/authGate.ts)
+    global: { fetch: timedFetch(8000) },
     cookies: {
       getAll: () => req.cookies.getAll(),
       setAll: (all: { name: string; value: string; options?: Record<string, unknown> }[]) => { pending.push(...all); all.forEach(({ name, value }) => req.cookies.set(name, value)); res = NextResponse.next({ request: req }); all.forEach(({ name, value, options }) => res.cookies.set(name, value, options as never)); },

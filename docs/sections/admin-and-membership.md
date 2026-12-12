@@ -425,6 +425,9 @@ Act as a property, confirm the banner, do something, confirm the `admin_log` row
   take 50 MB a file"). DineFlow now keeps its own.
 - **Where:** top bar → **Data** (`/admin/data`, `AdminNav`, after App files — eight tabs, four to a row on a phone). Master only:
   `requireAdmin` on the page, `is_master` in `api/admin/data`, and every 0172 function checks for itself.
+- **A slow database shows the error screen, not a crash (2026-12-12).** Overview (`page.tsx`) and Backups (`backups/page.tsx`) throw
+  *The database did not answer: …* when `data_overview` / `data_settings_get` / `data_servers_get` fail, so `app/error.tsx` offers
+  Try again. Before, a statement timeout left `overview` null and the page died on `null.at` (Vercel and the crash log, 12 Dec).
 - **Files:** `app/admin/data/page.tsx` reads `data_overview`, `data_server`, `data_settings_get` and `data_backups` (and times those four
   calls — the Server tab's *Answer time*); `DataClient.tsx` (the protection strip, the six tabs, Storage, Server, `BackupNow`),
   `BackupsPanel.tsx` (Backups, Restore), `CarePanel.tsx` (Clean-up, Off-site & plans), `bits.tsx` (`api()`, `when`, `useNow`, Meter, Tile,

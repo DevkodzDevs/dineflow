@@ -28,6 +28,20 @@ export function isPassing(e: AuthFail): boolean {
   return !s || s === 408 || s === 429 || s >= 500;                // no answer, a timeout, rate limited, or a server error
 }
 
+/** fetch that gives up after `ms` (2026-12-12). On 12 Dec, in a database stall, the token renewal hung and Vercel stopped the
+ *  middleware at 25 s ("did not return an initial response") — a blank error, not the Reconnecting page. Aborted, supabase-js
+ *  reports AuthRetryableFetchError, which isPassing() calls passing, so the person gets the page that retries itself. A signal
+ *  the caller passed is kept alongside, so either one ends the request. */
+export function timedFetch(ms: number, base: typeof fetch = fetch): typeof fetch {
+  // AbortController + setTimeout only: the middleware runs on the Edge runtime, where AbortSignal.any/timeout may be missing
+  return (input, init) => {
+    const c = new AbortController(); const outer = init?.signal;
+    const timer = setTimeout(() => c.abort(new Error(`no answer in ${ms} ms`)), ms);
+    const onOuter = () => c.abort(outer?.reason);
+    if (outer?.aborted) onOuter(); else outer?.addEventListener("abort", onOuter, { once: true });
+    return base(input, { ...init, signal: c.signal }).finally(() => { clearTimeout(timer); outer?.removeEventListener("abort", onOuter); });
+  };
+}
 export function authOutcome(o: { user: boolean; error: AuthFail; hasSessionCookie: boolean; isPublic: boolean }): "pass" | "login" | "reconnecting" {
   if (o.user || o.isPublic) return "pass";
   if (o.hasSessionCookie && isPassing(o.error)) return "reconnecting";

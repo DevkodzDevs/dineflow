@@ -9,6 +9,8 @@ export const dynamic = "force-dynamic";
 export default async function BackupsPage() {
   const s = await createClient();
   const [sv, st, ov] = await Promise.all([s.rpc("data_servers_get"), s.rpc("data_settings_get"), s.rpc("data_overview")]);
+  const failed = sv.error ?? st.error ?? (sv.data?.length ? null : { message: "no servers came back" });
+  if (failed) throw new Error(`The database did not answer: ${failed.message}`);
   const servers = (sv.data ?? []) as DataServer[]; const active = servers.find((x) => x.active) ?? servers[0];
   const env: Env = { cron: Boolean(process.env.CRON_SECRET), serviceRole: Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY), region: process.env.VERCEL_REGION ?? null, ref: projectRef(process.env.NEXT_PUBLIC_SUPABASE_URL), roundTrip: 0, anonKey: "", url: "" };
   const props = (ov.data as Overview | null)?.properties ?? [];

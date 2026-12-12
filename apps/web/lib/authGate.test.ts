@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { authOutcome, isPassing, isSessionCookie, reconnectingHtml, wantsPage } from "./authGate";
+import { authOutcome, isPassing, isSessionCookie, reconnectingHtml, timedFetch, wantsPage } from "./authGate";
 
 describe("a sign-in that could not be checked (2026-12-03 — 'sometimes it logs out by itself')", () => {
   const base = { user: false, hasSessionCookie: true, isPublic: false };
@@ -40,5 +40,23 @@ describe("a sign-in that could not be checked (2026-12-03 — 'sometimes it logs
     expect(h).not.toContain("<script>");
     expect(h).toContain('href="/login"');
     expect(h).toContain("You are still signed in");
+  });
+});
+
+describe("a hung auth server (2026-12-12 — Vercel stopped the middleware at 25 s)", () => {
+  // a fetch that never answers, except by honouring its signal
+  const hang: typeof fetch = (_i, init) => new Promise((_r, reject) => init?.signal?.addEventListener("abort", () => reject(init.signal!.reason)));
+  it("gives up after its time instead of waiting for ever", async () => {
+    const t0 = Date.now();
+    await expect(timedFetch(50, hang)("https://example.invalid")).rejects.toThrow();
+    expect(Date.now() - t0).toBeLessThan(1000);
+  });
+  it("a caller's own signal still ends it first", async () => {
+    const c = new AbortController(); const p = timedFetch(10_000, hang)("https://example.invalid", { signal: c.signal }); c.abort(new Error("mine"));
+    await expect(p).rejects.toThrow("mine");
+  });
+  it("an answer that comes in time passes straight through", async () => {
+    const quick: typeof fetch = async () => new Response("ok");
+    expect(await (await timedFetch(1000, quick)("https://example.invalid")).text()).toBe("ok");
   });
 });
