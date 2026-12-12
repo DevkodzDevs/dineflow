@@ -21,7 +21,7 @@ health.
 | `api/webhooks/aggregator/[token]` | yes | Swiggy/Zomato push an order in |
 | `api/ical/[token]` | yes | availability as an iCal feed for OTAs |
 | `api/ota/sync` | yes | channel sync |
-| `api/box/{ping,pull,push,sync}` | yes | the on-premise box talks to the cloud |
+| `api/box/{ping,pull,push,sync}` | yes | the on-premise box talks to the cloud — **missing on Vercel until 2026-12-12**: `.vercelignore`’s bare `box` dropped the folder (now `/box`); live answered 404 |
 | `api/pay/[token]/order` | yes | create a gateway order for a pay link |
 | `api/pay/[token]/verify` | yes | confirm it |
 | `api/dine/pay/[token]/qr` | yes | 0181: POST issues or re-uses a **held online order's** dynamic UPI QR for its whole total (prepay). Mirror of the bill route, keyed by the order's `pay_token`; 404 without a gateway |
@@ -36,6 +36,11 @@ health.
 
 `middleware.ts` lets the public ones through: `/api/webhooks/`, `/api/ical/`, `/api/ota/`,
 `/api/box/` are in `PUBLIC_PREFIX`.
+
+**`.vercelignore` names are root-anchored (`/box`, `/backups`, `/design`).** A bare name drops every folder of that name at any
+depth, and only Vercel reads the file, so the local build and every gate stay green while the route is missing live
+(2026-12-12: `/api/box/*` and `/admin/data/backups` were 404 on www.dineflow.cloud, 200 locally). After changing it, check a
+preview or live, not the local build.
 
 ## Before you edit
 

@@ -42,8 +42,10 @@ apps/mobile/ios
 **/.next-dev
 
 # ── source material, not the product: 49 MB of artwork and the written guides ──
-design
-backups
+# a leading / means the repo root only. A bare name drops every folder of that name at any depth: until 2026-12-12
+# "backups" and "box" also dropped app/admin/data/backups and app/api/box, so both answered 404 on Vercel.
+/design
+/backups
 *.pdf
 *.docx
 
@@ -51,7 +53,7 @@ backups
 !apps/web/public/*.pdf
 
 # ── local-only, and never any business of a deployment ──
-box
+/box
 *.bat
 *.command
 start.sh
