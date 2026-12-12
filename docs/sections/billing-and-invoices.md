@@ -443,3 +443,11 @@ typed price. The API cannot write `list_price` either (`fence_order_items`, 0224
 under the totals with how far under the menu price the liquor was charged (`data-happy-bill`, from `order_items(*)`, so a database without the column
 shows nothing); the order page (`OrderDetail.tsx`) tags each such line *Happy hour* with the list price struck. **The four print paths (`lib/print/*`,
 `Receipt.tsx`) are unchanged: the printed receipt shows the price charged, with no list price.**
+
+## 2026-12-12 — a dine-in bill with no table says *Eat here*, not *Delivery*
+
+`BillClient.tsx` names where an order was served in three places (the screen's heading, the saved bill's `where`, the printed
+bill). With no table it said *Takeaway*, *Room service* or else *Delivery*, so a dine-in order with no table fell through to
+*Delivery*: a Manual bill's "Eat here" order (0198) and a bar tab (T5) both printed **Delivery** on the guest's bill. It now says
+*Eat here* for `dine_in`; *Delivery* is left only for `delivery`. The order page already names it (*Bar tab* while open with the Bar
+add-on, *Eat here* otherwise — [orders-and-till.md](orders-and-till.md)). Seen in the T6 walk's bill screenshot.
