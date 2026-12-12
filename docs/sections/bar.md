@@ -1,10 +1,10 @@
 # Bar — bottles, pegs, liquor VAT and the bar's stock
 
-**Routes** `/bar` · `/bar?tab=count` · `/bar?tab=register` · `/bar?tab=setup`
-**Files** `app/(app)/bar/page.tsx` · `BarClient.tsx` (tabs, Stock) · `BarCount.tsx` (the blind count) · `BarRegister.tsx` (the register) · `BarSetup.tsx` (VAT, Measures, Add a brand) · `actions.ts` ·
-`packages/shared/src/liquor.ts` (kinds, `bottlesLabel`, `validateMeasures`, `validateBrand`, `measureCost`, and for T4 `countedMl`, `validateCount`, `validateRegisterRange`, `seesBarGap`, `asRegister`) ·
+**Routes** `/bar` · `/bar?tab=tabs` · `/bar?tab=count` · `/bar?tab=register` · `/bar?tab=setup` · the till's `/orders/new?tab=1` (a new bar tab)
+**Files** `app/(app)/bar/page.tsx` · `BarClient.tsx` (tabs, Stock) · `BarCount.tsx` (the blind count) · `BarRegister.tsx` (the register) · `BarTabs.tsx` (the open tabs) · `BarSetup.tsx` (VAT, Measures, Add a brand) · `actions.ts` ·
+`packages/shared/src/liquor.ts` (kinds, `bottlesLabel`, `validateMeasures`, `validateBrand`, `measureCost`, and for T4 `countedMl`, `validateCount`, `validateRegisterRange`, `seesBarGap`, `asRegister`; for T5 `TAB_NAME_MAX`, `validateTabName`, `isBarTab`, `seesBarMoney`) ·
 `packages/shared/src/features.ts` (the `bar` add-on) · `components/shell/sections.ts` (the menu row)
-**Reads** `ingredients` where `liquor_kind is not null` (0220), `restaurants.bar_measures` (0222), `restaurants.bar_vat_tin` (asked for the owner only)
+**Reads** `orders` (open dine-in, no table) with `order_items` and `bills` for the Tabs tab · `ingredients` where `liquor_kind is not null` (0220), `restaurants.bar_measures` (0222), `restaurants.bar_vat_tin` (asked for the owner only)
 **Writes** `bar_setup_save`, `bar_add_brand` (both 0222; dry run `dry0222` 27/27 in one rolled-back transaction; applied live 2026-12-12 with 0220 and 0221) · `bar_count` (0223); reads `bar_register` (0223)
 
 Built 2026-12-11 in worktree `bar-0220`, in seven tasks. **T1** measures (0220) and **T2** liquor VAT (0221) are in the commit
@@ -106,15 +106,47 @@ add-on is off…") and shown as they come. `bar_register(p_from date, p_to date)
 `actions.ts` maps PGRST202 / 42883 / "could not find the function" to *The Bar needs a database update that has not been applied yet.* until
 0223 is applied. `barCount` revalidates `/bar` and `/inventory`.
 
+## Tabs (T5, no migration)
+
+**What a tab is.** A guest sits at the bar counter with no table. The bartender opens a running tab under the guest's name and adds
+drinks through the evening; at the end the bar manager or a cashier bills it and takes the money (the owner's decision: money is never
+taken by the bartender). In data a tab is an `orders` row with `type = 'dine_in'`, `table_id is null`, `status = 'open'` and `customer_name`
+set — nothing was added to the database: `place_order` already takes a null table for dine-in and stores `p_customer`, `order_add_items`
+works with no table and refuses once a bill exists, `generate_bill` / `settle_bill` never needed a table. `isBarTab` in `liquor.ts` says it.
+
+**Open a tab.** *Open a tab* on the Tabs tab goes to `/orders/new?tab=1`. `orders/new/page.tsx` honours it only while the `bar` add-on is on
+(`featureOn`) and never with `add=` (adding to an order is a different thing); it then passes `barTab` to the till and ignores `table`/`type`.
+In the till (orders-and-till.md) the type tiles and the table picker are gone, a required **Guest name on the tab** and an optional phone sit
+in their place (44px), the title reads `Bar tab · <name>`, and *Send* without a name answers "Type the guest's name for the tab."
+(`validateTabName`: name ≤ 60, phone 6–15 digits). The order goes through the ordinary `placeOrder` with table null and `customer` = name and phone,
+and the till then does what it always does after placing — opens `/orders/<id>`.
+
+**The Tabs tab (everyone who can open /bar).** One card per open tab, newest first (≤ 200): the guest's name, "#no · opened HH:MM" (`fmtTime`,
+IST), the phone **only for owner, manager, cashier or the bar manager** (`seesBarMoney`; `page.tsx` does not send it to anyone else), the number
+of drinks (sum of `qty`, cancelled lines left out) and the running amount **before tax** (`qty × price_snapshot`, paise kept). An unpaid bill shows
+*Bill made — unpaid*. Buttons: **Add drinks** → `/orders/new?add=<id>` (hidden once a bill exists — `order_add_items` refuses then) and, only for
+`seesBarMoney`, **Bill** → `/orders/<id>` (whose own Bill button goes to `/billing/<id>`). Empty: *No open tabs*. When adding to a tab the till's
+title reads `Bar tab · <name>` instead of "Pick a table" (`AddTo` now carries `customer_name`).
+
+**Bar manager and the bill.** `orders/[id]/page.tsx` showed *Bill* only for owner, manager and cashier; it now also shows for a profile whose position
+is `bar_manager` (a supervisor). Checked: `positionAccess` gives the bar manager `billing`; `/billing/[orderId]` has no role check in the page or its
+actions; `generate_bill` and `settle_bill` (0200/0221) refuse only chef, store, housekeeping and employee — a supervisor passes. The Orders floor shows
+a tab among the loose cards as **Bar tab · name**; the order page's title says *Bar tab* — both only while the Bar add-on is on (a Manual bill's "Eat here" order is also dine-in with no table: without the add-on, and once billed, it reads *Eat here*; it used to fall through to "Delivery").
+
+**Known limit.** The database (pre-existing, not changed here) lets a waiter call `generate_bill` / `settle_bill`; only the screens keep the
+bartender from money (no Bill button, no phone). A tab opened at the till by someone with no `bar` add-on cannot happen from the screen, but a typed
+`?tab=1` is simply ignored without it.
+
 ## Who sees what
 
-| | Stock (quantity) | Value at cost | Count | Register | Setup | VAT rate / TIN |
-| --- | --- | --- | --- | --- | --- | --- |
-| Owner | yes | yes | yes, sees the gap | yes | yes | edits both |
-| Manager | yes | yes | yes, sees the gap | yes | yes | sees the rate; never the TIN |
-| Bar manager (position) | yes | no | yes, sees the gap | yes | no | no |
-| Supervisor, cashier, waiter, store of the teams above | no (brand, kind, size only) | no | yes, blind | no | no | no |
-| Chef, housekeeping, anyone outside those teams | no row, `?locked=bar` | | | | | |
+| | Stock (quantity) | Value at cost | Count | Register | Setup | VAT rate / TIN | Tabs |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Owner | yes | yes | yes, sees the gap | yes | yes | edits both | open, add, phone, Bill |
+| Manager | yes | yes | yes, sees the gap | yes | yes | sees the rate; never the TIN | open, add, phone, Bill |
+| Bar manager (position) | yes | no | yes, sees the gap | yes | no | no | open, add, phone, Bill |
+| Cashier | no (brand, kind, size only) | no | yes, blind | no | no | no | open, add, phone, Bill |
+| Supervisor, waiter, store of the teams above | no (brand, kind, size only) | no | yes, blind | no | no | no | open, add; no phone, no Bill |
+| Chef, housekeeping, anyone outside those teams | no row, `?locked=bar` | | | | | | |
 
 ## Until 0222 and 0223 are live (the screen still opens)
 
@@ -124,9 +156,9 @@ setting needs the update and its fields are off. Before 0222 `restaurants.bar_me
 30 ml and 60 ml with a quiet note that saving needs the update; saving anything, or adding a brand, answers **"The Bar needs a
 database update that has not been applied yet."** (`actions.ts` maps PGRST202 / 42883 / "could not find the function").
 
-## To come (T5–T7)
+## To come (T6–T7)
 
-T5: a Today view. T6: **bar tabs** and **happy hour**. T7: **liquor to a room** (posting to a folio) and the **credit note's VAT**.
+T6 happy hour · T7 liquor to a room and the credit note's VAT. (T5 is now bar tabs, done.)
 
 ## Before you edit
 

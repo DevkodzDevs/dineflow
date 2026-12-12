@@ -1,10 +1,11 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireSession } from "@/lib/auth";
-import { modulesFor, landingFor, DEFAULT_BAR_MEASURES, seesBarGap, type BarMeasure } from "@dineflow/shared";
+import { modulesFor, landingFor, DEFAULT_BAR_MEASURES, seesBarGap, seesBarMoney, type BarMeasure } from "@dineflow/shared";
 import { seesFresh, deptOf } from "@/components/shell/sections";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { BarClient, type Bottle } from "./BarClient";
+import type { TabRow } from "./BarTabs";
 export const metadata = { title: "Bar" };
 export const dynamic = "force-dynamic";
 
@@ -26,19 +27,34 @@ export default async function BarPage({ searchParams }: { searchParams: Promise<
   const owner = role === "owner";
   // the owner, a manager or the bar manager see the gap, the register and the shelf's quantity; everyone else counts blind
   const seesGap = seesBarGap(role, session.profile.position ?? null);
+  // the tabs' phone numbers and the Bill button are for the people who take the money: owner, manager, cashier, bar manager
+  const seesMoney = seesBarMoney(role, session.profile.position ?? null);
   const { tab } = await searchParams;
   const s = await createClient();
 
   // every liquor bottle of this property — a pantry line with a kind (0220). Where the stock lives: ingredients.current_stock, in ml,
   // kept by the ledger's trigger — the Pantry reads the same column. Before 0220 the filter's column is missing: the read fails, the list is empty.
-  const [bottlesRead, measuresRead, tinRead] = await Promise.all([
+  const [bottlesRead, measuresRead, tinRead, tabsRead] = await Promise.all([
     s.from("ingredients").select("id, name, brand, unit, pack_qty, pack_cost, cost_per_unit, current_stock, liquor_kind")
       .eq("restaurant_id", rid).eq("is_active", true).not("liquor_kind", "is", null).order("name"),
     // 0222's column — absent until applied
     canSetup ? s.from("restaurants").select("bar_measures").eq("id", rid).maybeSingle() : Promise.resolve(null),
     // the TIN is the owner's alone (0221): asked for nobody else, or the whole query fails
     owner ? s.from("restaurants").select("bar_vat_tin").eq("id", rid).maybeSingle() : Promise.resolve(null),
+    // bar tabs (T5): open dine-in orders with no table, newest first — with their lines (a cancelled line is not counted) and their bills
+    s.from("orders").select("id, order_no, customer_name, customer_phone, created_at, order_items(qty, price_snapshot, status), bills(status)")
+      .eq("restaurant_id", rid).eq("type", "dine_in").is("table_id", null).eq("status", "open").order("created_at", { ascending: false }).limit(200),
   ]);
+  type TabOrder = { id: string; order_no: number; customer_name: string | null; customer_phone: string | null; created_at: string; order_items: { qty: number; price_snapshot: number | string; status: string }[] | null; bills: { status: string }[] | null };
+  const tabs: TabRow[] = ((tabsRead.error ? [] : tabsRead.data ?? []) as unknown as TabOrder[]).map((o) => {
+    const lines = (o.order_items ?? []).filter((i) => i.status !== "cancelled");
+    return {
+      id: o.id, order_no: o.order_no, name: o.customer_name?.trim() || "Guest", phone: seesMoney ? o.customer_phone : null, opened_at: o.created_at,
+      drinks: lines.reduce((n, i) => n + Number(i.qty), 0),
+      amount: Math.round(lines.reduce((n, i) => n + Number(i.qty) * Number(i.price_snapshot), 0) * 100) / 100,
+      billed: (o.bills ?? []).some((b) => b.status === "unpaid"),
+    };
+  });
   const needsDb = !!bottlesRead.error;
   // blind: a person who may not see the gap never receives the shelf quantity at all (not merely hidden on the screen)
   const bottles = (needsDb ? [] : (bottlesRead.data ?? [])).map((b) => (seesGap ? b : { ...b, current_stock: 0 })) as Bottle[];
@@ -53,8 +69,8 @@ export default async function BarPage({ searchParams }: { searchParams: Promise<
       <PageHeader eyebrow="Bottles & pegs" title="Bar" sub="What is on the shelf, the closing count, and how the bar is set up" />
       <BarClient
         bottles={bottles} needsDb={needsDb} canSetup={canSetup} owner={owner} showCost={canSetup}
-        seesGap={seesGap}
-        initialTab={tab === "setup" && canSetup ? "setup" : tab === "count" ? "count" : tab === "register" && seesGap ? "register" : "stock"}
+        seesGap={seesGap} tabs={tabs} canBill={seesMoney} tabsFailed={!!tabsRead.error}
+        initialTab={tab === "setup" && canSetup ? "setup" : tab === "tabs" ? "tabs" : tab === "count" ? "count" : tab === "register" && seesGap ? "register" : "stock"}
         setup={canSetup ? { measures, measuresSaved: Array.isArray(saved) && saved.length > 0, measuresReady: !!measuresRead && !measuresRead.error, vatReady, vat: vatReady ? Number(session.restaurant.bar_vat_rate ?? 0) : 0, tin } : null} />
     </>
   );

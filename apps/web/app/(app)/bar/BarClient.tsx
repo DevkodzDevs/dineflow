@@ -1,15 +1,16 @@
 "use client";
 import { useMemo, useState } from "react";
-import { Wine, Settings2, Plus, ClipboardCheck, BookOpen } from "lucide-react";
+import { Wine, Settings2, Plus, ClipboardCheck, BookOpen, Beer } from "lucide-react";
 import { Button, Card, Empty, cn } from "@/components/ui";
 import { formatINR, LIQUOR_LABEL, bottlesLabel, isLiquorKind, measureCost } from "@dineflow/shared";
 import { BarSetup, type SetupProps } from "./BarSetup";
 import { BarCount } from "./BarCount";
 import { BarRegister } from "./BarRegister";
+import { BarTabs, type TabRow } from "./BarTabs";
 
 /** One liquor bottle of the property: a pantry line in ml with a kind (0220). `current_stock` is ml, kept by the stock ledger. */
 export type Bottle = { id: string; name: string; brand: string | null; unit: string; pack_qty: number | string | null; pack_cost: number | string | null; cost_per_unit: number | string | null; current_stock: number | string; liquor_kind: string };
-type Tab = "stock" | "count" | "register" | "setup";
+type Tab = "stock" | "tabs" | "count" | "register" | "setup";
 
 const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 const kindWord = (k: string) => (isLiquorKind(k) ? LIQUOR_LABEL[k] : k);
@@ -24,12 +25,13 @@ const valueOf = (b: Bottle): number | null => {
 const bottleSize = (b: Bottle) => (num(b.pack_qty) > 0 ? `${num(b.pack_qty)} ml` : "—");
 const litres = (ml: number) => `${(Math.round(ml) / 1000).toLocaleString("en-IN", { maximumFractionDigits: 2 })} L`;
 
-export function BarClient({ bottles, needsDb, canSetup, owner, showCost, seesGap, initialTab, setup }: {
+export function BarClient({ bottles, needsDb, canSetup, owner, showCost, seesGap, initialTab, setup, tabs: openTabs, canBill, tabsFailed }: {
   bottles: Bottle[]; needsDb: boolean; canSetup: boolean; owner: boolean; showCost: boolean; seesGap: boolean; initialTab: Tab; setup: SetupProps | null;
+  tabs: TabRow[]; canBill: boolean; tabsFailed: boolean;
 }) {
   const [tab, setTab] = useState<Tab>(initialTab);
   const tabs: { key: Tab; label: string; Icon: typeof Wine }[] = [
-    { key: "stock", label: "Stock", Icon: Wine }, { key: "count", label: "Count", Icon: ClipboardCheck },
+    { key: "stock", label: "Stock", Icon: Wine }, { key: "tabs", label: "Tabs", Icon: Beer }, { key: "count", label: "Count", Icon: ClipboardCheck },
     ...(seesGap ? [{ key: "register" as const, label: "Register", Icon: BookOpen }] : []),
     ...(canSetup ? [{ key: "setup" as const, label: "Setup", Icon: Settings2 }] : []),
   ];
@@ -48,6 +50,7 @@ export function BarClient({ bottles, needsDb, canSetup, owner, showCost, seesGap
         </div>
       )}
       {tab === "stock" && <Stock bottles={bottles} needsDb={needsDb} canSetup={canSetup} showCost={showCost} seesGap={seesGap} toSetup={() => setTab("setup")} />}
+      {tab === "tabs" && <BarTabs tabs={openTabs} canBill={canBill} failed={tabsFailed} />}
       {tab === "count" && <BarCount bottles={bottles} needsDb={needsDb} seesGap={seesGap} />}
       {tab === "register" && seesGap && <BarRegister />}
       {tab === "setup" && canSetup && setup && <BarSetup {...setup} owner={owner} />}

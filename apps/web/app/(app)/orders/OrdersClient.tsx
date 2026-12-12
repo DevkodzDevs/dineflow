@@ -55,7 +55,7 @@ const PLATE: Record<string, { word: "ordered" | "cooking" | "food_ready" | "eati
 /** Someone a table can be given to (page.tsx: on duty first, then the cleaners). */
 export type Crew = { id: string; name: string; title: string | null; on_duty: boolean; cleans: boolean };
 
-export function OrdersClient({ tables, orders: fromServer, calls = [], qrOrders = [], lateAt = 15, cleaning = [], me = "", boss = false, cleaner = false, crew = [], merged = {} }: { tables: Table[]; orders: Order[]; calls?: Call[]; qrOrders?: QrOrder[]; lateAt?: number; cleaning?: Clean[]; me?: string; boss?: boolean; cleaner?: boolean; crew?: Crew[]; merged?: Record<string, string[]> }) {
+export function OrdersClient({ tables, orders: fromServer, calls = [], qrOrders = [], lateAt = 15, cleaning = [], me = "", boss = false, cleaner = false, crew = [], merged = {}, bar = false }: { tables: Table[]; orders: Order[]; calls?: Call[]; qrOrders?: QrOrder[]; lateAt?: number; cleaning?: Clean[]; me?: string; boss?: boolean; cleaner?: boolean; crew?: Crew[]; merged?: Record<string, string[]>; bar?: boolean }) {
   /* the table an owner, manager or supervisor is giving to someone (2026-10-30): a sheet of the crew, on duty first */
   const [giving, setGiving] = useState<{ table: Table; job: Clean } | null>(null); const [find, setFind] = useState("");
   const [pending, start] = useTransition(); const toast = useToast();
@@ -239,7 +239,7 @@ export function OrdersClient({ tables, orders: fromServer, calls = [], qrOrders 
       <motion.div key={o.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 12) * 0.012 }} className="min-w-0 flex">
         <Link href={hrefOf(o)} className={cn("svc-table flex-1", stClass(s))} data-table-card={noOf(o)} data-state={s} data-late={late || undefined} data-local={isLocal(o.id) ? "" : undefined}>
           <div className="flex items-center gap-2 min-w-0"><k.Icon size={22} aria-hidden className="shrink-0" /><span className="tname !text-[28px]">{o.token_no ? <>Token {o.token_no}</> : <>{noOf(o)}</>}</span></div>
-          <div className="mt-1 text-[13px] font-semibold text-[var(--color-label-2)] truncate"><Say w={k.word} start />{o.customer_name ? ` · ${o.customer_name}` : ""}</div>
+          <div className="mt-1 text-[13px] font-semibold text-[var(--color-label-2)] truncate">{o.type === "dine_in" && bar ? <>Bar tab</> : <Say w={k.word} start />}{o.customer_name ? ` · ${o.customer_name}` : ""}</div>
           <div className="tstate"><I size={19} aria-hidden className={cn(s === "ready" && "animate-pulse")} /><Say w={SVC_WORD[s]} start /></div>
           <div className="mt-auto pt-2 flex items-end gap-2 font-bold"><span className="flex items-center gap-1 text-[14px] text-[var(--color-label-2)] shrink-0" suppressHydrationWarning><Clock size={15} aria-hidden />{fmtSince(o.created_at)}</span>
             <span className="ml-auto font-display num text-[21px] leading-none truncate">{formatINR(totalOf(o), { whole: true })}</span></div>

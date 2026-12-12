@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ShoppingBag, Phone } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { holdDue } from "@/lib/holdDue";
-import { requireSession } from "@/lib/auth";
+import { requireSession, featureOn } from "@/lib/auth";
 import { todayIST } from "@/lib/format";
 import { CLEAN_BOSSES, isCleaner } from "@/lib/notify";
 import { positionByKey } from "@dineflow/shared";
@@ -75,7 +75,7 @@ export default async function OrdersPage() {
           <Link href="/orders/new?type=takeaway" className="svc-btn go sm !px-5" data-new-parcel><ShoppingBag size={19} aria-hidden /><Say w="parcel" /></Link>
         </>} />
       <OrdersClient tables={(tables ?? []) as never} orders={(orders ?? []) as never} calls={(calls ?? []) as never} qrOrders={(qr ?? []) as never} lateAt={Number(session.restaurant.kds_target_minutes ?? 15)}
-        cleaning={cleaning} me={session.profile.id} boss={boss} cleaner={cleaner} crew={crew} merged={merged} />
+        cleaning={cleaning} me={session.profile.id} boss={boss} cleaner={cleaner} crew={crew} merged={merged} bar={featureOn(session, "bar")} />
     </>
   );
 }

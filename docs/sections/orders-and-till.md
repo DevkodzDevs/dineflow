@@ -598,3 +598,16 @@ whole text (`floorsame.mjs` 14/14, with ten other screens 200 and no page error)
   it keeps for `/billing/local` (`vatRate`, `gstRate` 0) so the provisional bill splits food and liquor as the server will.
   If that read fails (0221 not applied), the page reads the menu as before. `orders_floor()` carries each line's `vat_rate`
   for an order taken on another device. Nothing else on the till changed: no liquor badge, no VAT on the ticket.
+
+## 2026-12-12 — bar tabs at the till (`?tab=1`, the Bar's T5 — no migration)
+
+`/orders/new?tab=1` opens the till in **tab mode**: honoured only while the `bar` add-on is on and not with `add=` (`new/page.tsx` passes
+`barTab`; `table` and `type` are ignored). `PosClient`'s `tabMode = barTab && !adding`: the order type is fixed to dine-in, the type tiles and the
+table picker (and the head's guest and table keys) are not drawn, a required **Guest name on the tab** and an optional phone take their place
+(`data-bar-tab-fields`, 44px), the title is `Bar tab · <name>`, and the placing check is `validateTabName` ("Type the guest's name for the tab.")
+instead of "Pick a table". It places through the same `placeOrder` (table null, customer name and phone) — online or queued offline — and then goes to
+`/orders/<id>` like any order. Its draft is kept under its own key (`df-pos-draft:bartab`). *Adding* to an open dine-in order with no table
+(`?add=<id>`) titles the till `Bar tab · <customer_name>` (`AddTo.customer_name`, read in `new/page.tsx`). Every other mode is unchanged.
+
+The order page (`orders/[id]/page.tsx`) shows **Bill** for the bar manager too (a profile whose position is `bar_manager`), and titles a tableless dine-in
+order *Bar tab* while it is open and the Bar add-on is on, *Eat here* otherwise (a Manual bill's "Eat here" order is also dine-in with no table; it used to fall through to "Delivery"); the Orders floor's loose card reads **Bar tab · name** only with the add-on on (`bar` prop from `orders/page.tsx`). The Tabs list and who sees what are in [bar.md](bar.md).

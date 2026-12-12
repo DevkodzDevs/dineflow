@@ -22,7 +22,7 @@ import { allJobs, cacheGet } from "@/lib/offline/db";
 import { localOrders, LOCAL, FLOOR_SNAP, type FloorSnap, type OrderShow } from "@/lib/offline/local";
 import { usePrinters } from "@/lib/print/usePrinter";
 import { OptionChooser } from "@/components/OptionChooser";
-import { hasOptions, defaultVariant, linePrice, lineKey, lineName, lineExtras, optionProblem, tilePrice, type Optioned, type Variant, type Addon } from "@dineflow/shared";
+import { hasOptions, defaultVariant, linePrice, lineKey, lineName, lineExtras, optionProblem, tilePrice, validateTabName, isBarTab, TAB_NAME_MAX, type Optioned, type Variant, type Addon } from "@dineflow/shared";
 import Link from "next/link";
 
 type Cat = { id: string; name: string };
@@ -34,7 +34,7 @@ type Guest = { id: string; booking_no: number; rooms: { number: string } | null;
 type Cover = { portions: number; short: { name: string; unit: string; per: number; stock: number }[] };
 /** the open order *Add items* came from (0165): what is sent joins it as a new kitchen ticket, not a second order */
 /** `local` (2026-11-22): the order is itself still on this device — its outbox client id; the dishes are queued behind it */
-type AddTo = { id: string; order_no: number; table_id: string | null; type: "dine_in" | "takeaway" | "delivery" | "room_service"; local?: string };
+type AddTo = { id: string; order_no: number; table_id: string | null; type: "dine_in" | "takeaway" | "delivery" | "room_service"; local?: string; customer_name?: string | null };
 type Running = { id: string; order_no: number; table_id: string | null; type?: string; token_no?: number | null; customer_name?: string | null; created_at: string; order_items: { qty: number; status: string }[]; dining_tables: { name: string } | null; bills?: { status: string }[] | null };
 
 /** One line of the ticket: a dish with the size and extras it was chosen with. The same dish as
@@ -50,13 +50,17 @@ const typedItem = (name: string, price: number): Item => ({ id: `manual:${name.t
 const LINE_NOTES = ["Less spicy", "Extra spicy", "No onion", "No garlic", "Jain", "Parcel", "Well done", "No ice"];
 const QUICK_NOTES = ["Less spicy", "Extra spicy", "No onion", "No garlic", "Jain", "Kids portion", "Serve together", "Pack separately"];
 
-export function PosClient({ categories, items, tables, initialTable, initialType = null, inHouse = [], stock = {}, running = [], ai = false, promise = null, pairs = {}, popular = {}, notFree = {}, stockBlock = true, addTo = null, manual = false }: { manual?: boolean; addTo?: AddTo | null; categories: Cat[]; items: Item[]; tables: Table[]; initialTable: string | null; initialType?: "takeaway" | "delivery" | null; inHouse?: Guest[]; stock?: Record<string, Cover>; running?: Running[]; ai?: boolean; promise?: { minutes: number; pct: number } | null; pairs?: Record<string, { id: string; n: number }[]>; popular?: Record<string, number>; notFree?: Record<string, "occupied" | "reserved" | "cleaning">; stockBlock?: boolean }) {
+export function PosClient({ categories, items, tables, initialTable, initialType = null, inHouse = [], stock = {}, running = [], ai = false, promise = null, pairs = {}, popular = {}, notFree = {}, stockBlock = true, addTo = null, manual = false, barTab = false }: { barTab?: boolean; manual?: boolean; addTo?: AddTo | null; categories: Cat[]; items: Item[]; tables: Table[]; initialTable: string | null; initialType?: "takeaway" | "delivery" | null; inHouse?: Guest[]; stock?: Record<string, Cover>; running?: Running[]; ai?: boolean; promise?: { minutes: number; pct: number } | null; pairs?: Record<string, { id: string; n: number }[]>; popular?: Record<string, number>; notFree?: Record<string, "occupied" | "reserved" | "cleaning">; stockBlock?: boolean }) {
   const router = useRouter();
   // a parcel or a delivery starts from Orders' header button (?type=), a table from the floor (?table=)
   const [type, setType] = useState<"dine_in" | "takeaway" | "delivery" | "room_service">(addTo?.type ?? initialType ?? "dine_in");
   /* Adding to an open order (0165) — from its Add items, or "Add to #n" on a busy table. Its type and table are the order's;
      picking another table, or "Separate order", lets go and the ticket becomes a new order as before. */
   const [adding, setAdding] = useState<AddTo | null>(addTo);
+  /* T5, the Bar's tabs: `?tab=1` — a running tab for a guest at the bar counter: dine-in, no table, the guest's name (required). Adding
+     to an existing tab (an open dine-in order with no table) only changes the title. */
+  const tabMode = barTab && !adding;
+  const addingTab = !!adding && !adding.local && isBarTab({ type: adding.type, table_id: adding.table_id, status: "open" });
   const [room, setRoom] = useState("");
   const [tableId, setTableId] = useState<string | null>(initialTable);
   /* With no line this page is the device's copy of the till, drawn for no table and no order (sw.js serves the copy of the
@@ -232,7 +236,7 @@ export function PosClient({ categories, items, tables, initialTable, initialType
      server's render and the first client render agree; a dish no longer on the menu, or sold out, is dropped. The draft is
      saved only once its own key has been read (`loadedKey`), so an empty first render never wipes it. */
   type Draft = { at: number; note: string; customer: { name: string; phone: string }; lines: { item: string; variant: string | null; addons: string[]; qty: number; note: string; course: number; m?: { name: string; price: number } }[] };
-  const draftKey = `df-pos-draft:${type === "dine_in" ? `t:${tableId ?? "none"}` : type}`;
+  const draftKey = `df-pos-draft:${type === "dine_in" ? (tabMode ? "bartab" : `t:${tableId ?? "none"}`) : type}`;
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const prevKey = useRef<string | null>(null); const sent = useRef(false);
   const linesNow = useRef(lines); linesNow.current = lines;
@@ -364,7 +368,8 @@ export function PosClient({ categories, items, tables, initialTable, initialType
 
   const submit = () => start(async () => {
     setErr(null);
-    if (type === "dine_in" && !tableId) return setErr("Pick a table");
+    if (tabMode) { const v = validateTabName(customer.name, customer.phone); if (!v.ok) { setCartOpen(true); return setErr(v.error); } }
+    else if (type === "dine_in" && !tableId) return setErr("Pick a table");
     // a dish that still owes a choice cannot go: the kitchen would not know which bread, and the bill which price
     const owed = lines.find((l) => l.ask);
     if (owed) { askFor(owed); return setErr(`${owed.item.name} needs a choice first`); }
@@ -374,8 +379,8 @@ export function PosClient({ categories, items, tables, initialTable, initialType
     if (shortfalls.length > 0 && !warned) return setWarned(true);
     if (type === "room_service" && !room && !adding) return setErr("Pick the guest room");
     if (!okPhone(customer.phone)) { setCartOpen(true); return setErr("The guest's phone needs all 10 digits"); }
-    const label = type === "dine_in" ? (tables.find((t) => t.id === tableId)?.name ?? "Table") : type === "room_service" ? customer.name : type.replace("_", " ");
-    const payload = { type, promise: promised, table_id: type === "dine_in" ? tableId : null, customer_name: customer.name || null, customer_phone: customer.phone || null, note: ([ticketNote.trim(), ...parcelNote()].filter(Boolean).join(" · ")) || null,
+    const label = tabMode ? `Bar tab · ${customer.name.trim()}` : type === "dine_in" ? (tables.find((t) => t.id === tableId)?.name ?? "Table") : type === "room_service" ? customer.name : type.replace("_", " ");
+    const payload = { type, promise: promised, table_id: type === "dine_in" ? tableId : null, customer_name: (tabMode ? customer.name.trim() : customer.name) || null, customer_phone: customer.phone || null, note: ([ticketNote.trim(), ...parcelNote()].filter(Boolean).join(" · ")) || null,
       items: lines.map((l) => l.manual
         ? { manual: true as const, name: l.item.name, price: Number(l.item.price), qty: l.qty, notes: l.note || undefined, course: coursing ? l.course : 1 }
         : { menu_item_id: l.item.id, qty: l.qty, notes: l.note || undefined, variant_id: l.variant?.id ?? null, addon_ids: l.addons.map((a) => a.id), course: coursing ? l.course : 1 }) };
@@ -464,24 +469,26 @@ export function PosClient({ categories, items, tables, initialTable, initialType
     ...(inHouse.length ? [{ value: "room_service" as const, w: "room" as const, Icon: BedDouble }] : []),
   ];
   const typeWord = (typeTiles.find((t) => t.value === type) ?? typeTiles[0]).w;
-  const title = type === "dine_in" ? (tableName ? `Table ${tableName}` : "Pick a table") : null;
+  const tabWho = tabMode ? customer.name.trim() : (adding?.customer_name ?? "").trim();
+  const barTitle = tabMode || addingTab ? (tabWho ? `Bar tab · ${tabWho}` : "Bar tab") : null;
+  const title = type === "dine_in" ? (tableName ? `Table ${tableName}` : barTitle ?? "Pick a table") : null;
   /* the three steps a new order goes through, shown on a phone or a tablet in portrait where the
      ticket is a sheet and not a column beside the dishes: 1 the table, 2 the dishes, 3 send */
-  const tableDone = type !== "dine_in" || !!tableId;
-  const openPicker = () => { setPickOpen(true); setGuestOpen(false); setCartOpen(true); };
+  const tableDone = type !== "dine_in" || !!tableId || (tabMode && !!customer.name.trim());
+  const openPicker = () => { if (tabMode) { setCartOpen(true); return; } setPickOpen(true); setGuestOpen(false); setCartOpen(true); };
   /** The bar's Send: straight to the kitchen when nothing is missing; otherwise the ticket opens with the reason on it. */
   const sendFromBar = () => {
-    if ((type === "dine_in" && !tableId) || lines.some((l) => l.ask) || (shortfalls.length > 0 && !warned) || (type === "room_service" && !room && !adding)) setCartOpen(true);
-    if (type === "dine_in" && !tableId) setPickOpen(true);
+    if ((type === "dine_in" && !tableId && !tabMode) || lines.some((l) => l.ask) || (shortfalls.length > 0 && !warned) || (type === "room_service" && !room && !adding)) setCartOpen(true);
+    if (type === "dine_in" && !tableId && !tabMode) setPickOpen(true);
     submit();
   };
   /** The preview's Send: the same submit; when the table or the room is still missing the preview steps aside for the ticket that asks for it. */
   const sendFromPreview = () => {
-    if ((type === "dine_in" && !tableId) || (type === "room_service" && !room && !adding)) { setPreview(false); return sendFromBar(); }
+    if ((type === "dine_in" && !tableId && !tabMode) || (tabMode && !customer.name.trim()) || (type === "room_service" && !room && !adding)) { setPreview(false); return sendFromBar(); }
     submit();
   };
   /** where the ticket is going, in words, for the preview's title */
-  const where = type === "dine_in" ? (tableName ? `Table ${tableName}` : "Dine in") : type === "takeaway" ? "Parcel" : type === "delivery" ? "Delivery" : "Room";
+  const where = type === "dine_in" ? (tableName ? `Table ${tableName}` : barTitle ? "Bar tab" : "Dine in") : type === "takeaway" ? "Parcel" : type === "delivery" ? "Delivery" : "Room";
   const cats = [{ id: "all", name: "All", icon: "LayoutGrid" }, ...(popularIds.length >= 4 ? [{ id: "popular", name: "Popular", icon: "Star" }] : []), ...categories.map((c) => ({ ...c, icon: catIcon(c.name) }))];
   const catBtn = (c: { id: string; name: string; icon: string }, extra?: string) => (
     <button key={c.id} type="button" onClick={() => { setCat(c.id); setQ(""); }} data-cat={c.id} aria-pressed={cat === c.id && !q} className={cn("svc-cat", extra)}>
@@ -540,13 +547,13 @@ export function PosClient({ categories, items, tables, initialTable, initialType
       <div className="flex items-center gap-3 min-w-0" data-cart-top>
         <h2 className="min-w-0 flex-1" data-cart-title>
           <span className="block font-sans text-[11px] font-semibold uppercase tracking-[0.14em] leading-[1.2] text-steel whitespace-nowrap overflow-hidden text-ellipsis">
-            {type === "dine_in" ? (tableName ? "Table" : "Dine in") : "Order"}
+            {type === "dine_in" ? (tableName ? "Table" : barTitle ? "Bar tab" : "Dine in") : "Order"}
           </span>{" "}
           {type === "dine_in" && tableName
             ? <span className="mt-1 block text-[28px] leading-[1.08] whitespace-nowrap overflow-hidden text-ellipsis" data-ticket-table={tableName}>{tableName}</span>
-            : <span className="mt-1 block text-[22px] leading-[1.15] whitespace-nowrap overflow-hidden text-ellipsis">{type === "dine_in" ? "No table" : <Say w={typeWord} start />}</span>}
+            : <span className="mt-1 block text-[22px] leading-[1.15] whitespace-nowrap overflow-hidden text-ellipsis">{type === "dine_in" ? (barTitle ? (tabWho || "New tab") : "No table") : <Say w={typeWord} start />}</span>}
         </h2>
-        {type === "dine_in" && (
+        {type === "dine_in" && !tabMode && (
           <div className="shrink-0 inline-flex items-center rounded-full bg-[var(--color-fill)]" data-cart-keys>
             {/* the guest (2026-10-30, the owner: "show it as an icon — tap to expand"): a round person; the name and phone open
                 under the head; once given, the key wears their initial in the tint (the name is its title) */}
@@ -581,7 +588,7 @@ export function PosClient({ categories, items, tables, initialTable, initialType
           {!(adding.type === "dine_in" && adding.table_id) && <button type="button" onClick={() => setAdding(null)} className="shrink-0 min-h-11 px-3 rounded-full text-[12.5px] font-bold text-[var(--color-label-2)] hover:bg-[var(--color-fill-2)]" data-adding-off>Separate order</button>}
         </div>
       )}
-      {!adding && !(type === "dine_in" && tableId) && (
+      {!adding && !tabMode && !(type === "dine_in" && tableId) && (
       <div className={cn("mt-3 grid gap-1.5", typeTiles.length > 3 ? "grid-cols-4" : "grid-cols-3")} role="radiogroup" aria-label="Order type" data-order-type>
         {typeTiles.map((t) => (
           <button key={t.value} type="button" role="radio" aria-checked={type === t.value} onClick={() => setType(t.value)}
@@ -601,7 +608,19 @@ export function PosClient({ categories, items, tables, initialTable, initialType
           {/* A new order picks from the free tables only (2026-10-20, the owner): a table with an open order or marked
               occupied, one held for a booking (marked reserved, or due within two hours) and one being cleaned are left
               out — page.tsx works out `notFree`. The table this order already has always stays, so it can be seen. */}
-          {pickOpen && (() => {
+          {/* T5: a bar tab has no table — the guest's name instead (required), the phone optional */}
+          {tabMode && (
+            <div className="mt-3 rounded-2xl bg-[var(--color-fill)] p-3 min-w-0" data-bar-tab-fields>
+              <div className="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-steel whitespace-nowrap overflow-hidden text-ellipsis">Guest name on the tab</div>
+              <div className="grid grid-cols-1 gap-2 min-w-0">
+                <input placeholder="Guest name" aria-label="Guest name on the tab" autoComplete="off" enterKeyHint="next" maxLength={TAB_NAME_MAX} value={customer.name} data-tab-name
+                  className="!h-11 !min-h-11 !py-0 !px-3.5 !rounded-xl min-w-0" onChange={(e) => setCustomer({ ...customer, name: e.target.value })} />
+                <PhoneInput placeholder="Phone (optional)" aria-label="Guest phone" autoComplete="off" enterKeyHint="done" value={customer.phone} data-tab-phone
+                  className="!h-11 !min-h-11 !py-0 !px-3.5 !rounded-xl min-w-0" onValue={(v) => setCustomer({ ...customer, phone: v })} />
+              </div>
+            </div>
+          )}
+          {pickOpen && !tabMode && (() => {
             const free = tables.filter((t) => !notFree[t.id] || t.id === tableId);
             const hidden = tables.length - free.length;
             return (
@@ -838,10 +857,10 @@ export function PosClient({ categories, items, tables, initialTable, initialType
             <div className="text-[11px] font-bold uppercase tracking-[.14em] text-steel leading-none">New order</div>
             <h1 className="font-display text-[28px] md:text-[32px] leading-none mt-1 truncate" data-till-title>{title ?? <Say w={typeWord} start />}</h1>
           </div>
-          {type === "dine_in" && <button type="button" onClick={openPicker} className="lg:hidden h-11 px-3.5 rounded-full bg-[var(--color-fill)] text-[14px] font-bold inline-flex items-center gap-1.5 shrink-0"><Repeat size={15} aria-hidden /><Say w={tableName ? "change" : "table"} /></button>}
+          {type === "dine_in" && !tabMode && <button type="button" onClick={openPicker} className="lg:hidden h-11 px-3.5 rounded-full bg-[var(--color-fill)] text-[14px] font-bold inline-flex items-center gap-1.5 shrink-0"><Repeat size={15} aria-hidden /><Say w={tableName ? "change" : "table"} /></button>}
           <div className="svc-steps lg:!hidden basis-full order-2" data-steps>
             <button type="button" onClick={() => (type === "dine_in" ? openPicker() : setCartOpen(true))} className={cn("svc-step", tableDone ? "done" : "now")} data-step="1">
-              {tableDone ? <Check size={16} aria-hidden /> : <Armchair size={16} aria-hidden />}<span className="shrink-0">1.</span>{type === "dine_in" && tableName ? <span className="truncate">{tableName}</span> : <Say w={type === "dine_in" ? "table" : typeWord} />}
+              {tableDone ? <Check size={16} aria-hidden /> : <Armchair size={16} aria-hidden />}<span className="shrink-0">1.</span>{type === "dine_in" && tableName ? <span className="truncate">{tableName}</span> : tabMode ? <span className="truncate">{customer.name.trim() || "Guest"}</span> : <Say w={type === "dine_in" ? "table" : typeWord} />}
             </button>
             <div className={cn("svc-step", count > 0 ? "done" : tableDone ? "now" : "")} data-step="2">{count > 0 ? <Check size={16} aria-hidden /> : <Utensils size={16} aria-hidden />}<span className="shrink-0">2.</span><Say w="dishes" /></div>
             <div className={cn("svc-step", count > 0 && "now")} data-step="3"><Send size={15} aria-hidden /><span className="shrink-0">3.</span><Say w="send" /></div>

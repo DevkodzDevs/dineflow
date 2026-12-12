@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { countedMl, validateCount, validateRegisterRange, spanDays, bottlesLabel, validateBrand, validateMeasures, DEFAULT_BAR_MEASURES, costPerUnit, ingredientSchema, isLiquorKind, LIQUOR_KINDS, LIQUOR_LABEL, measureCost, parseRecipeMult } from "@dineflow/shared";
+import { validateTabName, isBarTab, seesBarMoney, TAB_NAME_MAX, countedMl, validateCount, validateRegisterRange, spanDays, bottlesLabel, validateBrand, validateMeasures, DEFAULT_BAR_MEASURES, costPerUnit, ingredientSchema, isLiquorKind, LIQUOR_KINDS, LIQUOR_LABEL, measureCost, parseRecipeMult } from "@dineflow/shared";
 
 describe("bar measures (0220)", () => {
   it("a peg's cost comes from the bottle: ₹2,000 for 750 ml is ₹80 a 30 ml peg, ₹160 a 60 ml, ₹2,000 the bottle", () => {
@@ -165,5 +165,34 @@ describe("the closing count and the register (0223)", () => {
     expect(validateRegisterRange("2026-09-29", "2026-12-31").ok).toBe(false);   // 94
     expect(validateRegisterRange("2026-13-01", "2026-12-01").ok).toBe(false);
     expect(validateRegisterRange("", "").ok).toBe(false);
+  });
+});
+
+describe("bar tabs (T5)", () => {
+  it("a tab needs the guest's name; phone is optional and loose", () => {
+    expect(validateTabName("  Ravi   Kumar ", "")).toEqual({ ok: true, value: { name: "Ravi Kumar", phone: null } });
+    expect(validateTabName("Ravi", "+91 98765 43210")).toEqual({ ok: true, value: { name: "Ravi", phone: "+91 98765 43210" } });
+    const none = validateTabName("   ");
+    expect(!none.ok && none.error).toBe("Type the guest's name for the tab.");
+    expect(validateTabName(undefined).ok).toBe(false);
+    expect(validateTabName("x".repeat(TAB_NAME_MAX)).ok).toBe(true);
+    expect(validateTabName("x".repeat(TAB_NAME_MAX + 1)).ok).toBe(false);
+    expect(validateTabName("Ravi", "12345").ok).toBe(false);
+    expect(validateTabName("Ravi", "123456").ok).toBe(true);
+    expect(validateTabName("Ravi", "1".repeat(16)).ok).toBe(false);
+    expect(validateTabName("Ravi", "98a76543").ok).toBe(false);
+  });
+  it("a bar tab is an open dine_in order with no table", () => {
+    expect(isBarTab({ type: "dine_in", table_id: null, status: "open" })).toBe(true);
+    expect(isBarTab({ type: "dine_in", table_id: "t1", status: "open" })).toBe(false);
+    expect(isBarTab({ type: "takeaway", table_id: null, status: "open" })).toBe(false);
+    expect(isBarTab({ type: "dine_in", table_id: null, status: "paid" })).toBe(false);
+  });
+  it("who sees a tab's phone and bills it", () => {
+    for (const r of ["owner", "manager", "cashier"]) expect(seesBarMoney(r, null)).toBe(true);
+    expect(seesBarMoney("supervisor", "bar_manager")).toBe(true);
+    expect(seesBarMoney("waiter", null)).toBe(false);
+    expect(seesBarMoney("supervisor", "head_waiter")).toBe(false);
+    expect(seesBarMoney(null, undefined)).toBe(false);
   });
 });

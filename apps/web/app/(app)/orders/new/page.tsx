@@ -12,8 +12,8 @@ export const metadata = { title: "New order" };
 
 const MENU = "id, name, price, gst_rate, is_veg, category_id, is_available, is_combo, image_url, station, prep_minutes, categories(station)";
 
-export default async function NewOrderPage({ searchParams }: { searchParams: Promise<{ table?: string; type?: string; add?: string }> }) {
-  const { table, type, add } = await searchParams;
+export default async function NewOrderPage({ searchParams }: { searchParams: Promise<{ table?: string; type?: string; add?: string; tab?: string }> }) {
+  const { table, type, add, tab } = await searchParams;
   const s = await createClient(); const held = holdDue(s);   // a booking due now holds its table or room (0154)
   // the session travels with the page's own rows, not in front of them: one trip, not two
   const [session, { data: categories }, { data: items }, { data: tables }, { data: inHouse }, { data: stock }, { data: running }, v0, g0, l0, c0, { data: pairings }, { data: sold }, { data: booked }, { data: cleans }, { data: addRow }] = await Promise.all([
@@ -40,12 +40,12 @@ export default async function NewOrderPage({ searchParams }: { searchParams: Pro
     s.from("reservations").select("table_id, at_time").eq("on_date", todayIST()).in("status", ["requested", "confirmed"]).not("table_id", "is", null),
     s.from("table_cleanings").select("table_id").in("status", ["pending", "in_progress"]),
     // *Add items* on an open order (0165): the order the new dishes join, as a new kitchen ticket on it
-    add && /^[0-9a-f-]{36}$/i.test(add) ? s.from("orders").select("id, order_no, table_id, type, status, bills(status)").eq("id", add).maybeSingle() : Promise.resolve({ data: null }),
+    add && /^[0-9a-f-]{36}$/i.test(add) ? s.from("orders").select("id, order_no, table_id, type, status, customer_name, bills(status)").eq("id", add).maybeSingle() : Promise.resolve({ data: null }),
   ]);
   // it joins while it is open and no bill is printed on it (0145's rule for QR rounds); otherwise the till sends a separate order
-  const ar = addRow as { id: string; order_no: number; table_id: string | null; type: string; status: string; bills: { status: string }[] | null } | null;
+  const ar = addRow as { id: string; order_no: number; table_id: string | null; type: string; status: string; customer_name: string | null; bills: { status: string }[] | null } | null;
   const addTo = ar && ar.status === "open" && !(ar.bills ?? []).some((b) => b.status === "unpaid" || b.status === "paid")
-    ? { id: ar.id, order_no: ar.order_no, table_id: ar.table_id, type: ar.type as "dine_in" | "takeaway" | "delivery" | "room_service" } : null;
+    ? { id: ar.id, order_no: ar.order_no, table_id: ar.table_id, type: ar.type as "dine_in" | "takeaway" | "delivery" | "room_service", customer_name: ar.customer_name } : null;
   // the master reads every property's options (lib/scoped.ts): only for it, ask again for this property
   const [{ data: variants }, { data: groups }, { data: links }, { data: combos }] = await optionsFor(s, session, [v0, g0, l0, c0] as const);
   // A new order picks from the free tables only (2026-10-20, the owner): not one with an open order or marked occupied,
@@ -71,13 +71,16 @@ export default async function NewOrderPage({ searchParams }: { searchParams: Pro
   const menu = withOptions(rows, (variants ?? []) as never, (groups ?? []) as never, links ?? [], combos ?? []);
   // 0166 (the owner): a table takes one open order and none while it is being cleaned. Opened on a table whose order is
   // still open with no bill, the till adds to that order; opened on a table being cleaned, it starts with no table chosen.
-  type Run = { id: string; order_no: number; table_id: string | null; type: string; bills: { status: string }[] | null };
+  type Run = { id: string; order_no: number; table_id: string | null; type: string; customer_name?: string | null; bills: { status: string }[] | null };
   const busyOn = !addTo && table ? ((running ?? []) as Run[]).find((o) => o.table_id === table) : undefined;
   const into = addTo ?? (busyOn && !(busyOn.bills ?? []).some((b) => b.status === "unpaid" || b.status === "paid")
-    ? { id: busyOn.id, order_no: busyOn.order_no, table_id: busyOn.table_id, type: busyOn.type as "dine_in" | "takeaway" | "delivery" | "room_service" } : null);
+    ? { id: busyOn.id, order_no: busyOn.order_no, table_id: busyOn.table_id, type: busyOn.type as "dine_in" | "takeaway" | "delivery" | "room_service", customer_name: busyOn.customer_name ?? null } : null);
   const first = table && notFree[table] === "cleaning" ? null : table || into?.table_id || null;
+  /* T5, the Bar's tabs: ?tab=1 opens a running tab for a guest at the bar counter — no table, the guest's name. Only where the Bar add-on is on,
+     and never while adding to an order (that order already is what it is). */
+  const barTab = tab === "1" && !add && featureOn(session, "bar");
   await held;
-  return <PosClient manual={manualAllowed(session.restaurant as { manual_billing?: boolean }, session.profile.role)} stockBlock={(session.restaurant as { stock_block?: boolean }).stock_block !== false} categories={categories ?? []} items={menu as never} tables={tables ?? []} initialTable={first} addTo={into} initialType={type === "takeaway" || type === "delivery" ? type : null}
+  return <PosClient barTab={barTab} manual={manualAllowed(session.restaurant as { manual_billing?: boolean }, session.profile.role)} stockBlock={(session.restaurant as { stock_block?: boolean }).stock_block !== false} categories={categories ?? []} items={menu as never} tables={tables ?? []} initialTable={barTab ? null : first} addTo={barTab ? null : into} initialType={!barTab && (type === "takeaway" || type === "delivery") ? type : null}
     inHouse={(inHouse ?? []) as never} stock={(stock ?? {}) as never} running={(running ?? []) as never}
     /* 0175: the spoken order needs the server's key and the AI and "Say the order" add-ons; the promise its own add-on */
     ai={aiEnabled() && featureOn(session, "ai") && featureOn(session, "till-voice")}

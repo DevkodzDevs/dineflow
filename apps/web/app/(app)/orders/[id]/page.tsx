@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Plus, Receipt, Lock, Link2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { requireSession } from "@/lib/auth";
+import { requireSession, featureOn } from "@/lib/auth";
 import { Button } from "@/components/ui";
 import { mergedRows, mergedTables } from "@/lib/merged";
 import { OrderDetail } from "./OrderDetail";
@@ -32,14 +32,15 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   /* the bill is printed (unpaid) or paid: nothing more goes on this order — 0165/0167 refuse it — so Add items is shown switched off
      (2026-11-04, the owner: "when the bill is out, Add items should be disabled") */
   const billed = ((order.bills ?? []) as { status: string }[]).some((b) => b.status === "unpaid" || b.status === "paid");
-  const canBill = ["owner", "manager", "cashier"].includes(session.profile.role);
+  // the bar manager (a supervisor by position) bills a bar tab too: the owner's rule is money is taken by the bar manager or a cashier
+  const canBill = ["owner", "manager", "cashier"].includes(session.profile.role) || session.profile.position === "bar_manager";
   return (
     <>
       {/* On a phone the title has its own row and the two actions sit under it as an even pair — they
           used to squeeze "Order #1400 / T3" into a narrow column between the back button and two big
           buttons. From sm it is one row again. */}
       <div className="flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-3 mb-6">
-        <div className="min-w-0 flex-1"><div className="text-xs font-semibold uppercase tracking-[0.14em] text-steel">Order #{order.order_no}</div><h1 className="text-3xl leading-tight truncate">{order.dining_tables?.name ? [order.dining_tables.name, ...withTables].join(" + ") : (order.type === "takeaway" ? "Takeaway" : order.type === "room_service" ? "Room service" : "Delivery")}{order.customer_name && <span className="text-steel text-xl"> · {order.customer_name}</span>}</h1>
+        <div className="min-w-0 flex-1"><div className="text-xs font-semibold uppercase tracking-[0.14em] text-steel">Order #{order.order_no}</div><h1 className="text-3xl leading-tight truncate">{order.dining_tables?.name ? [order.dining_tables.name, ...withTables].join(" + ") : (order.type === "dine_in" ? (featureOn(session, "bar") && order.status === "open" ? "Bar tab" : "Eat here") : order.type === "takeaway" ? "Takeaway" : order.type === "room_service" ? "Room service" : "Delivery")}{order.customer_name && <span className="text-steel text-xl"> · {order.customer_name}</span>}</h1>
           {withTables.length > 0 && <div className="mt-1.5 inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-[12.5px] font-bold num bg-[color-mix(in_srgb,var(--color-blue)_15%,transparent)] text-[var(--color-blue)]" data-merged-head>
             <Link2 size={13} strokeWidth={2.4} aria-hidden />Merged · {withTables.length + 1} tables</div>}</div>
         {order.status === "open" && (

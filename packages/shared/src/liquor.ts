@@ -247,3 +247,27 @@ export function asRegister(d: unknown): RegisterData {
       detail: arr(c.detail).map((x) => ({ ingredient_id: String(x.ingredient_id ?? ""), name: String(x.name ?? ""), expected_ml: n0(x.expected_ml), counted_ml: n0(x.counted_ml), gap_ml: n0(x.gap_ml), gap_value: n0(x.gap_value) })) })),
   };
 }
+
+/* ───────── bar tabs (T5): a running tab is an open dine_in order with no table and the guest's name ───────── */
+
+export const TAB_NAME_MAX = 60;
+
+/** The name (and optional phone) on a new bar tab. Plain-English errors; the phone is digits, +, spaces, 6 to 15 digits when given. */
+export function validateTabName(name: unknown, phone?: unknown): Checked<{ name: string; phone: string | null }> {
+  const n = typeof name === "string" ? name.trim().replace(/\s+/g, " ") : "";
+  if (!n) return { ok: false, error: "Type the guest's name for the tab." };
+  if (n.length > TAB_NAME_MAX) return { ok: false, error: `The name on a tab is at most ${TAB_NAME_MAX} characters.` };
+  const p = typeof phone === "string" ? phone.trim() : "";
+  if (!p) return { ok: true, value: { name: n, phone: null } };
+  const digits = p.replace(/\D/g, "").length;
+  if (!/^[0-9+ ]+$/.test(p) || digits < 6 || digits > 15) return { ok: false, error: "The phone needs 6 to 15 digits." };
+  return { ok: true, value: { name: n, phone: p } };
+}
+
+/** An open dine_in order with no table is a bar tab. */
+export const isBarTab = (o: { type?: string | null; table_id?: string | null; status?: string | null }): boolean =>
+  o.type === "dine_in" && !o.table_id && o.status === "open";
+
+/** Who sees a tab's phone and may go on to bill it: the owner, a manager, a cashier, or the bar manager. */
+export const seesBarMoney = (role: string | null | undefined, position: string | null | undefined): boolean =>
+  role === "owner" || role === "manager" || role === "cashier" || position === "bar_manager";
