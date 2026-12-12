@@ -109,7 +109,7 @@ export async function tallyDays(from: string, to: string) {
   const pin = pinTo(session.isAdmin, rid);
   const out = data as { sales: SaleDay[]; expenses: Expense[]; stays: StayInvoice[]; credits?: CreditVoucher[] };
   const [{ data: cns }, { data: charged }, barBills] = await Promise.all([
-    pin(s.from("credit_notes").select("id, cn_no, amount, taxable, cgst, sgst, refund_method, created_at, bills(bill_no)"))
+    pin(s.from("credit_notes").select("id, cn_no, amount, taxable, cgst, sgst, vat_base, vat, refund_method, created_at, bills(bill_no)"))
       .gte("created_at", `${from}T00:00:00+05:30`).lt("created_at", `${nextDay(to)}T00:00:00+05:30`).order("created_at").limit(1000),
     pin(s.from("bills").select("paid_at, charges")).eq("status", "paid").gt("charges", 0)
       .gte("paid_at", `${from}T00:00:00+05:30`).lt("paid_at", `${nextDay(to)}T00:00:00+05:30`).limit(1000),
@@ -120,8 +120,8 @@ export async function tallyDays(from: string, to: string) {
       .catch((e: unknown) => (missingColumn(e) ? [] : { error: e instanceof Error ? e.message : String(e) })),
   ]);
   if (!Array.isArray(barBills)) return { error: barBills.error };
-  out.credits = ((cns ?? []) as unknown as { id: string; cn_no: number; amount: number; taxable: number; cgst: number; sgst: number; refund_method: string; created_at: string; bills: { bill_no: number } | null }[])
-    .map((c) => ({ id: c.id, no: c.cn_no, day: istDate(c.created_at), amount: Number(c.amount), taxable: Number(c.taxable), cgst: Number(c.cgst), sgst: Number(c.sgst), method: c.refund_method, bill_no: c.bills?.bill_no ?? null }));
+  out.credits = ((cns ?? []) as unknown as { id: string; cn_no: number; amount: number; taxable: number; cgst: number; sgst: number; vat_base?: number | null; vat?: number | null; refund_method: string; created_at: string; bills: { bill_no: number } | null }[])
+    .map((c) => ({ id: c.id, no: c.cn_no, day: istDate(c.created_at), amount: Number(c.amount), taxable: Number(c.taxable), cgst: Number(c.cgst), sgst: Number(c.sgst), vat_base: Number(c.vat_base ?? 0), vat: Number(c.vat ?? 0), method: c.refund_method, bill_no: c.bills?.bill_no ?? null }));
   const byDay = new Map<string, number>();
   for (const b of (charged ?? []) as { paid_at: string; charges: number }[]) { const d = istDate(b.paid_at); byDay.set(d, Math.round(((byDay.get(d) ?? 0) + Number(b.charges)) * 100) / 100); }
   for (const d of out.sales ?? []) d.charges = byDay.get(String(d.day).slice(0, 10)) ?? 0;
@@ -174,7 +174,7 @@ export async function gstr1Month(month: string) {
         .eq("status", "paid").gte("paid_at", w.fromTs).lt("paid_at", w.toTs).order("bill_no").range(a, b)),
       allRows((a, b) => pin(s.from("invoices").select("id, invoice_no, kind, bill_id, guest_gstin, guest_name, lines, subtotal, discount, cgst, sgst, total, status, issued_at, vat_base, vat"))
         .or("kind.in.(stay,facility),guest_gstin.not.is.null").gte("issued_at", w.fromTs).lt("issued_at", w.toTs).order("invoice_no").range(a, b)),
-      allRows((a, b) => pin(s.from("credit_notes").select("id, cn_no, bill_id, invoice_id, amount, taxable, cgst, sgst, tax_lines, created_at"))
+      allRows((a, b) => pin(s.from("credit_notes").select("id, cn_no, bill_id, invoice_id, amount, taxable, cgst, sgst, tax_lines, vat_base, vat, created_at"))
         .gte("created_at", w.fromTs).lt("created_at", w.toTs).order("cn_no").range(a, b)),
       allRows((a, b) => pin(s.from("bills").select("bill_no, status")).gte("created_at", w.fromTs).lt("created_at", w.toTs).order("bill_no").range(a, b)),
       allRows((a, b) => pin(s.from("invoices").select("invoice_no, status")).gte("issued_at", w.fromTs).lt("issued_at", w.toTs).order("invoice_no").range(a, b)),
@@ -241,6 +241,7 @@ export async function gstr1Month(month: string) {
       creditNotes: credits.map((c) => ({
         id: String(c.id), no: num(c.cn_no), date: istDate(String(c.created_at)), amount: num(c.amount), taxable: num(c.taxable), cgst: num(c.cgst), sgst: num(c.sgst),
         parts: parts(c.tax_lines), buyerGstin: c.invoice_id ? invGstin.get(String(c.invoice_id)) ?? null : null,
+        ...(num(c.vat_base) || num(c.vat) ? { vatBase: num(c.vat_base), vat: num(c.vat) } : {}),   // 0226
       })),
       documents: {
         bills: series.map((b) => ({ no: num(b.bill_no), cancelled: String(b.status) === "void" })),

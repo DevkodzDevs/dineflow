@@ -101,3 +101,6 @@ detail.)
 - 2026-12-12 — Liquor charged to a room goes **with its VAT**: the folio gets a liquor row and a VAT row per rate (the food part posts as
   before), the stay invoice shows the liquor outside GST with the VAT TIN, and VAT is counted even where the property does not collect
   GST. The tax-invoice refusal for a bill with liquor stays. front-desk.md, bar.md.
+- 2026-12-12 — A refund on a bill with liquor takes back **its share of the liquor and the VAT** by the same ratio as the GST
+  (refund ÷ bill total); the last note takes what is left, so the notes add up to the bill. The VAT return nets the notes out.
+  billing-and-invoices.md, tax-and-compliance.md.

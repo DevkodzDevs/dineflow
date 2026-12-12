@@ -154,3 +154,16 @@ describe("Tally export — liquor charged to a room (0225)", () => {
     expect(stayLines(plain, DEFAULT_LEDGERS).some((x) => x.ledger === "Liquor Sales" || x.ledger === "Output VAT")).toBe(false);
   });
 });
+
+describe("Tally export — a credit note on a bill with liquor (0226)", () => {
+  const cn: CreditVoucher = { id: "c2", no: 8, day: "2026-12-12", amount: 457.8, taxable: 216, cgst: 5.4, sgst: 5.4, vat_base: 210, vat: 21, method: "cash", bill_no: 9 };
+  it("the liquor is debited to Liquor Sales and its VAT to Output VAT; the voucher balances", () => {
+    const l = creditLines(cn, DEFAULT_LEDGERS);
+    expect(balances(l)).toBe(true);
+    expect(l).toEqual([{ ledger: "Food Sales", amount: -216 }, { ledger: "Output CGST", amount: -5.4 }, { ledger: "Output SGST", amount: -5.4 },
+      { ledger: "Liquor Sales", amount: -210 }, { ledger: "Output VAT", amount: -21 }, { ledger: "Cash", amount: 457.8 }]);
+  });
+  it("a note with no liquor is exactly as before", () => {
+    expect(creditLines({ ...cn, vat_base: 0, vat: 0, amount: 226.8 }, DEFAULT_LEDGERS)).toEqual([{ ledger: "Food Sales", amount: -216 }, { ledger: "Output CGST", amount: -5.4 }, { ledger: "Output SGST", amount: -5.4 }, { ledger: "Cash", amount: 226.8 }]);
+  });
+});

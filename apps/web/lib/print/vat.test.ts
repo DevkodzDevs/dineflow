@@ -92,3 +92,17 @@ describe("the printed bill with liquor (browser print)", () => {
     expect(billHtml(food)).not.toMatch(/VAT|LIQUOR|Food taxable/);
   });
 });
+
+import { creditNoteHtml } from "./html";
+/* 0226: the credit note — a note on a bill with liquor prints the liquor and its VAT taken back; a note without prints as before */
+describe("credit note print (0226)", () => {
+  const cnHead = { restaurant, cnNo: "CN-0004", when: "12/12/2026, 22:10", billNo: "BILL-0021", billWhen: "12/12/2026", reason: "Spilt drink", amount: 457.8, taxable: 216, cgst: 5.4, sgst: 5.4, method: "cash" };
+  it("with liquor: the liquor (outside GST), the VAT and the VAT TIN", () => {
+    const h = creditNoteHtml({ ...cnHead, vatBase: 210, vat: 21, vatTin: "33VAT12345" });
+    expect(h).toContain("Liquor (outside GST)</span><span>210.00"); expect(h).toContain("VAT on liquor</span><span>21.00"); expect(h).toContain("VAT TIN 33VAT12345");
+  });
+  it("without liquor: byte for byte what it printed before", () => {
+    expect(creditNoteHtml({ ...cnHead, vatBase: 0, vat: 0, vatTin: "33VAT12345" })).toBe(creditNoteHtml(cnHead));
+    expect(creditNoteHtml(cnHead)).not.toContain("Liquor");
+  });
+});

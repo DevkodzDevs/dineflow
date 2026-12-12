@@ -36,8 +36,10 @@ sections; (3) the bartender takes orders, **money is taken by the bar manager or
   (billing-and-invoices.md, tax-and-compliance.md).
 - **Liquor to a room (0225, T7a).** A bill with liquor can be charged to a room: the liquor posts per VAT rate with its VAT row,
   the stay invoice shows it outside GST (front-desk.md, tax-and-compliance.md).
-- **Still refused**, in plain words: a bill with liquor VAT cannot be refunded by credit note or given a GST tax invoice; liquor
-  is not offered on the public site or the table-QR menu. The credit note's VAT share is T7b.
+- **Credit notes (0226, T7b).** A refund on a bill with liquor takes back its share of the liquor and the VAT too
+  (billing-and-invoices.md, tax-and-compliance.md).
+- **Still refused**, in plain words: a bill with liquor VAT cannot be given a GST tax invoice (the printed bill is its record);
+  liquor is not offered on the public site or the table-QR menu.
 
 ## How the screen works
 
@@ -179,9 +181,10 @@ setting needs the update and its fields are off. Before 0222 `restaurants.bar_me
 30 ml and 60 ml with a quiet note that saving needs the update; saving anything, or adding a brand, answers **"The Bar needs a
 database update that has not been applied yet."** (`actions.ts` maps PGRST202 / 42883 / "could not find the function").
 
-## To come (T7b)
+## Done (T1–T7)
 
-The credit note's VAT share. (T5 bar tabs, T6 happy hour and T7a liquor to a room — 0225 — are done.)
+All seven tasks are done: measures, liquor VAT, the add-on and Setup, the blind count and register, bar tabs, happy hour,
+liquor to a room (0225) and the credit note's VAT (0226). What is left is in launch.md B19.
 
 ## Before you edit
 

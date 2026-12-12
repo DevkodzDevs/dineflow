@@ -111,6 +111,13 @@ The property's CA can be recorded (`ca_name`, `ca_firm`, `ca_membership_no`, `ca
   Other income (they are part of the taxable supply). `tallyVouchers(…, stays, credits)`; 4 more tests (14 in all). The
   day book has a *Credit notes* sheet; the totals tile reads *Stays · credit notes*.
 
+- **A credit note on a bill with liquor (0226, 2026-12-12 — the Bar, T7b).** The note carries `vat_base`, `vat`, `vat_lines`
+  (billing-and-invoices.md, 0226). **`gst_summary`**: `credit_notes` adds `vat_base` and `vat`; the **VAT** section nets the
+  period's notes out (per rate and in total — a note is not counted as a bill) and says what they took back in `vat.credit`;
+  Returns shows a *Credit notes* row in the VAT card (`[data-gst-vat-credit]`) and the CSV a *Less credit notes* row.
+  **GSTR-1**: the note's GST part is netted in b2cs as before; its `vatBase` comes off table 8 `ngsup_amt` and
+  `summary.nonGst`. **Tally**: the Credit Note voucher debits *Liquor Sales* and *Output VAT* as well. `gstr1.test.ts` +2,
+  `tally.test.ts` +2, `print/vat.test.ts` +2.
 - **A stay's liquor (0225, 2026-12-12 — the Bar, T7a).** Liquor charged to a room reaches the stay invoice as lines
   `{liquor: true, gst_rate: 0, gst: 0, vat_rate, vat}` and `invoices.vat_base` / `vat` / `vat_lines` (front-desk.md, 0225).
   **`gst_summary`** takes `vat_base` and `vat` out of the stay, B2B and stay totals and adds the stay invoices to the **VAT**

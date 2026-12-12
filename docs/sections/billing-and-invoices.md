@@ -423,8 +423,14 @@ GST on the food and VAT on the liquor, shown as separate sections on the screen 
 - **Charge to a room carries the VAT (0225, 2026-12-12).** The room picker shows for a bill with liquor (`[data-room-liquor]`):
   the food posts as before and the liquor posts per VAT rate with its VAT row (front-desk.md, 0225). 0221's refusal is gone.
 - **Refused for a bill with liquor, in this first version** — the screen says so instead of offering the button: the GST tax invoice (`[data-no-invoice-liquor]`; `generate_dining_invoice`
-  refuses — its lines would carry GST on the drinks; the printed bill is the record), a credit note (no Refund button;
-  `issue_credit_note` refuses). The guest's phone cannot order liquor (`dine_storefront` / `dine_order`).
+  refuses — its lines would carry GST on the drinks; the printed bill is the record). The guest's phone cannot order liquor
+  (`dine_storefront` / `dine_order`).
+- **A credit note on a bill with liquor (0226, 2026-12-12).** *Refund / credit note* shows for it too. `issue_credit_note` shares
+  the refund by the ratio it already used for the GST (refund ÷ bill total): `credit_notes.vat_base` (the liquor taken back,
+  outside GST), `vat` and `vat_lines` per rate; the note that refunds what is left takes the remainder, so the notes add up to
+  the bill's liquor and VAT to the paisa, per rate too. `taxable` = refund − CGST − SGST − liquor − VAT (the GST part only). A
+  bill without liquor gets exactly the note it got before. The printed note (`creditNoteHtml`) adds *Liquor (outside GST)*,
+  *VAT on liquor* and the VAT TIN only when the note has them (`lib/print/vat.test.ts`: byte for byte as before otherwise).
 - **Offline.** `orders_floor` carries each line's `vat_rate`; the till's own lines carry it (`liquor_vat` from
   `orders/new/page.tsx`, read only when 0221 is there); `/billing/local` makes the same split and its provisional paper
   prints the sections. The server's `generate_bill` sets the real figures on sync.

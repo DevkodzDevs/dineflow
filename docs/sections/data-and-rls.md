@@ -1652,3 +1652,27 @@ only when the columns are there. [billing-and-invoices.md](billing-and-invoices.
   lists them; the stay invoice ₹9,814 = the folio's ₹9,814 (subtotal 9,270 + CGST/SGST 474 + VAT 70), *VAT 10%* on the liquor
   line, the VAT block with the TIN; Returns' VAT card *Bills + stays* 700 / 70; 1440 dark and 412 paper, no sideways scroll.
   Demo deleted by id, 0 left.
+
+## 0226 — the credit note's VAT share (2026-12-12, the Bar's T7b; applied live 2026-12-12)
+
+- `credit_notes.vat_base`, `vat` (numeric, default 0) and `vat_lines` (jsonb, default `[]`); no new table, `credit_notes_read`
+  (select only) stays the only policy — the table is written only by `issue_credit_note`.
+- `issue_credit_note`: the 0221 live body without the liquor refusal. A bill with liquor shares the refund by ratio: liquor, VAT
+  and each VAT rate's base and VAT; the note that refunds what is left takes the remainder (per rate from the earlier notes'
+  `vat_lines`). `taxable` = refund − CGST − SGST − liquor − VAT. Returns `vat_base` and `vat` too.
+- `gst_summary`: the 0225 live body; `credit_notes` gains `vat_base` / `vat`; the VAT section's rates and totals take the
+  period's notes off (a note's doc id is null, so it is not counted) and `vat.credit` {count, base, vat} says what they took.
+  The alias is `is_cn`: `cn` is already a variable in that function (the first dry run stopped on *column reference "cn" is
+  ambiguous*).
+- Dry run `dry0226.mjs` **18/18** in one rolled-back transaction (applied inside it in 46 ms): both live bodies equal their
+  files; with the OLD function a food bill's ₹100 note is 95.24 + 2.38 + 2.38 and a liquor bill's refund is refused; after 0226
+  the same food note is identical with VAT 0; a mixed bill (₹1,526: food 720 + GST 36, rum 700 + VAT 70) refunded 30 % gives
+  liquor ₹210 / VAT ₹21 / taxable ₹216, more than is left is refused, and the rest closes it — two notes = the bill to the paisa
+  in every column, taxable = the bill's GST part ₹720; a two-rate bill (10 % and 20 %) refunded in thirds adds up per rate
+  (₹31.33 + ₹31.33 + ₹31.34 = ₹94); `gst_summary` nets the notes per rate and counts bills only. After ROLLBACK nothing was left.
+- **Applied live 2026-12-12** in 269 ms (pg_timezone_names 580 → 78 → 72 ms, then 74 ms at the apply; lock_timeout 3 s); the
+  API answered 200 at +0/+2/+5 s. Browser walk on the branch against it **16/16**: a paid mixed bill ₹1,526 (liquor 700, VAT 70,
+  CGST 18, SGST 18) shows *Refund / credit note* (the tax-invoice refusal stays); 30 % through the sheet → ₹457.80 = taxable 216 +
+  CGST 5.40 + SGST 5.40 + liquor 210 + VAT 21; *Whole* refunds the rest and the two notes equal the bill in every column; the
+  button is gone; Returns' VAT card: *Credit notes 2 −700.00 −70.00*, total 0.00 / 0.00; 1440 dark and 412 paper, no sideways
+  scroll. Demo deleted by id, 0 left.

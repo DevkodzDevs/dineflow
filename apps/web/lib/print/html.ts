@@ -32,13 +32,15 @@ ${d.items.map((i) => `<div class="big">${e(i.qty)} &nbsp; ${e(i.name)}</div>${i.
 
 /** A credit note (0146), printed from the bill page: who issues it, its own number and date, the bill it reduces, why,
  *  the value and the GST taken back, and how the money went back. */
-export type CreditNoteData = { restaurant: BillData["restaurant"]; cnNo: string; when: string; billNo: string; billWhen: string; reason: string; amount: number; taxable: number; cgst: number; sgst: number; method: string };
+export type CreditNoteData = { restaurant: BillData["restaurant"]; cnNo: string; when: string; billNo: string; billWhen: string; reason: string; amount: number; taxable: number; cgst: number; sgst: number; method: string;
+  /** 0226: a note on a bill with liquor — the liquor taken back (outside GST) and its VAT; absent or 0 prints as before */
+  vatBase?: number; vat?: number; vatTin?: string | null };
 export const creditNoteHtml = (d: CreditNoteData) => { const lab = taxLabels(d.restaurant.stateCode); return `
 <h1>${e(d.restaurant.name)}</h1>${d.restaurant.address ? `<div class="c">${e(d.restaurant.address)}</div>` : ""}${d.restaurant.gstin ? `<div class="c">GSTIN ${e(d.restaurant.gstin)}</div>` : ""}
 <div class="c b" style="margin-top:4px">CREDIT NOTE</div>
 <hr><div class="r"><span>${e(d.cnNo)}</span><span>${e(d.when)}</span></div><div class="r"><span>Against ${e(d.billNo)}</span><span>${e(d.billWhen)}</span></div>
 <div>Reason: ${e(d.reason)}</div>
-<hr><div class="r"><span>Taxable value</span><span>${m(d.taxable)}</span></div><div class="r"><span>${e(lab.central)}</span><span>${m(d.cgst)}</span></div><div class="r"><span>${e(lab.state)}</span><span>${m(d.sgst)}</span></div>
+<hr><div class="r"><span>Taxable value</span><span>${m(d.taxable)}</span></div><div class="r"><span>${e(lab.central)}</span><span>${m(d.cgst)}</span></div><div class="r"><span>${e(lab.state)}</span><span>${m(d.sgst)}</span></div>${d.vatBase || d.vat ? `<div class="r"><span>Liquor (outside GST)</span><span>${m(d.vatBase ?? 0)}</span></div><div class="r"><span>VAT on liquor</span><span>${m(d.vat ?? 0)}</span></div>${d.vatTin ? `<div style="font-size:10px">VAT TIN ${e(d.vatTin)}</div>` : ""}` : ""}
 <hr><div class="r big"><span>REFUND</span><span>${m(d.amount)}</span></div><div class="r"><span>Paid back by</span><span>${e(String(d.method).toUpperCase())}</span></div>
 <div style="font-size:10px;margin-top:6px">${lab.stateName ? `Place of supply: ${e(lab.stateName)} (${e(d.restaurant.stateCode)}) · ` : ""}Reverse charge: No</div>
 <hr><div class="c" style="margin-top:18px">Authorised signatory</div>`; };

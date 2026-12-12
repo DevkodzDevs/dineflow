@@ -178,3 +178,21 @@ describe("GSTR-1 JSON — liquor charged to a room (0225)", () => {
     expect(json.b2cs).toEqual([]); expect(summary.nonGst).toEqual({ count: 1, value: 700, vat: 70 });
   });
 });
+
+/* 0226: a credit note on a bill with liquor takes its share of the liquor back out of table 8; the note's GST part is netted
+   in b2cs as before. The dry run's mixed bill: food ₹720 at 5 %, rum ₹700 at 10 % VAT; a 30 % note took ₹210 + VAT ₹21. */
+describe("GSTR-1 JSON — a credit note on a bill with liquor (0226)", () => {
+  const mixed = bill({ no: 1, total: 1526, parts: [{ rate: 5, taxable: 720, cgst: 18, sgst: 18 }], vatBase: 700, vat: 70,
+    items: [{ hsn: null, name: "Thali", qty: 2, value: 720, rate: 5 }, { hsn: "2208", name: "Rum 60 ml", qty: 2, value: 700, rate: 0, liquor: true }] });
+  const cn: Gstr1CreditNote = { id: "c1", no: 4, date: "2026-10-12", amount: 457.8, taxable: 216, cgst: 5.4, sgst: 5.4, parts: [{ rate: 5, taxable: 216, cgst: 5.4, sgst: 5.4 }], buyerGstin: null, vatBase: 210, vat: 21 };
+  it("ngsup is the bills' liquor less the note's; the GST part is netted in b2cs as before", () => {
+    const { json, summary } = buildGstr1({ ...base(), bills: [mixed], creditNotes: [cn] });
+    expect(json.nil).toEqual({ inv: [{ sply_ty: "INTRAB2C", expt_amt: 0, nil_amt: 0, ngsup_amt: 490 }] });
+    expect(json.b2cs).toEqual([{ sply_ty: "INTRA", rt: 5, typ: "OE", pos: "33", txval: 504, iamt: 0, camt: 12.6, samt: 12.6, csamt: 0 }]);
+    expect(summary.nonGst).toEqual({ count: 1, value: 490, vat: 49 });
+  });
+  it("a note with no liquor leaves table 8 alone", () => {
+    const { json } = buildGstr1({ ...base(), bills: [mixed], creditNotes: [{ ...cn, vatBase: undefined, vat: undefined, amount: 226.8 }] });
+    expect(json.nil).toEqual({ inv: [{ sply_ty: "INTRAB2C", expt_amt: 0, nil_amt: 0, ngsup_amt: 700 }] });
+  });
+});

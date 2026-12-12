@@ -41,7 +41,9 @@ export type SaleDay = { day: string; bills: number; first: number; last: number;
    *  beside tally_days by the action (bills.vat_base / vat); absent or 0 on a day without liquor */
   liquor?: number; vat?: number };
 /** A credit note (0146): the refund, its taxable part and tax, and how the money went back. */
-export type CreditVoucher = { id: string; no: number; day: string; amount: number; taxable: number; cgst: number; sgst: number; method: string; bill_no: number | null };
+export type CreditVoucher = { id: string; no: number; day: string; amount: number; taxable: number; cgst: number; sgst: number; method: string; bill_no: number | null;
+  /** 0226: the liquor taken back and its VAT — debited to Liquor Sales and Output VAT */
+  vat_base?: number; vat?: number };
 export type Expense = { id: string; day: string; category: string; payee: string | null; amount: number; gst: number; method: string; ref: string | null };
 type Line = { ledger: string; amount: number };   // + credit, − debit
 
@@ -124,6 +126,8 @@ export function creditLines(c: CreditVoucher, L: Ledgers): Line[] {
   if (r2(c.taxable)) lines.push({ ledger: L.sales, amount: -r2(c.taxable) });
   if (r2(c.cgst)) lines.push({ ledger: L.cgst, amount: -r2(c.cgst) });
   if (r2(c.sgst)) lines.push({ ledger: L.sgst, amount: -r2(c.sgst) });
+  if (r2(c.vat_base ?? 0)) lines.push({ ledger: L.liquor_sales, amount: -r2(c.vat_base ?? 0) });
+  if (r2(c.vat ?? 0)) lines.push({ ledger: L.vat, amount: -r2(c.vat ?? 0) });
   lines.push({ ledger: pay[c.method] ?? L.other, amount: r2(c.amount) });
   const off = r2(lines.reduce((a, l) => a + l.amount, 0));
   if (off) lines.push({ ledger: L.round_off, amount: -off });

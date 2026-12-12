@@ -53,7 +53,9 @@ export type Gstr1Invoice = { id: string; no: number; kind: "stay" | "facility" |
   lines: Gstr1Line[]; taxable: number; cgst: number; sgst: number; total: number;
   /** 0225: a stay invoice's liquor (invoices.vat_base) and the VAT on it — outside GST; `taxable` already leaves it out */
   vatBase?: number; vat?: number };
-export type Gstr1CreditNote = { id: string; no: number; date: string; amount: number; taxable: number; cgst: number; sgst: number; parts: TaxPart[] | null; buyerGstin: string | null };
+export type Gstr1CreditNote = { id: string; no: number; date: string; amount: number; taxable: number; cgst: number; sgst: number; parts: TaxPart[] | null; buyerGstin: string | null;
+  /** 0226: the liquor taken back (outside GST) and its VAT — table 8's ngsup is net of it */
+  vatBase?: number; vat?: number };
 export type Gstr1Documents = { bills: { no: number; cancelled: boolean }[]; invoices: number[]; creditNotes: number[] };
 export type Gstr1Input = {
   gstin: string; stateCode: string; month: string; defaultRate: number;
@@ -209,6 +211,9 @@ export function buildGstr1(input: Gstr1Input): { json: Gstr1Json; summary: Gstr1
       summary.netted.count++;
       for (const p of parts) { add(summary.netted, p); take({ rate: p.rate, taxable: -p.taxable, cgst: -p.cgst, sgst: -p.sgst }, sum0()); }
     }
+    // 0226: a note on a bill with liquor takes its liquor back out of table 8 (a liquor bill has no buyer's invoice: B2C)
+    if (c.vatBase) { const v = r2(Number(c.vatBase)); if (ctin) ngsupB2b = r2(ngsupB2b - v); else ngsupB2c = r2(ngsupB2c - v);
+      summary.nonGst.value = r2(summary.nonGst.value - v); summary.nonGst.vat = r2(summary.nonGst.vat - Number(c.vat ?? 0)); }
   }
 
   // ── hsn (table 12): dishes by HSN and rate, each bill's per-rate value shared across its dishes of that rate ──
