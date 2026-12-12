@@ -309,7 +309,9 @@ property is easy to ship.
    (`curl -s -o /dev/null -w "%{http_code}"`), and Vercel shows no runtime errors since it went live. A 500 on those two with
    *TypeError: T is not a function* is the build flake, not the code: roll back to the last good deployment at once, redeploy the
    same commit, check `/` and `/login` on the new deployment's own URL (`web_fetch_vercel_url` — it has production's env; after a
-   rollback it is not given the domain by itself), then promote it. Section below, 2026-12-12.
+   rollback it is not given the domain by itself), then promote it. Section below, 2026-12-12. **`/api/version` naming an older
+   `dpl_…`, or "FULL TURBO" / "cache hit, replaying logs" in the build log, means the build did not run** — an old build was
+   replayed; redeploy it the same way.
 
 ## See also
 
@@ -816,6 +818,13 @@ Gates on the result: lint 0 errors, typecheck clean, **433 unit tests in 57 file
   and opened offline in the next minute, twice — no error, and the kept HTML and the hydrated page differ only in the offline
   note and the pill (drawn after hydration). Taken as the minute after a promote, when pages of the old and new builds can still
   meet; run a probe two or more minutes after a promote.
+- **The second 500 — the docs push (3079c3b), about 18:44:45–18:50 UTC:** its build took 19 s. The log said `@dineflow/web:build:
+  cache hit, replaying logs` and "FULL TURBO", and `/api/version` named **dpl_3hZy**: Turborepo's remote cache had handed back
+  the broken 3hZy `.next`. A docs-only commit does not change `apps/web`'s inputs, so the task hash was the same. The build id
+  (`NEXT_PUBLIC_BUILD_ID` ← `VERCEL_DEPLOYMENT_ID`, next.config.ts) is baked in at build time and was not part of the hash. It was
+  handled like the first: rollback, redeploy (a real 4-minute build), own URL checked, promote — dpl_CXPM. **Fix:** the
+  `build` task in `turbo.json` lists `VERCEL_DEPLOYMENT_ID` and `VERCEL_GIT_COMMIT_SHA` under `env`, so every deployment has its
+  own hash and really builds (dry run: two ids → `193d198f…` / `cd2e6b77…`). Do not take them out to get faster builds.
 
 ## 2026-12-03 — `h418.mjs` / `h418dev.mjs`: which page throws React #418, and on what text
 

@@ -5,6 +5,10 @@
       "dependsOn": [
         "^build"
       ],
+      "env": [
+        "VERCEL_DEPLOYMENT_ID",
+        "VERCEL_GIT_COMMIT_SHA"
+      ],
       "outputs": [
         ".next/**",
         "!.next/cache/**",
