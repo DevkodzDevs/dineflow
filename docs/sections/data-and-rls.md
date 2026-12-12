@@ -1628,3 +1628,27 @@ only when the columns are there. [billing-and-invoices.md](billing-and-invoices.
   on now 50 %, the rum tile ₹90 struck ₹180, the size chooser ₹90 / ₹175, two 30 ml stored at ₹90 with list ₹180, the order page and
   the bill say Happy hour (VAT 10 % on ₹180 = ₹18), off keeps the window and the tile is back to ₹180; Setup card at 412 paper, every
   control ≥ 44 px, no sideways scroll. Demo deleted by id, 0 left.
+
+## 0225 — liquor charged to a room, with its VAT (2026-12-12, the Bar's T7a; applied live 2026-12-12)
+
+- `booking_charges.vat_rate` (0–100, null = a GST charge) and `invoices.vat_base`, `vat`, `vat_lines` (0, 0, `[]`). The
+  `fence_booking_charges` trigger is 0150's body plus one refusal: the API cannot set `vat_rate` (42501 *liquor reaches a room only
+  from the till*).
+- `_post_order_to_folio` (security definer, `search_path` pinned, no grant to anon, authenticated or PUBLIC) is shared by
+  `post_order_to_room` (0221's body without the liquor refusal) and `_post_room_order`. Food rows as before; liquor per rate from
+  `bill_vat` — a `restaurant` row and a `tax` row, both with `vat_rate`.
+- `folio_totals`: GST rows (`vat_rate` null) when the property collects GST, VAT rows always. `generate_stay_invoice`: liquor lines
+  first (`liquor: true`, GST 0, no SAC), the food lines' GST lookup filters `vat_rate is null`, `vat_lines` from the liquor lines,
+  total = subtotal − discount + GST + VAT. `gst_summary`: stay, B2B and stay totals leave `vat_base` / `vat` out; the VAT section
+  is bills ∪ stay invoices. Ends with `notify pgrst, 'reload schema'`.
+- Dry run `dry0225.mjs` **32/32** in one rolled-back transaction (applied inside it in 79–127 ms): the six live bodies equal their
+  files; before 0225 a food-only order posts and a liquor order is refused; after, the same food-only order posts the same rows;
+  liquor-only ₹350 + VAT ₹35 (folio +₹385); mixed 4 rows; room service posts; the helper and the fence 42501; the invoice VAT
+  base ₹1,400 / VAT ₹140, three liquor lines with GST 0, CGST+SGST = the food's, total = the folio; `gst_summary` stay taxable
+  excludes the liquor and the VAT section has it; a property without GST still posts the VAT. After ROLLBACK nothing was left.
+- **Applied live 2026-12-12** in 413 ms (pg_timezone_names 645 → 147 → 74 ms, then 251 ms at the apply; lock_timeout 3 s); the
+  API answered 200 at +0/+2/+5 s. Browser walk on the branch against it **23/23** (hotel demo, VAT 10 %): the bill page says
+  *Liquor goes to the room with its VAT*, Post → four folio rows (food ₹720 + GST ₹36, liquor ₹700 + VAT ₹70) and the folio page
+  lists them; the stay invoice ₹9,814 = the folio's ₹9,814 (subtotal 9,270 + CGST/SGST 474 + VAT 70), *VAT 10%* on the liquor
+  line, the VAT block with the TIN; Returns' VAT card *Bills + stays* 700 / 70; 1440 dark and 412 paper, no sideways scroll.
+  Demo deleted by id, 0 left.

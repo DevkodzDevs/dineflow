@@ -34,9 +34,10 @@ sections; (3) the bartender takes orders, **money is taken by the bar manager or
 - **Liquor VAT.** `menu_items.tax_class` is `gst` or `liquor`; `vat_rate` is the dish's own %, null = the property's
   `restaurants.bar_vat_rate`; `bar_vat_tin` is printed on a bill with liquor. A liquor line pays VAT, never GST
   (billing-and-invoices.md, tax-and-compliance.md).
-- **The first version refuses**, in plain words: a bill with liquor VAT cannot be charged to a room, refunded by credit note or
-  given a GST tax invoice; liquor is not offered on the public site or the table-QR menu. Room posting and the credit note's VAT
-  share are T7.
+- **Liquor to a room (0225, T7a).** A bill with liquor can be charged to a room: the liquor posts per VAT rate with its VAT row,
+  the stay invoice shows it outside GST (front-desk.md, tax-and-compliance.md).
+- **Still refused**, in plain words: a bill with liquor VAT cannot be refunded by credit note or given a GST tax invoice; liquor
+  is not offered on the public site or the table-QR menu. The credit note's VAT share is T7b.
 
 ## How the screen works
 
@@ -178,9 +179,9 @@ setting needs the update and its fields are off. Before 0222 `restaurants.bar_me
 30 ml and 60 ml with a quiet note that saving needs the update; saving anything, or adding a brand, answers **"The Bar needs a
 database update that has not been applied yet."** (`actions.ts` maps PGRST202 / 42883 / "could not find the function").
 
-## To come (T7)
+## To come (T7b)
 
-T7 liquor to a room and the credit note's VAT. (T5 bar tabs and T6 happy hour are done.)
+The credit note's VAT share. (T5 bar tabs, T6 happy hour and T7a liquor to a room — 0225 — are done.)
 
 ## Before you edit
 

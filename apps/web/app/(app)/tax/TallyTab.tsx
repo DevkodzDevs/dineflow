@@ -32,7 +32,9 @@ export function TallyTab({ month, company: company0, ledgers: ledgers0, canEdit 
     return () => { on = false; };
   }, [from, to]);
   // 0221: a period with liquor puts the bar's two ledgers in the masters file and its liquor and VAT in the day book
-  const bar = !!data && data.sales.some((d) => Number(d.vat ?? 0) !== 0 || Number(d.liquor ?? 0) !== 0);
+  // 0225: or a stay with liquor charged to the room — its voucher names the same two ledgers
+  const bar = !!data && (data.sales.some((d) => Number(d.vat ?? 0) !== 0 || Number(d.liquor ?? 0) !== 0)
+    || (data.stays ?? []).some((v) => (v.lines ?? []).some((l) => l.liquor)));
   const totals = data ? data.sales.reduce((a, d) => ({ bills: a.bills + Number(d.bills), total: a.total + Number(d.total), gst: a.gst + Number(d.cgst) + Number(d.sgst) }), { bills: 0, total: 0, gst: 0 }) : null;
   const unbalanced = data ? data.sales.filter((d) => !balances(saleLines(d, L))).length + (data.stays ?? []).filter((x) => !balances(stayLines(x, L))).length + (data.credits ?? []).filter((c) => !balances(creditLines(c, L))).length : 0;
   const file = async (kind: "vouchers" | "ledgers" | "daybook") => {

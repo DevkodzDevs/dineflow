@@ -98,3 +98,6 @@ detail.)
   untouched): the bill, its VAT and the register use the lower price, the menu price stays on the line as its list price, and no bill
   discount is involved. One weekly window, India time, may run past midnight, 1–90 % off, set by the owner or a manager in Bar → Setup.
   The storefront's old `happy_hour` offer kind stays as it was (it never changed a price). bar.md, data-and-rls.md.
+- 2026-12-12 — Liquor charged to a room goes **with its VAT**: the folio gets a liquor row and a VAT row per rate (the food part posts as
+  before), the stay invoice shows the liquor outside GST with the VAT TIN, and VAT is counted even where the property does not collect
+  GST. The tax-invoice refusal for a bill with liquor stays. front-desk.md, bar.md.

@@ -111,6 +111,14 @@ The property's CA can be recorded (`ca_name`, `ca_firm`, `ca_membership_no`, `ca
   Other income (they are part of the taxable supply). `tallyVouchers(…, stays, credits)`; 4 more tests (14 in all). The
   day book has a *Credit notes* sheet; the totals tile reads *Stays · credit notes*.
 
+- **A stay's liquor (0225, 2026-12-12 — the Bar, T7a).** Liquor charged to a room reaches the stay invoice as lines
+  `{liquor: true, gst_rate: 0, gst: 0, vat_rate, vat}` and `invoices.vat_base` / `vat` / `vat_lines` (front-desk.md, 0225).
+  **`gst_summary`** takes `vat_base` and `vat` out of the stay, B2B and stay totals and adds the stay invoices to the **VAT**
+  section (bills ∪ stay invoices; Returns says *Bills + stays*, the CSV too). **GSTR-1**: a stay invoice's liquor lines are never
+  b2cs, b2b items or HSN rows; its `vatBase` goes to table 8 `ngsup_amt` — `INTRAB2B` when the buyer has a GSTIN, else
+  `INTRAB2C` — and to `summary.nonGst`; `tax/actions.ts` reads `vat_base, vat` and passes `liquor: true` per line.
+  **Tally**: a stay's liquor line goes to *Liquor Sales* and its VAT to *Output VAT*; the Ledgers file creates the two when any
+  stay line is liquor too (`TallyTab`). `gstr1.test.ts` +2, `tally.test.ts` +2.
 - **Liquor: outside GST, the state's VAT on top (0221, 2026-12-11 — the Bar, T2; applied live 2026-12-12).** A bill's liquor part is
   `bills.vat_base`, the VAT on it `vat`, per rate `vat_lines` ([billing-and-invoices.md](billing-and-invoices.md),
   2026-12-11); `tax_lines` stays GST only. Everything here keeps it out of GST and reports it apart:

@@ -420,9 +420,9 @@ GST on the food and VAT on the liquor, shown as separate sections on the screen 
   builders, 18 identical, 0 different. `lib/print/vat.test.ts` (9) pins the rows.
 - **Bill page** (`BillClient.tsx`): the preview passes each line's `vat_rate`; the hint reads *VAT on liquor x%*
   (`[data-vat-hint]`); the receipt and thermal data mark each liquor line and carry the bill's VAT figures and TIN.
-- **Refused for a bill with liquor, in this first version** — the screen says so instead of offering the button: charge to a
-  room (`[data-no-room-liquor]`; `post_order_to_room` refuses; `_post_room_order`, run by a trigger, leaves such an order
-  open for a counter bill instead of raising), the GST tax invoice (`[data-no-invoice-liquor]`; `generate_dining_invoice`
+- **Charge to a room carries the VAT (0225, 2026-12-12).** The room picker shows for a bill with liquor (`[data-room-liquor]`):
+  the food posts as before and the liquor posts per VAT rate with its VAT row (front-desk.md, 0225). 0221's refusal is gone.
+- **Refused for a bill with liquor, in this first version** — the screen says so instead of offering the button: the GST tax invoice (`[data-no-invoice-liquor]`; `generate_dining_invoice`
   refuses — its lines would carry GST on the drinks; the printed bill is the record), a credit note (no Refund button;
   `issue_credit_note` refuses). The guest's phone cannot order liquor (`dine_storefront` / `dine_order`).
 - **Offline.** `orders_floor` carries each line's `vat_rate`; the till's own lines carry it (`liquor_vat` from

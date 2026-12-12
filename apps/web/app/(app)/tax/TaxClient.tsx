@@ -25,7 +25,7 @@ type Totals = { count: number; taxable: number; cgst: number; sgst: number; tota
 type Summary = { from: string; to: string; dining: Row[]; stay: Row[]; b2b: { gstin: string; name: string | null; count: number; taxable: number; cgst: number; sgst: number; total: number }[]; dining_totals: Totals; stay_totals: Totals;
   /* 0146: food sold through Swiggy / Zomato / ONDC (the operator paid the GST, section 9(5)) and credit notes issued */
   eco?: { count: number; total: number }; credit_notes?: Totals;
-  /* 0221: liquor — outside GST; its value and the state VAT on it, per VAT rate (absent before the migration) */
+  /* 0221: liquor — outside GST; its value and the state VAT on it, per VAT rate (absent before the migration); 0225: counter bills and stay invoices (liquor charged to a room) */
   vat?: { count: number; base: number; vat: number; rates?: { rate: number; count: number; base: number; vat: number }[]; tin?: string | null } } | null;
 /** the GST inside the month's expenses (input credit, an estimate) — null when this login cannot read expenses */
 type Itc = { count: number; gst: number } | null;
@@ -172,7 +172,7 @@ function Returns({ r, lab, month, today, summary, error, itc, go, monthly, statu
       [], ["Credit notes issued", "", "", cn.count, n2(-cn.taxable), n2(-cn.cgst), n2(-cn.sgst), n2(-cn.total)],
       ["Through an e-commerce operator, u/s 9(5)", "", "", eco.count, "", "", "", n2(eco.total)],
       // 0221: liquor is outside GST — its value (GSTR-1 table 8, non-GST) and the state VAT on it, for the VAT return
-      ...(vat.count ? [[], ["Liquor (outside GST)", "VAT rate %", "", "Bills", "Liquor value", "VAT", "", "Value with VAT"],
+      ...(vat.count ? [[], ["Liquor (outside GST)", "VAT rate %", "", "Bills + stays", "Liquor value", "VAT", "", "Value with VAT"],
         ...vat.rates.map((v) => ["", v.rate, "", v.count, n2(v.base), n2(v.vat), "", n2(Number(v.base) + Number(v.vat))]),
         ["", "Total", "", vat.count, n2(vat.base), n2(vat.vat), "", n2(vat.base + vat.vat)]] : [])];
     const blob = new Blob([lines.map((l) => l.map(csvCell).join(",")).join("\n")], { type: "text/csv" });
@@ -235,7 +235,7 @@ function Returns({ r, lab, month, today, summary, error, itc, go, monthly, statu
       {vat.count > 0 && (
         <Card data-gst-vat>
           <div className="card-title"><h3>Liquor · state VAT</h3><span className="footnote">Outside GST · GSTR-1 table 8{vat.tin ? ` · VAT TIN ${vat.tin}` : ""}</span></div>
-          <div className="table-wrap"><table className="w-full text-sm"><thead className="text-xs uppercase tracking-wide text-[var(--color-label-2)] border-b border-[var(--color-separator)]"><tr><th className="text-left py-2">VAT rate</th><th className="text-right py-2">Bills</th><th className="text-right py-2">Liquor value</th><th className="text-right py-2">VAT</th></tr></thead>
+          <div className="table-wrap"><table className="w-full text-sm"><thead className="text-xs uppercase tracking-wide text-[var(--color-label-2)] border-b border-[var(--color-separator)]"><tr><th className="text-left py-2">VAT rate</th><th className="text-right py-2">Bills + stays</th><th className="text-right py-2">Liquor value</th><th className="text-right py-2">VAT</th></tr></thead>
             <tbody>
               {vat.rates.map((v) => <tr key={v.rate} className="border-b border-[var(--color-separator)]/60" data-gst-vat-rate><td className="py-2 num">{v.rate}%</td><td className="py-2 text-right num">{v.count}</td><td className="py-2 text-right num">{n2(v.base)}</td><td className="py-2 text-right num">{n2(v.vat)}</td></tr>)}
               <tr className="font-semibold"><td className="py-2">Total</td><td className="py-2 text-right num">{vat.count}</td><td className="py-2 text-right num">{n2(vat.base)}</td><td className="py-2 text-right num">{n2(vat.vat)}</td></tr>

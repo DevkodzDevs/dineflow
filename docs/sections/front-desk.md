@@ -400,10 +400,27 @@ build: no advance, no row; ₹2,000 shows the row with Cash chosen; the booking'
   front desk under it — shell-and-nav.md, 2026-12-01. Probe `skew.mjs`: Confirm on a screen older than the deploy reloads
   and the form comes back with the guest's name.
 
-## 2026-12-11 — liquor is not charged to a room (0221, the Bar — dry-run only)
+## 2026-12-11 — liquor is not charged to a room (0221, the Bar) — replaced by 0225 below
 - Liquor is outside GST and carries the state's VAT (billing-and-invoices.md, 2026-12-11); the folio's charges carry GST only,
   so in this first version **an order with a liquor line is billed at the counter, never posted to a stay**:
   `post_order_to_room` refuses it (*this order has liquor — make its bill at the counter; liquor cannot be charged to a room
   yet*), and the bill page shows *Liquor: bill here, not to a room* instead of the room picker (`[data-no-room-liquor]`). `_post_room_order` (the served-room-service trigger) leaves such an
   order open instead of raising, so the kitchen's *Served* still works; check-out then asks for it to be billed first, as for
   any open room-service order. A room's QR cannot order liquor (`dine_order`). Posting liquor to a folio with its VAT is not built.
+
+## 2026-12-12 — liquor goes to a room with its VAT (0225, the Bar's T7a)
+- The bill page offers the room picker for an order with liquor too, with the line *Liquor goes to the room with its VAT*
+  (`[data-room-liquor]`); `[data-no-room-liquor]` and `post_order_to_room`'s refusal are gone.
+- `post_order_to_room` and `_post_room_order` (the served-room-service trigger) share `_post_order_to_folio` (no API grant).
+  The **food part posts exactly as before** — one `restaurant` row and one GST `tax` row, the same rows, amounts and labels
+  (dry run: identical before and after). The **liquor part** posts, per VAT rate, a `restaurant` row *Liquor · order #N (VAT 10%)*
+  and a `tax` row *VAT 10% on liquor · order #N* (*room service #N* for room service), both carrying the new
+  `booking_charges.vat_rate`. A room-service order with liquor now posts on *Served* instead of staying open.
+- `folio_totals` counts a VAT row **always**; a GST row (`vat_rate` null) only when the property collects GST — VAT is owed by a
+  property that is not GST-registered too.
+- `generate_stay_invoice` makes each liquor row its own line `{liquor: true, gst_rate: 0, gst: 0, sac: null, vat_rate, vat}`, keeps
+  the food lines' GST lookup to GST rows, and stores `invoices.vat_base`, `vat`, `vat_lines`; the invoice total is the folio total.
+  The invoice page shows *VAT x%* on the liquor line (`[data-inv-vat-rate]`), a *VAT on liquor (outside GST)* block with the VAT
+  TIN (`[data-inv-vat]`) and a VAT row in the totals; the GST groups leave liquor out.
+- The API cannot put `vat_rate` on a charge (`fence_booking_charges`: *liquor reaches a room only from the till*, 42501).
+- A room's QR still cannot order liquor (`dine_order`). The tax side of a stay's liquor is in tax-and-compliance.md (0225).

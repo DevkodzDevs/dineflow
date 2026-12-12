@@ -154,3 +154,27 @@ describe("GSTR-1 JSON — the file", () => {
     expect(() => JSON.stringify(json)).not.toThrow();
   });
 });
+
+/* 0225: liquor charged to a room — a stay invoice's liquor line (liquor: true, GST 0) and its vatBase / vat. The 0225 dry
+   run's shape: the room at 12 %, ₹700 of liquor at 10 % VAT. */
+describe("GSTR-1 JSON — liquor charged to a room (0225)", () => {
+  const stay = (o: Partial<Gstr1Invoice> = {}): Gstr1Invoice => ({ id: "s9", no: 30, kind: "stay", date: "2026-10-12", billId: null, buyerGstin: null, buyerName: null,
+    total: 3010, taxable: 2000, cgst: 120, sgst: 120, vatBase: 700, vat: 70,
+    lines: [{ sac: "996311", description: "Room 101 · 2 nights", qty: 2, taxable: 2000, rate: 12, gst: 240 },
+            { sac: null, description: "Liquor · order #4 (VAT 10%)", qty: 1, taxable: 700, rate: 0, gst: 0, liquor: true }], ...o });
+  it("B2C: the room in b2cs at its rate, the liquor in ngsup_amt — not a 0 % row, not nil, not HSN", () => {
+    const { json, summary } = buildGstr1({ ...base(), invoices: [stay()] });
+    expect(json.b2cs).toEqual([{ sply_ty: "INTRA", rt: 12, typ: "OE", pos: "33", txval: 2000, iamt: 0, camt: 120, samt: 120, csamt: 0 }]);
+    expect(json.nil).toEqual({ inv: [{ sply_ty: "INTRAB2C", expt_amt: 0, nil_amt: 0, ngsup_amt: 700 }] });
+    expect(json.hsn.data.map((r) => [r.hsn_sc, r.txval])).toEqual([["996311", 2000]]);
+    expect(summary.nonGst).toEqual({ count: 1, value: 700, vat: 70 }); expect(summary.nil).toBe(0);
+    expect(summary.totals).toEqual({ taxable: 2000, cgst: 120, sgst: 120 });
+  });
+  it("B2B: the buyer's invoice carries the room only as items; the liquor is INTRAB2B ngsup", () => {
+    const { json, summary } = buildGstr1({ ...base(), invoices: [stay({ buyerGstin: BUYER, buyerName: "Acme" })] });
+    expect(json.b2b[0].inv[0].itms).toEqual([{ num: 1, itm_det: { txval: 2000, rt: 12, iamt: 0, camt: 120, samt: 120, csamt: 0 } }]);
+    expect(json.b2b[0].inv[0].val).toBe(3010);
+    expect(json.nil).toEqual({ inv: [{ sply_ty: "INTRAB2B", expt_amt: 0, nil_amt: 0, ngsup_amt: 700 }] });
+    expect(json.b2cs).toEqual([]); expect(summary.nonGst).toEqual({ count: 1, value: 700, vat: 70 });
+  });
+});

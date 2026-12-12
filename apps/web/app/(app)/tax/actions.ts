@@ -172,7 +172,7 @@ export async function gstr1Month(month: string) {
     const [bills, invoices, credits, series, invoiceNos, vatRows] = await Promise.all([
       allRows((a, b) => pin(s.from("bills").select("id, bill_no, order_id, paid_at, subtotal, discount_amount, service_charge, promise_fee, charges, cgst, sgst, total, tax_lines, gst_by_operator"))
         .eq("status", "paid").gte("paid_at", w.fromTs).lt("paid_at", w.toTs).order("bill_no").range(a, b)),
-      allRows((a, b) => pin(s.from("invoices").select("id, invoice_no, kind, bill_id, guest_gstin, guest_name, lines, subtotal, discount, cgst, sgst, total, status, issued_at"))
+      allRows((a, b) => pin(s.from("invoices").select("id, invoice_no, kind, bill_id, guest_gstin, guest_name, lines, subtotal, discount, cgst, sgst, total, status, issued_at, vat_base, vat"))
         .or("kind.in.(stay,facility),guest_gstin.not.is.null").gte("issued_at", w.fromTs).lt("issued_at", w.toTs).order("invoice_no").range(a, b)),
       allRows((a, b) => pin(s.from("credit_notes").select("id, cn_no, bill_id, invoice_id, amount, taxable, cgst, sgst, tax_lines, created_at"))
         .gte("created_at", w.fromTs).lt("created_at", w.toTs).order("cn_no").range(a, b)),
@@ -232,8 +232,11 @@ export async function gstr1Month(month: string) {
       invoices: invoices.filter((i) => String(i.status ?? "") !== "void").map((i) => ({
         id: String(i.id), no: num(i.invoice_no), kind: String(i.kind) as "stay" | "facility" | "dining", date: istDate(String(i.issued_at)), billId: (i.bill_id as string | null) ?? null,
         buyerGstin: (i.guest_gstin as string | null) ?? null, buyerName: (i.guest_name as string | null) ?? null,
-        lines: (Array.isArray(i.lines) ? (i.lines as Row[]) : []).map((l) => ({ sac: (l.sac as string | null) ?? null, description: String(l.description ?? ""), qty: num(l.qty), taxable: num(l.taxable ?? l.amount), rate: num(l.gst_rate), gst: num(l.gst) })),
-        taxable: Math.round((num(i.subtotal) - num(i.discount)) * 100) / 100, cgst: num(i.cgst), sgst: num(i.sgst), total: num(i.total),
+        lines: (Array.isArray(i.lines) ? (i.lines as Row[]) : []).map((l) => ({ sac: (l.sac as string | null) ?? null, description: String(l.description ?? ""), qty: num(l.qty), taxable: num(l.taxable ?? l.amount), rate: num(l.gst_rate), gst: num(l.gst),
+          ...(l.liquor === true ? { liquor: true } : {}) })),
+        // 0225: a stay invoice's liquor (charged to the room) is outside GST — out of its taxable value, reported as non-GST
+        taxable: Math.round((num(i.subtotal) - num(i.discount) - num(i.vat_base)) * 100) / 100, cgst: num(i.cgst), sgst: num(i.sgst), total: num(i.total),
+        ...(num(i.vat_base) !== 0 ? { vatBase: num(i.vat_base), vat: num(i.vat) } : {}),
       })),
       creditNotes: credits.map((c) => ({
         id: String(c.id), no: num(c.cn_no), date: istDate(String(c.created_at)), amount: num(c.amount), taxable: num(c.taxable), cgst: num(c.cgst), sgst: num(c.sgst),

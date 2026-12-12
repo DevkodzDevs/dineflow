@@ -148,7 +148,7 @@ export function BillClient({ order, bill, restaurant, cashier, inHouse = [], bil
   const shownTax: TaxLine[] = bill ? (bill.tax_lines ?? []) : preview.taxLines;
   const shownVat: VatLine[] = bill ? (bill.vat_lines ?? []) : preview.vatLines;   // 0221: the liquor's VAT per rate
   const printRate = bill && !bill.tax_lines ? taxRate : shownTax.length === 1 ? shownTax[0].rate : shownTax.length ? undefined : taxRate;
-  // 0221: liquor carries VAT, not GST — the hint names both, and a bill with liquor is refused a room, a refund and a GST invoice
+  // 0221: liquor carries VAT, not GST — the hint names both, and a bill with liquor is refused a refund and a GST invoice
   const foodLines = live.filter((i) => i.vat_rate == null);
   const dishRates = [...new Set(foodLines.map((i) => (i.gst_rate ?? Number(restaurant.gst_rate))))].sort((a, b) => a - b);
   const vatRates = [...new Set(live.filter((i) => i.vat_rate != null).map((i) => Number(i.vat_rate)))].sort((a, b) => a - b);
@@ -322,11 +322,11 @@ export function BillClient({ order, bill, restaurant, cashier, inHouse = [], bil
             <Button size="lg" className="w-full mt-5" data-kbd-primary disabled={pending || order.status !== "open"} onClick={() => start(async () => { const r = await generateBill(order.id, discPct, discAmt, kept, { phone: guest.phone, name: guest.name, redeem, coupon: coupon?.code }, scPct > 0 && !eco ? scOn : undefined); if ("error" in r) setErr(r.error!); else setPays([{ method: "upi", amount: 0, ref: "" }]); })}>Generate bill</Button>
             {inHouse.length > 0 && order.status === "open" && (
               <div className="mt-4 pt-4 border-t border-dashed border-line"><div className="text-xs font-semibold uppercase tracking-wide text-steel mb-2 flex items-center gap-1"><BedDouble size={12} /> Or charge to a room</div>
-                {/* 0221: post_order_to_room refuses an order with liquor — a room's bill has no VAT section yet */}
-                {vatBill ? <p className="text-xs text-steel" data-no-room-liquor>Liquor: bill here, not to a room</p> : (<>
+                {/* 0225: post_order_to_room posts liquor too — as its own restaurant charge plus a tax charge for its VAT (0221 refused it) */}
                 <div className="flex gap-2"><select value={roomFor} onChange={(e) => setRoomFor(e.target.value)}><option value="">In-house guest</option>{inHouse.map((g) => <option key={g.id} value={g.id}>Room {g.rooms?.number} · {g.guests?.full_name}</option>)}</select>
                   <Button variant="outline" disabled={pending || !roomFor} onClick={() => start(async () => { const r = await postOrderToRoom(order.id, roomFor); if ("error" in r) setErr(r.error!); else router.push(`/frontdesk/${roomFor}`); })}>Post</Button></div>
-                <p className="text-xs text-steel mt-2">Paid at check-out</p></>)}</div>
+                <p className="text-xs text-steel mt-2">Paid at check-out</p>
+                {vatBill && <p className="text-xs text-steel mt-1" data-room-liquor>Liquor goes to the room with its VAT</p>}</div>
             )}
           </Card>
         ) : bill.status === "unpaid" ? (<>

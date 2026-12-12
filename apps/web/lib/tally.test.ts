@@ -135,3 +135,22 @@ describe("Tally export with liquor (0221)", () => {
     expect(v).toContain("<LEDGERNAME>Output VAT</LEDGERNAME><ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE><AMOUNT>143.55</AMOUNT>");
   });
 });
+
+describe("Tally export — liquor charged to a room (0225)", () => {
+  const stay: StayInvoice = { id: "s9", no: 30, kind: "stay", day: "2026-12-12", guest: "Ravi", gstin: null,
+    lines: [{ sac: "996311", taxable: 2000 }, { sac: "996331", taxable: 720 }, { sac: null, taxable: 700, liquor: true, vat: 70 }],
+    subtotal: 3420, discount: 0, cgst: 156, sgst: 156, round_off: 0, total: 3802, paid: 3802, payments: [{ amount: 3802, description: "Payment · Cash" }] };
+  it("the liquor to Liquor Sales and its VAT to Output VAT; the voucher balances with nothing left to Other Income", () => {
+    const l = stayLines(stay, DEFAULT_LEDGERS);
+    expect(balances(l)).toBe(true);
+    expect(l).toContainEqual({ ledger: "Liquor Sales", amount: 700 });
+    expect(l).toContainEqual({ ledger: "Output VAT", amount: 70 });
+    expect(l).toContainEqual({ ledger: "Food Sales", amount: 720 });
+    expect(l).toContainEqual({ ledger: "Room Revenue", amount: 2000 });
+    expect(l.find((x) => x.ledger === "Other Income" || x.ledger === "Sundry Debtors")).toBeUndefined();
+  });
+  it("a stay without liquor is exactly as before", () => {
+    const plain: StayInvoice = { ...stay, lines: stay.lines.slice(0, 2), subtotal: 2720, total: 3032, paid: 3032, payments: [{ amount: 3032, description: "Cash" }] };
+    expect(stayLines(plain, DEFAULT_LEDGERS).some((x) => x.ledger === "Liquor Sales" || x.ledger === "Output VAT")).toBe(false);
+  });
+});

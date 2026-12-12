@@ -67,9 +67,11 @@ export function saleLines(d: SaleDay, L: Ledgers): Line[] {
 
 /** A stay or facility invoice (tally_days.stays, 0109). Lines carry their SAC: rooms (9963 11) go to Room revenue, food
  *  served to a room (9963 3x) to Food sales, everything else to Guest services. Payments are a list of {amount,
- *  description}; the way it was paid is read from the words ("UPI", "card", "cash"), anything else is Other. */
+ *  description}; the way it was paid is read from the words ("UPI", "card", "cash"), anything else is Other.
+ *  0225: liquor charged to the room is a line marked `liquor` with its own `vat` — credited to Liquor Sales, its VAT to
+ *  Output VAT, as a counter bill's liquor is (0221). */
 export type StayInvoice = { id: string; no: number; kind: string; day: string; guest: string | null; gstin: string | null;
-  lines: { sac?: string | null; taxable?: number; amount?: number; description?: string }[];
+  lines: { sac?: string | null; taxable?: number; amount?: number; description?: string; liquor?: boolean; vat?: number }[];
   subtotal: number; discount: number; cgst: number; sgst: number; round_off: number; total: number; paid: number;
   payments: { amount: number; description?: string | null; at?: string }[] };
 export const payMethodOf = (desc: string | null | undefined): "cash" | "upi" | "card" | "other" => {
@@ -87,12 +89,17 @@ export function stayLines(v: StayInvoice, L: Ledgers): Line[] {
   for (const p of v.payments ?? []) { const a = r2(p.amount); if (!a) continue; paid = r2(paid + a); lines.push({ ledger: pay[payMethodOf(p.description)], amount: -a }); }
   const owed = r2(r2(v.total) - paid); if (owed > 0) lines.push({ ledger: L.debtors, amount: -owed });
   if (r2(v.discount)) lines.push({ ledger: L.discount, amount: -r2(v.discount) });
-  let credited = 0;
-  for (const l of v.lines ?? []) { const a = r2(l.taxable ?? l.amount ?? 0); if (!a) continue; credited = r2(credited + a); lines.push({ ledger: stayLedger(l.sac, L), amount: a }); }
+  let credited = 0, vat = 0;
+  for (const l of v.lines ?? []) {
+    if (l.liquor) vat = r2(vat + (Number(l.vat) || 0));   // 0225: the liquor's VAT, out of GST
+    const a = r2(l.taxable ?? l.amount ?? 0); if (!a) continue; credited = r2(credited + a);
+    lines.push({ ledger: l.liquor ? L.liquor_sales : stayLedger(l.sac, L), amount: a });
+  }
   // lines that do not add up to the subtotal (an old invoice): the difference is Guest services, so the voucher balances
   if (r2(v.subtotal) !== credited) lines.push({ ledger: L.guest_services, amount: r2(r2(v.subtotal) - credited) });
   if (r2(v.cgst)) lines.push({ ledger: L.cgst, amount: r2(v.cgst) });
   if (r2(v.sgst)) lines.push({ ledger: L.sgst, amount: r2(v.sgst) });
+  if (vat) lines.push({ ledger: L.vat, amount: vat });
   if (r2(v.round_off)) lines.push({ ledger: L.round_off, amount: r2(v.round_off) });
   const off = r2(lines.reduce((a, l) => a + l.amount, 0));
   if (off) lines.push({ ledger: off > 0 ? L.debtors : L.other_income, amount: -off });   // over-paid or a rounding gap

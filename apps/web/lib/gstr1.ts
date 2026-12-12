@@ -34,6 +34,9 @@
  *           `ngsup_amt`, never b2cs or hsn; the VAT on it is not a GST figure and is reported only in `summary.nonGst`.
  *           Liquor lines (`liquor`) are kept out of the HSN table. Whether the value should carry the VAT is the CA's call;
  *           the file reports the value before VAT.
+ *           0225: liquor charged to a room is the same supply on a stay invoice — its lines carry `liquor` and the invoice
+ *           its `vatBase` / `vat` (invoices.vat_base / vat). The liquor lines are kept out of the invoice's parts, b2b
+ *           items and HSN; the value goes to ngsup_amt (B2B when the invoice names a buyer's GSTIN), the VAT to summary.nonGst.
  */
 
 export type TaxPart = { rate: number; taxable: number; cgst: number; sgst: number };
@@ -42,10 +45,14 @@ export type Gstr1Item = { hsn: string | null; name: string; qty: number; value: 
 export type Gstr1Bill = { id: string; no: number; date: string; total: number; parts: TaxPart[]; byOperator: boolean; operator?: string | null; items: Gstr1Item[];
   /** 0221: the liquor share of the bill (bills.vat_base) and the state VAT on it — outside GST */
   vatBase?: number; vat?: number };
-export type Gstr1Line = { sac: string | null; description: string; qty: number; taxable: number; rate: number; gst: number };
+export type Gstr1Line = { sac: string | null; description: string; qty: number; taxable: number; rate: number; gst: number;
+  /** 0225: liquor charged to a room — outside GST */
+  liquor?: boolean };
 /** A stay or facility invoice, or a dining tax invoice that names a buyer's GSTIN. */
 export type Gstr1Invoice = { id: string; no: number; kind: "stay" | "facility" | "dining"; date: string; billId: string | null; buyerGstin: string | null; buyerName: string | null;
-  lines: Gstr1Line[]; taxable: number; cgst: number; sgst: number; total: number };
+  lines: Gstr1Line[]; taxable: number; cgst: number; sgst: number; total: number;
+  /** 0225: a stay invoice's liquor (invoices.vat_base) and the VAT on it — outside GST; `taxable` already leaves it out */
+  vatBase?: number; vat?: number };
 export type Gstr1CreditNote = { id: string; no: number; date: string; amount: number; taxable: number; cgst: number; sgst: number; parts: TaxPart[] | null; buyerGstin: string | null };
 export type Gstr1Documents = { bills: { no: number; cancelled: boolean }[]; invoices: number[]; creditNotes: number[] };
 export type Gstr1Input = {
@@ -117,7 +124,7 @@ const key = (rate: number) => String(r2(rate));
  *  SGST) so the items add up to the invoice to the paisa even where the lines carry a discount only the header knows. */
 function invoiceParts(inv: Gstr1Invoice): TaxPart[] {
   const g = new Map<string, TaxPart>();
-  for (const l of inv.lines ?? []) {
+  for (const l of (inv.lines ?? []).filter((x) => !x.liquor)) {   // 0225: liquor is not a GST supply
     const rate = r2(l.rate ?? 0); const k = key(rate); const p = g.get(k) ?? { rate, taxable: 0, cgst: 0, sgst: 0 };
     p.taxable += Number(l.taxable) || 0; p.cgst += (Number(l.gst) || 0) / 2; p.sgst += (Number(l.gst) || 0) / 2; g.set(k, p);
   }
@@ -173,6 +180,11 @@ export function buildGstr1(input: Gstr1Input): { json: Gstr1Json; summary: Gstr1
     const v = r2(Number(b.vatBase)); if (b2bBills.has(b.id)) ngsupB2b = r2(ngsupB2b + v); else ngsupB2c = r2(ngsupB2c + v);
     summary.nonGst.count++; summary.nonGst.value = r2(summary.nonGst.value + v); summary.nonGst.vat = r2(summary.nonGst.vat + Number(b.vat ?? 0));
   }
+  // 0225: liquor charged to a room — a stay invoice's liquor is the same non-GST supply
+  for (const inv of input.invoices.filter((x) => inMonth(x.date) && Number(x.vatBase ?? 0) !== 0)) {
+    const v = r2(Number(inv.vatBase)); if (cleanGstin(inv.buyerGstin)) ngsupB2b = r2(ngsupB2b + v); else ngsupB2c = r2(ngsupB2c + v);
+    summary.nonGst.count++; summary.nonGst.value = r2(summary.nonGst.value + v); summary.nonGst.vat = r2(summary.nonGst.vat + Number(inv.vat ?? 0));
+  }
   const stays = input.invoices.filter((i) => inMonth(i.date) && i.kind !== "dining" && !cleanGstin(i.buyerGstin));
   for (const inv of stays) { summary.b2cs.count++; for (const p of invoiceParts(inv)) take(p, summary.b2cs); }
 
@@ -219,7 +231,7 @@ export function buildGstr1(input: Gstr1Input): { json: Gstr1Json; summary: Gstr1
   }
   for (const inv of input.invoices.filter((i) => inMonth(i.date) && (i.kind !== "dining" || cleanGstin(i.buyerGstin)))) {
     if (inv.kind === "dining" && inv.billId && hsnBills.some((b) => b.id === inv.billId)) continue;   // its bill's dishes are already counted
-    const parts = invoiceParts(inv); const lines = inv.lines ?? [];
+    const parts = invoiceParts(inv); const lines = (inv.lines ?? []).filter((l) => !l.liquor);   // 0225: no HSN row for liquor
     for (const p of parts) {
       const ls = lines.filter((l) => r2(l.rate ?? 0) === p.rate && (Number(l.taxable) || 0) > 0);
       if (ls.length === 0) { putHsn(DEFAULT_SAC, "Accommodation", p.rate, 0, p.taxable, p.cgst, p.sgst); continue; }
