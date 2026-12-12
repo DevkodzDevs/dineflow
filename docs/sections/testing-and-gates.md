@@ -305,6 +305,11 @@ property is easy to ship.
 2. The suites that touch your section, with their numbers in the message.
 3. Screenshots at 1440 and 412, **in both themes** if you changed anything visual.
 4. Your own assertion checked against what the screen actually does.
+5. **After a deploy, before saying it is live:** `/api/version` names the new build, and `/` and `/login` on www answer **200**
+   (`curl -s -o /dev/null -w "%{http_code}"`), and Vercel shows no runtime errors since it went live. A 500 on those two with
+   *TypeError: T is not a function* is the build flake, not the code: roll back to the last good deployment at once, redeploy the
+   same commit, check `/` and `/login` on the new deployment's own URL (`web_fetch_vercel_url` — it has production's env; after a
+   rollback it is not given the domain by itself), then promote it. Section below, 2026-12-12.
 
 ## See also
 
@@ -796,6 +801,21 @@ Gates on the result: lint 0 errors, typecheck clean, **433 unit tests in 57 file
   lists it and says *Now playing: Breakfast*, the TV follows within the poll; an overlapping time is refused with a
   message; deleting the loop takes its time. Wait for Cache Storage with a node loop: `waitForFunction` with an async
   check returns at once (a promise is truthy). The TV's loop is read from `data-signage-loop`.
+
+## 2026-12-12 — the B6b deploy: 500 on `/` and `/login` (a build flake), and one #418 that did not repeat
+
+- **What happened:** the push of 9a8afa0 built from a restored build cache (dpl_3hZy). Its `/` and `/login` answered 500 —
+  *TypeError: T is not a function* in `doRender`, 15 + 15 log lines, nothing on any other path — from about 17:34 to 17:40 UTC,
+  so nobody could open the sign-in page. Every gate and the local production build were green; the same commit built
+  again (redeploy, `forceNew`) served both with 200. The same error as the 2026-12-03 prerender flake and the 2026-12-08 reused
+  `.next` — a build fault, not the change.
+- **What was done:** instant rollback to the previous production deployment (both pages 200 within seconds), redeploy of the
+  same commit, both pages checked on its own URL, then promote. Rule 5 above comes from this.
+- **The #418:** the first live run of `desk228.mjs`, started a minute after the promote, saw one React #418 (24/25); four later
+  runs were 25/25. `h418.mjs` (scratchpad, 2026-12-12 version): the board and two folios kept by the worker at :48 of a minute
+  and opened offline in the next minute, twice — no error, and the kept HTML and the hydrated page differ only in the offline
+  note and the pill (drawn after hydration). Taken as the minute after a promote, when pages of the old and new builds can still
+  meet; run a probe two or more minutes after a promote.
 
 ## 2026-12-03 — `h418.mjs` / `h418dev.mjs`: which page throws React #418, and on what text
 

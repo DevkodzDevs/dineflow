@@ -467,3 +467,6 @@ The owner: "the app should run offline" — and chose to build it on the live da
   the outbox empties, each landed once and **dated when it was typed** (A in at 17:06:59, line back 17:07:32), C's one UPI payment
   of ₹4,200 and one stay invoice; no page errors. `desk228-look.mjs` **80/80**: both new notes in dark, paper, royal, ember at
   1920 / 1440 / 1194 / 834 / 412 — nothing past the edge, the note 12.0–12.6:1, the small line 6.1–7.9:1.
+- **Live 2026-12-12** (9a8afa0, dpl_72GM — the first build of it served 500 on `/` and `/login` and was rolled back and rebuilt;
+  testing-and-gates.md): `desk228.mjs` against www.dineflow.cloud on a throwaway resort, five runs — 24/25 (one React #418 in
+  the minute after the promote) then 25/25 four times.
