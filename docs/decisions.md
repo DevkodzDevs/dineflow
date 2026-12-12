@@ -110,3 +110,10 @@ detail.)
 - 2026-12-12 — Reverses launch.md's "B6b waits on A4 / A5 (staging)": the owner chose to build the front desk's offline
   writes now, on the live database ("B6b ippove start pannu"). Migration 0228 went live only after the disk check
   (pg_timezone_names 96/76/75 ms) and a 25/25 dry run rolled back; additive, every old call still works.
+- 2026-12-13 — Music on the TVs (launch.md B20), built during the freeze because the owner asked ("songs — like karaoke —
+  music loop control options … all permission granted"). It lives inside TV signage, under the same `signage` add-on. Release 1:
+  songs, music loops (shuffle, repeat all / one / off), music under the pictures or a music-only "Now playing" TV, and a
+  phone remote. "Karaoke" here means a lyrics video that plays with its own sound while the music pauses. A singer queue,
+  guest requests and lyric files are left for later. Songs sit in the public `signage` bucket (a TV has no sign-in) behind
+  unguessable addresses, and the page says to play only music the property may play in public. Supabase Free holds ~65
+  songs a property, so Pro (A4) comes before heavy use.

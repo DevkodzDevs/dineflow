@@ -1,7 +1,7 @@
 "use server";
 import { createClient } from "@/lib/supabase/server";
 import { requireSession } from "@/lib/auth";
-import { SIGNAGE_BUCKET, SIGN_FILE_MAX, kindOf, safeFileName, type SignBoard, type SignMedia, type Loop, type SignScreen, type Slot, type Transition, type Fit, type Orientation } from "@/lib/signage";
+import { SIGNAGE_BUCKET, SIGN_FILE_MAX, kindOf, safeFileName, type SignBoard, type SignMedia, type Loop, type SignScreen, type Slot, type Transition, type Fit, type Orientation, type MusicLoop, type RepeatMode, type RemoteOp, type RemoteState, type NowPlaying } from "@/lib/signage";
 
 /**
  * Settings → Signage (0218). Every write is a signage_* function that checks the caller itself (owner or manager of this
@@ -23,7 +23,7 @@ export async function signageBoard(): Promise<{ ok: true; board: SignBoard } | E
 
 /** A signed address to send one file to this property's folder. */
 export async function signageUploadUrl(name: string, bytes: number, mime: string): Promise<{ ok: true; path: string; token: string } | Err> {
-  if (!kindOf(mime)) return { error: "Only pictures (JPG, PNG, WebP, GIF) and videos (MP4, WebM) can go on a TV." };
+  if (!kindOf(mime)) return { error: "Only pictures (JPG, PNG, WebP, GIF), videos (MP4, WebM) and songs (MP3, M4A, AAC, OGG, WAV) can go on a TV." };
   if (!Number.isFinite(bytes) || bytes <= 0) return { error: "That file could not be read." };
   if (bytes > SIGN_FILE_MAX) return { error: `That file is ${(bytes / 1048576).toFixed(1)} MB — a file is 50 MB at most.` };
   const session = await requireSession();
@@ -103,4 +103,60 @@ export async function signageScreenRemove(id: string): Promise<{ ok: true } | Er
   const { error } = await s.rpc("signage_screen_remove", { p_id: id });
   if (error) return fail(error, "Could not remove the TV.");
   return { ok: true };
+}
+
+/* ── music (0229) ─────────────────────────────────────────────────────────────────────────────── */
+
+/** A file's new name in the library (pictures, videos and songs alike). */
+export async function signageMediaRename(id: string, name: string): Promise<{ ok: true; id: string; name: string } | Err> {
+  const s = await createClient();
+  const { data, error } = await s.rpc("signage_media_rename", { p_id: id, p_name: name.slice(0, 120) });
+  if (error) return fail(error, "Could not rename the file.");
+  const d = data as { id: string; name: string };
+  return { ok: true, id: d.id, name: d.name };
+}
+
+/** A music loop made (id null) or changed, whole: its songs are media ids in playing order. Answers it as saved. */
+export async function signageMusicSave(id: string | null, name: string, shuffle: boolean, repeat: RepeatMode, crossfade: number, items: string[]): Promise<{ ok: true; music: MusicLoop } | Err> {
+  const s = await createClient();
+  const { data, error } = await s.rpc("signage_music_save", {
+    p_id: id, p_name: name, p_shuffle: shuffle, p_repeat: repeat, p_crossfade: Math.min(12, Math.max(0, Math.round(crossfade))), p_items: items,
+  });
+  if (error) return fail(error, "Could not save the music loop.");
+  return { ok: true, music: data as MusicLoop };
+}
+
+export async function signageMusicRemove(id: string): Promise<{ ok: true } | Err> {
+  const s = await createClient();
+  const { error } = await s.rpc("signage_music_remove", { p_id: id });
+  if (error) return fail(error, "Could not remove the music loop.");
+  return { ok: true };
+}
+
+/** Shuffle and Repeat only (null keeps the value) — the Remote's two buttons. Answers the loop as saved. */
+export async function signageMusicMode(id: string, shuffle: boolean | null, repeat: RepeatMode | null): Promise<{ ok: true; music: MusicLoop } | Err> {
+  const s = await createClient();
+  const { data, error } = await s.rpc("signage_music_mode", { p_id: id, p_shuffle: shuffle, p_repeat: repeat });
+  if (error) return fail(error, "Could not change the music.");
+  return { ok: true, music: data as MusicLoop };
+}
+
+/** The music a TV plays (null: none) and whether its videos play with sound. */
+export async function signageScreenSound(id: string, musicId: string | null, videoSound: boolean): Promise<{ ok: true; sound: { music_id: string | null; video_sound: boolean; volume: number; playing: boolean; seq: number; topic: string } } | Err> {
+  const s = await createClient();
+  const { data, error } = await s.rpc("signage_screen_sound", { p_id: id, p_music_id: musicId, p_video_sound: videoSound });
+  if (error) return fail(error, "Could not save the sound.");
+  return { ok: true, sound: data as { music_id: string | null; video_sound: boolean; volume: number; playing: boolean; seq: number; topic: string } };
+}
+
+/** What the Remote gets back from signage_remote: the TV's state, what it last reported and the line to listen on. */
+export type RemoteAnswer = RemoteState & { now: NowPlaying | null; now_at: string | null; topic: string; at: string };
+
+/** One press of the Remote — the fallback path. The Remote itself calls signage_remote straight from the browser (faster);
+ *  this one is for when that fails. The database checks the caller. */
+export async function signageRemote(screenId: string, op: RemoteOp, item?: string | null, value?: number | null): Promise<{ ok: true; state: RemoteAnswer } | Err> {
+  const s = await createClient();
+  const { data, error } = await s.rpc("signage_remote", { p_screen: screenId, p_op: op, p_item: item ?? null, p_value: value == null ? null : Math.round(value) });
+  if (error) return fail(error, "The Remote could not reach the TV.");
+  return { ok: true, state: data as RemoteAnswer };
 }

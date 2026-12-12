@@ -2,23 +2,26 @@
 /* eslint-disable @next/next/no-img-element -- the property's own pictures sit on the Supabase storage host; a plain img/video keeps this page free of next/image remote patterns */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Tv, Copy, ExternalLink, RefreshCw, QrCode, Trash2, Plus, ArrowUp, ArrowDown, GripVertical, Upload, Play, Film, Image as ImageIcon, RotateCcw, Save } from "lucide-react";
-import { Card, Empty, Field, Segmented, Select, Sheet, ask, cn, useToast } from "@/components/ui";
+import { Tv, Copy, ExternalLink, RefreshCw, QrCode, Trash2, Plus, ArrowUp, ArrowDown, GripVertical, Upload, Play, Pause, Film, Image as ImageIcon, Music, RotateCcw, Save, SlidersHorizontal } from "lucide-react";
+import { Card, Empty, Field, Segmented, Select, Sheet, Switch, ask, cn, useToast } from "@/components/ui";
 import { QR } from "@/components/QR";
 import {
   FITS, ORIENTATIONS, SIGN_ACCEPT, SIGN_FILE_MAX, TRANSITIONS,
-  fitWithin, fmtLength, fmtSize, holdMs, kindOf, loopSeconds, mediaUrl, nextIndex, screenStatus,
+  canonicalMime, fitWithin, fmtLength, fmtSize, holdMs, kindOf, loopSeconds, mediaUrl, nextIndex, screenStatus, songTitle,
   DAY_NAMES, EVERY_DAY, SLOTS_MAX, WEEKDAYS, WEEKEND, fromHM, overlapOf, slotAt, slotLabel, toHM, weekMinuteIST,
-  type Fit, type Loop, type Orientation, type SignBoard, type SignMedia, type SignScreen, type Slot, type Transition,
+  type Fit, type Loop, type MusicLoop, type Orientation, type SignBoard, type SignMedia, type SignScreen, type Slot, type Transition,
 } from "@/lib/signage";
 import {
-  signageLoopRemove, signageLoopSave, signageMediaAdd, signageMediaRemove, signageScreenRemove, signageScreenRotate, signageScreenSave, signageScreenSchedule,
-  signageUploadUrl,
+  signageLoopRemove, signageLoopSave, signageMediaAdd, signageMediaRemove, signageMusicRemove, signageMusicSave, signageScreenRemove, signageScreenRotate, signageScreenSave, signageScreenSchedule,
+  signageScreenSound, signageUploadUrl,
 } from "./actions";
+import { MusicLoopEditor, mSig, toMDraft, type MDraft } from "./MusicLoopEditor";
+import { RemotePanel } from "./RemotePanel";
 
 /**
- * Settings → TV signage (0218). Three areas: the TVs (a link each, which loop it plays, which way it is mounted), the loops
- * (the order the files play in, forever or once) and the library (the pictures and videos the property has sent).
+ * Settings → TV signage (0218). Three areas: the TVs (a link each, which loop it plays, which way it is mounted, and — 0229 — its
+ * music, its video sound and its Remote), the loops (the order the files play in, forever or once; music loops hold songs) and the
+ * library (the pictures, videos and songs the property has sent).
  * The whole board lives in this component's state and is updated from each action's answer — nothing here refreshes the page.
  * See docs/sections/signage.md.
  */
@@ -72,6 +75,20 @@ function readVideo(file: File): Promise<{ w: number | null; h: number | null; ms
   });
 }
 
+/** A song's length, read by the browser from the file itself. Null when it cannot (8 s). */
+function readAudio(file: File): Promise<number | null> {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file); const a = document.createElement("audio");
+    let done = false;
+    const end = (ms: number | null) => { if (done) return; done = true; clearTimeout(timer); a.removeAttribute("src"); a.load(); URL.revokeObjectURL(url); resolve(ms); };
+    const timer = setTimeout(() => end(null), 8000);
+    a.preload = "metadata";
+    a.onloadedmetadata = () => end(Number.isFinite(a.duration) && a.duration > 0 ? Math.round(a.duration * 1000) : null);
+    a.onerror = () => end(null);
+    a.src = url;
+  });
+}
+
 /** A 16:9 picture of a file: the picture itself, or a video's first moments. */
 function Thumb({ m, storage, className }: { m: SignMedia; storage: string; className?: string }) {
   const url = mediaUrl(storage, m.path);
@@ -86,20 +103,26 @@ function Thumb({ m, storage, className }: { m: SignMedia; storage: string; class
 
 const KindBadge = ({ m, seconds }: { m: SignMedia; seconds?: number | null }) => (
   <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-fill-2)] px-2.5 py-0.5 text-[12.5px] font-bold text-[var(--color-label-2)]">
-    {m.kind === "video" ? <Film size={13} aria-hidden /> : <ImageIcon size={13} aria-hidden />}
-    {m.kind === "video" ? (m.duration_ms ? `Video · ${fmtLength(m.duration_ms / 1000)}` : "Video") : (seconds ? `Picture · ${seconds} s` : "Picture")}
+    {m.kind === "video" ? <Film size={13} aria-hidden /> : m.kind === "audio" ? <Music size={13} aria-hidden /> : <ImageIcon size={13} aria-hidden />}
+    {m.kind === "video" ? (m.duration_ms ? `Video · ${fmtLength(m.duration_ms / 1000)}` : "Video")
+      : m.kind === "audio" ? (m.duration_ms ? `Song · ${fmtLength(m.duration_ms / 1000)}` : "Song")
+      : (seconds ? `Picture · ${seconds} s` : "Picture")}
   </span>
 );
 
 const iconBtn = "h-11 w-11 shrink-0 rounded-xl grid place-items-center bg-[var(--color-fill-2)] text-[var(--color-label)] hover:bg-[var(--color-fill)] active:scale-95 transition disabled:opacity-40";
 
 /* ── the page ───────────────────────────────────────────────────────────────────────────────── */
-export function SignageClient({ base, storage, initial, error }: { base: string; storage: string; initial: SignBoard | null; error: string | null }) {
+export function SignageClient({ base, storage, initial, error, openRemote = null }: { base: string; storage: string; initial: SignBoard | null; error: string | null; openRemote?: string | null }) {
   if (!initial) return <Card className="max-w-[720px]" data-signage-error><p className="text-[15px]">{error ?? "Could not read the TV screens."}</p></Card>;
-  return <Board base={base} storage={storage} initial={initial} />;
+  return <Board base={base} storage={storage} initial={initial} openRemote={openRemote} />;
 }
 
-function Board({ base, storage, initial }: { base: string; storage: string; initial: SignBoard }) {
+/** A TV added now has the defaults the database gave it: no music, video sound off, volume 70, playing. */
+const SOUND_DEFAULTS = { music_id: null, video_sound: false, volume: 70, playing: true, seq: 0, now: null, now_at: null } as const;
+type LibFilter = "all" | "visual" | "songs";
+
+function Board({ base, storage, initial, openRemote }: { base: string; storage: string; initial: SignBoard; openRemote: string | null }) {
   const toast = useToast();
   const [screens, setScreens] = useState<SignScreen[]>(initial.screens);
   const [loops, setLoops] = useState<Loop[]>(initial.playlists);
@@ -109,11 +132,21 @@ function Board({ base, storage, initial }: { base: string; storage: string; init
   const [sel, setSel] = useState<string | null>(initial.playlists[0]?.id ?? null);
   const [drafts, setDrafts] = useState<Record<string, Draft>>(() => Object.fromEntries(initial.playlists.map((l) => [l.id, toDraft(l)])));
   const [saving, setSaving] = useState(false);
-  const [busyNew, setBusyNew] = useState<"tv" | "loop" | null>(null);
+  const [busyNew, setBusyNew] = useState<"tv" | "loop" | "music" | null>(null);
   const [preview, setPreview] = useState(false);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [dropOver, setDropOver] = useState(false);
   const [now, setNow] = useState(() => Date.parse(initial.at) || 0);
+  // music (0229): the music loops, the one being edited and its draft, the page's mode, the library's filter, the song being previewed
+  const [music, setMusic] = useState<MusicLoop[]>(initial.music ?? []);
+  const [musicSel, setMusicSel] = useState<string | null>(initial.music?.[0]?.id ?? null);
+  const [mDrafts, setMDrafts] = useState<Record<string, MDraft>>(() => Object.fromEntries((initial.music ?? []).map((m) => [m.id, toMDraft(m)])));
+  const [mode, setMode] = useState<"loops" | "music">("loops");
+  const [mSaving, setMSaving] = useState(false);
+  const [filter, setFilter] = useState<LibFilter>("all");
+  const [previewId, setPreviewId] = useState<string | null>(null);
+  const [previewOn, setPreviewOn] = useState(false);
+  const audioEl = useRef<HTMLAudioElement>(null);
 
   // the status dots: re-read every 30 s (the TV asks for its feed about that often)
   useEffect(() => { setNow(Date.now()); const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t); }, []);
@@ -123,6 +156,16 @@ function Board({ base, storage, initial }: { base: string; storage: string; init
   const draft = loop ? drafts[loop.id] ?? null : null;
   const dirtyOf = (l: Loop) => { const d = drafts[l.id]; return !!d && sig(d) !== sig(toDraft(l)); };
   const setDraft = (id: string, fn: (d: Draft) => Draft) => setDrafts((p) => (p[id] ? { ...p, [id]: fn(p[id]) } : p));
+  const mLoop = music.find((m) => m.id === musicSel) ?? null;
+  const mDraft = mLoop ? mDrafts[mLoop.id] ?? null : null;
+  const mDirtyOf = (m: MusicLoop) => { const d = mDrafts[m.id]; return !!d && mSig(d) !== mSig(toMDraft(m)); };
+  const setMDraft = (id: string, fn: (d: MDraft) => MDraft) => setMDrafts((p) => (p[id] ? { ...p, [id]: fn(p[id]) } : p));
+  const patchScreen = (id: string, patch: Partial<SignScreen>) => setScreens((l) => l.map((x) => (x.id === id ? { ...x, ...patch } : x)));
+  /** A music loop as the database saved it (Save, or the Remote's Shuffle / Repeat): the list and its draft follow. */
+  const takeMusic = (m: MusicLoop, keepDraft: boolean) => {
+    setMusic((l) => (l.some((x) => x.id === m.id) ? l.map((x) => (x.id === m.id ? m : x)) : [...l, m]));
+    setMDrafts((p) => ({ ...p, [m.id]: keepDraft && p[m.id] ? { ...p[m.id], shuffle: m.shuffle, repeat: m.repeat } : toMDraft(m) }));
+  };
 
   /* ── TVs ── */
   const addTv = async () => {
@@ -130,7 +173,7 @@ function Board({ base, storage, initial }: { base: string; storage: string; init
     const r = await signageScreenSave({ id: null, name: `TV ${screens.length + 1}`, playlist_id: loops[0]?.id ?? null, orientation: "landscape" });
     setBusyNew(null);
     if ("error" in r) { toast(r.error, "err"); return; }
-    setScreens((s) => [...s, { ...r.screen, slots: [] }]); toast("TV added");
+    setScreens((s) => [...s, { ...SOUND_DEFAULTS, ...r.screen, slots: [] }]); toast("TV added");
   };
 
   /* ── loops ── */
@@ -173,12 +216,59 @@ function Board({ base, storage, initial }: { base: string; storage: string; init
     toast("Added to the loop");
   };
 
+  /* ── music loops ── */
+  const newMusic = async () => {
+    setBusyNew("music");
+    const r = await signageMusicSave(null, "New music loop", false, "all", 0, []);
+    setBusyNew(null);
+    if ("error" in r) { toast(r.error, "err"); return; }
+    takeMusic(r.music, false); setMusicSel(r.music.id);
+  };
+  const saveMusic = async () => {
+    if (!mLoop || !mDraft) return;
+    setMSaving(true);
+    const r = await signageMusicSave(mLoop.id, mDraft.name.trim() || "Music", mDraft.shuffle, mDraft.repeat, mLoop.crossfade, mDraft.items);
+    setMSaving(false);
+    if ("error" in r) { toast(r.error, "err"); return; }
+    takeMusic(r.music, false); toast("Music loop saved");
+  };
+  const removeMusic = async () => {
+    if (!mLoop) return;
+    if (!(await ask({ title: `Delete “${mLoop.name}”?`, body: "A TV that plays it has no music until you pick another loop for it.", ok: "Delete", tone: "danger", icon: "trash" }))) return;
+    const r = await signageMusicRemove(mLoop.id);
+    if ("error" in r) { toast(r.error, "err"); return; }
+    const rest = music.filter((m) => m.id !== mLoop.id);
+    setMusic(rest); setMDrafts((p) => { const n = { ...p }; delete n[mLoop.id]; return n; });
+    setScreens((l) => l.map((x) => (x.music_id === mLoop.id ? { ...x, music_id: null } : x)));
+    setMusicSel(rest[0]?.id ?? null); toast("Music loop deleted");
+  };
+  const addToMusic = (mediaId: string) => {
+    if (!mLoop || !mDraft) { toast("Make a music loop first", "err"); return; }
+    if (mDraft.items.includes(mediaId)) { toast("That song is already in this music loop", "err"); return; }
+    if (mDraft.items.length >= 100) { toast("A music loop holds 100 songs at most", "err"); return; }
+    setMDraft(mLoop.id, (d) => ({ ...d, items: [...d.items, mediaId] }));
+    setMode("music"); toast(`Added to ${mLoop.name}`);
+  };
+
+  /* ── a song's preview: one shared audio element ── */
+  const togglePreview = (m: SignMedia) => {
+    const a = audioEl.current; if (!a) return;
+    if (previewId === m.id && previewOn) { a.pause(); return; }
+    if (previewId !== m.id) { a.src = mediaUrl(storage, m.path); setPreviewId(m.id); }
+    void a.play().catch(() => { setPreviewOn(false); toast("This browser could not play the song", "err"); });
+  };
+  const stopPreview = () => { const a = audioEl.current; if (a) { a.pause(); a.removeAttribute("src"); a.load(); } setPreviewId(null); setPreviewOn(false); };
+  useEffect(() => { const a = audioEl.current; return () => { a?.pause(); }; }, []);
+
   /* ── library ── */
   const removeMedia = async (m: SignMedia) => {
     if (!(await ask({ title: `Delete “${m.name}”?`, body: "It also leaves every loop it is in.", ok: "Delete", tone: "danger", icon: "trash" }))) return;
     const r = await signageMediaRemove(m.id);
     if ("error" in r) { toast(r.error, "err"); return; }
+    if (previewId === m.id) stopPreview();
     setMedia((l) => l.filter((x) => x.id !== m.id)); setUsed((u) => Math.max(0, u - m.bytes));
+    setMusic((ls) => ls.map((l) => ({ ...l, items: l.items.filter((i) => i !== m.id) })));
+    setMDrafts((p) => Object.fromEntries(Object.entries(p).map(([id, d]) => [id, { ...d, items: d.items.filter((i) => i !== m.id) }])));
     setLoops((ls) => ls.map((l) => ({ ...l, items: l.items.filter((i) => i.media_id !== m.id) })));
     setDrafts((p) => Object.fromEntries(Object.entries(p).map(([id, d]) => [id, { ...d, items: d.items.filter((i) => i.media_id !== m.id) }])));
     toast("File deleted");
@@ -195,20 +285,24 @@ function Board({ base, storage, initial }: { base: string; storage: string; init
         setJobs((j) => [...j, { id, name: f.name, state: "sending", text: "Sending…" }]);
         const fail = (text: string) => { setJobs((j) => j.map((x) => (x.id === id ? { ...x, state: "error", text } : x))); toast(`${f.name}: ${text}`, "err"); };
         try {
-          const kind = kindOf(f.type);
-          if (!kind) { fail("Only pictures (JPG, PNG, WebP, GIF) and videos (MP4, WebM) can go on a TV."); continue; }
+          // the bucket's name for the type: Chrome says audio/x-m4a for a .m4a, which the bucket refuses
+          const kind = kindOf(canonicalMime(f.name, f.type));
+          if (!kind) { fail("Only pictures (JPG, PNG, WebP, GIF), videos (MP4, WebM) and songs (MP3, M4A, AAC, OGG, WAV) can go on a TV."); continue; }
           if (f.size > SIGN_FILE_MAX) { fail(`${fmtSize(f.size)} — a file is 50 MB at most.`); continue; }
           if (mirror.current.count >= 300) { fail("The library holds 300 files at most — remove some first."); continue; }
           if (mirror.current.used + f.size > cap) { fail("The TV library is full — remove something first."); continue; }
-          let blob: Blob = f, name = f.name, mime = f.type, w: number | null = null, h: number | null = null, ms: number | null = null;
-          if (kind === "image") { const p = await prepareImage(f); blob = p.blob; name = p.name; mime = p.mime; w = p.w; h = p.h; }
+          let blob: Blob = f, name = f.name, mime = canonicalMime(f.name, f.type), w: number | null = null, h: number | null = null, ms: number | null = null;
+          if (kind === "image") { const p = await prepareImage(f); blob = p.blob; name = p.name; mime = canonicalMime(p.name, p.mime); w = p.w; h = p.h; }
+          else if (kind === "audio") { ms = await readAudio(f); }
           else {
             const v = await readVideo(f); w = v.w; h = v.h; ms = v.ms;
             if (!document.createElement("video").canPlayType(f.type)) toast("This TV browser may not play this video — MP4 (H.264) plays everywhere", "info");
           }
           const a = await signageUploadUrl(name, blob.size, mime);
           if ("error" in a) { fail(a.error); continue; }
-          const up = await sb.storage.from("signage").uploadToSignedUrl(a.path, a.token, blob, { contentType: mime, cacheControl: "3600" });
+          // storage-js types a Blob upload by the Blob itself, not by contentType — so the body carries the bucket's name for its type
+          const body = blob.type === mime ? blob : blob.slice(0, blob.size, mime);
+          const up = await sb.storage.from("signage").uploadToSignedUrl(a.path, a.token, body, { contentType: mime, cacheControl: "31536000" });
           if (up.error) { fail(up.error.message); continue; }
           const r = await signageMediaAdd(a.path, f.name, w, h, ms);
           if ("error" in r) { fail(r.error); continue; }
@@ -221,6 +315,7 @@ function Board({ base, storage, initial }: { base: string; storage: string; init
     });
   };
 
+  const shown = useMemo(() => media.filter((m) => (filter === "songs" ? m.kind === "audio" : filter === "visual" ? m.kind !== "audio" : true)), [media, filter]);
   const pct = cap > 0 ? Math.min(100, Math.round((used / cap) * 100)) : 0;
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -231,13 +326,14 @@ function Board({ base, storage, initial }: { base: string; storage: string; init
         <div className="flex flex-wrap items-center gap-3">
           <span className="h-11 w-11 shrink-0 rounded-xl grid place-items-center bg-[var(--color-fill)]"><Tv size={20} aria-hidden /></span>
           <div className="min-w-0 flex-1"><div className="text-[17px] font-extrabold">TVs</div>
-            <p className="text-[13.5px] text-steel mt-0.5">One link for each TV. Pick the loop it plays.</p></div>
+            <p className="text-[13.5px] text-steel mt-0.5">One link for each TV. Pick the loop it plays, and the music.</p></div>
           <button type="button" disabled={busyNew === "tv"} onClick={() => void addTv()} className="svc-btn go sm !px-4" data-add-tv><Plus size={16} aria-hidden /> Add TV</button>
         </div>
         <div className="mt-4 grid grid-cols-1 xl:grid-cols-2 gap-3">
           {screens.map((s) => (
-            <ScreenCard key={s.id} s={s} base={base} loops={loops} now={now}
-              onUpdate={(n) => setScreens((l) => l.map((x) => (x.id === n.id ? n : x)))} onGone={(id) => setScreens((l) => l.filter((x) => x.id !== id))} />
+            <ScreenCard key={s.id} s={s} base={base} loops={loops} music={music} media={mediaMap} now={now} openRemote={openRemote === s.id}
+              onUpdate={(n) => setScreens((l) => l.map((x) => (x.id === n.id ? n : x)))} onPatch={(p) => patchScreen(s.id, p)} onMusic={(m) => takeMusic(m, true)}
+              onGone={(id) => setScreens((l) => l.filter((x) => x.id !== id))} />
           ))}
         </div>
         {screens.length === 0 && <p className="mt-3 text-[14px] text-steel">No TV yet. Add one to get its link.</p>}
@@ -247,23 +343,53 @@ function Board({ base, storage, initial }: { base: string; storage: string; init
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-4 items-start">
         {/* B · loops */}
         <Card className="min-w-0" data-signage-loops>
-          <div className="text-[17px] font-extrabold">Loops</div>
-          <p className="text-[13.5px] text-steel mt-0.5">The order your pictures and videos play in.</p>
-          <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Loops">
-            {loops.map((l) => (
-              <button key={l.id} type="button" aria-pressed={sel === l.id} data-signage-loop={l.id} onClick={() => setSel(l.id)}
-                className={cn("!min-h-11 max-w-full rounded-full px-4 text-[13.5px] font-extrabold inline-flex items-center gap-2", sel === l.id ? "bg-[var(--color-label)] text-[var(--color-on-label)]" : "bg-[var(--color-fill)]")}>
-                <span className="truncate max-w-[40vw] sm:max-w-[220px]">{drafts[l.id]?.name || l.name}</span>
-                {dirtyOf(l) && <span className="h-2 w-2 rounded-full shrink-0 bg-[var(--color-orange)]" aria-label="Unsaved changes" />}
-              </button>
-            ))}
-            <button type="button" disabled={busyNew === "loop"} onClick={() => void newLoop()} className="svc-btn quiet sm !px-4" data-new-loop><Plus size={16} aria-hidden /> New loop</button>
+          <div className="flex flex-wrap items-start gap-3">
+            <div className="min-w-0 flex-1 basis-48">
+              <div className="text-[17px] font-extrabold">Loops</div>
+              <p className="text-[13.5px] text-steel mt-0.5">{mode === "music" ? "The order your songs play in." : "The order your pictures and videos play in."}</p>
+            </div>
+            <div data-signage-mode={mode} className="min-w-0 max-w-full">
+              <Segmented value={mode} onChange={setMode} options={[{ value: "loops", label: "Pictures & videos" }, { value: "music", label: "Music" }]} />
+            </div>
           </div>
+          {mode === "loops" ? (
+            <>
+              <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Loops">
+                {loops.map((l) => (
+                  <button key={l.id} type="button" aria-pressed={sel === l.id} data-signage-loop={l.id} onClick={() => setSel(l.id)}
+                    className={cn("!min-h-11 max-w-full rounded-full px-4 text-[13.5px] font-extrabold inline-flex items-center gap-2", sel === l.id ? "bg-[var(--color-label)] text-[var(--color-on-label)]" : "bg-[var(--color-fill)]")}>
+                    <span className="truncate max-w-[40vw] sm:max-w-[220px]">{drafts[l.id]?.name || l.name}</span>
+                    {dirtyOf(l) && <span className="h-2 w-2 rounded-full shrink-0 bg-[var(--color-orange)]" aria-label="Unsaved changes" />}
+                  </button>
+                ))}
+                <button type="button" disabled={busyNew === "loop"} onClick={() => void newLoop()} className="svc-btn quiet sm !px-4" data-new-loop><Plus size={16} aria-hidden /> New loop</button>
+              </div>
 
-          {loop && draft
-            ? <LoopEditor key={loop.id} loop={loop} draft={draft} dirty={dirtyOf(loop)} saving={saving} media={mediaMap} storage={storage}
-                set={(fn) => setDraft(loop.id, fn)} onSave={() => void saveLoop()} onRemove={() => void removeLoop()} onPreview={() => setPreview(true)} />
-            : <p className="mt-4 text-[14px] text-steel">No loop yet. Make one to start.</p>}
+              {loop && draft
+                ? <LoopEditor key={loop.id} loop={loop} draft={draft} dirty={dirtyOf(loop)} saving={saving} media={mediaMap} storage={storage}
+                    set={(fn) => setDraft(loop.id, fn)} onSave={() => void saveLoop()} onRemove={() => void removeLoop()} onPreview={() => setPreview(true)} />
+                : <p className="mt-4 text-[14px] text-steel">No loop yet. Make one to start.</p>}
+            </>
+          ) : (
+            <>
+              <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Music loops">
+                {music.map((m) => (
+                  <button key={m.id} type="button" aria-pressed={musicSel === m.id} data-music-loop={m.id} onClick={() => setMusicSel(m.id)}
+                    className={cn("!min-h-11 max-w-full rounded-full px-4 text-[13.5px] font-extrabold inline-flex items-center gap-2", musicSel === m.id ? "bg-[var(--color-label)] text-[var(--color-on-label)]" : "bg-[var(--color-fill)]")}>
+                    <Music size={14} aria-hidden className="shrink-0" />
+                    <span className="truncate max-w-[40vw] sm:max-w-[220px]">{mDrafts[m.id]?.name || m.name}</span>
+                    {mDirtyOf(m) && <span className="h-2 w-2 rounded-full shrink-0 bg-[var(--color-orange)]" aria-label="Unsaved changes" />}
+                  </button>
+                ))}
+                <button type="button" disabled={busyNew === "music"} onClick={() => void newMusic()} className="svc-btn quiet sm !px-4" data-new-music><Plus size={16} aria-hidden /> New music loop</button>
+              </div>
+
+              {mLoop && mDraft
+                ? <MusicLoopEditor key={mLoop.id} loop={mLoop} draft={mDraft} dirty={mDirtyOf(mLoop)} saving={mSaving} media={mediaMap}
+                    set={(fn) => setMDraft(mLoop.id, fn)} onSave={() => void saveMusic()} onRemove={() => void removeMusic()} />
+                : <p className="mt-4 text-[14px] text-steel">No music loop yet. Make one, then add songs from the library.</p>}
+            </>
+          )}
         </Card>
 
         {/* C · library */}
@@ -275,9 +401,10 @@ function Board({ base, storage, initial }: { base: string; storage: string; init
             <div className="min-w-0 flex-1 basis-40"><div className="text-[17px] font-extrabold">Library</div>
               <p className="text-[13.5px] text-steel mt-0.5">300 files at most · 50 MB a file</p></div>
             <button type="button" onClick={() => fileInput.current?.click()} className="svc-btn go sm !px-4" data-upload-button><Upload size={16} aria-hidden /> Upload</button>
-            <input ref={fileInput} type="file" multiple accept={SIGN_ACCEPT} className="hidden" tabIndex={-1} aria-label="Pictures and videos" data-signage-upload
+            <input ref={fileInput} type="file" multiple accept={SIGN_ACCEPT} className="hidden" tabIndex={-1} aria-label="Pictures, videos and songs" data-signage-upload
               onChange={(e) => { const list = [...(e.target.files ?? [])]; e.target.value = ""; upload(list); }} />
           </div>
+          <p className="mt-2 text-[12.5px] text-steel" data-licence-line>Play only music you are allowed to play in public.</p>
           <div className="mt-3" data-signage-space>
             <div className="flex items-baseline justify-between gap-2 text-[13px]"><span className="font-bold">{fmtSize(used)} of {fmtSize(cap)}</span><span className="text-steel">{pct}% used</span></div>
             <div className="mt-1.5 h-2 rounded-full overflow-hidden bg-[var(--color-fill)]" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="Space used">
@@ -296,25 +423,48 @@ function Board({ base, storage, initial }: { base: string; storage: string; init
             </ul>
           )}
 
+          {media.length > 0 && (
+            <div className="mt-3" data-signage-filter={filter}>
+              <Segmented className="w-full [&>button]:flex-1 [&>button]:min-w-0 [&>button]:!px-2" value={filter} onChange={setFilter}
+                options={[{ value: "all", label: "All" }, { value: "visual", label: "Pictures & videos" }, { value: "songs", label: "Songs" }]} />
+            </div>
+          )}
           {media.length === 0
-            ? <div className="mt-4"><Empty icon="list" title="No pictures or videos yet" hint="Upload pictures or videos — offers, today's specials, your ads." /></div>
-            : (
+            ? <div className="mt-4"><Empty icon="list" title="No pictures, videos or songs yet" hint="Upload pictures or videos — offers, today's specials, your ads — or songs for the TV's music." /></div>
+            : shown.length === 0
+              ? <p className="mt-4 text-[14px] text-steel text-center" data-signage-filter-empty>{filter === "songs" ? "No songs yet. Upload MP3, M4A, AAC, OGG or WAV files." : "No pictures or videos yet."}</p>
+              : (
               <ul className="mt-4 grid grid-cols-2 2xl:grid-cols-3 gap-3" aria-label="Files">
-                {media.map((m) => (
-                  <li key={m.id} className="min-w-0 rounded-2xl bg-[var(--color-fill)] p-2 flex flex-col gap-2" data-signage-media={m.id}>
+                {shown.map((m) => (
+                  <li key={m.id} className="min-w-0 rounded-2xl bg-[var(--color-fill)] p-2 flex flex-col gap-2" data-signage-media={m.id} data-kind={m.kind}>
                     <div className="relative">
-                      <Thumb m={m} storage={storage} />
+                      {m.kind === "audio"
+                        ? (
+                          <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-[var(--color-fill-2)] grid place-items-center">
+                            <Music size={30} aria-hidden className="text-[var(--color-label-3)]" />
+                            <button type="button" aria-label={previewId === m.id && previewOn ? `Pause ${songTitle(m.name)}` : `Play ${songTitle(m.name)}`} aria-pressed={previewId === m.id && previewOn}
+                              onClick={() => togglePreview(m)} data-song-preview={m.id}
+                              className={cn(iconBtn, "absolute left-1 bottom-1 !bg-[var(--color-bg-2)]", previewId === m.id && previewOn && "!bg-[var(--color-tint)] !text-white")}>
+                              {previewId === m.id && previewOn ? <Pause size={17} aria-hidden /> : <Play size={17} aria-hidden />}
+                            </button>
+                          </div>
+                        )
+                        : <Thumb m={m} storage={storage} />}
                       <button type="button" aria-label={`Delete ${m.name}`} onClick={() => void removeMedia(m)} className={cn(iconBtn, "absolute right-1 top-1 !bg-[var(--color-bg-2)]")}><Trash2 size={17} aria-hidden /></button>
                     </div>
                     <div className="min-w-0 px-0.5">
-                      <div className="truncate text-[13.5px] font-bold" title={m.name}>{m.name}</div>
+                      <div className="truncate text-[13.5px] font-bold" title={m.name}>{m.kind === "audio" ? songTitle(m.name) : m.name}</div>
                       <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1"><KindBadge m={m} /><span className="text-[12.5px] text-steel">{fmtSize(m.bytes)}</span></div>
                     </div>
-                    <button type="button" disabled={!loop} onClick={() => addToLoop(m.id)} className="svc-btn quiet sm w-full !px-2 !bg-[var(--color-fill-2)]" data-add-to-loop><Plus size={16} aria-hidden /> Add to loop</button>
+                    {m.kind === "audio"
+                      ? <button type="button" disabled={!mLoop} onClick={() => addToMusic(m.id)} className="svc-btn quiet sm w-full !px-2 !bg-[var(--color-fill-2)]" data-add-to-music><Plus size={16} aria-hidden /> Add to music</button>
+                      : <button type="button" disabled={!loop} onClick={() => addToLoop(m.id)} className="svc-btn quiet sm w-full !px-2 !bg-[var(--color-fill-2)]" data-add-to-loop><Plus size={16} aria-hidden /> Add to loop</button>}
                   </li>
                 ))}
               </ul>
             )}
+          <audio ref={audioEl} preload="none" className="hidden" onPlay={() => setPreviewOn(true)} onPause={() => setPreviewOn(false)} onEnded={() => setPreviewOn(false)}
+            onError={() => { if (previewId) { setPreviewOn(false); toast("This browser could not play the song", "err"); } }} />
         </Card>
       </div>
 
@@ -329,12 +479,18 @@ function Board({ base, storage, initial }: { base: string; storage: string; init
 }
 
 /* ── one TV ─────────────────────────────────────────────────────────────────────────────────── */
-function ScreenCard({ s, base, loops, now, onUpdate, onGone }: { s: SignScreen; base: string; loops: Loop[]; now: number; onUpdate: (s: SignScreen) => void; onGone: (id: string) => void }) {
+function ScreenCard({ s, base, loops, music, media, now, openRemote, onUpdate, onPatch, onMusic, onGone }: {
+  s: SignScreen; base: string; loops: Loop[]; music: MusicLoop[]; media: Map<string, SignMedia>; now: number; openRemote: boolean;
+  onUpdate: (s: SignScreen) => void; onPatch: (p: Partial<SignScreen>) => void; onMusic: (m: MusicLoop) => void; onGone: (id: string) => void;
+}) {
   const toast = useToast();
   const [name, setName] = useState(s.name);
   const [busy, setBusy] = useState(false);
   const [qr, setQr] = useState(false);
+  const [remote, setRemote] = useState(false);
   useEffect(() => setName(s.name), [s.name]);
+  const hasSound = !!s.music_id || !!s.video_sound;
+  useEffect(() => { if (openRemote && hasSound) setRemote(true); }, []);   // eslint-disable-line react-hooks/exhaustive-deps -- ?remote=<id>: open once on load
   const link = tvLink(base, s);
   const st = screenStatus(s.last_seen_at, now);
   const [ed, setEd] = useState<number | "new" | null>(null);   // which time the sheet edits
@@ -357,13 +513,24 @@ function ScreenCard({ s, base, loops, now, onUpdate, onGone }: { s: SignScreen; 
     if ("error" in r) { toast(r.error, "err"); setName(s.name); return; }
     onUpdate({ ...s, ...r.screen });   // keep this TV's times: the save answer does not carry them
   };
+  /** The TV's music and video sound, saved together (the answer carries the sound keys, not the TV's times — merge). */
+  const saveSound = async (patch: { music_id?: string | null; video_sound?: boolean }) => {
+    setBusy(true);
+    const r = await signageScreenSound(s.id, patch.music_id === undefined ? s.music_id ?? null : patch.music_id, patch.video_sound ?? s.video_sound ?? false);
+    setBusy(false);
+    if ("error" in r) { toast(r.error, "err"); return; }
+    onUpdate({ ...s, ...r.sound });
+    toast("Sound saved");
+  };
+  const nowItem = st === "online" && s.now?.item ? media.get(s.now.item) : undefined;
+  const song = nowItem?.kind === "audio" ? nowItem : undefined;
   const commitName = () => { const n = name.trim(); if (!n) { setName(s.name); return; } if (n !== s.name) void save({ name: n }); };
   const copy = () => { void navigator.clipboard?.writeText(link).then(() => toast("Link copied")); };
   const rotate = async () => {
     if (!(await ask({ title: "Make a new link?", body: "The TV on the old link stops. Open the new link on it.", ok: "New link", tone: "danger", icon: "alert" }))) return;
     setBusy(true); const r = await signageScreenRotate(s.id); setBusy(false);
     if ("error" in r) { toast(r.error, "err"); return; }
-    onUpdate({ ...s, key: r.key, last_seen_at: null }); toast("New link made");
+    onUpdate({ ...s, key: r.key, last_seen_at: null, now: null, now_at: null, topic: undefined }); toast("New link made");   // the Remote's line follows the key: it is read again when the Remote opens
   };
   const remove = async () => {
     if (!(await ask({ title: `Remove “${s.name}”?`, body: "Its link stops working.", ok: "Remove", tone: "danger", icon: "trash" }))) return;
@@ -394,6 +561,27 @@ function ScreenCard({ s, base, loops, now, onUpdate, onGone }: { s: SignScreen; 
         <Field label="Mounted" hint={s.orientation === "landscape" ? undefined : "Upside down on the TV? Pick the other portrait."}>
           <Select value={s.orientation} disabled={busy} onChange={(v) => void save({ orientation: v as Orientation })} options={ORIENTATIONS.map((o) => ({ value: o.key, label: o.label }))} />
         </Field>
+      </div>
+      <div className="mt-3 min-w-0 rounded-2xl bg-[var(--color-bg-2)] p-3" data-screen-sound>
+        <div className="text-[13.5px] font-extrabold">Sound</div>
+        <div className="mt-2 grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] gap-3 items-end">
+          <Field label="Music">
+            <div data-screen-music={s.music_id ?? ""}>
+              <Select value={s.music_id ?? ""} disabled={busy} onChange={(v) => void saveSound({ music_id: v || null })}
+                options={[{ value: "", label: "None" }, ...music.map((m) => ({ value: m.id, label: m.name }))]} />
+            </div>
+          </Field>
+          <Field label="Video sound">
+            <div className="min-h-11 flex items-center" data-screen-video-sound={s.video_sound ? "on" : "off"}>
+              <Switch on={!!s.video_sound} onChange={(v) => { if (!busy) void saveSound({ video_sound: v }); }} name="Video sound" />
+            </div>
+          </Field>
+        </div>
+        <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <button type="button" disabled={!hasSound} onClick={() => setRemote(true)} className="svc-btn go sm !px-4" data-remote-open><SlidersHorizontal size={16} aria-hidden /> Remote</button>
+          {!hasSound && <span className="min-w-0 text-[12.5px] text-steel" data-remote-hint>Pick music or turn video sound on to use the Remote.</span>}
+          {song && <span className="min-w-0 flex-1 basis-40 truncate text-[12.5px] text-steel" data-now-song>Song: {songTitle(song.name)}</span>}
+        </div>
       </div>
       <div className="mt-3 min-w-0" data-screen-times>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -435,6 +623,9 @@ function ScreenCard({ s, base, loops, now, onUpdate, onGone }: { s: SignScreen; 
             }}
             onRemove={ed === "new" ? undefined : async () => { if (await saveSlots(s.slots.filter((_, j) => j !== ed))) { setEd(null); toast("Times saved"); } }} />
         )}
+      </Sheet>
+      <Sheet open={remote} onClose={() => setRemote(false)} title={`Remote — ${s.name}`}>
+        {remote && <RemotePanel screen={s} music={music.find((m) => m.id === s.music_id) ?? null} media={media} onPatch={onPatch} onMusic={onMusic} />}
       </Sheet>
       <Sheet open={qr} onClose={() => setQr(false)} title="Scan to open on the TV">
         <div className="flex flex-col items-center gap-3 pb-2">

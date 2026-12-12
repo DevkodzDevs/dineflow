@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { nextIndex, holdMs, loopSeconds, downloadOrder, staleKept, turnFor, screenStatus, fitWithin, fmtSize, fmtLength, mediaUrl, kindOf, safeFileName, weekMinuteIST, slotSpans, overlapOf, loopAt, toHM, fromHM, fmtClock, daysLabel, slotLabel, WEEK_MIN, EVERY_DAY, WEEKDAYS, WEEKEND, type SignMedia } from "./signage";
+import { nextIndex, holdMs, loopSeconds, downloadOrder, staleKept, turnFor, screenStatus, fitWithin, fmtSize, fmtLength, mediaUrl, kindOf, safeFileName, weekMinuteIST, slotSpans, overlapOf, loopAt, toHM, fromHM, fmtClock, daysLabel, slotLabel, WEEK_MIN, EVERY_DAY, WEEKDAYS, WEEKEND, type SignMedia,
+  canonicalMime, songTitle, hashSeed, mulberry32, shuffleOrder, musicOrder, nextTrack, prevTrack, freshCmd, volumeToGain, fadeGain, progressAt, musicSeconds,
+  SIGN_MIMES, SIGN_ACCEPT, SIGN_POLL_FAST_MS, CMD_FRESH_MS, TOPIC_RE, type NowPlaying, type RemoteCmd } from "./signage";
 
 const media = (id: string, kind: "image" | "video", duration_ms: number | null = null): SignMedia =>
   ({ id, kind, name: id, path: `r/${id}`, bytes: 1, mime: kind === "image" ? "image/jpeg" : "video/mp4", width: null, height: null, duration_ms, created_at: "" });
@@ -134,5 +136,192 @@ describe("Signage schedules (0219)", () => {
     expect(daysLabel(EVERY_DAY)).toBe("Every day"); expect(daysLabel(WEEKDAYS)).toBe("Mon–Fri"); expect(daysLabel(WEEKEND)).toBe("Sat, Sun");
     expect(daysLabel(1 | 4 | 16)).toBe("Mon, Wed, Fri"); expect(daysLabel(2 | 4 | 8 | 32)).toBe("Tue–Thu, Sat");
     expect(slotLabel({ days: WEEKEND, start: 1380, end: 120 })).toBe("Sat, Sun · 11:00 pm – 2:00 am next day");
+  });
+});
+
+describe("Signage music (0229)", () => {
+  it("songs are a kind the bucket and the file picker take", () => {
+    for (const m of ["audio/mpeg", "audio/mp4", "audio/aac", "audio/ogg", "audio/wav", "audio/webm"]) { expect(SIGN_MIMES).toContain(m); expect(kindOf(m)).toBe("audio"); expect(SIGN_ACCEPT).toContain(m); }
+    for (const e of [".mp3", ".m4a", ".aac", ".ogg", ".oga", ".wav"]) expect(SIGN_ACCEPT).toContain(e);
+    expect(kindOf("audio/flac")).toBeNull();
+    expect(kindOf("video/webm")).toBe("video");
+  });
+
+  it("the constants are what the plan says", () => {
+    expect(SIGN_POLL_FAST_MS).toBe(10000);
+    expect(CMD_FRESH_MS).toBe(60000);
+    expect(TOPIC_RE.test(`sgn:${"a1".repeat(16)}`)).toBe(true);
+    expect(TOPIC_RE.test(`sgn:${"a1".repeat(15)}`)).toBe(false);       // too short
+    expect(TOPIC_RE.test(`sgn:${"A1".repeat(16)}`)).toBe(false);       // lower case only
+    expect(TOPIC_RE.test(`room:${"a1".repeat(16)}`)).toBe(false);
+  });
+
+  it("a browser's other names for a type are mapped to the bucket's", () => {
+    expect(canonicalMime("a.m4a", "audio/x-m4a")).toBe("audio/mp4");
+    for (const t of ["audio/mp3", "audio/mpeg3", "audio/x-mpeg"]) expect(canonicalMime("a.mp3", t)).toBe("audio/mpeg");
+    for (const t of ["audio/x-wav", "audio/wave", "audio/vnd.wave"]) expect(canonicalMime("a.wav", t)).toBe("audio/wav");
+    for (const t of ["audio/vnd.dlna.adts", "audio/x-aac"]) expect(canonicalMime("a.aac", t)).toBe("audio/aac");
+    expect(canonicalMime("a.opus", "audio/opus")).toBe("audio/ogg");
+    expect(canonicalMime("a.mp3", "AUDIO/MPEG; charset=x")).toBe("audio/mpeg");
+    expect(canonicalMime("a.png", "image/png")).toBe("image/png");
+  });
+
+  it("an empty or octet-stream type is decided by the extension; anything else is left as given", () => {
+    expect(canonicalMime("Song One.MP3", "")).toBe("audio/mpeg");
+    expect(canonicalMime("a.m4a", "application/octet-stream")).toBe("audio/mp4");
+    expect(canonicalMime("a.aac", "")).toBe("audio/aac");
+    expect(canonicalMime("a.ogg", "")).toBe("audio/ogg");
+    expect(canonicalMime("a.oga", "")).toBe("audio/ogg");
+    expect(canonicalMime("a.opus", "")).toBe("audio/ogg");
+    expect(canonicalMime("a.wav", "")).toBe("audio/wav");
+    expect(canonicalMime("clip.webm", "")).toBe("video/webm");          // a .webm with no type is a video
+    expect(canonicalMime("p.jpeg", "")).toBe("image/jpeg");
+    expect(canonicalMime("p.JPG", "")).toBe("image/jpeg");
+    expect(canonicalMime("p.png", "")).toBe("image/png");
+    expect(canonicalMime("p.webp", "")).toBe("image/webp");
+    expect(canonicalMime("p.gif", "")).toBe("image/gif");
+    expect(canonicalMime("v.mp4", "")).toBe("video/mp4");
+    expect(canonicalMime("notes.pdf", "Application/PDF")).toBe("application/pdf");
+    expect(canonicalMime("noext", "")).toBe("");                        // unknown: nothing invented
+    expect(kindOf(canonicalMime("x.m4a", "audio/x-m4a"))).toBe("audio");
+  });
+
+  it("a song's title has no extension, track number or underscores, and is never empty", () => {
+    expect(songTitle("01 - Tum Hi Ho.mp3")).toBe("Tum Hi Ho");
+    expect(songTitle("01. Tum Hi Ho.m4a")).toBe("Tum Hi Ho");
+    expect(songTitle("1_Tum_Hi_Ho.wav")).toBe("Tum Hi Ho");
+    expect(songTitle("12) Kal Ho Naa Ho.ogg")).toBe("Kal Ho Naa Ho");
+    expect(songTitle("Mr. Brightside.mp3")).toBe("Mr. Brightside");
+    expect(songTitle("1999.mp3")).toBe("1999");                         // a title that is a number stays
+    expect(songTitle("7 Rings.mp3")).toBe("7 Rings");                   // a number and a space is not a track number
+    expect(songTitle("01.mp3")).toBe("01");
+    expect(songTitle("  spaced   out  .mp3 ")).toBe("spaced out");
+    for (const n of ["", "   ", ".mp3", "01 - .mp3", "___.mp3", "1_.wav"]) expect(songTitle(n).length).toBeGreaterThan(0);
+    expect(songTitle("")).toBe("Song");
+    expect(songTitle(".mp3")).toBe(".mp3");
+  });
+
+  it("a shuffle is a permutation, the same for the same seed, and puts the first song first", () => {
+    const sorted = (a: number[]) => [...a].sort((x, y) => x - y);
+    for (const n of [0, 1, 2, 5, 40]) expect(sorted(shuffleOrder(n, 123))).toEqual(Array.from({ length: n }, (_, i) => i));
+    expect(shuffleOrder(20, 7)).toEqual(shuffleOrder(20, 7));
+    expect(shuffleOrder(20, 7)).not.toEqual(shuffleOrder(20, 8));
+    expect(shuffleOrder(20, 7)).not.toEqual(Array.from({ length: 20 }, (_, i) => i));
+    for (const first of [0, 3, 9]) { const o = shuffleOrder(10, 99, first); expect(o[0]).toBe(first); expect(sorted(o)).toEqual(sorted(Array.from({ length: 10 }, (_, i) => i))); }
+    expect(shuffleOrder(10, 99, 3).slice(1)).toEqual(shuffleOrder(10, 99).filter((x) => x !== 3));   // the rest keep their shuffled order
+    expect(sorted(shuffleOrder(5, 1, 17))).toEqual([0, 1, 2, 3, 4]);   // a first that is not there is ignored
+    expect(shuffleOrder(5, 1, -1)).toEqual(shuffleOrder(5, 1));
+  });
+
+  it("the seed and the random run are stable", () => {
+    expect(hashSeed("abc")).toBe(hashSeed("abc"));
+    expect(hashSeed("abc")).not.toBe(hashSeed("abd"));
+    expect(hashSeed("")).toBe(2166136261);
+    expect(hashSeed("abc")).toBeGreaterThanOrEqual(0);
+    expect(hashSeed("abc")).toBeLessThan(2 ** 32);
+    const a = mulberry32(42), b = mulberry32(42);
+    const run = Array.from({ length: 50 }, () => a());
+    expect(run).toEqual(Array.from({ length: 50 }, () => b()));
+    expect(run.every((x) => x >= 0 && x < 1)).toBe(true);
+    expect(new Set(run).size).toBeGreaterThan(45);
+  });
+
+  it("music plays as listed, or shuffled", () => {
+    expect(musicOrder(4, false, 5)).toEqual([0, 1, 2, 3]);
+    expect(musicOrder(4, false, 5, 2)).toEqual([0, 1, 2, 3]);           // not shuffled: first is not moved
+    expect(musicOrder(0, false, 5)).toEqual([]);
+    expect(musicOrder(6, true, 5, 4)).toEqual(shuffleOrder(6, 5, 4));
+    expect(musicOrder(6, true, 5)[0]).toBe(shuffleOrder(6, 5)[0]);
+  });
+
+  it("the next song: natural end by repeat mode, the Remote's Next always moves on", () => {
+    // natural end
+    expect(nextTrack(0, 3, "all", false)).toBe(1);
+    expect(nextTrack(2, 3, "all", false)).toBe(0);
+    expect(nextTrack(1, 3, "one", false)).toBe(1);
+    expect(nextTrack(2, 3, "one", false)).toBe(2);
+    expect(nextTrack(0, 3, "off", false)).toBe(1);
+    expect(nextTrack(2, 3, "off", false)).toBe(-1);
+    expect(nextTrack(0, 1, "all", false)).toBe(0);
+    expect(nextTrack(0, 1, "one", false)).toBe(0);
+    expect(nextTrack(0, 1, "off", false)).toBe(-1);
+    // the Remote's Next
+    for (const r of ["all", "one", "off"] as const) {
+      expect(nextTrack(0, 3, r, true)).toBe(1);
+      expect(nextTrack(2, 3, r, true)).toBe(0);
+      expect(nextTrack(0, 1, r, true)).toBe(0);
+      expect(nextTrack(0, 0, r, true)).toBe(-1);
+      expect(nextTrack(0, 0, r, false)).toBe(-1);
+    }
+  });
+
+  it("Previous restarts a song more than three seconds in, else goes back and round", () => {
+    expect(prevTrack(2, 3, 3001)).toBe(2);
+    expect(prevTrack(2, 3, 3000)).toBe(1);                              // exactly three seconds is not "more than"
+    expect(prevTrack(2, 3, 0)).toBe(1);
+    expect(prevTrack(0, 3, 500)).toBe(2);                               // the first goes round to the last
+    expect(prevTrack(0, 3, 9000)).toBe(0);
+    expect(prevTrack(0, 1, 0)).toBe(0);
+    expect(prevTrack(0, 1, 9000)).toBe(0);
+    expect(prevTrack(0, 0, 0)).toBe(-1);
+  });
+
+  it("a Remote press is acted on once, only if new and under a minute old by the server's clock", () => {
+    const now = Date.parse("2026-12-13T10:00:00Z");
+    const cmd = (seq: number, at: string): RemoteCmd => ({ seq, op: "next", item: null, value: null, at });
+    expect(freshCmd(cmd(5, "2026-12-13T09:59:30Z"), 4, now)).toBe(true);
+    expect(freshCmd(cmd(5, "2026-12-13T09:59:30Z"), 5, now)).toBe(false);     // already applied
+    expect(freshCmd(cmd(5, "2026-12-13T09:59:30Z"), 9, now)).toBe(false);     // older than what was applied
+    expect(freshCmd(cmd(5, "2026-12-13T09:59:00Z"), 4, now)).toBe(false);     // exactly a minute old
+    expect(freshCmd(cmd(5, "2026-12-13T09:59:00.001Z"), 4, now)).toBe(true);
+    expect(freshCmd(cmd(5, "2026-12-13T09:30:00Z"), 4, now)).toBe(false);     // a TV waking up does not replay it
+    expect(freshCmd(cmd(5, "not a date"), 4, now)).toBe(false);
+    expect(freshCmd(cmd(5, ""), 4, now)).toBe(false);
+    expect(freshCmd(null, 0, now)).toBe(false);
+    expect(freshCmd(undefined, 0, now)).toBe(false);
+    expect(freshCmd(cmd(1, "2026-12-13T09:59:59Z"), 0, now)).toBe(true);
+  });
+
+  it("volume is squared into a gain and held to 0 – 1", () => {
+    expect(volumeToGain(0)).toBe(0);
+    expect(volumeToGain(100)).toBe(1);
+    expect(volumeToGain(50)).toBeCloseTo(0.25, 10);
+    expect(volumeToGain(-20)).toBe(0);
+    expect(volumeToGain(250)).toBe(1);
+    expect(volumeToGain(Number.NaN)).toBe(0);
+  });
+
+  it("a fade runs 0 → 1 in and 1 → 0 out, and does not go past its ends", () => {
+    expect(fadeGain(0, "in")).toBe(0); expect(fadeGain(0.5, "in")).toBe(0.5); expect(fadeGain(1, "in")).toBe(1);
+    expect(fadeGain(0, "out")).toBe(1); expect(fadeGain(0.25, "out")).toBe(0.75); expect(fadeGain(1, "out")).toBe(0);
+    expect(fadeGain(-1, "in")).toBe(0); expect(fadeGain(2, "in")).toBe(1);
+    expect(fadeGain(-1, "out")).toBe(1); expect(fadeGain(2, "out")).toBe(0);
+    expect(fadeGain(Number.NaN, "in")).toBe(0);
+  });
+
+  it("the progress bar moves on from the TV's report while playing, stops at the song's end, and stays put otherwise", () => {
+    const at = Date.parse("2026-12-13T10:00:00Z");
+    const np = (o: Partial<NowPlaying>): NowPlaying => ({ state: "playing", item: "s1", pos: 30, dur: 200, ...o });
+    expect(progressAt(null, at, at + 5000)).toBe(0);
+    expect(progressAt(undefined, at, at + 5000)).toBe(0);
+    expect(progressAt(np({}), at, at + 12500)).toBeCloseTo(42.5, 10);
+    expect(progressAt(np({}), at, at)).toBe(30);
+    expect(progressAt(np({}), at, at + 900000)).toBe(200);              // capped at its length
+    expect(progressAt(np({ pos: 250 }), at, at + 1000)).toBe(200);
+    expect(progressAt(np({ dur: null }), at, at + 900000)).toBe(30 + 900);   // length unknown: not capped
+    expect(progressAt(np({ state: "paused" }), at, at + 12500)).toBe(30);
+    expect(progressAt(np({ state: "blocked" }), at, at + 12500)).toBe(30);
+    expect(progressAt(np({ state: "ended", pos: 200 }), at, at + 12500)).toBe(200);
+    expect(progressAt(np({}), at, at - 4000)).toBe(30);                 // a clock a little behind never runs it backwards
+    expect(progressAt(np({}), Number.NaN, at)).toBe(30);
+  });
+
+  it("a music loop's length adds up the songs' lengths, ignoring what is missing", () => {
+    const m = new Map<string, Pick<SignMedia, "duration_ms">>([["a", { duration_ms: 215000 }], ["b", { duration_ms: 180400 }], ["c", { duration_ms: null }]]);
+    expect(musicSeconds(["a", "b"], m)).toBe(395);                      // 395.4 s
+    expect(musicSeconds(["a", "c", "gone", "a"], m)).toBe(430);
+    expect(musicSeconds([], m)).toBe(0);
+    expect(musicSeconds(["gone"], m)).toBe(0);
+    expect(musicSeconds(["a", "b"], new Map([["a", media("a", "video", 1500)], ["b", media("b", "video", 1500)]]))).toBe(3);   // 3.0 s rounded; works on SignMedia too
   });
 });

@@ -1722,3 +1722,39 @@ replaced with two more arguments each (defaults, so every existing call still wo
 - Grants: from public and anon revoked; authenticated and service_role.
 - Dry run `dry0228.mjs` **25/25** in one rolled-back transaction. It found a real fault first: the invoice replay read
   `i.created_at` — `invoices` has none; it is `issued_at`. Applied live in 210 ms (pg_timezone_names 96/76/75 ms, API 200).
+
+## 0229 — music on the TVs: songs, music loops, a phone remote (2026-12-13, launch list B20; applied live 2026-12-13)
+
+The owner asked for "songs — like karaoke — music loop control options" (decisions.md). Built inside TV signage
+([signage.md](signage.md)). Additive: two tables, eight columns, one policy outside `public`, five functions re-made with the
+same signatures and grants, seven new; `default_features()` is not re-made (`lib/features.test.ts` reads 0218's).
+
+- The `signage` bucket also takes `audio/mpeg|mp4|aac|ogg|wav|webm`; `signage_media.kind` may be `'audio'` (its
+  `duration_ms` kept; no width/height). Caps unchanged (50 MB a file, 250 MB / 300 files a property).
+- `signage_music_loops` (`shuffle`, `repeat_mode` all/one/off — `repeat` in JSON, `crossfade` 0–12, unused so far) and
+  `signage_music_items` (a song once per loop: `unique (music_id, media_id)`, so the media id names a track everywhere).
+  RLS on, select for this property's owner or manager, no writes for the API; an index on every foreign key.
+- `signage_screens` + `music_id` (on delete set null), `video_sound`, `volume` 0–100 (70), `playing`, `cmd_seq`, `cmd`
+  (the last one-shot press `{seq, op, item, value, at}`), `now_playing` + `now_playing_at` (what the TV last reported).
+- **Realtime, the first private Broadcast in the app**: policy `signage_tv_listen` on `realtime.messages` — select for anon
+  and authenticated on `broadcast` topics `like 'sgn:%'`; **no insert policy**, so no client can send on a private
+  channel. Only the definer functions send, through `_signage_poke` → `realtime.send(payload, event, topic, true)`, inside
+  `begin … exception when others then null` (a Realtime fault never fails the write). A TV's topic is
+  `_signage_topic(key, id)` = `'sgn:'` + 32 hex of sha256(key:id): a new link gives a new topic. Knowing a topic is knowing
+  the TV link; the feed gives it to the link's holder, the board to the owner or manager. `_signage_rt()` (`true`) is the
+  switch — re-made to `false`, no line and the TVs poll.
+- New: `signage_media_rename`, `signage_music_save` (≤100 songs of this property, each once; ≤20 loops; saved whole),
+  `signage_music_remove`, `signage_music_mode` (shuffle / repeat, null keeps), `signage_screen_sound`,
+  `signage_remote(screen, op, item, value)` (state | play | pause | volume | next | prev | jump | seek | skip | show; every
+  op but `state` counts `cmd_seq` and pokes `remote`; never touches `updated_at`), and `signage_now(key, now)` — **anon**,
+  never raises, drops a bad key / report (>600 bytes, unknown state), a TV with no sound, a closed property or the add-on
+  off, a report under 300 ms after the last and the same report within a second; a foreign item is kept as null.
+- Re-made: `signage_media_add` (audio), `signage_media_remove` (bumps and pokes the music loops holding the file),
+  `signage_playlist_save` (refuses a song: "a song goes in a music loop, not a picture loop"), `signage_board` (each TV's
+  sound and topic; a top-level `music`), `signage_feed` (`screen.video_sound`, `music`, `remote`, `rt`; the version adds the
+  music loop and video sound, **not** presses or reports; `{same:true}` carries `remote` when the TV has sound).
+- Dry run `dry0229.mjs` **65/65** in one rolled-back transaction (two misses on the first run were the probe's: the press
+  count, and `now()` not moving inside one transaction). Applied live (disk check 72 ms; API answered `signage_now` 204).
+  `rt0229.mjs` **5/5** on live: an anon private join to an `sgn:` topic is SUBSCRIBED, a `realtime.send` from SQL arrived in
+  481 ms, a private non-`sgn:` join is refused (CHANNEL_ERROR), a client's own send on the private topic and a public send
+  of the same name never reach the listener.

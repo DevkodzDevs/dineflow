@@ -1,12 +1,16 @@
-# TV signage — the property's pictures and videos, in a loop
+# TV signage — the property's pictures, videos and music, in a loop
 
-**Routes** `/settings/signage` (owner, manager) · `/screen/tv/[key]` (the TV, no sign-in) · `GET /api/screen/tv/[key]` (the TV's fallback)
-**Files** `app/(app)/settings/signage/page.tsx` · `SignageClient.tsx` · `actions.ts` · `app/screen/tv/[key]/page.tsx` ·
-`SignagePlayer.tsx` · `app/api/screen/tv/[key]/route.ts` · `lib/signage.ts` (+ test) · the card on `settings/screens/ScreensClient.tsx`
+**Routes** `/settings/signage` (owner, manager; `?remote=<tv id>` opens that TV's Remote) · `/screen/tv/[key]` (the TV, no
+sign-in) · `GET /api/screen/tv/[key]` (the TV's fallback) · `POST /api/screen/tv/[key]` (the TV's "now playing", 204)
+**Files** `app/(app)/settings/signage/page.tsx` · `SignageClient.tsx` · `MusicLoopEditor.tsx` · `RemotePanel.tsx` · `actions.ts` ·
+`app/screen/tv/[key]/page.tsx` · `SignagePlayer.tsx` · `useMusic.ts` · `NowPlaying.tsx` · `app/api/screen/tv/[key]/route.ts` ·
+`lib/signage.ts` (+ test) · `lib/signageLine.ts` · the card on `settings/screens/ScreensClient.tsx`
 **Reads** `signage_board()` (the page) · `signage_feed(key, have)` (the TV, anon)
-**Writes** `signage_media_add` · `signage_media_remove` · `signage_playlist_save` · `signage_playlist_remove` ·
-`signage_screen_save` · `signage_screen_rotate` · `signage_screen_remove` · `signage_screen_schedule` (0219) — tables
-`signage_media`, `signage_playlists`, `signage_items`, `signage_screens`, `signage_slots` (0219); the public bucket `signage` (0218)
+**Writes** `signage_media_add` · `signage_media_remove` · `signage_media_rename` · `signage_playlist_save` ·
+`signage_playlist_remove` · `signage_music_save` · `signage_music_remove` · `signage_music_mode` · `signage_screen_save` ·
+`signage_screen_sound` · `signage_screen_rotate` · `signage_screen_remove` · `signage_screen_schedule` (0219) ·
+`signage_remote` (the Remote) · `signage_now` (the TV, anon) — tables `signage_media`, `signage_playlists`, `signage_items`,
+`signage_screens`, `signage_slots` (0219), `signage_music_loops`, `signage_music_items` (0229); the public bucket `signage` (0218)
 
 ## What it is
 
@@ -59,6 +63,35 @@ browser (a smart TV, an Android TV box or Fire TV Stick, a mini PC) and plays fu
   ahead with the TV's own, so a time starting with no internet still plays. A change of loop starts the new one from its
   first step. `data-signage-loop` on the player says which loop is on (the probe reads it).
 
+- **Music (0229, 2026-12-13 — the owner: "songs … music loop control options")**: songs (MP3, M4A, AAC, OGG, WAV, WebM
+  audio; kind `audio`, length read in the browser) sit in the same library and count against the same 250 MB. Chrome calls a
+  WAV `audio/x-wav` and an M4A `audio/x-m4a`; `canonicalMime` sends the bucket's own name (the body is re-typed too — storage
+  types a Blob by the Blob). A song goes only in a **music loop** (`signage_music_loops` + `signage_music_items`: shuffle,
+  repeat all / one / off, a crossfade 0–12 s); `signage_playlist_save` refuses one ("a song goes in a music loop, not a picture
+  loop"). The page's Loops card has a **Pictures & videos | Music** switch; the library a **Songs** filter; a song tile says
+  "Add to music", a picture "Add to loop". Each TV card has **Sound**: its music loop and **Video sound** (`signage_screen_sound`).
+- **On the TV** (`useMusic`): one `<audio>` plays the music loop under the pictures; a video with Video sound on ducks it.
+  Songs are kept in `df-signage-v1` with the pictures (fetched once — the probe counts it), so music plays on with no
+  internet. Shuffle is a seeded order (`shuffleOrder`, the same on every reload). A TV with music and nothing to show (no
+  loop, an empty one) shows **Now playing** (`NowPlaying.tsx`: the place, the song, the next one, progress).
+  `data-music-state` / `data-music-track` / `data-music-volume` / `data-line` on the player say what it is doing.
+- **Sound before a tap**: a browser may refuse to play sound until someone taps. Then the TV shows "Tap once to start the
+  music" (`data-sound-blocked`) and tells the Remote, which says so (`data-remote-notice="blocked"`). A kiosk browser or the
+  TV's own autoplay setting avoids it; nothing in a page can.
+- **The Remote** (`RemotePanel`, from the TV card or `?remote=`): play / pause, previous / next, volume (− / slider / +),
+  shuffle, repeat, tap a song to play it. A press is `signage_remote(screen, op, item, value)` — it updates the screen's
+  `playing`, `volume`, `cmd_seq`, `cmd` and broadcasts `remote` on the TV's **private Realtime topic** (`sgn:` + 32 hex of
+  sha256(key:id), `_signage_topic`); the TV listens anon (`signageLine.ts`, `setAuth()` first; the policy allows `sgn:%`
+  topics only to listen — nobody can send). The TV answers with `signage_now` through `POST /api/screen/tv/[key]` (throttled
+  300 ms in the database, 400 ms on the TV) which broadcasts `now`; the Remote shows the TV's song and progress. Measured
+  2026-12-13: a press reaches the TV in ~150 ms. While the line is not joined, the feed carries `remote` and the TV asks
+  every 10 s instead of 30 (`SIGN_POLL_FAST_MS`); a command older than 60 s is not replayed (`freshCmd`).
+- **What waits for a poll**: changing a TV's picture loop (`signage_screen_save`) is not broadcast — it reaches the TV on the
+  next 30 s feed. Music and sound changes are (`_signage_poke`).
+- **Not wired**: the `show` / `skip` ops exist in `signage_remote` and the player but the Remote has no button for them
+  (`show` needs the feed's items to carry `media_id`). Karaoke here means a lyrics video with its own sound while the music
+  pauses; a singer queue, guest requests and LRC lyrics are later (decisions.md 2026-12-13).
+
 ## Before you edit
 
 - `/screen/tv/<key>` sits beside `/screen/[key]` (the counter TV, the restaurant's own key): the static `tv` segment wins,
@@ -66,7 +99,6 @@ browser (a smart TV, an Android TV box or Fire TV Stick, a mini PC) and plays fu
   are already session-free in `middleware.ts`.
 - The bucket is **public** on purpose (a TV has no sign-in): an object's address is guessable only with its property id and
   a random prefix. Never put anything private in it.
-- `sw.js` passes third-party requests through, so the storage files are never in the app's own cache — the player keeps them.
 - `sw.js` passes third-party requests through, so the storage files are never in the app's own cache — the player keeps them.
   Its `activate` must **never delete `df-signage*` caches** (it once deleted every cache but its own, which made each TV
   download its whole loop again after every update — shell-and-nav.md). The player also re-checks its kept files every
@@ -80,9 +112,11 @@ browser (a smart TV, an Android TV box or Fire TV Stick, a mini PC) and plays fu
 ```
 pnpm --filter @dineflow/web exec vitest run lib/signage.test.ts lib/features.test.ts
 node dry0218.mjs <repo> <worktree>        # 54 checks, rolled back (session scratchpad)
-node dry0218.mjs <repo> <worktree>        # 54 checks, rolled back (session scratchpad)
 node dry0219.mjs <repo> <worktree>        # 33 checks on the times, rolled back
+node dry0229.mjs                          # 65 checks on music + Remote, rolled back
+node rt0229.mjs                           # 5 checks: anon joins sgn:, a database send arrives, nobody else can send
 node signage-probe.mjs                    # the browser walk (session scratchpad; testing-and-gates.md)
+node music-probe.mjs                      # 46 checks: upload, music loop, TV, Remote, offline, tap banner, 4 themes x 5 widths
 ```
 
 ## See also
