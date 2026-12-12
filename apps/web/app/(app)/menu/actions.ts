@@ -35,7 +35,7 @@ export async function saveMenuItem(fd: FormData) {
   });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   // 0146: the dish's own GST rate (blank = the property's) and HSN / SAC (blank = restaurant service, 996331)
-  const gr = String(fd.get("gst_rate") ?? "").trim(), hsn = String(fd.get("hsn") ?? "").replace(/s/g, "");
+  const gr = String(fd.get("gst_rate") ?? "").trim(), hsn = String(fd.get("hsn") ?? "").replace(/\s/g, "");   // spaces out ("9963 31" → 996331); was /s/g, which took out the letter s and left the spaces
   if (gr !== "" && ![0, 5, 12, 18, 28, 40].includes(Number(gr))) return { error: "GST is 0, 5, 12, 18, 28 or 40%" };
   if (hsn && !/^[0-9]{4,8}$/.test(hsn)) return { error: "HSN / SAC is 4 to 8 digits" };
   const tax: { gst_rate?: number | null; hsn?: string | null; tax_class?: "gst" | "liquor"; vat_rate?: number | null } = fd.has("gst_rate") ? { gst_rate: gr === "" ? null : Number(gr), hsn: hsn || null } : {};
