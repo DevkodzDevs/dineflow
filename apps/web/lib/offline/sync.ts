@@ -106,6 +106,9 @@ export const waitsOn = (j: Job): string | null => {
   const a = j.args as { add_to_client?: string; order_client?: string };
   return j.kind === "place_order" ? a.add_to_client ?? null : j.kind === "bill_settle" ? a.order_client ?? null : null;
 };
+/** A check-out waits for that stay's check-in and folio lines still on the device (0228): sent first, or held for a person —
+ *  never an invoice made without a line the desk typed before it. */
+export const blocksCheckOut = (x: Job, booking: string) => (x.kind === "check_in" || x.kind === "folio_charge") && (x.args as { booking_id?: string }).booking_id === booking;
 /** A job that makes an order on the server named by its client id — the till's order, or a Manual bill (0198/0199). */
 export const makesOrder = (x: Job, cid: string) =>
   ((x.kind === "place_order" && !(x.args as { add_to_client?: string }).add_to_client) || x.kind === "manual_order") && (x.args as { client_id?: string }).client_id === cid;
@@ -178,6 +181,11 @@ async function run(job: Job) {
     // a newer change to the room made elsewhere wins: the server answers "newer" and leaves the room as it is
     case "room_condition": { const a = job.args as Record<string, never>; fail((await s.rpc("set_room_condition", { p_room_id: a.room_id, p_condition: a.condition, p_at: a.at, p_client_id: a.client_id })).error); break; }
     case "clean_take": { const a = job.args as Record<string, never>; fail((await s.rpc("clean_take", { p_kind: a.kind, p_id: a.id, p_at: a.at, p_client_id: a.client_id })).error); break; }
+    // 0228 (B6b): the front desk, each with its client id and the moment it was done
+    case "booking_new": { const a = job.args as Record<string, never> & { advance: number }; fail((await s.rpc("create_booking", { p_guest: a.guest, p_room_id: a.room_id, p_check_in: a.check_in, p_check_out: a.check_out, p_adults: a.adults, p_children: a.children, p_rate: a.rate, p_advance: a.advance, p_source: a.source, p_notes: a.notes ?? null, p_advance_method: a.advance > 0 ? a.advance_method : null, p_client_id: a.client_id, p_at: a.at })).error); break; }
+    case "check_in": { const a = job.args as Record<string, never>; fail((await s.rpc("check_in", { p_booking_id: a.booking_id, p_client_id: a.client_id, p_at: a.at })).error); break; }
+    case "check_out": { const a = job.args as Record<string, never>; fail((await s.rpc("check_out", { p_booking_id: a.booking_id, p_payments: a.payments, p_client_id: a.client_id, p_at: a.at })).error); break; }
+    case "folio_charge": { const a = job.args as Record<string, never>; fail((await s.rpc("booking_charge_add", { p_booking_id: a.booking_id, p_kind: a.kind, p_description: a.description, p_amount: a.amount, p_client_id: a.client_id, p_at: a.at })).error); break; }
     case "clean_done": { const a = job.args as Record<string, never>; fail((await s.rpc("clean_done", { p_kind: a.kind, p_id: a.id, p_note: a.note ?? null, p_at: a.at, p_client_id: a.client_id })).error); break; }
   }
 }
@@ -194,7 +202,8 @@ const alreadyDone = (msg: string) => /duplicate key|already exists|already paid|
 /** A rejection that will never succeed however many times we try — bad data, not a bad connection. */
 /* "short by" (2026-11-22): a payment that does not cover the bill will not cover it on the sixth try either */
 /* 0199: someone else is on the job or it is given to them; the switch was turned off or the role cannot — a person decides */
-const permanent = (msg: string) => /violates|not found|permission|invalid input|malformed|syntax|short by|already on it|is given to|another team|another department|was skipped|manual billing is off|only the owner|only a cashier|your role cannot|cannot be more than|must be more than/i.test(msg);
+/* 0228: the front desk — the room taken or not ready, the guest not in, a balance left, room service still open, a closed stay */
+const permanent = (msg: string) => /violates|not found|permission|invalid input|malformed|syntax|short by|already on it|is given to|another team|another department|was skipped|manual billing is off|only the owner|only a cashier|your role cannot|cannot be more than|must be more than|is not free|is not checked in|remains|still open|out of order|still has a guest|being cleaned|touch-up|not been inspected|stay is closed|only the front desk|say what the line|give an amount|a folio line is|longer than/i.test(msg);
 
 let running = false;
 export async function flush(): Promise<number> {
@@ -213,6 +222,8 @@ export async function flush(): Promise<number> {
          gone a moment ago in this same pass. A held order holds what hangs on it; nothing is lost, both wait for a person. */
       const dep = waitsOn(j);
       if (dep && (await allJobs()).some((x) => x.id !== j.id && makesOrder(x, dep))) continue;
+      const stay = j.kind === "check_out" ? (j.args as { booking_id?: string }).booking_id : undefined;
+      if (stay && (await allJobs()).some((x) => x.id !== j.id && blocksCheckOut(x, stay))) continue;
       try { await run(j); await delJob(j.id); sent++; set({ lastError: null }); await pushQueue(); }
       catch (e) {
         const msg = (e as { message?: string }).message ?? "failed";

@@ -373,6 +373,7 @@ on Room until a room is picked then on Guest, Payment (the last step) scrolled a
 - **Not yet queued offline (B6b, needs a migration):** a folio charge, a payment, check-in / check-out and a new booking need
   a client id (a replay must not double them) and the time they happened (`p_at`, as 0199 did for cash and expenses) —
   database changes, waiting on staging / a bigger instance (launch list A4, A5). Until then they say "no internet" plainly.
+  **Done 2026-12-12 (0228, B6b) — the section at the end; the offline note's words changed with it.**
 - **The kitchen was already offline** (checked 2026-11-30): a ticket's start/ready (`kot_status`), one item (`item_status`)
   and firing a course (`kot_fire`) go through `sendOrQueue` — kitchen.md.
 - Probes (production build, `headless: false, --headless=new`): `desk-offline.mjs` 13/13 — online no note; Wi-Fi with no
@@ -424,3 +425,45 @@ build: no advance, no row; ₹2,000 shows the row with Cash chosen; the booking'
   TIN (`[data-inv-vat]`) and a VAT row in the totals; the GST groups leave liquor out.
 - The API cannot put `vat_rate` on a charge (`fence_booking_charges`: *liquor reaches a room only from the till*, 42501).
 - A room's QR still cannot order liquor (`dine_order`). The tax side of a stay's liquor is in tax-and-compliance.md (0225).
+
+## 2026-12-12 — offline: check-in, folio lines, check-out and new bookings are kept on the device (0228, launch list B6b)
+
+The owner: "the app should run offline" — and chose to build it on the live database before staging (decisions.md).
+
+- **What is kept** (`lib/offline/desk.ts`, as daily.ts does for 0199): `checkInAnywhere`, `addChargeAnywhere`, `checkOutAnywhere`
+  (with its payments), `createBookingAnywhere` — the server action when the line is up, else the outbox (`check_in`, `folio_charge`,
+  `check_out`, `booking_new` in `db.ts` / `sync.ts`). Each carries a **client id** made on the device, sent online too (a send whose
+  answer was lost and is then queued still lands once), and **the moment it was done** (`p_at`, believed only with the id, in the
+  past, within 3 days — `_offline_at`).
+- **The database (0228):** `bookings.client_id` (unique per property); `create_booking`, `check_in`, `check_out` take
+  `p_client_id, p_at` (a replay returns the booking already made, is a no-op on a stay already in or out, returns the stay invoice
+  already made); `booking_charge_add` replaces the folio's straight insert (`addCharge` was `from("booking_charges").insert`): the
+  folio roles, extra or discount only, a description, ₹0–1 crore, a reserved or checked-in stay — dedupes on `charges_client_idx`.
+  A check-out landed late is dated when the guest paid: its payment lines, `checked_out_at`, and the late check-out fee
+  (`late_checkout` reads the transaction's `dineflow.as_of`, set by `check_out` and cleared after).
+- **When it lands, every check runs again** — the room still free and ready, the guest still in, the balance paid, room service
+  closed. A refusal is held for a person in the outbox, never dropped and never retried blindly (`permanent` gained *is not free,
+  is not checked in, remains, still open, out of order, still has a guest, being cleaned, touch-up, not been inspected, stay is
+  closed, only the front desk, say what the line, give an amount, a folio line is, longer than*).
+- **A check-out waits for that stay's folio lines.** The shown balance does not have a line still on the device, so the folio
+  turns **Check out & invoice** off while one is there (`[data-desk-wait]` says why) — also after a reload: the folio reads the
+  outbox (`useJobs`) and shows *On this device, not sent yet: the check-in, a folio line, the check-out* (`[data-desk-device]`,
+  the label colour on the green tint). The outbox itself also sends a `check_out` only after that stay's `check_in` and
+  `folio_charge` jobs (`blocksCheckOut`).
+- **On screen offline:** *Check in guest*, *Post*, *Check out & invoice* (its confirm says the invoice is made when the line is
+  back) and the board's *Check in* work and say "saved on this device"; *Book a room* confirms as **Confirm — kept on this
+  device** and the board toasts "Booking saved on this device — it is confirmed when the line is back" (no folio to open yet).
+  The note (`[data-offline-desk]`) now reads: "No internet — check-in, check-out, folio lines and new bookings are kept on this
+  device and sent when the line is back. The tax invoice, a restaurant order to the room and moving or cancelling a booking wait
+  for the line."
+- **Still needs the line:** the final tax invoice, posting a restaurant order to a room, the late check-out waiver, cancelling or
+  moving a booking. A queued booking for a returning guest does not update the guest's record and sends no WhatsApp welcome.
+- **Checked:** `dry0228.mjs` 25/25 rolled back (replays land once; the times honoured; a 5-day-old time replaced; a clash refused;
+  the late fee as-of; the invoice replay pays nothing twice; old-style calls work). `outbox.test.ts` +9 (a check-out waits on its
+  stay's check-in and on a held folio line but not on another stay's; it follows in the same pass with its client id and time; six
+  desk refusals held at once). `desk228.mjs` **25/25** in a real browser (production build, Chrome `--headless=new`, a throwaway
+  resort): offline A checked in from its folio, a ₹300 line on B (check-out off, still off after a reload, the device note), C
+  checked out by UPI, a booking from the board's form; four jobs on the device and none on the server; 20 s later the line back —
+  the outbox empties, each landed once and **dated when it was typed** (A in at 17:06:59, line back 17:07:32), C's one UPI payment
+  of ₹4,200 and one stay invoice; no page errors. `desk228-look.mjs` **80/80**: both new notes in dark, paper, royal, ember at
+  1920 / 1440 / 1194 / 834 / 412 — nothing past the edge, the note 12.0–12.6:1, the small line 6.1–7.9:1.

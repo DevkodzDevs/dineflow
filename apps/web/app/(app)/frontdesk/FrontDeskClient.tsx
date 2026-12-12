@@ -7,8 +7,9 @@ import { suggestRoom } from "@/lib/roomsuggest";
 import { useLive } from "@/lib/useLive";
 import { Button, Sheet, StatTile, cn, useToast, ask } from "@/components/ui";
 import { formatINR, fmtDate } from "@/lib/format";
-import { checkIn, cancelBooking, moveRoom } from "./actions";
+import { cancelBooking, moveRoom } from "./actions";
 import { lineOnly } from "@/lib/offline/sync";
+import { checkInAnywhere } from "@/lib/offline/desk";
 import { useOffline } from "@/lib/offline/OfflineProvider";
 import { BookingForm, COND_TONE, readBookingDraft, dropBookingDraft, type Room, type RoomTax } from "./BookingForm";
 import sc from "./StayCard.module.css";
@@ -149,7 +150,7 @@ export function FrontDeskClient({ today, bookings, rooms, types, guests, inspect
   /** a section's stays: tickets, or — past three — the first a ticket and the rest compact */
   const stays = (list: Booking[], kind: "arrival" | "upcoming" | "inhouse", act: (b: Booking, compact: boolean) => React.ReactNode) =>
     list.map((b, i) => list.length > FULL && i > 0 ? <Mini key={b.id} b={b} kind={kind} action={act(b, true)} /> : <Row key={b.id} b={b} kind={kind} action={act(b, false)} />);
-  const checkInBtn = (b: Booking, compact: boolean) => <Button size="sm" variant="ink" disabled={pending || !online} data-check-in aria-label={compact ? `Check in ${b.guests?.full_name ?? "guest"}` : undefined} onClick={(e) => { e.preventDefault(); start(async () => { const r = await lineOnly(() => checkIn(b.id)); if ("error" in r) toast(r.error!, "err"); }); }}><LogIn size={15} /> Check in</Button>;
+  const checkInBtn = (b: Booking, compact: boolean) => <Button size="sm" variant="ink" disabled={pending} data-check-in aria-label={compact ? `Check in ${b.guests?.full_name ?? "guest"}` : undefined} onClick={(e) => { e.preventDefault(); start(async () => { const r = await checkInAnywhere(b.id, b.guests?.full_name ?? "Guest"); if ("error" in r) toast(r.error!, "err"); else if ("queued" in r) toast(`${b.guests?.full_name ?? "Guest"} · check-in saved on this device — sent when the line is back`); }); }}><LogIn size={15} /> Check in</Button>;
   const cancel = async (e: React.MouseEvent, b: Booking) => { e.preventDefault(); if (await ask({ title: "Cancel booking?", body: "The guest's booking is cancelled.", ok: "Cancel booking", cancel: "Keep it", tone: "danger", icon: "alert" })) start(async () => { const r = await lineOnly(() => cancelBooking(b.id)); if ("error" in r) toast(r.error!, "err"); else toast("Booking cancelled"); }); };
   const cancelBtn = (b: Booking, compact: boolean) => compact
     ? <button type="button" className={sc.miniKey} aria-label={`Cancel booking #${b.booking_no}`} title="Cancel booking" onClick={(e) => cancel(e, b)} data-cancel-compact><X size={16} aria-hidden /></button>
@@ -164,7 +165,7 @@ export function FrontDeskClient({ today, bookings, rooms, types, guests, inspect
 
   return (
     <div className="space-y-6">
-      {!online && <p className="rounded-2xl bg-[var(--color-orange-2)] text-[var(--color-label)] border-l-4 border-[var(--color-orange)] px-4 py-3 text-[13.5px] font-semibold" role="status" data-offline-desk="board">No internet — you can look, but check-in, check-out, charges and bookings wait until you are back online. Nothing is lost.</p>}
+      {!online && <p className="rounded-2xl bg-[var(--color-orange-2)] text-[var(--color-label)] border-l-4 border-[var(--color-orange)] px-4 py-3 text-[13.5px] font-semibold" role="status" data-offline-desk="board">No internet — check-in, check-out, folio lines and new bookings are kept on this device and sent when the line is back. The tax invoice, a restaurant order to the room and moving or cancelling a booking wait for the line.</p>}
       <div className={cn("grid grid-cols-2 gap-3", tables ? "min-[900px]:grid-cols-5" : "min-[900px]:grid-cols-4")}>
         <StatTile label="Arrivals today" value={String(arrivals.length)} sub={arrivals.length ? "waiting to check in" : "all arrived"} />
         <StatTile label="Departures today" value={String(departures.length)} delay={0.05} />
@@ -201,7 +202,7 @@ export function FrontDeskClient({ today, bookings, rooms, types, guests, inspect
       </div>
 
       <Sheet open={open} onClose={() => setOpen(false)} title="Book a room" wide>
-        <BookingForm key={startRoom} today={today} rooms={rooms} types={types} guests={guests} bookings={bookings} inspectRule={inspectRule} tax={tax} initialRoom={startRoom} draftKey={draftKey} onDone={(id) => { setOpen(false); router.push(`/frontdesk/${id}`); }} />
+        <BookingForm key={startRoom} today={today} rooms={rooms} types={types} guests={guests} bookings={bookings} inspectRule={inspectRule} tax={tax} initialRoom={startRoom} draftKey={draftKey} onDone={(id) => { setOpen(false); if (id) router.push(`/frontdesk/${id}`); else toast("Booking saved on this device — it is confirmed when the line is back"); }} />
       </Sheet>
     </div>
   );

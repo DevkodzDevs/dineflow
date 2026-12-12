@@ -5,8 +5,7 @@ import { roomGstFor } from "@dineflow/shared";
 import { Button, Field, PhoneInput, cn } from "@/components/ui";
 import { isMobile } from "@/lib/phone";
 import { formatINR } from "@/lib/format";
-import { createBooking } from "./actions";
-import { lineOnly } from "@/lib/offline/sync";
+import { createBookingAnywhere } from "@/lib/offline/desk";
 import { useOffline } from "@/lib/offline/OfflineProvider";
 import s from "./BookingForm.module.css";
 import { seamStep } from "@/lib/touches";
@@ -154,8 +153,9 @@ export function BookingForm({ today, rooms, types, guests, bookings = [], inspec
   const missing = !picked ? "Pick a room" : pickedWhy ? `Room ${picked.number}: ${pickedWhy.toLowerCase()} — pick another` : !okName ? "Add the guest's name" : !okPhone ? "Add a 10-digit mobile number" : !okEmail ? "Add the guest's email" : !okIdType ? "Choose the ID type" : !okId4 ? "Add the ID's last 4" : null;
   const save = () => start(async () => {
     setErr(null);
-    const r = await lineOnly(() => createBooking({ ...f, notes: f.notes.trim() || undefined, guest: { ...g, full_name: g.full_name.trim(), email: g.email.trim(), id_last4: g.id_last4.trim().toUpperCase() } }));
-    if ("error" in r) setErr(r.error!); else { if (draftKey) dropBookingDraft(draftKey); onDone(r.id!); }
+    const r = await createBookingAnywhere({ ...f, notes: f.notes.trim() || undefined, guest: { ...g, full_name: g.full_name.trim(), email: g.email.trim(), id_last4: g.id_last4.trim().toUpperCase() } }, g.full_name.trim());
+    // 0228: kept on this device offline (no id yet — the board says so); the room is checked again when it lands
+    if ("error" in r) setErr(r.error!); else { if (draftKey) dropBookingDraft(draftKey); onDone("queued" in r ? "" : r.id!); }
   });
 
   return (
@@ -311,7 +311,7 @@ export function BookingForm({ today, rooms, types, guests, bookings = [], inspec
           <div className={s.total}><small>{f.advance > 0 ? "Due at check-out" : "Total"}</small><b className="num" data-booking-total>{formatINR(f.advance > 0 ? due : total)}</b></div>
         </div>
         {err && <p className={s.err} role="alert">{err}</p>}
-        <Button size="lg" className="w-full" disabled={pending || !!missing || !online} onClick={save} data-confirm-booking>{pending ? "Saving…" : !online ? "No internet — confirm when you are back online" : missing ?? <><Check size={18} aria-hidden /> Confirm booking</>}</Button>
+        <Button size="lg" className="w-full" disabled={pending || !!missing} onClick={save} data-confirm-booking>{pending ? "Saving…" : missing ?? <><Check size={18} aria-hidden /> {online ? "Confirm booking" : "Confirm — kept on this device"}</>}</Button>
       </div>
     </div>
   );

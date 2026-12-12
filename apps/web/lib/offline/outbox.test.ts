@@ -152,3 +152,58 @@ describe("a job finished twice, or taken by someone else meanwhile", () => {
     const j = await only(); expect(j.held).toBe(true);
   });
 });
+
+describe("the front desk kept on the device (0228)", () => {
+  const seedDesk = async (kind: "check_in" | "check_out" | "folio_charge", booking: string, at: number) => {
+    const job = { id: crypto.randomUUID(), kind, at, tries: 0, label: `Guest · ${kind}`,
+      args: { booking_id: booking, client_id: crypto.randomUUID(), at: new Date(at).toISOString(), payments: [], kind: "extra", description: "Laundry", amount: 200 } };
+    await putJob(job); return job;
+  };
+  const sent = () => rpc.mock.calls.map((c) => c[0]);
+
+  it("a check-out waits while that stay's check-in has not gone", async () => {
+    rpc.mockResolvedValue({ error: { message: "network down" } });
+    await seedDesk("check_in", "b1", Date.now() - 2000);
+    await seedDesk("check_out", "b1", Date.now() - 1000);
+    await flush();
+    expect(sent()).toEqual(["check_in"]);                              // never an invoice before the guest was in
+    expect(await allJobs()).toHaveLength(2);
+  });
+
+  it("…and waits on a held folio line too, but not on another stay's", async () => {
+    rpc.mockImplementation(async (fn: string) => fn === "booking_charge_add" ? { error: { message: "this stay is closed — a line cannot be added" } } : { error: null });
+    await seedDesk("folio_charge", "b1", Date.now() - 3000);
+    await seedDesk("check_out", "b1", Date.now() - 2000);
+    await seedDesk("check_out", "b2", Date.now() - 1000);
+    await flush();
+    expect(sent()).toEqual(["booking_charge_add", "check_out"]);
+    expect(rpc.mock.calls[1][1].p_booking_id).toBe("b2");
+    const left = await allJobs();
+    expect(left.map((j) => j.kind).sort()).toEqual(["check_out", "folio_charge"]);
+    expect(left.find((j) => j.kind === "folio_charge")!.held).toBe(true);
+  });
+
+  it("once the check-in lands the check-out follows in the same pass, with its client id and time", async () => {
+    rpc.mockResolvedValue({ error: null });
+    await seedDesk("check_in", "b1", Date.now() - 2000);
+    const out = await seedDesk("check_out", "b1", Date.now() - 1000);
+    await flush();
+    expect(sent()).toEqual(["check_in", "check_out"]);
+    expect(rpc.mock.calls[1][1]).toMatchObject({ p_booking_id: "b1", p_client_id: out.args.client_id, p_at: out.args.at });
+    expect(await allJobs()).toHaveLength(0);
+  });
+
+  it.each([
+    "room is not free for those dates",
+    "balance 500.00 remains",
+    "room service order #12 is still open — post it to the room or bill it before check-out",
+    "guest is not checked in",
+    "this stay is closed — a line cannot be added",
+    "only the front desk, a cashier or a manager can add to a folio",
+  ])("\"%s\" is held for a person at once — no blind retries", async (message) => {
+    rpc.mockResolvedValue({ error: { message } });
+    await seedDesk("check_in", "b9", Date.now());
+    await flush();
+    const j = await only(); expect(j.held).toBe(true); expect(j.tries).toBe(0);
+  });
+});

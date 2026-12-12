@@ -1701,3 +1701,24 @@ exactly what the advisors named. No new table, nothing changes who may read or w
   52/8/20/0. Deleting a demo property took 102 ms before and 106 ms after (small tables — the index matters as they grow).
   Applied live in 224 ms (pg_timezone_names 231/72/71 ms, API 200 at +0/+2/+5 s). Advisors afterwards: unindexed foreign keys and
   auth_rls_initplan gone; function_search_path_mutable gone.
+
+## 0228 — the front desk's writes, once and when they happened (2026-12-12, launch list B6b; applied live 2026-12-12)
+
+The owner chose to build B6b on the live database before staging (decisions.md). Additive: one column, one new function, three
+replaced with two more arguments each (defaults, so every existing call still works).
+
+- `bookings.client_id uuid` + unique `bookings_client_idx (restaurant_id, client_id) where client_id is not null`.
+- `create_booking(…, p_client_id uuid default null, p_at timestamptz default null)` (the 11-argument one dropped): the same client
+  id returns the booking already made; `created_at` and the advance line are `_offline_at(p_at, p_client_id)`.
+- `check_in(p_booking_id, p_client_id default null, p_at default null)`: with a client id, a stay already in or out is done (no
+  error); `checked_in_at` = the time it was done.
+- `check_out(p_booking_id, p_payments, p_client_id default null, p_at default null)`: a replay returns the stay invoice it made
+  (`invoices.kind = 'stay'`, latest `issued_at`); payment lines and `checked_out_at` dated when paid; it sets
+  `dineflow.as_of` for the transaction so `late_checkout(uuid)` (same signature, now reads it, else `now()`) reckons the fee at
+  that moment, and clears it after.
+- New `booking_charge_add(p_booking_id, p_kind, p_description, p_amount, p_client_id default null, p_at default null)`:
+  definer, pinned `search_path`, checks the caller's role (owner, manager, supervisor, supervisor_2, frontdesk, cashier),
+  dedupes on `charges_client_idx`. The folio no longer inserts into `booking_charges` itself.
+- Grants: from public and anon revoked; authenticated and service_role.
+- Dry run `dry0228.mjs` **25/25** in one rolled-back transaction. It found a real fault first: the invoice replay read
+  `i.created_at` — `invoices` has none; it is `issued_at`. Applied live in 210 ms (pg_timezone_names 96/76/75 ms, API 200).

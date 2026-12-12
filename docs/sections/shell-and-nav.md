@@ -1196,6 +1196,8 @@ compute is on.
   menu / staff / settings edits, reports, a coupon or points on an offline bill, and the kitchen screen showing another device's
   offline orders (two devices with no line cannot see each other — the box is the answer). A queued write does not redraw the
   list it belongs to until it lands (the toast says *saved on this device*; the shell's pill counts it).
+- **Since 2026-12-12 (0228, B6b)** the front desk is kept too: check-in, a folio line, check-out with its payment and a new
+  booking (`lib/offline/desk.ts`; jobs `check_in`, `folio_charge`, `check_out`, `booking_new`) — front-desk.md.
 - Checked: `dry199.mjs` 31; `local.test.ts` + `outbox.test.ts` (+5: a Manual bill as a local order, its bill after it, *already
   done* dropped, *already on it* and *manual billing is off* held); `offline199.mjs` 19 in a real browser with the line cut.
 

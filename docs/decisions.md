@@ -34,6 +34,9 @@ detail.)
   screen and the till's Custom item).
 - 2026-11-27 — Keyboard on nearly every section: F1–F10, A for add, Esc back, G + letter to go.
 - 2026-11-27 — Manual bill, cash, expenses, room condition and cleaning save offline and sync once, with the real time.
+- 2026-12-12 — The front desk saves offline too: check-in, a folio line, check-out with its payment and a new booking — once,
+  dated when done. A check-out waits for that stay's folio lines still on the device; the tax invoice, posting an order to a
+  room, the late check-out waiver, cancel and move still need the line. front-desk.md.
 
 ## Plans, add-ons and membership
 
@@ -104,3 +107,6 @@ detail.)
 - 2026-12-12 — A refund on a bill with liquor takes back **its share of the liquor and the VAT** by the same ratio as the GST
   (refund ÷ bill total); the last note takes what is left, so the notes add up to the bill. The VAT return nets the notes out.
   billing-and-invoices.md, tax-and-compliance.md.
+- 2026-12-12 — Reverses launch.md's "B6b waits on A4 / A5 (staging)": the owner chose to build the front desk's offline
+  writes now, on the live database ("B6b ippove start pannu"). Migration 0228 went live only after the disk check
+  (pg_timezone_names 96/76/75 ms) and a 25/25 dry run rolled back; additive, every old call still works.
