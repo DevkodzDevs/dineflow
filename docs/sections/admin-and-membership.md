@@ -618,9 +618,9 @@ Act as a property, confirm the banner, do something, confirm the `admin_log` row
   rules. Its own findings: no key (a box exists), key refused, machine missing, no machine chosen, paused / stopped by hand,
   InstaBox says running but the node is silent over 5 min, nightly on with no backup for 36 h.
 - **Before you edit:**
-  - **The Privacy Policy** says data is stored in India (Supabase Mumbai) and names three processors
-    (`app/legal/privacy/page.tsx`); InstaBox picks its own region. A real backup on a box waits for the owner's decision on that
-    wording (legal.md: a new processor goes on that list in the same commit). The code ships with no key saved.
+  - **The Privacy Policy** names InstaBox as a processor since 2026-12-13 (`app/legal/privacy/page.tsx`, sections 5 and 7):
+    a backup copy "may be outside India", because InstaBox picks its own region and its docs name none. When the owner learns
+    the country, it replaces that phrase (legal.md). The code ships with no key saved.
   - Times on the page go through `when()` / `ago()` / `useNow()` only (React #418).
   - The label's CSS-module rule outranks Tailwind's `flex-1 min-w-[…]` (utilities are in a lower layer): the key and machine-id
     fields take an inline `flex: 1 1 14rem` or they shrink to their text on a phone.

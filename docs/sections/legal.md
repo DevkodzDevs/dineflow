@@ -43,6 +43,11 @@ processor list in the Privacy Policy.
   gateway's reviewer.
 - **Add a processor, update the Privacy Policy in the same commit.** Sentry, for example, is agreed
   but not yet wired, and when it is, it goes on that list.
+- **InstaBox is on the processor list (2026-12-13, Cloud Box B21).** Section 5 has its row and section 7's storage bullet
+  says a backup copy may be on an InstaBox machine "which may be outside India". InstaBox's docs name no country: when
+  the owner learns it from the account, replace "a place InstaBox chooses, which may be outside India" with the country
+  (both places). The row says "Only DineFlow's own staff can reach it" — true only while the InstaBox key and machine
+  stay with the owner. It claims no encryption, because the data node does not encrypt backups on the machine.
 - **Never hard-code a legal fact in a page.** Add it to `company.ts`.
 - **This content has not been reviewed by a lawyer.** It is a careful draft, not advice. Say so if
   anyone asks whether it is final.

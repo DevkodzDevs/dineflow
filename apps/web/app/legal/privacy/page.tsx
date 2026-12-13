@@ -66,6 +66,7 @@ export default function Privacy() {
         <Defs rows={[
           ["Supabase", "Database, authentication and file storage. Your data is held in their Mumbai (ap-south-1) region, in India."],
           ["Vercel", "Hosts and serves the application."],
+          ["InstaBox", "Keeps a copy of our backups on a cloud computer we rent from them, so the data can be restored if something goes wrong. The machine is in a place InstaBox chooses, which may be outside India. Only DineFlow's own staff can reach it; InstaBox does not use the data for anything else."],
           ["Razorpay", "Processes card and UPI payments. Receives the payment details needed to take the payment."],
           ["An AI provider", "Only when you use the assistant. Receives the question and the figures needed to answer it. Off unless the feature is switched on for your server."],
           ["Delivery and channel partners", "Swiggy, Zomato, an OTA or a channel manager — only where you have connected them yourself, and only the order or booking data that connection needs."],
@@ -88,7 +89,7 @@ export default function Privacy() {
 
       <Section title="7. Where it is kept, and for how long">
         <Bullets items={[
-          "Data is stored in India, in Supabase's Mumbai region.",
+          "Data is stored in India, in Supabase's Mumbai region. A backup copy may also be kept on a cloud computer rented from InstaBox, which may be outside India. Backups are kept for between 7 and 365 days, as set in our backup settings, and older copies are deleted.",
           "We keep operational records for as long as the account is live, and then for 60 days so you can export them.",
           "Tax and financial records — invoices, bills, GST data — are kept for 8 years, because the Income-tax Act and the GST law require it.",
           "Security and access logs are kept for 180 days.",
