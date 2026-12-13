@@ -163,8 +163,8 @@ PR descriptions end with:
   service-charge switch, credit notes, the QR offer reaching the bill; 0150: staff can no longer write prices,
   quantities, order status, room rates, points or shift closes straight through the API.)
 - Security, after the 2026-10-13 audit (0098, 0099 — [data-and-rls.md](docs/sections/data-and-rls.md)):
-  the master password 0011 shipped with no longer signs in (both master logins checked 2026-12-13); the old `@gmail.com`
-  master (unused since 2026-09-03) has no two-step — launch.md A7. The two after-deploy files were applied on
+  the master password 0011 shipped with no longer signs in (checked 2026-12-13). Since 2026-12-14 there is one master
+  login, with two-step: the old `@gmail.com` master lost its rights (launch.md A7). The two after-deploy files were applied on
   2026-10-19 as migrations 0120 (control room is the owner's) and 0121 (partner API keys and the old password-code call). The nonce-based `script-src` CSP is on since 2026-11-29 (middleware.ts — [shell-and-nav.md](docs/sections/shell-and-nav.md)). Still open: per-IP limits (the public writes have
   per-phone and per-property limits — the guest's address never reaches the database; guest feedback alone
   has a per-visitor limit since 0109, on a keyed daily hash of the address, needing `RATE_LIMIT_SECRET` or the
