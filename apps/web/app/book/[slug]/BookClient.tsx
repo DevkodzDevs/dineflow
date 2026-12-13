@@ -7,6 +7,8 @@ import { Button, Field, cn, PhoneInput } from "@/components/ui";
 import { roomGstFor } from "@dineflow/shared";
 import { formatINR } from "@/lib/format";
 import { GuestNotice } from "@/components/legal/GuestNotice";
+import { PublicBack } from "@/components/PublicBack";
+import { StoreCover, coverKind } from "@/app/dine/[slug]/StoreCover";
 
 type RT = { id: string; name: string; base_rate: number; capacity: number; amenities: string[] };
 type P = { id: string; name: string; tagline: string | null; address: string | null; phone: string | null; cover_url: string | null; policies: string | null; check_in_time: string; check_out_time: string; room_gst_rate: number; room_gst_rate_high?: number; room_gst_threshold?: number; advance_pct: number; room_types: RT[] };
@@ -16,7 +18,7 @@ type P = { id: string; name: string; tagline: string | null; address: string | n
 let client: Promise<import("@supabase/supabase-js").SupabaseClient> | null = null;
 const sb = () => (client ??= import("@supabase/supabase-js").then((m) => m.createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, { auth: { persistSession: false } })).catch((e) => { client = null; throw e; }));
 
-export function BookClient({ slug, property }: { slug: string; property: P }) {
+export function BookClient({ slug, property, cover = null, kind = null, siteHref = null }: { slug: string; property: P; /** the banner's picture (https), or null for the drawn scene */ cover?: string | null; /** the property's kind, for the drawn scene */ kind?: string | null; /** the property's website, when it has one live — where Back goes with no history */ siteHref?: string | null }) {
   const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
   const tomorrow = new Date(Date.now() + 86400000 + 5.5 * 3600e3).toISOString().slice(0, 10);
   const [f, setF] = useState({ from: today, to: tomorrow, adults: 2, children: 0 });
@@ -52,14 +54,33 @@ export function BookClient({ slug, property }: { slug: string; property: P }) {
 
   return (
     <div className="min-h-dvh bg-porcelain">
-      <header className="ink-panel"><div className="max-w-5xl mx-auto px-5 py-10">
-        <div className="text-xs font-semibold uppercase tracking-[0.16em] text-white/50">Direct booking · no commission</div>
-        <h1 className="font-display text-4xl md:text-5xl text-white mt-2">{property.name}</h1>
-        {property.tagline && <p className="text-white/70 mt-2 max-w-lg">{property.tagline}</p>}
-        <div className="flex flex-wrap gap-4 mt-4 text-sm text-white/60">{property.address && <span className="flex items-center gap-1.5"><MapPin size={14} /> {property.address}</span>}{property.phone && <a href={`tel:${property.phone}`} className="tap flex items-center gap-1.5 hover:text-white"><Phone size={14} /> {property.phone}</a>}<span className="flex items-center gap-1.5"><CalendarDays size={14} /> Check-in {property.check_in_time.slice(0, 5)} · out {property.check_out_time.slice(0, 5)}</span></div>
-      </div></header>
+      {/* The banner (2026-12-13, the owner: "background banner", "back button missing"). A picture behind the name — the property's cover,
+          else the first photo of its website, else the same drawn scene for its kind that the website and the storefront open with
+          (a property has no brand colour the public can read, so the mesh below borrows the app's tint) — under a scrim that keeps the
+          white text above 4.5:1 on any picture. The search card below overlaps its foot. The only motion is the picture's slow drift,
+          which the global prefers-reduced-motion rule stops. */}
+      <header className="relative isolate overflow-hidden text-white" data-book-hero data-cover={cover ? "photo" : "drawn"}>
+        <StoreCover kind={coverKind(kind, true)} photo={cover} />
+        <div aria-hidden className="absolute inset-0 pointer-events-none opacity-90 bg-[radial-gradient(60%_90%_at_88%_0%,color-mix(in_srgb,var(--color-tint)_34%,transparent),transparent_62%),radial-gradient(50%_70%_at_8%_100%,color-mix(in_srgb,var(--color-orange)_22%,transparent),transparent_66%)]" />
+        <div aria-hidden className="absolute inset-0 pointer-events-none bg-[linear-gradient(0deg,rgb(8_6_12/.92)_0%,rgb(8_6_12/.8)_42%,rgb(8_6_12/.66)_100%),linear-gradient(90deg,rgb(8_6_12/.5)_0%,transparent_75%)]" />
+        <div className="relative max-w-5xl mx-auto px-5 pt-4 pb-24 sm:pt-6 sm:pb-28 min-h-[340px] sm:min-h-[400px] flex flex-col">
+          <div className="flex items-center gap-3">
+            <PublicBack fallback={siteHref} tone="dark" label="Back" className="!h-11 !w-11 !bg-black/40 backdrop-blur-md" />
+            <span className="inline-flex items-center h-8 px-3 rounded-full bg-white/[.12] ring-1 ring-white/20 backdrop-blur-md text-[11px] font-semibold uppercase tracking-[0.16em] text-white">Direct booking · no commission</span>
+          </div>
+          <div className="mt-auto pt-12">
+            <h1 className="font-display text-[40px] leading-[1.02] sm:text-6xl text-white [text-shadow:0_2px_24px_rgb(0_0_0/.45)] break-words">{property.name}</h1>
+            {property.tagline && <p className="text-white/90 mt-3 max-w-xl text-base sm:text-lg leading-snug">{property.tagline}</p>}
+            <div className="flex flex-wrap gap-2 mt-5 text-sm text-white/90">
+              {property.address && <span className="inline-flex items-center gap-1.5 min-h-9 px-3 py-1 rounded-full bg-white/[.1] ring-1 ring-white/15 backdrop-blur-md min-w-0"><MapPin size={14} className="shrink-0" /> <span className="min-w-0">{property.address}</span></span>}
+              {property.phone && <a href={`tel:${property.phone}`} className="tap inline-flex items-center gap-1.5 min-h-9 px-3 py-1 rounded-full bg-white/[.1] ring-1 ring-white/15 backdrop-blur-md hover:bg-white/20"><Phone size={14} /> {property.phone}</a>}
+              <span className="inline-flex items-center gap-1.5 min-h-9 px-3 py-1 rounded-full bg-white/[.1] ring-1 ring-white/15 backdrop-blur-md"><CalendarDays size={14} /> Check-in {property.check_in_time.slice(0, 5)} · out {property.check_out_time.slice(0, 5)}</span>
+            </div>
+          </div>
+        </div>
+      </header>
 
-      <main className="max-w-5xl mx-auto px-5 py-8 space-y-6">
+      <main className="max-w-5xl mx-auto px-5 pt-0 pb-8 space-y-6">
         <div className="glass p-5 grid sm:grid-cols-4 gap-3 -mt-14 relative">
           <Field label="Check-in"><input type="date" className="num" min={today} value={f.from} onChange={(e) => setF({ ...f, from: e.target.value, to: e.target.value >= f.to ? new Date(new Date(e.target.value).getTime() + 86400000).toISOString().slice(0, 10) : f.to })} /></Field>
           <Field label="Check-out"><input type="date" className="num" min={f.from} value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} /></Field>

@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { WEBSITE_SECTIONS, WEBSITE_SECTION, websiteChecklist, websiteSectionsFor, websitePath, websiteLinks, websiteReach, websitePosts, websiteOptions, websiteExtrasOn, isReviewUrl, websiteCan, websitePlanWith, websitePlanLabel, websitePlanPrice, WEBSITE_EXTRAS, WEBSITE_HIT_KINDS, WEBSITE_PLAN_KEYS, WEBSITE_PLAN_FEATURES, WEBSITE_PLAN_DEFAULTS, PROPERTY_TYPES, type WebsitePlan, type WebsiteSetup } from "@dineflow/shared";
-import { openNow, clock, telHref, mapsUrl, sitePhotos, siteBlocks, siteActions, siteSignature, siteShowWord, siteDescription, websiteLd, siteTitle, siteKeywords, siteFaq, siteGraph, siteAddress, sitePin, pinLabel, mapEmbedUrl, directionsUrl, placeUrl, waHref, siteBanner, reviewUrl, istDay, type SiteData } from "./website";
+import { openNow, clock, telHref, mapsUrl, sitePhotos, siteBlocks, siteActions, siteSignature, siteShowWord, siteDescription, websiteLd, siteTitle, siteKeywords, siteFaq, siteGraph, siteAddress, sitePin, pinLabel, mapEmbedUrl, directionsUrl, placeUrl, waHref, siteBanner, reviewUrl, istDay, siteSpans, siteColumns, type SiteData } from "./website";
 
 /** A website for every property (0185): the checklist behind Settings → Create website, and what the page is drawn from. */
 const setup = (over: Partial<WebsiteSetup> = {}): WebsiteSetup => ({
@@ -362,5 +362,27 @@ describe("website plans (tenth pass)", () => {
     expect(websitePlanPrice({ price_month: 499, price_year: 4999 })).toBe("₹499 / month · ₹4,999 / year");
     expect(websitePlanPrice({ price_month: 1499, price_year: null })).toBe("₹1,499 / month"); expect(websitePlanPrice({ price_month: null, price_year: 12000 })).toBe("₹12,000 / year");
     expect(websitePlanPrice({ price_month: null, price_year: null })).toBe("Ask us"); expect(websitePlanPrice({ price_month: 0, price_year: null })).toBe("Free");
+  });
+});
+
+describe("the page's layout helpers (2026-12-13)", () => {
+  const lg = (n: number) => siteSpans(n).map((s) => s.lg);
+  it("siteSpans fills the last row of a 6-track grid for every count", () => {
+    expect(lg(1)).toEqual([6]); expect(lg(2)).toEqual([3, 3]); expect(lg(3)).toEqual([2, 2, 2]);
+    expect(lg(4)).toEqual([3, 3, 3, 3]); expect(lg(5)).toEqual([2, 2, 2, 3, 3]); expect(lg(7)).toEqual([2, 2, 2, 3, 3, 3, 3]);
+    for (let n = 1; n <= 30; n++) expect(lg(n).reduce((a, b) => a + b, 0) % 6).toBe(0);   // every row closes at exactly six tracks
+  });
+  it("siteSpans: in two tracks only an odd last card is wide", () => {
+    expect(siteSpans(4).map((s) => s.md)).toEqual([1, 1, 1, 1]);
+    expect(siteSpans(3).map((s) => s.md)).toEqual([1, 1, 2]);
+    expect(siteSpans(1).map((s) => s.md)).toEqual([2]);
+    expect(siteSpans(0)).toEqual([]);
+  });
+  it("siteColumns puts each card under the shorter column and reports the gap", () => {
+    expect(siteColumns([7, 7, 3, 4]).col).toEqual([0, 1, 0, 1]);
+    const { col, gap, short } = siteColumns([8, 3]);
+    expect(col).toEqual([0, 1]); expect(gap).toBe(5); expect(short).toBe(1);
+    expect(siteColumns([]).gap).toBe(0);
+    expect(siteColumns([5, 5, 5], 3).col).toEqual([0, 1, 2]);
   });
 });

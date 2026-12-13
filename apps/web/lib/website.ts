@@ -298,3 +298,32 @@ export const siteInsta = (d: Pick<SiteData, "options">): { href: string; embed: 
 export const siteModel = (d: Pick<SiteData, "options">): { url: string; name: string } | null => { const u = d.options?.model_url; return typeof u === "string" && isSiteFile(u, "glb") ? { url: u, name: typeof d.options?.model_name === "string" && d.options.model_name.trim() ? d.options.model_name.trim().slice(0, 60) : "Our dish" } : null; };
 /** A room's own photos (https only), else none. */
 export const roomPhotos = (r: { photos?: string[] | null }): string[] => sitePhotos(r.photos ?? [], 6);
+
+/* ───────────────────────── layout helpers (2026-12-13, the owner's iPad review: no orphan card, no empty column) ───────────────────────── */
+/**
+ * How many of a grid's columns each card takes, so the last row is always full. Wide screen: 6 tracks, three cards a row
+ * (span 2). A remainder of two becomes two half-width cards; a remainder of one is taken together with the row before it
+ * and becomes 2 × 2 (so four rooms are a square, seven are 3 + 2 × 2); one card or two are whole / halves. Middle width: 2
+ * tracks, and an odd last card takes both (`wide`). `lg` is in sixths, `md` in halves.
+ */
+export function siteSpans(n: number): { lg: number; md: number }[] {
+  const lg: number[] = n <= 0 ? [] : n === 1 ? [6] : n === 2 ? [3, 3] : [];
+  if (n >= 3) {
+    const r = n % 3, head = r === 1 ? n - 4 : r === 2 ? n - 2 : n;
+    for (let i = 0; i < head; i++) lg.push(2);
+    for (let i = head; i < n; i++) lg.push(3);
+  }
+  return lg.map((span, i) => ({ lg: span, md: n % 2 === 1 && i === n - 1 ? 2 : 1 }));
+}
+
+/**
+ * Put cards into `cols` columns of about the same height, in reading order: each card goes under the shorter column.
+ * `weights` is each card's estimated height; the answer is the column each card is in, and how much shorter the shortest
+ * column ends than the tallest (in the same unit) — a gap big enough to need filling.
+ */
+export function siteColumns(weights: number[], cols = 2): { col: number[]; gap: number; short: number } {
+  const sum = Array.from({ length: cols }, () => 0), col: number[] = [];
+  for (const w of weights) { let k = 0; for (let c = 1; c < cols; c++) if (sum[c] < sum[k]) k = c; col.push(k); sum[k] += w; }
+  const hi = Math.max(0, ...sum), lo = Math.min(...sum), short = sum.indexOf(lo);
+  return { col, gap: weights.length ? hi - lo : 0, short };
+}

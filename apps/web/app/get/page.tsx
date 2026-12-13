@@ -1,4 +1,5 @@
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { isSessionCookie } from "@/lib/authGate";
 import { GetClient } from "./GetClient";
 
 export const metadata = {
@@ -21,9 +22,14 @@ export default async function GetPage() {
     process.env.NEXT_PUBLIC_CLOUD_URL ||
     `${h.get("x-forwarded-proto") ?? "http"}://${h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000"}`;
 
+  /* Back needs to know whether there is an app to go back into. A session cookie being there is enough (no network call, so
+     the page stays session-free — middleware.ts); a stale one is sent on to sign-in by /dashboard. */
+  const signedIn = (await cookies()).getAll().some((c) => isSessionCookie(c.name));
+
   return (
     <GetClient
       pageUrl={`${base.replace(/\/$/, "")}/get`}
+      signedIn={signedIn}
     />
   );
 }

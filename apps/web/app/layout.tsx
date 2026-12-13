@@ -58,7 +58,9 @@ export const metadata: Metadata = {
   },
   openGraph: { title: "DineFlow", description: "One live control room for your restaurant.", images: ["/icon-512.png"], type: "website" },
 };
-export const viewport: Viewport = { themeColor: "#0a0a0d", width: "device-width", initialScale: 1, viewportFit: "cover" };
+export const viewport: Viewport = { themeColor: "#0a0a0d", width: "device-width", initialScale: 1, viewportFit: "cover",
+  // Android Chrome: the keyboard then shrinks the page (dvh, so the frame, with it) instead of covering it. iPadOS ignores it — KeyboardFit.tsx
+  interactiveWidget: "resizes-content" };
 
 /**
  * The theme is settled in the browser, not here, and that is a performance decision as much as a

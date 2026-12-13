@@ -5,6 +5,7 @@ import { InstallPanel } from "@/components/shell/InstallPanel";
 import { SendInstallLink } from "@/components/shell/SendInstallLink";
 import { useInstallOffer } from "@/components/shell/useInstall";
 import { deviceName } from "@/lib/install";
+import { PublicBack } from "@/components/PublicBack";
 
 /**
  * One address to hand anybody — an owner, a new waiter, a cook on their own phone — that works out what
@@ -34,7 +35,7 @@ import { deviceName } from "@/lib/install";
  */
 type Reach = "checking" | "open" | "gated";
 
-export function GetClient({ pageUrl }: { pageUrl: string }) {
+export function GetClient({ pageUrl, signedIn = false }: { pageUrl: string; signedIn?: boolean }) {
   const { env, plan } = useInstallOffer();
   const [reach, setReach] = useState<Reach>("checking");
 
@@ -55,7 +56,10 @@ export function GetClient({ pageUrl }: { pageUrl: string }) {
 
   return (
     <main className="min-h-dvh deck flex justify-center items-start lg:items-center sm:p-3">
-      <div className="deck-card w-full max-w-[1080px] px-5 py-9 sm:px-10 sm:py-12 lg:px-14" data-get>
+      <div className="deck-card relative w-full max-w-[1080px] px-5 py-9 sm:px-10 sm:py-12 lg:px-14" data-get>
+        {/* Back (2026-12-13, the owner: "back button miss"): the step behind when that is this site's; else the app's home for
+            someone signed in, else the front page. The app's own round key, in the card's corner. */}
+        <PublicBack fallback={signedIn ? "/dashboard" : "/"} useTrail label="Back" className="absolute left-3 top-3 sm:left-5 sm:top-5 z-10" />
         <header className="flex flex-col items-center text-center">
           {/* eslint-disable-next-line @next/next/no-img-element -- the app's own icon, as it will look once installed */}
           <img src="/apple-touch-icon.png" alt="" width={72} height={72} className="h-[72px] w-[72px] rounded-[20px] shadow-[0_10px_28px_-12px_rgb(0_0_0/.55)]" />

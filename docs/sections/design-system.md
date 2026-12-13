@@ -752,6 +752,18 @@ and carry their own blues, as the walnut carries its browns; Royal's solid-colou
   sessionStorage a beat after paint, and a reload must not ring (the first probe run caught exactly that).
 - Measured by `pw/touch-probe.mjs` (266 of 266) and `pw/orbit-probe.mjs` (39 of 39) — testing-and-gates.md.
 
+## 2026-12-13 — the scrollbar (the owner: "an ultra modern scrollbar design")
+
+One block in globals.css (where the old 10px bordered thumb was). Thin and round, from the theme's own tokens (`--color-label-3` /
+`-2`, `--color-tint` while dragged), so dark, paper, royal and ember each get theirs; on the graphite panels (`aside.ink-panel`,
+`.wall`) a white-at-24% thumb. **Chrome, Edge, Safari:** `::-webkit-scrollbar` — a 12px gutter holding a 4px pill (a transparent
+4px border round a `background-clip: padding-box` fill); under a mouse the thumb grows to 8px and brightens (`@media (hover:
+hover)`), dragged it takes the tint; on touch the gutter is 8px and nothing grows. **Firefox:** `scrollbar-width: thin` +
+`scrollbar-color`, inside `@supports not selector(::-webkit-scrollbar)` — **on purpose only there**: Chrome 121+ ignores
+`::-webkit-scrollbar` on any element that sets either standard property, which would cost the hover growth. Nothing is hidden:
+the places that hide theirs (the menu's `.sidebar-scroll`, chip rails, the toolbar) say so themselves and were left alone;
+`.assist-input` keeps its own. Not seen in Firefox or Safari by the probe (Chrome only) — the rules are standard.
+
 ## See also
 
 [testing-and-gates.md](testing-and-gates.md) · [shell-and-nav.md](shell-and-nav.md) ·

@@ -484,6 +484,18 @@ body:has(.deck-card) { background: #0a0a0d; }
   html[data-app] .topbar, html[data-app] .topbar[data-stuck] { top: 0 !important; }
   html[data-app] .topbar[data-stuck]::before { display: none; }
   html[data-app] .admin-frame { position: fixed; inset: var(--sat) 0 var(--sab) 0; height: auto; }
+
+  /* The on-screen keyboard (2026-12-13, the owner's iPad: focusing a box in Settings left the top bar, an empty black band and
+     the keyboard). iPadOS never shrinks the layout viewport for the keyboard — only visualViewport — so a frame locked to
+     100dvh was shifted up out of the visible part. KeyboardFit.tsx (lib/keyboardFit.ts) sets html[data-kb] and
+     --vv-h / --vv-top while a touch screen's keyboard is up; the frame is then exactly the visible part, pinned at its top,
+     and scrolls inside it (the field is brought to the middle once the keyboard has settled). Same specificity as the
+     data-app rules above, later, so it wins there too. Never set on a mouse machine or without a keyboard. */
+  html[data-kb] body .deck, html[data-kb] .admin-frame { position: fixed; inset: var(--vv-top, 0px) 0 auto 0; height: var(--vv-h, 100dvh); min-height: 0; }
+  html[data-kb] body .deck > .deck-card { min-height: 0; }
+  html[data-kb] body .deck > aside.ink-panel:not([data-open]) { max-height: 100%; }
+  html[data-kb]:is([data-sidebar="floating"], [data-sidebar="float-rail"]) body .deck > aside.ink-panel:not([data-open]) { max-height: calc(100% - 24px); }   /* its 12px margins */
+  html[data-kb][data-palette="ember"] body .deck > aside.ink-panel:not([data-open]) { max-height: calc(100% - 20px); }
 }
 /* the wall is always graphite, whatever the theme — so is everything written on it */
 .wall { color: #f4f4f1; } .wall h1, .wall .flip-label, .wall .font-display { color: #f4f4f1; } .wall .flip-label { color: #9a9aa6; }
@@ -518,6 +530,34 @@ body:has(.deck-card) { background: #0a0a0d; }
 .deck-card { background: var(--color-bg); border-radius: var(--radius-xl); box-shadow: 0 0 0 .5px rgb(255 255 255 / .06), 0 30px 80px -30px rgb(0 0 0 / .9); }   /* never overflow:clip here — it hides popovers and the Assist panel edge */
 .deck-handle { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 999px; background: var(--color-fill); color: var(--color-label); }
 .deck-handle:hover { background: var(--color-fill-2); }
+/* ── The card's bottom edge (2026-12-13, the owner, on an iPad: "the bottom feels cut — I want it like the top section").
+   The card scrolls with its frame (a screen tall at most), so the page ran off the bottom of the screen with no edge of its
+   own, where the top has the pinned bar's round corners 12px in. .deck-foot (the last thing in main.deck-card, layout.tsx)
+   is a zero-height sticky box pinned 12px above the frame's foot: its ::before paints the frame's own colour under that line
+   and its ::after the two round corners (the same trick as the pinned top bar's corners, below), with the card's hairline
+   ring along the arc — so the page scrolls *inside* a card whose bottom edge is always on screen, with the same radius and
+   inset as the top. At rest (scrolled to the end) it sits exactly where the card ends. From 768px; a phone's card has no
+   margins and its tab bar floats over the page's foot. It carries the card's bottom padding (md:pb-0, margin-top) because a
+   sticky box cannot leave its parent's content box. Nothing in it takes a tap. ── */
+.deck { --deck-ring: rgb(255 255 255 / .06); --deck-ring-w: .5px; }
+[data-theme="paper"] .deck { --deck-ring: rgb(0 0 0 / .1); }
+html[data-palette="royal"] .deck { --deck-ring: rgb(184 145 58 / .45); --deck-ring-w: 1px; }
+html[data-palette="ember"] .deck { --deck-ring: rgb(255 255 255 / .05); }
+.deck-foot { display: none; }
+@media (min-width: 768px) {
+  .deck-foot { display: block; position: sticky; bottom: 12px; height: 0; margin-top: 40px; z-index: 20; pointer-events: none; }
+  .deck-foot::before { content: ""; position: absolute; left: calc(-1 * var(--deck-ring-w)); right: calc(-1 * var(--deck-ring-w)); top: 0; height: 12px; background: var(--deck-bg); }
+  /* no border-radius here: a box's background is clipped to its rounded shape, which would cut away the very corners we paint.
+     The arcs are gradients: transparent inside the circle, the ring colour on its edge, the frame colour outside; the straight
+     hairline joins them along the bottom (the card's own ring runs down the sides above). */
+  .deck-foot::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: var(--radius-xl);
+    background:
+      radial-gradient(circle at 100% 0, transparent calc(var(--radius-xl) - var(--deck-ring-w)), var(--deck-ring) calc(var(--radius-xl) - var(--deck-ring-w)), var(--deck-ring) var(--radius-xl), var(--deck-bg) var(--radius-xl)) left bottom / var(--radius-xl) var(--radius-xl) no-repeat,
+      radial-gradient(circle at 0 0, transparent calc(var(--radius-xl) - var(--deck-ring-w)), var(--deck-ring) calc(var(--radius-xl) - var(--deck-ring-w)), var(--deck-ring) var(--radius-xl), var(--deck-bg) var(--radius-xl)) right bottom / var(--radius-xl) var(--radius-xl) no-repeat,
+      linear-gradient(var(--deck-ring), var(--deck-ring)) left var(--radius-xl) bottom 0 / calc(100% - 2 * var(--radius-xl)) var(--deck-ring-w) no-repeat; }
+}
+@media print { .deck-foot { display: none; } }
+
 /* page motion is handled by the framer template; a CSS view-transition on top of it was a double animation and a visible stutter */
 @keyframes vt-out { to { opacity: .5; transform: scale(.96) } }
 @keyframes vt-in { from { transform: translateX(6%); box-shadow: -20px 0 60px rgb(0 0 0 / .6) } }
@@ -1094,7 +1134,27 @@ label { font-size: 13px; font-weight: 600; color: var(--color-label-2); }
 .stepper > .more { background: var(--color-label); color: var(--color-on-label); }
 .stepper > .n { min-width: 22px; text-align: center; font-size: 14px; font-weight: 700; }
 @media (pointer: coarse) { .stepper > button { height: 44px; width: 44px; } }
-::-webkit-scrollbar { width: 10px; height: 10px; } ::-webkit-scrollbar-thumb { background: var(--color-fill-2); border-radius: 10px; border: 3px solid var(--color-bg); }
+/* ── The scrollbar (2026-12-13, the owner: "an ultra modern scrollbar design"). Thin, round, drawn from the theme's own tokens
+   (the label greys, so dark, paper, royal and ember each get theirs) and never hidden — where a panel scrolls it is the only
+   way to see it does. Chrome, Edge, Safari and older Chrome draw ::-webkit-scrollbar: a 12px gutter with a 4px pill in it
+   (the thumb is a transparent 4px border round a padding-box fill), which on a mouse GROWS to 8px under the pointer and takes
+   the tint while dragged; on touch the gutter is 8px and nothing grows. Firefox has no such pseudo-element, so it gets the
+   standard `scrollbar-width: thin` + `scrollbar-color` — and only there: Chrome 121+ ignores ::-webkit-scrollbar on any element
+   that sets those two, which would have cost the hover growth. Menus that hide theirs on purpose (.sidebar-scroll, the chip
+   rails, the toolbar) say so themselves and are left alone. ── */
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+::-webkit-scrollbar-thumb { background-color: color-mix(in srgb, var(--color-label-3) 42%, transparent); background-clip: padding-box; border: 4px solid transparent; border-radius: 999px; min-height: 44px; min-width: 44px; }
+@media (hover: hover) { ::-webkit-scrollbar-thumb:hover { border-width: 2px; background-color: color-mix(in srgb, var(--color-label-2) 68%, transparent); } }
+::-webkit-scrollbar-thumb:active { border-width: 2px; background-color: color-mix(in srgb, var(--color-tint) 80%, transparent); }
+@media (pointer: coarse) { ::-webkit-scrollbar { width: 8px; height: 8px; } ::-webkit-scrollbar-thumb { border-width: 2px; min-height: 36px; min-width: 36px; } }
+/* on the graphite panels (the menu, a wall) the greys of a light theme would sink */
+aside.ink-panel::-webkit-scrollbar-thumb, aside.ink-panel ::-webkit-scrollbar-thumb, .wall::-webkit-scrollbar-thumb, .wall ::-webkit-scrollbar-thumb { background-color: rgb(255 255 255 / .24); }
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--color-label-3) 55%, transparent) transparent; }
+  aside.ink-panel, aside.ink-panel *, .wall, .wall * { scrollbar-color: rgb(255 255 255 / .3) transparent; }
+}
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; } ::view-transition-old(root), ::view-transition-new(root) { animation: none; } }
 @media print { .no-print { display: none !important; } body { background: #fff; } }

@@ -12,6 +12,7 @@ import { parseLock, allowedFor, lockHref, LOCK_COOKIE } from "@/lib/displayLock"
 import { TopBar } from "@/components/shell/TopBar";
 import { Gestures } from "@/components/shell/Gestures";
 import { DeckScroll } from "@/components/shell/DeckScroll";
+import { KeyboardFit } from "@/components/shell/KeyboardFit";
 import { IntentPrefetch } from "@/components/shell/IntentPrefetch";
 import { Keys } from "@/components/shell/Keys";
 import { manualAllowed } from "@/lib/manualBilling";
@@ -133,7 +134,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <ThemeSync pref={s.theme} />
     <div className="flex min-h-dvh deck" style={s.restaurant.brand_colour ? { ["--color-tint" as string]: s.restaurant.brand_colour } : undefined}>
       {!lock && <Sidebar name={s.profile.full_name} role={s.profile.role} dept={dept} restaurant={s.restaurant.name} type={s.restaurant.property_type} membership={s.membership} daysLeft={dl} isAdmin={s.isAdmin} grants={s.profile.grants ?? null} features={s.features} enabled={s.restaurant.enabled_modules ?? null} allowed={s.profile.allowed_modules ?? null} logo={s.restaurant.logo_url ?? null} accountHref={accountHref} attend={attend} ember={ember} />}
-      <main className="deck-card flex-1 min-w-0 px-4 md:px-8 2xl:px-12 pt-4 pb-[calc(var(--tabbar)+28px)] md:pb-10 md:my-3 md:mr-3"><div className="mx-auto max-w-[var(--page-max)]">
+      <main className="deck-card flex-1 min-w-0 px-4 md:px-8 2xl:px-12 pt-4 pb-[calc(var(--tabbar)+28px)] md:pb-0 md:my-3 md:mr-3"><div className="mx-auto max-w-[var(--page-max)]">
         {/* Master mode is for Master control credentials only: the person must be a platform
             admin AND be standing inside a property they opened from Master control. */}
         {/* one head: Master mode's band over the top bar — on a phone they stay at the top together (.app-head, globals.css) */}
@@ -144,7 +145,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         {/* a new version is live: what changed, and Update (UpdateNotice.tsx, /api/version) */}
         {!lock && <UpdateNotice />}
         {lock ? <div data-lock-area={lock.mode}>{children}</div> : children}
-      </div></main>
+      </div>
+      {/* the card's bottom edge: round, 12px in, the way its top bar starts — pinned to the frame's foot while the page scrolls under it (.deck-foot, globals.css). It carries the card's 40px bottom padding (md:pb-0 above), because a sticky box cannot leave its parent's content box */}
+      <div className="deck-foot" aria-hidden="true" />
+      </main>
       {!lock && <BottomNav role={s.profile.role} type={s.restaurant.property_type} dept={dept} enabled={s.restaurant.enabled_modules ?? null} allowed={s.profile.allowed_modules ?? null}
         name={s.profile.full_name} membership={s.membership} daysLeft={dl} isAdmin={s.isAdmin} accountHref={accountHref} lateKots={s.lateKots} attend={attend} grants={s.profile.grants ?? null} features={s.features} />}
       {/* food at the pass, brought to whoever takes it out: parcels, and the orders this person took (ReadyDock.tsx) */}
@@ -160,6 +164,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <Gestures />
       {/* on an iPad-size touch screen the frame scrolls, not the page: back/forward land where you were */}
       <DeckScroll />
+      {/* the iPad keyboard: the frame follows the visible part and a focused field is brought into view (KeyboardFit.tsx) */}
+      <KeyboardFit />
       <TouchSelect />
       {/* the next screen is fetched when a finger touches a menu link or a mouse rests on one, not on the click */}
       <IntentPrefetch />

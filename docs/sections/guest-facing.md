@@ -530,3 +530,31 @@ Confirm by hand: `/legal/terms` and `/get` return 200 with **no** auth round tri
 - **`/pay/<token>`**: `pay_link` also returns `vat`; the page shows *VAT on liquor* (`[data-pay-vat]`) and hides the CGST + SGST
   row when the bill has VAT and no GST (all liquor, or a composition property), so the lines add up to the total
   (billing-and-invoices.md, 2026-12-11).
+
+## 2026-12-13 — a Back key on `/book/[slug]` and `/get`, and a banner on the booking page (the owner, from an iPad: "back button missing", "background banner", "back button miss")
+
+- **One key, one rule.** Both pages sit outside the app's shell (no top bar, no `BackButton`), so they carry `components/PublicBack.tsx`:
+  the app's own round chevron key (`components/shell/backKey.ts` — `BackButton` wears the same classes, one source), icon only, `aria-label="Back"`.
+  Where it goes is `lib/backTarget.ts` (`planBack`, 7 tests): **the step behind when that is this site's own** (the Navigation API says
+  so where it exists — Chrome, Edge; elsewhere a same-site `document.referrer` plus `history.length > 1`), else the page's fixed
+  fallback, else nothing. It never steps out to another site. With a fallback it is a real `<a href>` (works before hydration); a
+  click steps back through history so the page behind keeps its scroll.
+- **`/book/[slug]`**: fallback = the property's website `/site/<slug>` **only if that website is live** (`website_public` through the
+  website's own kept read, `app/site/[slug]/data.ts` — one call per property per 30 s, no new request per visit). No live website and no
+  same-site history → the key is not drawn (it appears after mount if there is history). 44 px visible at every width, over the banner.
+- **The banner** (`[data-book-hero]`, replaces the black `ink-panel` strip): a picture behind the name — `public_property.cover_url`
+  if set (https only), else the first photo of the property's website (`website_public.photos`), else the same drawn scene for the
+  kind (`StoreCover`, as the website and the storefront do) — under two fixed scrims (bottom 0.92 → top 0.66 black, and a left one) so the white
+  text stays above 4.5:1 on any picture, with a soft mesh of the app's tint/orange on top. The facts (address, phone, check-in/out) are
+  glass chips. The only motion is `StoreCover`'s slow drift, stopped by the global `prefers-reduced-motion` rule. **No brand colour:**
+  `public_property` does not return `restaurants.brand_colour`, so a coloured mesh per property needs a migration (not done).
+  The search card still overlaps the banner (`-mt-14`, the banner keeps 96–112 px of foot for it).
+  Nothing of the booking flow moved: dates, guests, availability, prices + GST (`formatINR`), the form, `GuestNotice`.
+- **`/get`**: the key sits in the card's top-left corner. No history → **signed in = `/dashboard`** (the app's home: every role is sent
+  on to its own landing from there, as the wordmark does), **signed out = `/`**. "Signed in" is a session *cookie being present*
+  (`isSessionCookie`, no network call — `/get` stays session-free); a stale cookie is sent to sign-in by `/dashboard`. Inside the app the
+  key also uses `df-trail` (BackButton's trail of screens) when the browser cannot say what is behind, so Settings → Install → Back lands on
+  Settings in Safari too. 44 px on touch (`pointer-coarse:`), the app's own 36 px (+ invisible ring) with a mouse.
+- Traps: **`document.referrer` is the page load's, not the last client navigation's** — fine here (the website's buttons are real
+  links, so the booking page is a fresh load), but do not reuse it for an in-app screen. The website read is cached 30 s: a website
+  just switched on shows its back link / photo up to half a minute later.

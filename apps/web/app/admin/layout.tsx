@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { Suspense } from "react";
 import { AdminNav } from "./AdminNav";
 import { DeckScroll } from "@/components/shell/DeckScroll";
+import { KeyboardFit } from "@/components/shell/KeyboardFit";
 import { TouchSelect } from "@/components/ui/TouchSelect";
 import { BackButton } from "@/components/shell/BackButton";
 import { UpdateNotice } from "@/components/shell/UpdateNotice";
@@ -27,6 +28,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         </div>
       </main>
       <DeckScroll />
+      <KeyboardFit />
       <TouchSelect />
     </div>
   );

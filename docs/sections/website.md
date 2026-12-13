@@ -38,7 +38,7 @@ price changed in Menu is the price on the website.
   trial or membership has not ended (0100's rule) and the add-on is on; it fills only the ticked sections and never sends an
   id. A ticked section with nothing in it is left out (`siteBlocks`), not shown empty.
 - **Ordering and booking are not rebuilt.** The buttons open `/dine/<slug>?tab=order|book`, `/queue/<slug>` and
-  `/book/<slug>`; `can.*` in the answer says which of those will answer today, and a button that would 404 is not drawn.
+  `/book/<slug>`; `can.*` in the answer says which of those will answer today, and a button that would 404 is not drawn. `/book/<slug>` links back to `/site/<slug>` (its Back key, when this website is live) and borrows the website's first photo for its banner when the property has no cover of its own — guest-facing.md, *2026-12-13*.
 - **Speed.** One database call per property per 30 s per server (`lib/keepFor.ts`, the menu page's rule: a hard age limit,
   never the old answer first); a place that is not there is not kept; a malformed slug never reaches the database; no
   session is read (`/site/` is in `SESSION_FREE` and `PUBLIC_PREFIX`). An edit shows within half a minute — the dialog says so.
@@ -64,9 +64,9 @@ photos, stylish, right on every screen". It was redrawn.
 - **Signature plates** (`siteSignature`): up to eight dishes that have a photo, a category at a time, in a rail you swipe;
   a card tips toward the pointer. Shown from three. **Library photos are now shown, with their credit**: on the card
   (*Illustrative · author*) and in *photo credits* under the menu for the small squares.
-- **The menu** flows into columns (CSS `columns`), so a short category never leaves a hole beside a long one; rooms take
+- **The menu** was CSS `columns` (a long category left a hole beside it — replaced 2026-12-13, see *Eleventh pass*); rooms took
   the property's other photos in turn (a room type has no photo of its own) or a drawn panel; facilities and the gallery
-  are flex rows that always fill, whatever the count; offers are tickets; the page ends on a band and the name in outline.
+  are flex rows that always fill, whatever the count; offers are tickets; the page ends on a band and a visit card (the outlined name was dropped 2026-12-13).
 - **Motion, and what it costs.** First-screen entrances are CSS keyframes with a `backwards` fill — the server-drawn page
   is never blank (design-system.md, the `opacity:0` lesson). Further down, `SiteFx` puts `rv-wait` on what is still below
   the screen and one IntersectionObserver takes it off; without JavaScript or with reduced motion nothing is ever hidden.
@@ -86,7 +86,7 @@ The owner: "too good, but more — ultra modern, realistic animation, unique tec
 - **A curtain**: the name on a black screen, then it lifts (1.25 s, CSS). It is drawn **only inside
   `prefers-reduced-motion: no-preference`** — globals.css stops every animation under reduced motion, and a curtain that
   never lifts would hide the page. `--lead` (900 ms) holds the first screen's entrances back until it has gone.
-- **The turning badge** (words on a circle, `Ring`, `textLength` closes the ring) — a link to the main action; **steam** off
+- **The turning badge** (taken out of the first screen 2026-12-13; `Ring` still draws the offer's sticker) (words on a circle, `Ring`, `textLength` closes the ring) — a link to the main action; **steam** off
   the big plate (three blurred wisps; the blur is fixed, only transform and opacity move); the plates **shift with depth**
   under a mouse (`--px` / `--py` on `.site-float`, `translate`, so the bob on `transform` goes on); a **cursor ring** (made by
   `SiteFx`, the real cursor stays); film grain from 1024.
@@ -402,6 +402,42 @@ are chosen from what that plan includes."
 - **Not built:** paying for a website plan online (the plan is assigned by hand in Master control; Razorpay checkout exists
   only for the membership), a trial of a higher plan, a per-property override of one extra.
 
+### Eleventh pass, 2026-12-13 — the owner's iPad review (1194 px): a hero that looks made, no empty corner
+
+The owner, on an iPad: "ultra modern, stylish, latest, user-friendly — where it looks empty or weak". Five parts redrawn; the data,
+links, buttons, prices and the checklist's sections are untouched. `SiteView.tsx`, `site.css` (a block at its end), two pure helpers in
+`lib/website.ts` (`siteSpans`, `siteColumns`, tested) and four words in `lib/siteWords.ts`.
+
+- **First screen.** The cover is the place's first photo (`.site-hero-photo`, a plain `<img fetchpriority="high">` as before — no new
+  weight) or, without one, `.site-mesh`: three drifting radial blobs in the kind's accent, a fading grid and two hairline rings. No sun,
+  no birds. The name is set in the site's serif in sentence case (the uppercase condensed face is gone from the title; `.site-word` has
+  more bottom padding so a descender is not cut). The chips (rating, open now, cuisines) stay; the price and the buttons moved into a
+  **glass card** (`.site-dock`): "From ₹2,500 a night" (a restaurant: "₹600 for two") and the main action + two more + Call. On a
+  phone the card shows the number only (the bottom bar has the buttons) and is hidden when there is no number. **The turning badge was
+  removed** (the card carries the main action); `.site-scroll` stays hidden from 1024 where the badge used to sit. The floating dish plates
+  (restaurant, or a place with no photo) are as before.
+- **About** is a 12-column page: the story (7), then the figures under it (flex rows that always fill), and the place's own photos
+  (else up to three dishes with their credit) as a collage in the other five columns (`.site-collage`, 1 / 2 / 3 photos, stretched to the
+  left column's height). A short story with no photos is set large in the serif and the figures run underneath across the page; a long story
+  with no photos puts the figures in the right-hand column. `data-media` and `data-long` on `.site-about` say which.
+- **Rooms** are a grid whose last row is always full (`siteSpans`, `data-lg` / `data-md` on each card): 3 a row, a remainder of 2 is two
+  half cards, a remainder of 1 is made a 2 × 2 with the row before it (four rooms are a square), one room is a whole-row card on its side;
+  on a tablet an odd last card takes the row. The card leads with the room: its photo, else a drawn panel (accent gradient, rings, a bed),
+  **the name large on either** (the ghost "01" is gone), the capacity chip, then tags, the rate and Book. The offers' tickets use the same grid.
+- **Menu**: the server puts each category under the shorter of two columns (`siteColumns`, reading order kept by `--o` on a phone where the
+  columns are `display: contents`); the last card of the shorter column stretches (its rows spread a little) to meet the other; a gap of 3.4
+  rows or more gets a photo tile (`.site-fill`: "Hungry yet?" + Order online when ordering is on). One category → one column of two-column
+  rows. Categories are in `<div class="site-menu-col">`s now; `#menu-n` anchors are unchanged.
+- **Foot**: the outlined name and the bare row are gone. A **visit card** (`.site-visit`, `data-site-foot-top`): the mark, name, kind and the
+  property's headline; *Explore* (the sections' own links); *Visit* — the address in the serif, the hours or check-in, and real buttons:
+  **Directions** (main), Call, WhatsApp (only with a number) and Write (only with a public email). Then a slim base line (name, town,
+  FSSAI number, Privacy, Website by DineFlow). The closing band above is unchanged.
+- **Dark panels on a paper sheet**: `.site-room-art` and `.site-fill` are photographs/dark panels that sit inside `.site-day` sheets, where the
+  tokens flip (accent deepens, its ink goes cream). They re-point `--site-accent`, `--site-accent-2` and `--site-on-accent` to the night's
+  (`--site-night`, `--site-night-2`, `--site-night-on`, declared on `.site`) — a new dark panel on a sheet needs the same.
+- Verified with a temporary fixture page (no database) at five widths × three looks × three kinds, then on throwaway sandboxes; see the
+  task report. The fixture is not committed.
+
 ## Before you edit
 
 - **A new fixed line on the page goes through `t("…")` (server) or `w("…")` (a client piece) and gets an entry in
@@ -412,7 +448,7 @@ are chosen from what that plan includes."
   other guest pages. The Settings card is staff text: **its strings are not in the Tamil / Hindi dictionaries yet.**
 - **Only https photos.** `sitePhotos` drops anything that is not a clean https address. A library dish photo (it has
   `image_credit`) is CC BY / BY-SA: wherever one is shown its credit must be reachable — keep the card's line and the list.
-- **The cover is the storefront's** (`StoreCover`), drawn for a 17rem strip; here it is a full screen with a headline and buttons
+- **The cover is no longer the storefront's** (2026-12-13): the hero draws the property's first photo itself, or a gradient mesh (`.site-mesh`) in the kind's colours — `StoreCover`'s clip-art scene (sun, birds, palms) is not used here any more. It was drawn for a 17rem strip; here it is a full screen with a headline and buttons
   on it, so `site-hero-shade` darkens it and the drawn steam is hidden (a metre tall at this height). Change the cover's art and look at both pages.
 - **Not built:** the client's own domain or a `name.dineflow.cloud` address (needs a wildcard domain on Vercel and a host
   branch in `middleware.ts`), photo upload for the gallery (photos are the Storefront's list of addresses), templates, one

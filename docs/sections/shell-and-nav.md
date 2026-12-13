@@ -450,7 +450,7 @@ follows; More opens the sheet).
   same share sheet. Keep each target and its label inside the 248px drawing — a target at the right edge uses
   `top-end` / `bottom-end`, which anchor the label's right side — and the step count out of it. A true one-tap
   install on iPhone is not possible for a web app — it needs an App Store app (see `apps/mobile`). Probe:
-  `install-probe.mjs`. See [guest-facing.md](guest-facing.md) for `/get` and the manifest.
+  `install-probe.mjs`. See [guest-facing.md](guest-facing.md) for `/get` and the manifest. **`/get` has a Back key (2026-12-13)**: `components/PublicBack.tsx`, wearing `components/shell/backKey.ts` — the look `BackButton` shares; where it goes: guest-facing.md, *2026-12-13*.
 - **(History — superseded the same day by *One install option per device*, below: the browser install and the other
   platform's file are no longer drawn beside a device's own file.)** **The app as a file, one click — `.apk` and `.exe` (2026-10-20; the owner: "a single-click install for the
   .apk and .exe, not only the published installs").** `InstallPanel` now ends with `DownloadFiles`
@@ -499,6 +499,32 @@ follows; More opens the sheet).
     scrolled ancestor — the frame is one. Sticky things (rail, top bar, Settings save bar) stick to
     the frame; fixed ones are unaffected; print is `screen`-only.
   - **Phones keep the page scroll** — locked, the phone's address bar would never collapse.
+  - **The iPad keyboard (2026-12-13, the owner: "the keyboard hides what I type; above it only the top bar and a black band").**
+    Cause, from this very lock: on iPadOS (WebKit — Chrome on an iPad too) the keyboard shrinks only `visualViewport`, never the
+    layout viewport, and the frame is `100dvh` of the layout viewport inside `overflow: hidden` html/body — so WebKit slid the
+    layout up to show the field and the frame went with it: top bar, then the body's black under the frame's foot, then the
+    keyboard. Fix = `components/shell/KeyboardFit.tsx` (mounted in the `(app)` layout and Master control's, only where a coarse
+    pointer exists) + the pure `lib/keyboardFit.ts` (`keyboardOpen`, `frameBox`, `scrollDelta`, `overlap`, `isTypingTarget`,
+    unit-tested). While `innerHeight − visualViewport.height ≥ 120px` (not pinch-zoomed) it sets `html[data-kb]`,
+    `--vv-h`, `--vv-top`; globals.css then makes `body .deck` / `.admin-frame` `position: fixed; top: var(--vv-top); height:
+    var(--vv-h)` — the frame is exactly the visible part and scrolls inside it (same media query as the lock, so phones and mouse
+    machines never see it). On `focusin` of a text-like field (and when the keyboard lands under one already focused) it waits
+    ~320 ms and `scrollBy`s the field's nearest scroller so the field sits in the middle of what is visible. Closing the keyboard
+    removes it all. `Sheet` already followed `visualViewport` for its own frame; it gets the same field scroll. The viewport meta
+    also says `interactive-widget=resizes-content` (Next `viewport.interactiveWidget`) — Android Chrome then shrinks `dvh` itself.
+    Headless Chrome cannot raise a real keyboard: the 2026-12-13 probe stood a `visualViewport` stub in (height/offsetTop set,
+    `resize` dispatched, a text field focused low on /settings in a `hasTouch` context) — it proves the CSS/JS reaction
+    (frame = visible part, field inside it, everything reset on close, a mouse machine ignores it), not WebKit's own shifting.
+    **To be checked once on the real iPad after deploy.**
+  - **The card's bottom edge (2026-12-13, the owner: "bottom feels cut like that; I want it like the top section").** The card
+    scrolls with its frame, so the page ran off the foot of the screen with no edge. `div.deck-foot` (last child of
+    `main.deck-card`, layout.tsx) is a zero-height `position: sticky; bottom: 12px` box: `::before` paints the frame's colour
+    (`--deck-bg`) under that line, `::after` the two 16px (`--radius-xl`) round corners and the card's hairline (`--deck-ring`,
+    per theme) — the pinned top bar's corner trick, upside down. So at every width from 768 the page scrolls inside a card whose
+    round bottom edge is always on screen, 12px in, like the top. It carries the card's old `md:pb-10` (now `md:pb-0` + `margin-top:
+    40px` — a sticky box cannot leave its parent's content box). Works for every menu style (it lives in the card, not beside the
+    menu), mouse (window scroll) and touch (frame scroll), `html[data-app]` included. The Settings save bar is `md:bottom-6` (was 4)
+    so it clears the band. A phone (<768) is unchanged: no card margins, its floating tab bar is the foot.
   Confirmed in Chrome's emulation only (`deck.mjs`); the bounce itself is WebKit's and has to be
   checked on the iPad once deployed.
 - **Gestures (`components/shell/Gestures.tsx`, mounted once in the `(app)` layout, coarse pointer

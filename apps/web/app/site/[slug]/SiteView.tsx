@@ -3,9 +3,9 @@ import { headers } from "next/headers";
 import { MapPin, Phone, Clock, Star, Users, ArrowRight, ArrowUpRight, BedDouble, UtensilsCrossed, Building2, TreePalm, Ticket, Navigation, Sparkles, KeyRound, Quote, LocateFixed, Mail, MessageCircle, Instagram, Facebook, Youtube, Megaphone } from "lucide-react";
 import { formatINR } from "@/lib/format";
 import { ldJson } from "@/lib/schemaorg";
-import { StoreCover, coverKind } from "@/app/dine/[slug]/StoreCover";
+import { coverKind } from "@/app/dine/[slug]/StoreCover";
 import { DishImage } from "@/components/menu/DishImage";
-import { type SiteData, type SiteDish, openNow, clock, telHref, sitePhotos, siteBlocks, siteActions, siteSignature, siteShowWord, siteGraph, siteFaq, siteAddress, sitePin, pinLabel, mapEmbedUrl, directionsUrl, placeUrl, waHref, siteBanner, reviewUrl, siteLook, siteVideo, siteInsta, siteModel, roomPhotos } from "@/lib/website";
+import { type SiteData, type SiteDish, openNow, clock, telHref, sitePhotos, siteBlocks, siteActions, siteSignature, siteShowWord, siteGraph, siteFaq, siteAddress, sitePin, pinLabel, mapEmbedUrl, directionsUrl, placeUrl, waHref, siteBanner, reviewUrl, siteLook, siteVideo, siteInsta, siteModel, roomPhotos, siteSpans, siteColumns } from "@/lib/website";
 import { SiteFx } from "./SiteFx";
 import { SiteShow } from "./SiteShow";
 import { SiteDishBox } from "./SiteDishBox";
@@ -144,10 +144,24 @@ export async function SiteView({ d, url, lang = "en" }: { d: SiteData; url: stri
   const signature = has("menu") ? siteSignature(d, 8) : [];
   /* plates hang in the first screen where there is food to show and they will not sit on top of the place's own photo */
   const plates = d.type === "restaurant" || !photos[0] ? signature.slice(0, 3) : [];
+  /* the glass card in the first screen: the one number a guest decides on */
+  const dockFact = d.type !== "restaurant" ? (lowest ? { k: t("From"), v: formatINR(lowest, { whole: true }), s: t("a night") } : null)
+    : d.price_for_two ? { k: "", v: formatINR(d.price_for_two, { whole: true }), s: t("for two") } : null;
+  const chips = !!((d.rating && d.rating_count) || (open !== null && hours) || (d.type === "restaurant" && d.cuisines?.length));
+  /* rooms and offers sit in a grid whose last row is always full (siteSpans) */
+  const roomSpans = siteSpans(d.rooms.length), offerSpans = siteSpans(Math.max(0, d.offers.length - 1));
+  /* the menu in columns of about the same height: each category goes under the shorter column (a CSS column cannot split a
+     card, so a long one used to leave a hole beside it); a gap that is still big is filled with an invitation */
+  const menuCols = d.menu.length < 2 ? 1 : 2;
+  const catWeight = d.menu.map((c) => 1.7 + Math.min(c.items.length, 6) * 1.25 + (c.items.length > 6 ? 0.8 : 0));
+  const { col: menuCol, gap: menuGap, short: menuShort } = menuCols === 2 ? siteColumns(catWeight, 2) : { col: catWeight.map(() => 0), gap: 0, short: 0 };
+  const fillPhoto = photos[1] ?? photos[0] ?? null;
+  const fillShot = signature[1] ? { src: signature[1].image_url!, dish: true } : fillPhoto ? { src: fillPhoto, dish: false } : signature[0] ? { src: signature[0].image_url!, dish: true } : null;
+  const menuFill = menuCols === 2 && menuGap >= 3.4 && !!fillShot;
   const dishes = d.menu.reduce((n, c) => n + c.items.length, 0);
   const credits = d.menu.flatMap((c) => c.items).filter((m) => https(m.image_url) && m.image_credit);
   const words = d.name.trim().split(/\s+/);
-  const fs = d.name.length <= 12 ? "clamp(64px, 12.5vw, 196px)" : d.name.length <= 22 ? "clamp(52px, 9.4vw, 150px)" : "clamp(40px, 6.8vw, 104px)";
+  const fs = d.name.length <= 12 ? "clamp(60px, 11.5vw, 184px)" : d.name.length <= 22 ? "clamp(48px, 8.4vw, 132px)" : "clamp(38px, 6vw, 92px)";
   /* the running band: what the place is known for, said large */
   const band = [...new Set([...(d.type === "restaurant" ? d.cuisines ?? [] : []), ...d.rooms.map((r) => r.name), ...d.facilities.map((f) => f.name), ...d.menu.map((c) => c.name), ...(d.type !== "restaurant" ? d.cuisines ?? [] : [])].map((s) => s.trim()).filter(Boolean))].slice(0, 12);
   const run = band.length ? Array.from({ length: Math.max(8, band.length) }, (_, i) => band[i % band.length]) : [];
@@ -169,9 +183,17 @@ export async function SiteView({ d, url, lang = "en" }: { d: SiteData; url: stri
   ).filter((l): l is string[] => !!l)).slice(0, 4);
   const sagaLines = lang === "en" ? saga : sagaIn(d, lang);
   const sagaShot = photos[1] ?? photos[0] ?? null;
+  /* the story's company: up to three of the place's own photos (not the cover again, when there are enough), else dishes;
+     with neither, the story and its figures stand in rows that fill the width — no empty column either way */
+  const story = (d.about || d.tagline || "").trim();
+  const collage: { src: string; alt: string; dish: boolean; credit: string | null }[] = photos.length
+    ? photos.slice(photos.length > 3 ? 1 : 0).slice(0, 3).map((p, i) => ({ src: p, alt: `${d.name} — photo ${i + 1}`, dish: false, credit: null }))
+    : signature.slice(0, 3).map((m) => ({ src: m.image_url!, alt: m.name, dish: true, credit: m.image_credit ? credit(m.image_credit) : null }));
+  const longStory = story.length > 230 || story.split("\n").filter(Boolean).length > 2;
   /* the closing band's photo: the place's last one, so it is not the cover again; else a dish */
   const closeShot = photos.length > 1 ? photos[photos.length - 1] : photos[0] ?? null;
   const bar = !!(main || d.phone);
+  const navLinks = blocks.length > 1;
   const logo = https(d.logo_url) ? d.logo_url : null;
   /* where it is, and where else it lives: the address set as lines, the pin, the map's three addresses, the links */
   const addr = siteAddress(d), pin = sitePin(d), embed = mapEmbedUrl(d), way = directionsUrl(d), onMap = placeUrl(d);
@@ -227,7 +249,12 @@ export async function SiteView({ d, url, lang = "en" }: { d: SiteData; url: stri
 
       {/* ── the first screen ── */}
       <header id="top" className="site-hero" data-site-hero={kind}>
-        <div className="site-hero-bg"><StoreCover kind={kind} photo={photos[0]} />
+        <div className="site-hero-bg" data-cover={photos[0] ? "photo" : "mesh"}>
+          {/* the property's own first photo, else a drawn gradient mesh in the kind's colours — no clip-art scene */}
+          {photos[0]
+            // eslint-disable-next-line @next/next/no-img-element
+            ? <img className="site-hero-photo" src={photos[0]} alt="" fetchPriority="high" decoding="async" />
+            : <div className="site-mesh" aria-hidden><i /><i /><i /></div>}
           {film && <video className="site-hero-video" data-site-video data-src={film} muted loop playsInline preload="none" aria-hidden tabIndex={-1} />}
         </div>
         <div className="site-hero-shade" />
@@ -252,26 +279,29 @@ export async function SiteView({ d, url, lang = "en" }: { d: SiteData; url: stri
             {words.map((w, i) => <span key={i}><span className="site-word"><span style={step(i)}>{w}</span></span>{i < words.length - 1 ? " " : ""}</span>)}
           </h1>
           {(d.headline || d.tagline) && <p className="site-lede site-in line-clamp-3" style={step(1)} data-site-headline>{d.headline || d.tagline}</p>}
-          <div className="mt-5 flex flex-wrap gap-2 site-in" style={step(2)} data-site-facts>
-            {d.rating && d.rating_count ? <span className="site-chip"><Star size={13} fill="currentColor" className="text-[var(--site-accent)]" aria-hidden /><span className="num">{d.rating}</span><i className="num">({d.rating_count})</i></span> : null}
-            {open !== null && hours ? <span className="site-chip"><span className="site-live" data-open={open ? "1" : "0"} aria-hidden />{open ? t("Open now") : t("Closed now")}<i className="num">· {hours}</i></span> : null}
-            {d.type === "restaurant" && d.cuisines?.length ? <span className="site-chip"><span className="truncate">{d.cuisines.join(" · ")}</span></span> : null}
-            {d.type === "restaurant" && d.price_for_two ? <span className="site-chip"><span className="num">{formatINR(d.price_for_two, { whole: true })}</span>&nbsp;{t("for two")}</span> : null}
-            {d.type !== "restaurant" && lowest ? <span className="site-chip">{t("From")}&nbsp;<span className="num">{formatINR(lowest, { whole: true })}</span>&nbsp;{t("a night")}</span> : null}
-          </div>
-          {(actions.length > 0 || d.phone) && (
-            <div className="mt-7 hidden md:flex flex-wrap gap-3 site-in" style={step(3)} data-site-actions>
-              {actions.slice(0, 3).map((a, i) => <a key={a.key} href={a.href} data-site-action={a.key} className={`site-btn ${i === 0 ? "site-btn-main" : "site-btn-ghost"}`}>{a.label}{i === 0 && <ArrowRight size={18} aria-hidden />}</a>)}
-              {d.phone && <a href={telHref(d.phone)} data-site-call className="site-btn site-btn-ghost"><Phone size={17} aria-hidden /> {t("Call")}</a>}
+          {chips && (
+            <div className="site-hero-facts site-in" style={step(2)} data-site-facts>
+              {d.rating && d.rating_count ? <span className="site-chip"><Star size={13} fill="currentColor" className="text-[var(--site-accent)]" aria-hidden /><span className="num">{d.rating}</span><i className="num">({d.rating_count})</i></span> : null}
+              {open !== null && hours ? <span className="site-chip"><span className="site-live" data-open={open ? "1" : "0"} aria-hidden />{open ? t("Open now") : t("Closed now")}<i className="num">· {hours}</i></span> : null}
+              {d.type === "restaurant" && d.cuisines?.length ? <span className="site-chip"><span className="truncate">{d.cuisines.join(" · ")}</span></span> : null}
+            </div>
+          )}
+          {(dockFact || actions.length > 0 || d.phone) && (
+            <div className="site-dock site-in" style={step(3)} data-site-dock {...(dockFact ? {} : { "data-nofact": "" })}>
+              {dockFact && (
+                <p className="site-dock-fact">
+                  {dockFact.k ? <small>{dockFact.k}</small> : null}<b className="num">{dockFact.v}</b>{dockFact.s ? <small>{dockFact.s}</small> : null}
+                </p>
+              )}
+              {(actions.length > 0 || d.phone) && (
+                <div className="site-dock-acts" data-site-actions>
+                  {actions.slice(0, 3).map((a, i) => <a key={a.key} href={a.href} data-site-action={a.key} className={`site-btn ${i === 0 ? "site-btn-main" : "site-btn-ghost"}`}>{a.label}{i === 0 && <ArrowRight size={18} aria-hidden />}</a>)}
+                  {d.phone && <a href={telHref(d.phone)} data-site-call className="site-btn site-btn-ghost"><Phone size={17} aria-hidden /> {t("Call")}</a>}
+                </div>
+              )}
             </div>
           )}
         </div>
-        {main && (
-          <a href={main.href} className="site-badge" aria-label={main.label} data-site-badge>
-            <Ring id="site-ring-a" text={`${main.label} · ${open ? t("Open now") : word} · ${main.label} · ${d.district ?? t("Welcome")} · `} />
-            <i><ArrowUpRight size={24} aria-hidden /></i>
-          </a>
-        )}
         {blocks[0] && <a href={`#${blocks[0].id}`} className="site-scroll site-in" style={step(5)} aria-label={`Go to ${blocks[0].label}`}>{t("Scroll")}</a>}
       </header>
 
@@ -290,8 +320,8 @@ export async function SiteView({ d, url, lang = "en" }: { d: SiteData; url: stri
           <section id="about" data-site-block="about" className="site-section site-day">
             <div className="site-wrap">
               <H eyebrow={`${word}${d.district ? ` · ${d.district}` : ""}`} title="Our" accent="story" />
-              <div className="site-about">
-                <p className="site-story" data-site-about><span>{d.about || d.tagline}</span></p>
+              <div className="site-about" data-media={collage.length} data-long={longStory ? "1" : "0"}>
+                <p className="site-story" data-site-about><span>{story}</span></p>
                 <div className="site-bento" data-site-glance>
                   {d.rating && d.rating_count ? <div className="site-tile site-stat" data-glow data-rv style={step(0)}><Stars n={Number(d.rating)} /><b>{d.rating}</b><small><span className="num">{d.rating_count}</span> {lang === "en" ? `guest review${d.rating_count === 1 ? "" : "s"}` : t("guest reviews")}</small></div> : null}
                   {d.type === "restaurant" && d.price_for_two ? <div className="site-tile site-stat" data-glow data-rv style={step(1)}><span className="site-icon"><Users size={20} aria-hidden /></span><Count n={Number(d.price_for_two)} money /><small>{t("for two, about")}</small></div> : null}
@@ -303,6 +333,19 @@ export async function SiteView({ d, url, lang = "en" }: { d: SiteData; url: stri
                   {d.type === "restaurant" && d.cuisines?.length ? <div className="site-tile site-stat" data-wide data-glow data-rv style={step(4)}><span className="site-icon"><Sparkles size={20} aria-hidden /></span><span className="min-w-0 flex-1 text-[15.5px]">{d.cuisines.join(", ")}</span></div> : null}
                   {d.address ? <div className="site-tile site-stat" data-wide data-glow data-rv style={step(5)}><span className="site-icon"><MapPin size={20} aria-hidden /></span><span className="min-w-0 flex-1 text-[15.5px] [overflow-wrap:anywhere]">{d.address}</span></div> : null}
                 </div>
+                {collage.length > 0 && (
+                  <div className="site-collage" data-n={collage.length} data-site-collage>
+                    {collage.map((c, i) => (
+                      <figure key={c.src} data-rv style={step(i)}>
+                        {c.dish ? <DishImage src={c.src} w={i === 0 ? 700 : 420} alt={c.alt} /> : (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={c.src} alt={c.alt} loading="lazy" decoding="async" />
+                        )}
+                        {c.credit && <span className="site-sig-credit" data-photo-credit>{t("Illustrative")} · {c.credit}</span>}
+                      </figure>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           </section>
@@ -329,23 +372,23 @@ export async function SiteView({ d, url, lang = "en" }: { d: SiteData; url: stri
               <H eyebrow="Stay with us" title="Rooms &" accent="rates">
                 {d.can.book && <a href={`/book/${d.slug}`} className="site-btn site-btn-ghost" data-rv>{t("Check dates")}<ArrowUpRight size={18} aria-hidden /></a>}
               </H>
-              <div className="site-grid-3">
+              <div className="site-spans site-rooms" data-site-rooms data-n={d.rooms.length}>
                 {d.rooms.map((r, i) => {
                   /* a room's own photos first (ninth pass); else the place's other photos in turn, as before */
-                  const own = roomPhotos(r), shot = own[0] ?? (photos.length > 1 ? photos[1 + (i % (photos.length - 1))] : null);
+                  const own = roomPhotos(r), shot = own[0] ?? (photos.length > 1 ? photos[1 + (i % (photos.length - 1))] : null), sp = roomSpans[i];
                   return (
-                    <article key={`${r.name}-${i}`} className="site-tile site-room" data-glow data-rv style={step(i % 3)} data-site-room
+                    <article key={`${r.name}-${i}`} className="site-tile site-room" data-glow data-rv style={step(i % 3)} data-site-room data-lg={sp.lg} data-md={sp.md}
                       data-room="" data-name={r.name} data-rate={formatINR(Number(r.base_rate), { whole: true })} data-sleeps={String(r.capacity)} data-amenities={(r.amenities ?? []).slice(0, 12).join("|")} data-photos={JSON.stringify(own)}
                       tabIndex={0} role="button" aria-haspopup="dialog">
-                      <div className="site-room-art">
+                      <div className="site-room-art" {...(shot ? {} : { "data-none": "" })}>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        {shot ? <img src={shot} alt="" loading="lazy" decoding="async" /> : <><BedDouble size={72} strokeWidth={1} aria-hidden /><b aria-hidden>{String(i + 1).padStart(2, "0")}</b></>}
+                        {shot ? <img src={shot} alt="" loading="lazy" decoding="async" /> : <><span className="site-room-rings" aria-hidden /><BedDouble className="site-room-icon" size={64} strokeWidth={1.1} aria-hidden /></>}
                         <span className="site-chip"><Users size={13} aria-hidden /> <span className="num">{r.capacity}</span></span>
+                        <h3 className="site-h3 site-room-name">{r.name}</h3>
                       </div>
                       <div className="site-room-body">
-                        <h3 className="site-h3 text-[26px]">{r.name}</h3>
                         {r.amenities?.length ? <ul className="site-tags">{r.amenities.slice(0, 6).map((a) => <li key={a}>{a}</li>)}</ul> : null}
-                        <div className="mt-auto pt-2 flex items-end justify-between gap-3">
+                        <div className="site-room-buy">
                           <div><span className="site-rate">{formatINR(Number(r.base_rate), { whole: true })}</span><span className="block mt-1.5 site-note">{t("per night, plus taxes")}</span></div>
                           {d.can.book && <a href={`/book/${d.slug}`} className="site-btn site-btn-main site-btn-sm shrink-0">{t("Book")}<ArrowRight size={16} aria-hidden /></a>}
                         </div>
@@ -413,18 +456,34 @@ export async function SiteView({ d, url, lang = "en" }: { d: SiteData; url: stri
                 </div>
               </H>
               {d.menu.length > 2 && <div className="site-cats" data-site-cats>{d.menu.map((c, i) => <a key={`${c.name}-${i}`} href={`#menu-${i + 1}`}>{c.name}<i className="num">{c.items.length}</i></a>)}</div>}
-              <div className="site-menu">
-                {d.menu.map((c, i) => (
-                  <article key={`${c.name}-${i}`} id={`menu-${i + 1}`} className="site-tile site-cat" data-glow data-rv data-site-category>
-                    <header><h3 className="site-h3">{c.name}</h3><span>{String(c.items.length).padStart(2, "0")}</span></header>
-                    <ul>{c.items.slice(0, 6).map((m, j) => <Dish key={`${m.name}-${j}`} m={m} cat={c.name} />)}</ul>
-                    {c.items.length > 6 && (
-                      <details className="site-more">
-                        <summary><span className="site-more-closed">{t("Show")} {c.items.length - 6} {t("more")}</span><span className="site-more-open">{t("Show less")}</span></summary>
-                        <ul>{c.items.slice(6).map((m, j) => <Dish key={`${m.name}-${j}`} m={m} cat={c.name} />)}</ul>
-                      </details>
+              <div className="site-menu" data-site-menu data-cols={menuCols}>
+                {Array.from({ length: menuCols }, (_, k) => (
+                  <div key={k} className="site-menu-col">
+                    {d.menu.map((c, i) => menuCol[i] !== k ? null : (
+                      <article key={`${c.name}-${i}`} id={`menu-${i + 1}`} className="site-tile site-cat" data-glow data-rv data-site-category style={{ ["--o" as string]: i } as React.CSSProperties}>
+                        <header><h3 className="site-h3">{c.name}</h3><span>{String(c.items.length).padStart(2, "0")}</span></header>
+                        <ul>{c.items.slice(0, 6).map((m, j) => <Dish key={`${m.name}-${j}`} m={m} cat={c.name} />)}</ul>
+                        {c.items.length > 6 && (
+                          <details className="site-more">
+                            <summary><span className="site-more-closed">{t("Show")} {c.items.length - 6} {t("more")}</span><span className="site-more-open">{t("Show less")}</span></summary>
+                            <ul>{c.items.slice(6).map((m, j) => <Dish key={`${m.name}-${j}`} m={m} cat={c.name} />)}</ul>
+                          </details>
+                        )}
+                      </article>
+                    ))}
+                    {menuFill && menuShort === k && (
+                      <aside className="site-fill" data-site-fill data-rv>
+                        {fillShot && (fillShot.dish
+                          ? <span className="site-fill-bg" aria-hidden><DishImage src={fillShot.src} w={700} alt="" /></span>
+                          // eslint-disable-next-line @next/next/no-img-element
+                          : <span className="site-fill-bg" aria-hidden><img src={fillShot.src} alt="" loading="lazy" decoding="async" /></span>)}
+                        <div className="site-aurora" aria-hidden />
+                        <p className="site-eyebrow">{t("From the kitchen")}</p>
+                        {d.can.order && <p className="site-fill-title">{t("Hungry yet?")}</p>}
+                        {d.can.order && <a href={`/dine/${d.slug}?tab=order`} className="site-btn site-btn-main">{t("Order online")}<ArrowRight size={18} aria-hidden /></a>}
+                      </aside>
                     )}
-                  </article>
+                  </div>
                 ))}
               </div>
               <p className="mt-2 site-note">{t("Prices are today's, before taxes.")}</p>
@@ -456,9 +515,9 @@ export async function SiteView({ d, url, lang = "en" }: { d: SiteData; url: stri
                   </div>
                 </article>
               ))}
-              <div className="site-grid-3">
+              <div className="site-spans" data-n={d.offers.length - 1}>
                 {d.offers.slice(1).map((o, i) => (
-                  <article key={`${o.title}-${i}`} className="site-ticket" data-rv style={step(i % 3)} data-site-offer>
+                  <article key={`${o.title}-${i}`} className="site-ticket" data-rv style={step(i % 3)} data-site-offer data-lg={offerSpans[i].lg} data-md={offerSpans[i].md}>
                     <div className="site-ticket-stub"><Ticket size={30} strokeWidth={1.5} aria-hidden /></div>
                     <div className="site-ticket-body">
                       <h3 className="site-h3 text-[24px]">{o.title}</h3>
@@ -643,14 +702,38 @@ export async function SiteView({ d, url, lang = "en" }: { d: SiteData; url: stri
       </main>
 
       <footer className="site-foot" data-site-footer>
-        <span className="site-wordmark" aria-hidden>{d.name}</span>
-        <div className={`relative border-t border-[var(--color-separator)] bg-[var(--color-bg)] ${bar ? "pb-[calc(78px+env(safe-area-inset-bottom))] md:pb-0" : ""}`}>
-          <div className="site-wrap site-foot-top" data-site-foot-top>
-            <div className="site-foot-brand"><Mark logo={logo} name={d.name} /><div className="min-w-0"><b>{d.name}</b><small>{word}{d.district ? ` · ${d.district}` : ""}</small></div></div>
-            {addr ? <address className="site-foot-addr">{addr.full}{way && <><br /><a href={way} target="_blank" rel="noreferrer">{t("Directions")}<ArrowUpRight size={15} aria-hidden /></a></>}</address> : <span />}
-            {socials}
+        <div className={`site-wrap site-foot-wrap${bar ? " pb-[calc(78px+env(safe-area-inset-bottom))] md:pb-0" : ""}`}>
+          {/* the visit card: who we are, where to go next on the page, how to get here — with real buttons */}
+          <div className="site-visit" data-site-foot-top data-site-visit data-nav={navLinks ? "1" : "0"}>
+            <div className="site-aurora" aria-hidden />
+            <div className="site-visit-brand">
+              <div className="site-foot-brand"><Mark logo={logo} name={d.name} /><div className="min-w-0"><b>{d.name}</b><small>{word}{d.district ? ` · ${d.district}` : ""}</small></div></div>
+              {(d.headline || d.tagline) && <p className="site-visit-line">{d.headline || d.tagline}</p>}
+              {socials}
+            </div>
+            {navLinks && (
+              <nav aria-label={t("Explore")} className="site-visit-nav">
+                <h2 className="site-visit-h">{t("Explore")}</h2>
+                <ul>{blocks.map((x) => <li key={x.key}><a href={`#${x.id}`}>{t(x.label)}</a></li>)}</ul>
+              </nav>
+            )}
+            <div className="site-visit-find">
+              <h2 className="site-visit-h">{t("Visit")}</h2>
+              {addr && <address className="site-foot-addr" data-site-foot-address><b>{addr.head}</b>{addr.rest && <span>{addr.rest}</span>}</address>}
+              {(hours && d.type === "restaurant") || (d.check_in_time && d.check_out_time && d.type !== "restaurant") ? (
+                <p className="site-visit-hours num"><Clock size={15} aria-hidden />{d.type === "restaurant" ? <>{t("Open daily ·")} {hours}</> : <>{t("Check-in")} {clock(d.check_in_time)} {t("· Check-out")} {clock(d.check_out_time)}</>}</p>
+              ) : null}
+              {(way || d.phone || chat || d.email) && (
+                <div className="site-visit-acts" data-site-visit-actions>
+                  {way && <a href={way} target="_blank" rel="noreferrer" className="site-btn site-btn-main"><Navigation size={18} aria-hidden />{t("Directions")}<ArrowUpRight size={17} aria-hidden /></a>}
+                  {d.phone && <a href={telHref(d.phone)} className="site-btn site-btn-ghost"><Phone size={17} aria-hidden />{t("Call")}</a>}
+                  {chat && <a href={chat} target="_blank" rel="noopener noreferrer" className="site-btn site-btn-ghost"><MessageCircle size={17} aria-hidden />WhatsApp</a>}
+                  {d.email && <a href={`mailto:${d.email}`} className="site-btn site-btn-ghost"><Mail size={17} aria-hidden />{t("Write")}</a>}
+                </div>
+              )}
+            </div>
           </div>
-          <div className="site-wrap py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[13px] text-[var(--color-label-2)]">
+          <div className="site-foot-base">
             <p className="min-w-0"><span className="font-semibold text-[var(--color-label)]">{d.name}</span>{d.district ? ` · ${d.district}` : ""}{d.fssai_no && d.menu.length > 0 ? <span className="num" data-site-fssai> · FSSAI Lic. No. {d.fssai_no}</span> : null}{d.demo ? <span className="ml-2 h-6 px-2 rounded-full inline-flex items-center text-[11px] font-bold uppercase tracking-wide bg-[var(--color-orange-2)] text-[var(--color-orange)]" data-site-demo>Demo</span> : null}</p>
             <p className="flex items-center gap-4"><Link href={`/legal/privacy?from=${encodeURIComponent(`/site/${d.slug}`)}`} prefetch={false} className="underline inline-flex items-center justify-center min-h-11 min-w-11">{t("Privacy")}</Link><Link href="/" prefetch={false} className="inline-flex items-center min-h-11">{t("Website by")} <span className="ml-1 font-semibold text-[var(--color-label)]">DineFlow</span></Link></p>
           </div>
