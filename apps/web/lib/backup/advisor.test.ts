@@ -50,6 +50,61 @@ describe("the advisor's findings", () => {
   });
 });
 
+describe("the Cloud Box findings (0230)", () => {
+  const MIN = 60000;
+  const box = { id: "b", kind: "instabox", name: "Cloud Box", online: false, active: false, paused: false, nightly: true, keep_count: 30, backups: 2, files: 2, files_bytes: 7e6, failed_24h: 0, queued: 0, created_at: new Date(now - 30 * 86400000).toISOString(),
+    last_seen_at: new Date(now - 3 * H).toISOString(), last_backup: { at: new Date(now - 20 * H).toISOString(), verify_ok: true, size_bytes: 3.5e6 }, last_report: null, box_machine_id: "m_1",
+    box_at: new Date(now - 10 * MIN).toISOString(), box_report: { state: "asleep", nodeSilent: false, at: new Date(now - 10 * MIN).toISOString() } };
+  const withBox = (b: object, settings: object = { instabox_api_key_set: true }) => ({ ...base, servers: [cloud, { ...box, ...b }], settings: { ...base.settings, ...settings } });
+  const keys = (f: Facts) => findings(f, now).map((x) => x.key);
+
+  it("a sleeping box is not offline and not gone — even after three days", () => {
+    const gone = withBox({ last_seen_at: new Date(now - 72 * H).toISOString(), last_backup: { at: new Date(now - 20 * H).toISOString(), verify_ok: true, size_bytes: 1 } });
+    expect(keys(gone).filter((k) => /offline|gone|box-/.test(k))).toEqual([]);
+    const active = { ...gone, active: { ...gone.servers[1], active: true } };
+    expect(keys(active)).not.toContain("node-offline");
+  });
+  it("the same silence on a laptop still is", () => {
+    expect(keys({ ...base, servers: [cloud, { ...laptop, online: false, last_seen_at: new Date(now - 72 * H).toISOString() }] })).toContain("gone-l");
+  });
+  it("a box with no key saved is serious and says where to put it", () => {
+    const f = findings(withBox({}, { instabox_api_key_set: false }), now);
+    expect(f.find((x) => x.key === "box-key-missing")).toMatchObject({ level: "bad", href: "/admin/data/servers" });
+    expect(findings({ ...base, settings: { ...base.settings, instabox_api_key_set: false } }, now).some((x) => x.key.startsWith("box-"))).toBe(false);   // no box, no complaint
+  });
+  it("a refused key is serious", () => {
+    expect(findings(withBox({ box_report: { state: "unknown", problem: "bad_key", at: new Date(now).toISOString() } }), now).find((x) => x.key === "box-key-refused")?.level).toBe("bad");
+  });
+  it("a machine that is not on InstaBox, and one with no machine chosen", () => {
+    expect(findings(withBox({ box_report: { state: "missing" } }), now).find((x) => x.key === "box-missing-b")?.level).toBe("bad");
+    expect(keys(withBox({ box_machine_id: null }))).toContain("box-nomachine-b");
+  });
+  it("paused or stopped by hand: a warning that points at Start", () => {
+    for (const state of ["paused_by_hand", "stopped"]) {
+      const x = findings(withBox({ box_report: { state } }), now).find((y) => y.key === "box-by-hand-b");
+      expect(x).toMatchObject({ level: "warn" }); expect(x?.fix).toMatch(/Start/);
+    }
+  });
+  it("InstaBox says running but the node has been silent over 5 minutes — and only while that report is fresh", () => {
+    const run = { state: "running", at: new Date(now - 5 * MIN).toISOString() };
+    expect(keys(withBox({ box_report: run, last_seen_at: new Date(now - 9 * MIN).toISOString() }))).toContain("box-silent-b");
+    expect(keys(withBox({ box_report: run, last_seen_at: new Date(now - 2 * MIN).toISOString() }))).not.toContain("box-silent-b");
+    expect(keys(withBox({ box_report: { state: "running", at: new Date(now - 9 * H).toISOString() }, box_at: new Date(now - 9 * H).toISOString() }))).not.toContain("box-silent-b");
+  });
+  it("nightly on, but no backup there for 36 hours (a brand-new box gets its first day)", () => {
+    const old = { at: new Date(now - 50 * H).toISOString(), verify_ok: true, size_bytes: 1 };
+    expect(findings(withBox({ last_backup: old }), now).find((x) => x.key === "box-stale-b")).toMatchObject({ level: "warn" });
+    expect(keys(withBox({ last_backup: null }))).toContain("box-stale-b");
+    expect(keys(withBox({ last_backup: null, created_at: new Date(now - 5 * H).toISOString() }))).not.toContain("box-stale-b");
+    expect(keys(withBox({ last_backup: old, nightly: false }))).not.toContain("box-stale-b");
+    expect(keys(withBox({ last_backup: old, paused: true }))).not.toContain("box-stale-b");
+  });
+  it("serious box findings sort before the warnings", () => {
+    const f = findings(withBox({ box_report: { state: "missing" }, last_backup: null }, { instabox_api_key_set: false }), now);
+    expect(f.map((x) => x.level[0]).join("")).toMatch(/^b+w*o*$/);
+  });
+});
+
 describe("answers without a model", () => {
   const fs = findings(base, now);
   it("answers the suggested questions from the facts", () => {

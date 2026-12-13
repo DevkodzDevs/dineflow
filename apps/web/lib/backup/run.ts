@@ -147,7 +147,7 @@ export async function deleteBackups(db: Db, ids: string[], known?: { id: string;
   return rpc<number>(db, "data_backup_forget", { p_ids: rows.map((r) => r.id) });
 }
 
-type Secrets = { offsite_on: boolean; kind: string; endpoint: string | null; region: string | null; bucket: string | null; prefix: string | null; key_id: string | null; secret: string | null; supabase_token: string | null };
+type Secrets = { offsite_on: boolean; kind: string; endpoint: string | null; region: string | null; bucket: string | null; prefix: string | null; key_id: string | null; secret: string | null; supabase_token: string | null; instabox_api_key?: string | null };
 export const secrets = (db: Db) => rpc<Secrets>(db, "data_secrets");
 export function target(s: Secrets): S3Target | null {
   if (!s.endpoint || !s.bucket || !s.key_id || !s.secret) return null;

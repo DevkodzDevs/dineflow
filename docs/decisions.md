@@ -117,3 +117,6 @@ detail.)
   guest requests and lyric files are left for later. Songs sit in the public `signage` bucket (a TV has no sign-in) behind
   unguessable addresses, and the page says to play only music the property may play in public. Supabase Free holds ~65
   songs a property, so Pro (A4) comes before heavy use.
+- 2026-12-13 — Cloud Box (B21, 0230): an InstaBox machine is a **backup server only**, never where DineFlow runs (it pauses itself).
+  DineFlow wakes it only for work (Wake, Back up now, the nightly); no keep-awake, no activity leases, no pool of free accounts
+  (the video's "10 free servers" trick goes around InstaBox's one-machine free plan). One InstaBox account, key kept like the off-site secret.

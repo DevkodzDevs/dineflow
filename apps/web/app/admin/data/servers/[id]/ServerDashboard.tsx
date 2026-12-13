@@ -9,6 +9,7 @@ import { api, ago, when, n, useNow, useCommand, Note, Panel, Tile, Meter } from 
 import { saveDataSettings } from "../../actions";
 import { KIND_ICON } from "../../ServerConnection";
 import { Setup, type SetupInfo } from "../Setup";
+import { CloudBoxSetup } from "../../cloudbox/CloudBoxSetup";
 import { type DataServer, type NodeFile, type Command, type Settings, type Env, KIND_LABEL, KIND_SHORT, CLOUD_ID } from "../../types";
 import s from "../../Data.module.css";
 
@@ -125,7 +126,7 @@ export function ServerDashboard({ server: x, servers, files, commands, settings,
         </Panel>
       </div>}
 
-      {!isCloud && showSetup && <Panel title="Setup" sub={`Put the node on ${x.name}`} data-server-setup><div className={s.pad}><Setup kind={x.kind} name={x.name} token={token} setup={setup} /></div></Panel>}
+      {!isCloud && showSetup && <Panel title="Setup" sub={`Put the node on ${x.name}`} data-server-setup><div className={s.pad}>{x.kind === "instabox" ? <CloudBoxSetup name={x.name} token={token} setup={setup} /> : <Setup kind={x.kind} name={x.name} token={token} setup={setup} />}</div></Panel>}
 
       {!isCloud && <Panel title="Files on this server" sub={files.length ? `${files.length} · as it last reported` : "Nothing yet"} data-server-files>
         {files.length ? <div className={s.list}>{files.map((f) => (

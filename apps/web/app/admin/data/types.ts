@@ -19,6 +19,8 @@ export type Settings = {
   keep_count: number; nightly: boolean; include_files: boolean; files_cap_mb: number;
   offsite_on: boolean; offsite_kind: "none" | "r2" | "b2" | "s3" | "other"; offsite_endpoint: string | null; offsite_region: string | null; offsite_bucket: string | null; offsite_prefix: string | null; offsite_key_id: string | null;
   offsite_secret_set: boolean; offsite_secret_hint: string | null; supabase_token_set: boolean; supabase_token_hint: string | null;
+  /* 0230 — the InstaBox key: only whether it is set and its last four ever reach the browser */
+  instabox_api_key_set?: boolean; instabox_api_key_hint?: string | null;
   cleanup: Record<string, { on?: boolean; days?: number }>; last_download_at: string | null; updated_at: string; active_server: string;
 };
 export type Backup = {
@@ -30,7 +32,17 @@ export type Backup = {
 };
 export type Env = { cron: boolean; serviceRole: boolean; region: string | null; ref: string | null; roundTrip: number; anonKey: string; url: string };
 
-export type ServerKind = "cloud" | "own" | "laptop" | "nas";
+export type ServerKind = "cloud" | "own" | "laptop" | "nas" | "instabox";
+/** 0230: what InstaBox last said about a Cloud Box (lib/instabox.ts reportFrom) — saved by data_cloudbox_note, never the key. */
+export type BoxState = "running" | "asleep" | "paused_by_hand" | "stopped" | "cooldown" | "starting" | "missing" | "unknown";
+export type BoxWake = "ok" | "busy" | "cooldown" | "by_hand" | "rate_limited" | "bad_key" | "missing" | "error";
+export type BoxReport = {
+  state: BoxState; label: string; detail: string; canWake: boolean; canStart: boolean; nodeSilent: boolean; at: string;
+  cooldownUntil?: string; wake?: BoxWake; retryAfterSeconds?: number; problem?: "bad_key" | "missing" | "timeout" | "unreachable" | "rate_limited" | "error";
+};
+/** What the cloudbox-state / -wake / -start ops return (the same words as BoxReport, without the time). */
+export type BoxView = Omit<BoxReport, "at" | "wake" | "retryAfterSeconds" | "problem">;
+export type BoxResult = { view: BoxView; wake?: { wake: BoxWake; retryAfterSeconds?: number; cooldownUntil?: string; already?: boolean }; problem?: BoxReport["problem"] };
 /** 0189: where a NAS node lives — a Docker brand runs the compose file, a box beside the NAS runs the installer with the NAS share as its folder. */
 export type NasBrand = "synology" | "qnap" | "docker" | "linux" | "windows";
 export type Report = {
@@ -47,6 +59,8 @@ export type DataServer = {
   // 0189 — a NAS: its brand and the two switches; the mirror report is the node's last word on the copied files
   brand?: NasBrand | null; mirror_files?: boolean; mirror_buckets?: string[]; mirror_at?: string | null;
   mirror_report?: { files?: number; bytes?: number; copied?: number; skipped_private?: number; failed?: number; note?: string | null } | null;
+  // 0230 — a Cloud Box: its InstaBox machine id, what InstaBox last said, and when
+  box_machine_id?: string | null; box_report?: BoxReport | null; box_at?: string | null;
 };
 export type NodeFile = {
   name: string; size_bytes: number | null; sha256: string | null; stored_at: string | null; verified_at: string | null; verify_ok: boolean | null; verify_note: string | null;
@@ -60,5 +74,5 @@ export type RecordRow = Backup & { restaurant: string | null; server: string; se
 export type Activity = { id: string; at: string; action: string; target: string | null; meta: Record<string, unknown> | null; by: string | null };
 
 export const CLOUD_ID = "00000000-0000-4000-8000-000000000001";
-export const KIND_LABEL: Record<ServerKind, string> = { cloud: "Outside · Supabase", own: "Own server", laptop: "Laptop", nas: "NAS" };
-export const KIND_SHORT: Record<ServerKind, string> = { cloud: "Cloud", own: "Own server", laptop: "Laptop", nas: "NAS" };
+export const KIND_LABEL: Record<ServerKind, string> = { cloud: "Outside · Supabase", own: "Own server", laptop: "Laptop", nas: "NAS", instabox: "Cloud Box" };
+export const KIND_SHORT: Record<ServerKind, string> = { cloud: "Cloud", own: "Own server", laptop: "Laptop", nas: "NAS", instabox: "Cloud Box" };

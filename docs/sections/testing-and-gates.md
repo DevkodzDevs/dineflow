@@ -837,6 +837,17 @@ Gates on the result: lint 0 errors, typecheck clean, **433 unit tests in 57 file
   without it a local server answers too fast for a minute to pass between the two draws, and every page is clean. Deletes the
   announcement, the logins and the property by id. 2026-12-03: live ~1 in 3 loads → Kitchen + Billing 16/16 clean after the fix.
 
+## 2026-12-13 — Cloud Box (0230): `dry230.mjs` (45) and `pw/cloudbox-shots.mjs` (184), scratchpad
+
+| Probe | Checks | What |
+| --- | --- | --- |
+| `dry230.mjs` | 45 | 0230 in one rolled-back transaction (data-and-rls.md): master add / set / note; the key never in settings or the log; blank keeps, clear removes, malformed refused; a node gets no key and cannot note; the service role can; anon and a non-master refused on all seven functions; nothing left after. |
+| `lib/instabox.test.ts` (committed) | 26 | every machine state → `boxView`, every wake answer → `wakeOutcome`, the timeout, the key never in an error or a report, the production base-URL lock. |
+| `lib/backup/advisor.test.ts` (committed) | +9 | an asleep box is not offline; the seven Cloud Box findings and their order. |
+| `pw/cloudbox-shots.mjs` | 184 | the Cloud Box screen from the harness `app/dine-cloudbox-probe` (deleted before commit; CloudBoxClient with eight sample boxes — running, asleep, paused by hand, stopped, on a break, node silent, not found, never read — and `?what=add|nokey|empty|one`) at 1920 / 1440 / 1194 / 834 / 412 in all four themes: no page or console error, the theme on `<html>`, no sideways scroll, 44 px targets on touch widths (the shared switch measured by its `::before` tap area, 59×45; a link inside a sentence is text), eight panels, Wake only on asleep, Start on the two by-hand states, the silent warning once. It found the phone-width squeeze of the key and machine-id fields. |
+
+Not run: the API ops and the cron against the database (0230 went live just before the push; the ops need a signed-in master) or a real InstaBox machine — see admin-and-membership.md.
+
 ## 2026-12-03 — `bg-load.mjs`: server renders per open device, and a change still arriving
 
 - `node bg-load.mjs <base-url> <minutes>`. A demo owner (`create_demo_sandbox`, deleted by id); four Chrome contexts — Kitchen

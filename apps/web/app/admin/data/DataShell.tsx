@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, ServerCog, Archive, ListChecks, RotateCcw, HeartPulse, Eraser, Sparkles, CloudUpload, HardDrive } from "lucide-react";
+import { LayoutDashboard, ServerCog, Archive, ListChecks, RotateCcw, HeartPulse, Eraser, Sparkles, CloudUpload, HardDrive, Box } from "lucide-react";
 import { ServerConnection } from "./ServerConnection";
 import { useNow } from "./bits";
 import type { DataServer } from "./types";
@@ -11,6 +11,7 @@ const ITEMS = [
   { href: "/admin/data", label: "Overview", Icon: LayoutDashboard },
   { href: "/admin/data/servers", label: "Servers", Icon: ServerCog },
   { href: "/admin/data/nas", label: "NAS", Icon: HardDrive },
+  { href: "/admin/data/cloudbox", label: "Cloud Box", Icon: Box },
   { href: "/admin/data/backups", label: "Backups", Icon: Archive },
   { href: "/admin/data/records", label: "Records", Icon: ListChecks },
   { href: "/admin/data/restore", label: "Restore", Icon: RotateCcw },
@@ -27,7 +28,8 @@ export function DataShell({ servers, at, children }: { servers: DataServer[]; at
   const path = usePathname(); const now = useNow(Date.parse(at));
   const active = servers.find((x) => x.active) ?? servers[0];
   const current = (href: string) => (href === "/admin/data" ? path === href : path.startsWith(href));
-  const offline = servers.filter((x) => x.kind !== "cloud" && !x.online && x.last_seen_at).length;
+  // a Cloud Box that is asleep is not a fault — it is left out of the count
+  const offline = servers.filter((x) => x.kind !== "cloud" && x.kind !== "instabox" && !x.online && x.last_seen_at).length;
   return (
     <>
       <div className={s.topbar}>

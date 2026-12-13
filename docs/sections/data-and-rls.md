@@ -1758,3 +1758,26 @@ same signatures and grants, seven new; `default_features()` is not re-made (`lib
   `rt0229.mjs` **5/5** on live: an anon private join to an `sgn:` topic is SUBSCRIBED, a `realtime.send` from SQL arrived in
   481 ms, a private non-`sgn:` join is refused (CHANNEL_ERROR), a client's own send on the private topic and a public send
   of the same name never reach the listener.
+## 0230 — Cloud Box: an InstaBox machine as a backup server (2026-12-13, launch list B21; applied live 2026-12-13)
+
+The owner, 2026-12-13, from a video about instabox.sh: "put this server in Master control's server section under its own menu
+name, with how to use it". Number 0230 because 0229 is held, uncommitted, by another session (`0229_signage_music.sql`).
+Additive: one constraint widened, four columns, six functions re-created from their live bodies (`pg_get_functiondef`,
+2026-12-13) with marked `-- 0230` lines, one new function.
+
+- `data_servers.kind` may be `instabox`; `box_machine_id text` (a Cloud Box only, `^[A-Za-z0-9_.-]{1,80}$`), `box_report jsonb`
+  and `box_at` — the last state the app's server read from InstaBox, so the page and the Advisor never call InstaBox per render.
+- `data_settings.instabox_api_key` — one InstaBox account. Like the off-site secret: `data_settings_set` writes it (blank keeps,
+  `clear_instabox_api_key` clears, the log says *replaced*), `data_settings_get` says set + last four, `data_secrets()` returns it
+  — **null when the caller is a node** (`_data_node_id()`), new in 0230; the older secrets are returned to a node as before.
+- `data_server_add` accepts `instabox`; `data_servers_get` adds the three box fields (order cloud, own, nas, instabox, laptop);
+  `data_server_set` takes `box_machine_id` (another kind ignores it; a new id clears the old report).
+- New `data_cloudbox_note(p_id, p_report jsonb, p_log boolean default false)`: the master or the service role (the nightly),
+  never a node; one object under 8 000 characters; `p_log` writes admin_log `data_cloudbox_wake` (`by` master / nightly).
+- Grants unchanged (authenticated + service_role; public and anon revoked) — compared with the live `proacl` first.
+- Dry run `dry230.mjs` **45/45** in one rolled-back transaction, 4.6 s: master add / set / note; the key never in
+  `data_settings_get` or `admin_log`; blank keeps, clear removes, malformed refused; a node gets no key and cannot note;
+  the service role can; anon and a non-master refused on all seven functions; no 0230 column left after. Disk check before it:
+  `pg_timezone_names` 543 ms, `select 1` 660 ms. **Applied live** alone (`apply230.mjs`: one transaction, recorded in
+  `_dineflow_migrations`) in 360 ms — the first disk check read 1 059/72/76 ms and the script refused; the second 454/72/68 ms
+  (`select 1` 29 ms). After: `/api/health?deep=1` 200 ×3, and anon calling `data_cloudbox_note` gets 42501 (the API had reloaded).

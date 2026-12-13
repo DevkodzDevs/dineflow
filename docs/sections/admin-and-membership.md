@@ -586,6 +586,48 @@ Act as a property, confirm the banner, do something, confirm the `admin_log` row
   property may have a website at all).
 - Not billed: a website plan is assigned by hand; nothing charges for it. [website.md](website.md), *Tenth pass*.
 
+## Data → Cloud Box (2026-12-13, 0230 — the owner, from a video about instabox.sh: "put this server in Master control's server section under its own menu name, perfect, and how to use it")
+- **The idea.** A Cloud Box is an InstaBox cloud Linux VM (instabox.sh) running the same data node as a laptop or a NAS: a fifth
+  kind of server, `instabox`, for **backups only** — it never runs DineFlow (it pauses itself; tills would stop). Free plan: one
+  machine, 4 vCPU / 8 GiB / 20 GiB disk, idle pause fixed at 30 min, a run of 2 h growing with use to 8 h, then a 5–135 min break
+  (`409 machine_cooldown`); Pro ($20/month) can turn the pause and the run limit off. **No keep-awake of any kind** — no
+  heartbeat, no activity lease, no pool of free accounts (the video's trick; the free plan is one machine per account and
+  InstaBox locks machines after a security check). DineFlow wakes a box only for work: Wake, Back up now, the nightly.
+- **Where:** Data rail → **Cloud Box** (after NAS; `/admin/data/cloudbox`, `CloudBoxClient.tsx`, `CloudBoxSetup.tsx`): hero,
+  **InstaBox account** (the key: Save / Test the key / Forget; shown as set + last four), one panel per box (InstaBox state chip
+  from `box_report` with "read n ago", node online/asleep, the machine id — *Find my machines* lists the account's — Nightly + keep,
+  **Check now**, **Wake** (asleep only), **Start** (paused by hand / stopped only, asks first), **Back up now** (enabled while
+  asleep: it wakes first, then queues), Connect, Dashboard & job log), **Add a Cloud Box** (`?add=1`, the token once inside
+  the steps), the six setup steps, and **How to use it** (what each state means and what to do, Back up now, the nightly, free vs
+  Pro, never the only copy, no tricks, removing it). A box's dashboard shows the Cloud Box steps (`ServerDashboard`).
+- **InstaBox** (`lib/instabox.ts`, server only): four calls with `X-API-Key` — `GET /v1/machines`, `GET /v1/machines/{id}`,
+  `POST …/wake`, `POST …/start`; 10 s a read, 50 s a wake or start (InstaBox holds a wake up to 45 s). State is read with GET:
+  `wake` on a running machine records activity, so it is sent only to an asleep one. `suspended` with `autoSuspendedAt` is
+  *asleep*; without it, *paused by hand* (only Start, never the cron). Errors are fixed sentences; the key is never in an error,
+  a log, a response or `box_report`. `INSTABOX_API_URL` (a local stub) is honoured only outside production.
+  `lib/backup/cloudbox.ts` (`readBox`, `wakeBox`, `startBox`) is shared by `api/admin/data` (ops `cloudbox-machines`,
+  `cloudbox-state`, `cloudbox-wake`, `cloudbox-start`; `server-command` wakes a box before it queues, a failed wake never
+  blocks the queue) and the cron; every answer is saved with `data_cloudbox_note`.
+- **The nightly.** The box's `.env` sets `TZ=UTC` and `DINEFLOW_NIGHTLY_HOUR=20`. `/api/cron/backup` (20:30 UTC = 02:00 IST) does
+  the cloud's part as before (`cloudNightly`), then — whatever that did — sends **one** wake to each box with nightly on, not
+  paused, a machine id and not online (`wakeBoxes`); the node's first poll after the wake sees hour ≥ 20 on a new UTC day and
+  runs its own backup, prune and copy, then the box sleeps after 30 idle minutes. The JSON gains `cloudbox: [{id,name,wake,state}]`.
+  **Until CRON_SECRET and SUPABASE_SERVICE_ROLE_KEY are on Vercel the cron answers 503**, so there is no unattended nightly —
+  Wake / Back up now work from Master control today.
+- **Asleep is not offline.** `instabox` is left out of the rail's offline badge and the Advisor's node-offline / gone-two-days
+  rules. Its own findings: no key (a box exists), key refused, machine missing, no machine chosen, paused / stopped by hand,
+  InstaBox says running but the node is silent over 5 min, nightly on with no backup for 36 h.
+- **Before you edit:**
+  - **The Privacy Policy** says data is stored in India (Supabase Mumbai) and names three processors
+    (`app/legal/privacy/page.tsx`); InstaBox picks its own region. A real backup on a box waits for the owner's decision on that
+    wording (legal.md: a new processor goes on that list in the same commit). The code ships with no key saved.
+  - Times on the page go through `when()` / `ago()` / `useNow()` only (React #418).
+  - The label's CSS-module rule outranks Tailwind's `flex-1 min-w-[…]` (utilities are in a lower layer): the key and machine-id
+    fields take an inline `flex: 1 1 14rem` or they shrink to their text on a phone.
+  - Not yet proved on a real InstaBox machine (the owner has to make the account): whether the node's poll each minute counts
+    as activity, the guest clock after a resume, `sudo` finding Node in `install-linux.sh`, the list endpoint's envelope
+    (a bare array or `machines` / `items` / `data` is accepted).
+
 ## File Manager, and a property's backup before it is deleted (2026-11-23, 0192 / 0193 — the owner: "when Master control deletes a property, back up its important data first, then delete it completely, carefully; a File Manager in Master control holds that backup; new folder, delete, rename, edit, folders inside folders; the File Manager in the owner's section too")
 - **Where:** the rail's **Files** (`/admin/files`, `AdminNav` — nine tabs now, three to a row on a phone) is Master control's own
   space of the private `files` bucket; the owner's is `/files`. One component draws both. All of it: [files.md](files.md).

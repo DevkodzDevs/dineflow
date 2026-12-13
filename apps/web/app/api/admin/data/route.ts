@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { runBackup, verifyStored, pruneBackups, deleteBackups, offsiteTest, offsiteCopy, restoreRows, backupContents, secrets } from "@/lib/backup/run";
 import { supabaseBackups, projectRef } from "@/lib/backup/supabaseApi";
+import { listMachines, InstaboxError } from "@/lib/instabox";
+import { loadBoxServer, readBox, wakeBox, startBox } from "@/lib/backup/cloudbox";
 
 /**
  * Master control → Data's actions that take a while or hand back a file (0172). POST { op, … } — master only: no session
@@ -11,12 +13,17 @@ import { supabaseBackups, projectRef } from "@/lib/backup/supabaseApi";
  * 0173 (servers): servers · server-add {kind, name} → {id, token} (shown once) · server-set {id, p} · server-delete {id} ·
  *   server-rotate {id} · server-command {id, op, args} → {id} · command {id} · server-files {id} · server-commands {id} ·
  *   active-server {id | null} · records · activity
+ * 0230 (Cloud Box — an InstaBox machine running the data node): cloudbox-machines → {machines:[{id,name,state}]} ·
+ *   cloudbox-state {id} → {view} · cloudbox-wake {id} → {view, wake} · cloudbox-start {id} → {view, wake}. The InstaBox key is
+ *   read here, from data_secrets, and never leaves the server. A wake is sent only to a box InstaBox says is asleep; a Start
+ *   only to one paused or stopped by hand; nothing keeps a box awake.
  */
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });
+const boxStatus = (e: unknown) => (e instanceof InstaboxError ? (e.kind === "bad_key" || e.kind === "missing" ? 400 : 502) : 500);
 type Settings = { keep_count: number; include_files: boolean; files_cap_mb: number; offsite_on: boolean; cleanup: Record<string, { on?: boolean; days?: number }> };
 
 export async function POST(req: Request) {
@@ -95,9 +102,9 @@ export async function POST(req: Request) {
       // ── 0173: servers ──
       case "servers": { const { data, error } = await db.rpc("data_servers_get"); if (error) return bad(error.message, 500); return NextResponse.json({ servers: data }); }
       case "server-add": {
-        const kind = body.kind === "own" || body.kind === "laptop" || body.kind === "nas" ? body.kind : null; const name = typeof body.name === "string" ? body.name.trim().slice(0, 60) : "";
+        const kind = body.kind === "own" || body.kind === "laptop" || body.kind === "nas" || body.kind === "instabox" ? body.kind : null; const name = typeof body.name === "string" ? body.name.trim().slice(0, 60) : "";
         const brand = kind === "nas" && typeof body.brand === "string" && ["synology", "qnap", "docker", "linux", "windows"].includes(body.brand) ? body.brand : null;   // 0189
-        if (!kind) return bad("A server is your own server, a laptop or a NAS."); if (name.length < 2) return bad("Give the server a name."); if (kind === "nas" && !brand) return bad("Which NAS is it?");
+        if (!kind) return bad("A server is your own server, a laptop, a NAS or a Cloud Box."); if (name.length < 2) return bad("Give the server a name."); if (kind === "nas" && !brand) return bad("Which NAS is it?");
         const { data, error } = await db.rpc("data_server_add", { p_kind: kind, p_name: name, p_brand: brand }); if (error) return bad(error.message, 400);
         return NextResponse.json(data);
       }
@@ -108,8 +115,15 @@ export async function POST(req: Request) {
         if (!id) return bad("Which server?");
         const op = typeof body.op === "string" ? body.op : ""; const args = body.args && typeof body.args === "object" ? body.args as Record<string, unknown> : {};
         if (op === "restore" && body.confirm !== "RESTORE") return bad("Type RESTORE to bring the rows back.");
+        // 0230: a Cloud Box may be asleep — wake it first (only if InstaBox says it is), then queue as always. A failed wake never blocks the queue.
+        let wake: unknown = null;
+        try {
+          const box = await loadBoxServer(db, id);
+          const key = box?.box_machine_id && !box.paused ? (await secrets(db)).instabox_api_key : null;
+          if (box && key) { const w = await wakeBox(db, key, box, { log: true }); wake = { ...w.wake, state: w.view.state }; }
+        } catch { wake = { wake: "error" }; }
         const { data, error } = await db.rpc("data_server_command", { p_id: id, p_op: op, p_args: args }); if (error) return bad(error.message, 400);
-        return NextResponse.json({ id: data });
+        return NextResponse.json({ id: data, ...(wake ? { wake } : {}) });
       }
       case "command": { if (!id) return bad("Which job?"); const { data, error } = await db.rpc("data_command_get", { p_id: id }); if (error) return bad(error.message, 500); if (!data) return bad("No such job.", 404); return NextResponse.json(data); }
       case "server-files": { if (!id) return bad("Which server?"); const { data, error } = await db.rpc("data_server_files", { p_id: id }); if (error) return bad(error.message, 500); return NextResponse.json({ files: data }); }
@@ -117,6 +131,23 @@ export async function POST(req: Request) {
       case "active-server": {
         const to = body.id === null || body.id === undefined ? null : id; if (body.id && !id) return bad("Which server?");
         const { data, error } = await db.rpc("data_active_server_set", { p_id: to }); if (error) return bad(error.message, 400); return NextResponse.json({ servers: data });
+      }
+      // ── 0230: Cloud Box ──
+      case "cloudbox-machines": {
+        const key = (await secrets(db)).instabox_api_key; if (!key) return bad("Save the InstaBox API key first.");
+        try { return NextResponse.json({ machines: (await listMachines(key)).map((m) => ({ id: m.id, name: m.name, state: m.state })) }); }
+        catch (e) { return bad((e as Error).message, boxStatus(e)); }
+      }
+      case "cloudbox-state": case "cloudbox-wake": case "cloudbox-start": {
+        if (!id) return bad("Which server?");
+        const box = await loadBoxServer(db, id); if (!box) return bad("That is not a Cloud Box.", 404);
+        if (!box.box_machine_id) return bad("Choose this box's InstaBox machine first.");
+        const key = (await secrets(db)).instabox_api_key; if (!key) return bad("Save the InstaBox API key first.");
+        if (op === "cloudbox-state") return NextResponse.json(await readBox(db, key, box));
+        if (op === "cloudbox-wake") return NextResponse.json(await wakeBox(db, key, box, { log: true }));
+        const r = await startBox(db, key, box);
+        if ("refused" in r) return NextResponse.json({ error: r.refused, view: r.view }, { status: 400 });
+        return NextResponse.json(r);
       }
       case "records": { const { data, error } = await db.rpc("data_records", { p_limit: 500 }); if (error) return bad(error.message, 500); return NextResponse.json({ records: data }); }
       case "activity": { const { data, error } = await db.rpc("data_activity", { p_limit: 200 }); if (error) return bad(error.message, 500); return NextResponse.json({ activity: data }); }

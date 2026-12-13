@@ -14,11 +14,15 @@ export { findings, rulesAnswer, SUGGESTED };
  */
 type Db = SupabaseClient;
 type Server = { id: string; kind: string; name: string; online: boolean; active: boolean; paused: boolean; nightly: boolean; keep_count: number; backups: number; files: number; files_bytes: number; failed_24h: number; queued: number; last_seen_at: string | null;
-  last_backup: { at: string; verify_ok: boolean | null; size_bytes: number | null } | null; last_report: { disk_free?: number; disk_total?: number; last_error?: string | null; host?: string } | null };
+  last_backup: { at: string; verify_ok: boolean | null; size_bytes: number | null } | null;
+  // 0230 — a Cloud Box: its machine, and what InstaBox last said (saved by data_cloudbox_note — never the key)
+  created_at?: string; box_machine_id?: string | null; box_at?: string | null;
+  box_report?: { state: string; nodeSilent?: boolean; at?: string; problem?: string; wake?: string } | null;
+  last_report: { disk_free?: number; disk_total?: number; last_error?: string | null; host?: string } | null };
 export type Facts = {
   at: string; db_bytes: number; files_bytes: number; rows: number; tables: number; users: number; properties: number; demos: number; top_tables: { name: string; bytes: number; rows: number }[];
   growth_per_day: number | null; days_to_full: number | null; servers: Server[]; active: Server;
-  settings: { nightly: boolean; keep_count: number; include_files: boolean; offsite_on: boolean; offsite_kind: string; last_download_at: string | null; cleanup: Record<string, { on?: boolean; days?: number }> };
+  settings: { nightly: boolean; keep_count: number; include_files: boolean; offsite_on: boolean; offsite_kind: string; last_download_at: string | null; cleanup: Record<string, { on?: boolean; days?: number }>; instabox_api_key_set?: boolean };
   env: { cron: boolean; serviceRole: boolean; ai: boolean };
   cleanup: { total: number; rules: Record<string, { rows: number; days: number }> };
   health: { connections: number; max_connections: number; cache_heap: number | null; longest_s: number; deadlocks: number; xid_pct: number; unused_indexes: number; dead_rows_top: { name: string; dead: number }[] } | null;

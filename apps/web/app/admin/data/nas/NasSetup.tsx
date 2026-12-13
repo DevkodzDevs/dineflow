@@ -19,7 +19,7 @@ export const BRANDS: { key: NasBrand; label: string; sub: string; how: string }[
 ];
 export const BRAND_LABEL: Record<NasBrand, string> = Object.fromEntries(BRANDS.map((b) => [b.key, b.label])) as Record<NasBrand, string>;
 
-function CopyBlock({ text, label }: { text: string; label: string }) {
+export function CopyBlock({ text, label }: { text: string; label: string }) {
   const [done, setDone] = useState(false);
   return (
     <div className={s.code} data-setup-code={label}>{text}
