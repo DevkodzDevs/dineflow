@@ -121,3 +121,4 @@ detail.)
   DineFlow wakes it only for work (Wake, Back up now, the nightly); no keep-awake, no activity leases, no pool of free accounts
   (the video's "10 free servers" trick goes around InstaBox's one-machine free plan). One InstaBox account, key kept like the off-site secret.
 - 2026-12-13 — iPad polish (B22): the property website drops the turning badge, the outlined name and the drawn clip-art scene; its hero is the property’s own photo or a colour mesh. The app card’s bottom edge mirrors its top bar on screens from 768 px; phones keep the floating tab bar as their foot.
+- 2026-12-14 — A push that changes only `docs/` or `*.md` files does not deploy (the owner, after the fourth build-cache 500): `ignoreCommand` in `apps/web/vercel.json` (shell-and-nav.md). Any code change still deploys on push.

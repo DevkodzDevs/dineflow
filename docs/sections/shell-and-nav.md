@@ -196,6 +196,18 @@ a quarter of a second each: the 1–2 s "click and wait" people felt.
 
 - **`apps/web/vercel.json` pins functions to `bom1`** — next to the database and the users. Do not
   remove it; if the database ever moves, move this with it.
+- **A docs-only push does not build (2026-12-14).** `apps/web/vercel.json` has an `ignoreCommand`. It skips the
+  deployment (exit 0) only when everything between the last successful deployment (`VERCEL_GIT_PREVIOUS_SHA`) and
+  this commit is under `docs/` or is a `*.md` file. Anything else builds (exit 1): a code file, no previous SHA, a
+  redeploy of the same commit, or a previous SHA missing from Vercel's shallow clone (git exits 128).
+  - **Why:** a docs-only rebuild hit the build-cache flake ("T is not a function", `/` and `/login` 500) four times,
+    most recently on 2026-12-12 and 2026-12-13.
+  - **Rules:** the command must stay under 256 characters. No page may read a `.md` file at build or run time; if
+    one ever does, narrow the exclude.
+  - **Proof:** six cases checked locally on real commits (docs-only skip; code, code + docs, first deploy, same
+    commit and unknown SHA build).
+  - **Effect:** a skipped push shows on Vercel as *Canceled* ("Ignored Build Step"); production stays on the last
+    build.
 - **`experimental.staleTimes: { dynamic: 30, static: 180 }`** in `next.config.ts` keeps a screen the
   browser rendered for 30 s, so going back to it is instant. Server actions revalidate the paths they
   change, which evicts those at once; live screens re-read through `useLive`.
