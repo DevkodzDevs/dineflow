@@ -517,7 +517,7 @@
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
     .site-mosaic { perspective: 1400px; }
-    .site-mosaic > figure, .site-room { transform-origin: 50% 100%; animation: siteUnfold linear both; animation-timeline: view(); animation-range: entry 0% entry 90%; }
+    .site-mosaic > figure { transform-origin: 50% 100%; animation: siteUnfold linear both; animation-timeline: view(); animation-range: entry 0% entry 90%; }
   }
 }
 
@@ -1141,3 +1141,26 @@ html:has(.site-modelbox[open]), html:has(.site-roombox[open]) { overflow: hidden
 @media (max-width: 479.98px) { .site-visit-acts .site-btn { flex: 1 1 100%; justify-content: space-between; } }
 .site-foot-base { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 20px; padding-block: 22px 18px; font-size: 13px; color: var(--color-label-2); }
 .site-foot { padding-top: clamp(24px, 4vw, 56px); }
+
+/* ── rooms as a side-scrolling row (2026-12-13 — the owner: "not a grid, a flex row"). Every card the same width; the row
+   swipes on touch (CSS scroll-snap, works before the page's script) and SiteRail adds ‹ › on top. The next card peeks in
+   at the edge so it reads as a row you can move. Cards no longer stand up on scroll — a tilted card read as broken. ── */
+.site-rail-head { display: flex; align-items: center; gap: 10px; }
+.site-rail { display: flex; gap: 16px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory;
+  margin-inline: calc(-1 * var(--site-pad)); padding: 6px var(--site-pad) 22px; scroll-padding-inline: var(--site-pad); scrollbar-width: none; }
+.site-rail::-webkit-scrollbar { display: none; }
+.site-rail > .site-room { flex: 0 0 82%; scroll-snap-align: start; min-width: 0; }
+@media (min-width: 640px) { .site-rail > .site-room { flex-basis: calc((100% - 16px) / 2.15); } }
+@media (min-width: 1100px) { .site-rail > .site-room { flex-basis: calc((100% - 32px) / 3); } }
+.site-rail .site-room-art { aspect-ratio: 16 / 10; min-height: 0; }
+.site-rail .site-room-art[data-none] { aspect-ratio: 16 / 8; }
+.site-rail .site-room-rings { display: none; }
+.site-rail .site-room-name { font-size: clamp(24px, 2.2vw, 32px); }
+.site-rail-nav { display: inline-flex; gap: 8px; }
+.site-rail-nav > button { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: inherit;
+  border: 1px solid rgb(255 255 255 / .16); background: rgb(255 255 255 / .06); transition: background .2s, opacity .2s; }
+.site-rail-nav > button:hover:not(:disabled) { background: rgb(255 255 255 / .14); }
+.site-rail-nav > button:disabled { opacity: .35; cursor: default; }
+.site-rail-nav > button:focus-visible { outline: 2px solid var(--site-accent); outline-offset: 2px; }
+.site-day .site-rail-nav > button { border-color: rgb(44 30 14 / .18); background: rgb(44 30 14 / .04); }
+.site-day .site-rail-nav > button:hover:not(:disabled) { background: rgb(44 30 14 / .1); }

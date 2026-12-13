@@ -11,7 +11,7 @@ import { SiteShow } from "./SiteShow";
 import { SiteDishBox } from "./SiteDishBox";
 import { SiteMap, SiteCopy, SiteShare } from "./SiteMap";
 import { SiteAsk, SiteOffer } from "./SiteExtras";
-import { SiteRoomBox, SiteInsta, SiteModel } from "./SiteMore";
+import { SiteRoomBox, SiteInsta, SiteModel, SiteRail } from "./SiteMore";
 import { SiteWords } from "./SiteWords";
 import { type SiteLang, SITE_LANG_NAME, siteT, sitePair, clientWords, siteLangs, sagaIn, faqIn } from "@/lib/siteWords";
 
@@ -148,8 +148,8 @@ export async function SiteView({ d, url, lang = "en" }: { d: SiteData; url: stri
   const dockFact = d.type !== "restaurant" ? (lowest ? { k: t("From"), v: formatINR(lowest, { whole: true }), s: t("a night") } : null)
     : d.price_for_two ? { k: "", v: formatINR(d.price_for_two, { whole: true }), s: t("for two") } : null;
   const chips = !!((d.rating && d.rating_count) || (open !== null && hours) || (d.type === "restaurant" && d.cuisines?.length));
-  /* rooms and offers sit in a grid whose last row is always full (siteSpans) */
-  const roomSpans = siteSpans(d.rooms.length), offerSpans = siteSpans(Math.max(0, d.offers.length - 1));
+  /* offers sit in a grid whose last row is always full (siteSpans); rooms are a side-scrolling row since 2026-12-13 */
+  const offerSpans = siteSpans(Math.max(0, d.offers.length - 1));
   /* the menu in columns of about the same height: each category goes under the shorter column (a CSS column cannot split a
      card, so a long one used to leave a hole beside it); a gap that is still big is filled with an invitation */
   const menuCols = d.menu.length < 2 ? 1 : 2;
@@ -370,14 +370,18 @@ export async function SiteView({ d, url, lang = "en" }: { d: SiteData; url: stri
           <section id="rooms" data-site-block="rooms" className={`site-section${sheet}`}>
             <div className="site-wrap">
               <H eyebrow="Stay with us" title="Rooms &" accent="rates">
-                {d.can.book && <a href={`/book/${d.slug}`} className="site-btn site-btn-ghost" data-rv>{t("Check dates")}<ArrowUpRight size={18} aria-hidden /></a>}
+                <div className="site-rail-head">
+                  {d.can.book && <a href={`/book/${d.slug}`} className="site-btn site-btn-ghost" data-rv>{t("Check dates")}<ArrowUpRight size={18} aria-hidden /></a>}
+                  <SiteRail target="site-rooms-rail" />
+                </div>
               </H>
-              <div className="site-spans site-rooms" data-site-rooms data-n={d.rooms.length}>
+              {/* a side-scrolling row (the owner, 2026-12-13: "not a grid"): swipe on touch, ‹ › on a mouse; every card the same size */}
+              <div id="site-rooms-rail" className="site-rail site-rooms" data-site-rooms data-n={d.rooms.length}>
                 {d.rooms.map((r, i) => {
                   /* a room's own photos first (ninth pass); else the place's other photos in turn, as before */
-                  const own = roomPhotos(r), shot = own[0] ?? (photos.length > 1 ? photos[1 + (i % (photos.length - 1))] : null), sp = roomSpans[i];
+                  const own = roomPhotos(r), shot = own[0] ?? (photos.length > 1 ? photos[1 + (i % (photos.length - 1))] : null);
                   return (
-                    <article key={`${r.name}-${i}`} className="site-tile site-room" data-glow data-rv style={step(i % 3)} data-site-room data-lg={sp.lg} data-md={sp.md}
+                    <article key={`${r.name}-${i}`} className="site-tile site-room" data-glow data-site-room
                       data-room="" data-name={r.name} data-rate={formatINR(Number(r.base_rate), { whole: true })} data-sleeps={String(r.capacity)} data-amenities={(r.amenities ?? []).slice(0, 12).join("|")} data-photos={JSON.stringify(own)}
                       tabIndex={0} role="button" aria-haspopup="dialog">
                       <div className="site-room-art" {...(shot ? {} : { "data-none": "" })}>

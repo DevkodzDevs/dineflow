@@ -105,3 +105,34 @@ export function SiteModel({ url, name }: { url: string; name: string }) {
     </dialog>
   </>);
 }
+
+/**
+ * SiteRail — the arrows over a side-scrolling row (the rooms, 2026-12-13: the owner wanted a row, not a grid). The row
+ * itself is plain CSS scroll-snap, so it swipes before this loads; this only adds ‹ › that move it one card, and greys an
+ * arrow at the end. With everything already in view (few rooms, a wide screen) the arrows are not drawn.
+ */
+export function SiteRail({ target }: { target: string }) {
+  const [at, setAt] = useState({ start: true, end: true });
+  useEffect(() => {
+    const rail = document.getElementById(target);
+    if (!rail) return;
+    const read = () => setAt({ start: rail.scrollLeft < 4, end: rail.scrollLeft + rail.clientWidth > rail.scrollWidth - 4 });
+    read();
+    rail.addEventListener("scroll", read, { passive: true });
+    const ro = new ResizeObserver(read); ro.observe(rail);
+    return () => { rail.removeEventListener("scroll", read); ro.disconnect(); };
+  }, [target]);
+  if (at.start && at.end) return null;
+  const go = (dir: 1 | -1) => {
+    const rail = document.getElementById(target); if (!rail) return;
+    const card = rail.firstElementChild as HTMLElement | null;
+    const step = card ? card.getBoundingClientRect().width + 16 : rail.clientWidth * 0.8;
+    rail.scrollBy({ left: dir * step, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  };
+  return (
+    <div className="site-rail-nav" data-site-rail-nav>
+      <button type="button" aria-label="Previous" disabled={at.start} onClick={() => go(-1)}><ChevronLeft size={20} aria-hidden /></button>
+      <button type="button" aria-label="Next" disabled={at.end} onClick={() => go(1)}><ChevronRight size={20} aria-hidden /></button>
+    </div>
+  );
+}

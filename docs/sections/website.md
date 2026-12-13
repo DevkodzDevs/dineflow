@@ -130,8 +130,8 @@ very large in a serif, a round plate that turns to change, and a new stage colou
 - **Where:** a restaurant, straight after the running band; a hotel or resort, just before its menu. From three plates.
   A library photo's credit is on the card (`data-photo-credit`), as on the rail.
 - Kept from the first try at depth: the first screen's plate **tips toward the mouse** (fine pointers from 1024; its
-  highlight repaints one plate per frame — the one place "transform and opacity only" is bent), and **room cards and
-  gallery photos stand up** as they come on screen (`siteUnfold`, the `rotate` property on a `view()` timeline). **A card
+  highlight repaints one plate per frame — the one place "transform and opacity only" is bent), and **gallery photos
+  stand up** as they come on screen (room cards did too until 2026-12-13 — a tilted card in a row read as broken) (`siteUnfold`, the `rotate` property on a `view()` timeline). **A card
   below the screen is drawn tipped back, so its buttons measure short by `getBoundingClientRect`** — a probe checking
   44px must use `offsetHeight`. That cost six false failures once.
 - **Under `next dev` a long probe run once lost a page to a reload and once logged a hydration error; neither came back in
@@ -420,10 +420,13 @@ links, buttons, prices and the checklist's sections are untouched. `SiteView.tsx
   (else up to three dishes with their credit) as a collage in the other five columns (`.site-collage`, 1 / 2 / 3 photos, stretched to the
   left column's height). A short story with no photos is set large in the serif and the figures run underneath across the page; a long story
   with no photos puts the figures in the right-hand column. `data-media` and `data-long` on `.site-about` say which.
-- **Rooms** are a grid whose last row is always full (`siteSpans`, `data-lg` / `data-md` on each card): 3 a row, a remainder of 2 is two
-  half cards, a remainder of 1 is made a 2 × 2 with the row before it (four rooms are a square), one room is a whole-row card on its side;
-  on a tablet an odd last card takes the row. The card leads with the room: its photo, else a drawn panel (accent gradient, rings, a bed),
-  **the name large on either** (the ghost "01" is gone), the capacity chip, then tags, the rate and Book. The offers' tickets use the same grid.
+- **Rooms** are a **side-scrolling row** since 2026-12-13 (the owner: "not a grid, a flex type"): `#site-rooms-rail.site-rail`, plain CSS
+  scroll-snap so it swipes before the script loads, every card the same width (82% of the row on a phone, ~2.15 a view from 640, 3 a view
+  from 1100) with the next one peeking in. `SiteRail` (SiteMore.tsx) adds ‹ › beside Check dates — 44px, greyed at either end, not drawn
+  when every room already fits. The card leads with the room: its photo, else a short drawn panel (accent gradient and a bed; the rings
+  are hidden in the row), **the name large on either**, the capacity chip, then tags, the rate and Book. `siteSpans` now serves only the
+  offers' tickets. Checked: rail-probe 48/48 on the live Mano data at 5 widths (one width and height per row, no tilt, no page overflow,
+  Next moves one card, swipe works, no page errors).
 - **Menu**: the server puts each category under the shorter of two columns (`siteColumns`, reading order kept by `--o` on a phone where the
   columns are `display: contents`); the last card of the shorter column stretches (its rows spread a little) to meet the other; a gap of 3.4
   rows or more gets a photo tile (`.site-fill`: "Hungry yet?" + Order online when ordering is on). One category → one column of two-column
