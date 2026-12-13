@@ -199,7 +199,12 @@ a quarter of a second each: the 1–2 s "click and wait" people felt.
 - **A docs-only push does not build (2026-12-14).** `apps/web/vercel.json` has an `ignoreCommand`. It skips the
   deployment (exit 0) only when everything between the last successful deployment (`VERCEL_GIT_PREVIOUS_SHA`) and
   this commit is under `docs/` or is a `*.md` file. Anything else builds (exit 1): a code file, no previous SHA, a
-  redeploy of the same commit, or a previous SHA missing from Vercel's shallow clone (git exits 128).
+  redeploy of the same commit, a previous SHA missing from Vercel's shallow clone, or any git error.
+  - **It must exit only 0 or 1.** Vercel marks the deployment **ERROR** on any other code. The first version
+    (e908521) ran `git diff` bare. `.vercelignore` still listed `.git`, so the clone had no history; `git diff`
+    exited 129 and the push failed, while production stayed on the last build.
+  - **Now:** the command is wrapped in `if …; then exit 0; else exit 1; fi` with stderr dropped, and `.git` is out
+    of `.vercelignore`.
   - **Why:** a docs-only rebuild hit the build-cache flake ("T is not a function", `/` and `/login` 500) four times,
     most recently on 2026-12-12 and 2026-12-13.
   - **Rules:** the command must stay under 256 characters. No page may read a `.md` file at build or run time; if

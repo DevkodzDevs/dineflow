@@ -22,7 +22,10 @@ node_modules
 .next-*
 **/.next-*
 .vercel
-.git
+# .git is NOT listed (removed 2026-12-14). Production deploys come from Git now, and the ignoreCommand in
+# apps/web/vercel.json needs the clone's history to tell a docs-only push. Listed here, it deleted .git before that
+# check, and every push failed (e908521: git diff printed its usage text and exited 129). Vercel drops .git from a
+# folder upload on its own.
 # a parallel session's git worktree (.claude/worktrees/<name>) is a whole second checkout with its own unfinished work —
 # 2026-12-03 a deploy from the folder uploaded the chat worktree too (3 190 files); nothing of .claude is the product
 .claude
