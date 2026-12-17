@@ -833,6 +833,26 @@ Gates on the result: lint 0 errors, typecheck clean, **433 unit tests in 57 file
   `build` task in `turbo.json` lists `VERCEL_DEPLOYMENT_ID` and `VERCEL_GIT_COMMIT_SHA` under `env`, so every deployment has its
   own hash and really builds (dry run: two ids → `193d198f…` / `cd2e6b77…`). Do not take them out to get faster builds.
 
+## 2026-12-17 — the flake's cause: webpack's cache, restored by Vercel
+
+- **What happened:** the push of f1eb46a (dpl_8bQd) gave `/` and `/login` 500 *T is not a function* in `doRender` from
+  15:33:38 to 15:34:05 UTC. It was handled by rule 5 above: rollback to dpl_6STn, rebuild with `forceNew`, check `/login` on
+  the deployment's own URL, then promote dpl_29XH.
+- **The difference between the two logs:** both builds compiled for real (turbo `cache miss`, so this is not the 12-12
+  replay). The broken one said *Restored build cache from previous deployment (BFrA…)*. The good one said *Skipping build
+  cache, deployment was triggered without cache*. dpl_3hZy (12-12) was also a restored-cache build. Every rebuild without the
+  cache served 200.
+- **The cause:** Vercel's build cache brings back `apps/web/.next/cache`, and webpack's persistent cache lives in it. A build
+  that compiles on top of that cache can produce a server entry whose exports do not line up.
+- **The fix:** `next.config.ts` sets `webpack(cfg, { dev })` → `cfg.cache = false` for every production build. The dev server
+  keeps its cache. The pnpm store and `node_modules` are still restored, so only the compile runs from scratch.
+- **Proof (local, f88194d + this change):**
+  - The production build passed (exit 0).
+  - `.next/cache` then held `eslint`, `fetch-cache` and `swc`, and no `webpack` folder.
+  - On `next start`, `/` and `/login` answered 200 and `/dashboard` answered 307, with no "is not a function" in any page.
+  - The proof on Vercel is the next push: its log may still say "Restored build cache", but the compile no longer reads it.
+- **Rule 5 still stands:** if *T is not a function* ever comes back, roll back first, then look.
+
 ## 2026-12-03 — `h418.mjs` / `h418dev.mjs`: which page throws React #418, and on what text
 
 - A demo owner (`create_demo_sandbox`) posts one announcement (`chat_announce`); each page (`PAGES=`, default chat, news, dashboard,

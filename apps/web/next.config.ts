@@ -59,6 +59,16 @@ const config: NextConfig = {
    * blog) read it through the same cache() the page itself waits for — nothing arrives later than before.
    */
   htmlLimitedBots: /.*/,
+  /**
+   * 2026-12-17: a production build compiles from scratch, never from webpack's cache in .next/cache. Vercel restores that
+   * folder from the previous deployment; a build that compiled on top of it (turbo "cache miss", real 53 s compile) came
+   * out with / and /login answering 500 "T is not a function" — dpl_3hZy (12-12) and dpl_8bQd (12-17). Every rebuild of
+   * the same commit without the cache served 200. The dev server keeps its cache.
+   */
+  webpack(cfg, { dev }) {
+    if (!dev) cfg.cache = false;
+    return cfg;
+  },
   // The name aliases (/signin → /login and friends) are handled in middleware.ts, not here. The auth
   // gate in that middleware answers first for a signed-out visitor, so a redirect declared at this
   // level never got the chance to run and every alias became /login regardless of what it meant.
