@@ -72,7 +72,11 @@ export function OfflineProvider({ children, modules, outlet = null }: { children
     // on a metered or 2G connection, warming costs the user more than it saves them
     const tooSlow = () => {
       const c = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
-      return Boolean(c?.saveData) || /(^|-)2g$/.test(c?.effectiveType ?? "");
+      /* 3G too (2026-12-17), unless this is the installed app: a screen and its scripts are hundreds of kB, and on a 3G line
+         each one held the line while the person tapped — a browser visit (a demo, a phone) is not where the offline copies
+         are needed; the installed till is, and it still warms on 3G */
+      const installed = window.matchMedia?.("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+      return Boolean(c?.saveData) || /(^|-)2g$/.test(c?.effectiveType ?? "") || (c?.effectiveType === "3g" && !installed);
     };
     const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -116,12 +120,15 @@ export function OfflineProvider({ children, modules, outlet = null }: { children
       }
     };
 
-    whenIdle(() => { void warm(); });
+    /* not in the first 20 s (2026-12-17): the first minute on a device is when someone is tapping the most — a demo, a new
+       sign-in — and the warm-up's renders then sat in front of their own screens on the small database */
+    const SETTLE = 20000;
+    const first = setTimeout(() => whenIdle(() => { void warm(); }), SETTLE);
     const t = setInterval(() => whenIdle(() => { void warm(); }), 30 * 60 * 1000);
     // the worker has just taken this page (a first visit, or an update that emptied the cache): warm now, not in half an hour
-    const taken = () => whenIdle(() => { void warm(); });
+    const taken = () => { setTimeout(() => whenIdle(() => { void warm(); }), SETTLE); };
     if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("controllerchange", taken);
-    return () => { cancelled = true; clearInterval(t); if ("serviceWorker" in navigator) navigator.serviceWorker.removeEventListener("controllerchange", taken); };
+    return () => { cancelled = true; clearTimeout(first); clearInterval(t); if ("serviceWorker" in navigator) navigator.serviceWorker.removeEventListener("controllerchange", taken); };
   }, [screenKey]);
   /* How long until the outbox tries again. The queue only tells us when it changes, so the seconds
      are ticked here — a number frozen at "45s" for a minute is worse than no number at all. The sort

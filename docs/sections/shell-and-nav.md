@@ -1429,3 +1429,15 @@ compute is on.
   update made every TV download its whole loop again (found by the signage probe: Cache Storage empty after a reload).
   It now deletes only caches that are not `V` **and** do not start with `df-signage`. `V` was not bumped (the shell's
   own files did not change). The player also re-checks its files every 10 minutes. [signage.md](signage.md)
+
+## 2026-12-17 — a first visit no longer queues behind 23 page renders (sw.js v26, warm-up)
+- **Found walking the live Try Demo:** on a device's first sign-in nearly every screen opened on the launch loader ("Waking
+  up DineFlow…") and took 4–24 s; with the service worker blocked the same screens took 0.3–1.5 s, and each server answer
+  alone was 0.1–0.4 s. The worker's **install** fetched all 23 `SHELL` pages at once — 23 server renders on the Micro
+  database the moment someone signed in — and the screen they had asked for waited behind them past `BOOT_AFTER` (2.5 s).
+  Those copies were HTML without their build files, so `whole` never served one offline: pure cost.
+- **v26:** `SHELL` is `/icon-192.png` only (the loader's picture). The warm-up (OfflineProvider) still keeps every offline
+  screen whole, one at a time — and now starts **20 s after** the page (or the worker taking charge), not at the first idle
+  moment, and does not run on a **3G** line unless this is the installed app (`display-mode: standalone`); 2G and Save-Data
+  were already skipped. Local build, same sequence with the worker on: /dashboard 0.47 s, /payroll 0.35, /work 0.36, no
+  loader (was 4.3 s, loader; /work 24 s).
