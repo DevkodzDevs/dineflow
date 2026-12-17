@@ -1,11 +1,14 @@
 "use client";
-import { useRef, useState, useTransition, type ReactNode } from "react";
-import { ToggleLeft, Clock, Timer, Gamepad2, Trophy, Plus, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import Link from "next/link";
+import { ToggleLeft, Clock, Timer, Gamepad2, Trophy, Plus, Trash2, Music2 } from "lucide-react";
 import { Button, Card, Field, Switch, cn } from "@/components/ui";
 import {
-  GAMES, DAY_NAMES, MAX_BREAKS, PRIZE_MAX, DAILY_MINUTES, LOCK_MINUTES, validateSettings,
+  GAMES, DAY_NAMES, MAX_BREAKS, PRIZE_MAX, DAILY_MINUTES, LOCK_MINUTES, validateSettings, cornerMissing, CORNER_NEEDS_DB,
   type BreakMode, type GameKey, type Settings,
 } from "@/lib/corner";
+import { getClient } from "@/lib/supabase/lazy";
+import { asCornerMusic, MAX_MUSIC_LOOPS, type MusicChoice } from "@/lib/corner/musicRead";
 import { saveCornerSettings } from "./actions";
 
 type Msg = { err: boolean; text: string } | null;
@@ -28,7 +31,7 @@ function Head({ icon, title, hint }: { icon: ReactNode; title: string; hint?: st
 }
 
 /**
- * The owner's setup: five cards, each saved on its own. A card sends the whole settings — what was last saved with its own fields
+ * The owner's setup: six cards, each saved on its own. A card sends the whole settings — what was last saved with its own fields
  * changed — and shows what the database answers (normalised), not what it was sent. `cur` is that last saved copy.
  */
 export function CornerSetup({ initial }: { initial: Settings }) {
@@ -58,6 +61,7 @@ export function CornerSetup({ initial }: { initial: Settings }) {
       <div className="space-y-6 min-w-0">
         <BreaksCard {...common} />
         <GamesCard {...common} />
+        <MusicLoopsCard {...common} />
       </div>
     </div>
   );
@@ -217,6 +221,67 @@ function PrizeCard({ cur, save, msg, busy, pending }: CardProps) {
         <Button type="button" loading={pending && busy === "prize"} data-save="prize" onClick={() => save("prize", { prize }, (s) => setPrize(s.prize ?? ""))}>Save prize</Button>
       </div>
       <Note m={msg.prize ?? null} />
+    </Card>
+  );
+}
+
+/* ───────── (f) music loops ───────── */
+function MusicLoopsCard({ cur, save, msg, busy, pending }: CardProps) {
+  const [choices, setChoices] = useState<MusicChoice[] | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string[]>(cur.music_loops);
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      try {
+        const s = await getClient();
+        const { data, error } = await s.rpc("corner_music");
+        if (!alive) return;
+        if (error) return setProblem(cornerMissing(error) ? CORNER_NEEDS_DB : error.message || "The music loops could not be loaded.");
+        const m = asCornerMusic(data);
+        if (!m || !m.choices) return setProblem("The music loops did not read. Try again later.");
+        setChoices(m.choices);
+        // a loop that is gone from Settings → TV signage can no longer be ticked
+        const have = new Set(m.choices.map((c) => c.id));
+        setPicked((p) => p.filter((id) => have.has(id)));
+      } catch { if (alive) setProblem("The music loops could not be loaded. Check the connection."); }
+    })();
+    return () => { alive = false; };
+  }, []);
+  const full = picked.length >= MAX_MUSIC_LOOPS;
+  const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= MAX_MUSIC_LOOPS ? p : [...p, id]));
+  return (
+    <Card className="space-y-4" data-corner-music-card>
+      <Head icon={<Music2 size={16} />} title="Music loops" hint={`Tick the loops the team hears, up to ${MAX_MUSIC_LOOPS}. They are listed in the order you tick them`} />
+      {problem ? (
+        <p className="text-sm text-[var(--color-red)]" role="alert" data-music-problem>{problem}</p>
+      ) : choices === null ? (
+        <div className="shimmer h-24 rounded-2xl" aria-busy="true" />
+      ) : choices.length === 0 ? (
+        <p className="text-sm text-[var(--color-label-2)]" data-music-none>
+          No music loops yet. Make one in <Link href="/settings/signage" className="inline-flex items-center min-h-11 font-semibold text-[var(--color-tint)] underline">Settings → TV signage → Music</Link>.
+        </p>
+      ) : (
+        <div className="divide-y divide-[var(--color-separator)]">
+          {choices.map((c) => {
+            const at = picked.indexOf(c.id);
+            return (
+              <label key={c.id} className={cn("flex items-center gap-3 min-h-[56px] py-2 cursor-pointer", at < 0 && full && "opacity-50 cursor-not-allowed")} data-music-pick={c.id}>
+                <input type="checkbox" className="h-5 w-5 shrink-0" checked={at >= 0} disabled={at < 0 && full} onChange={() => toggle(c.id)} />
+                <span className="min-w-0 flex-1"><span className="block text-sm font-semibold truncate">{c.name}</span><span className="block footnote">{`${c.songs} ${c.songs === 1 ? "song" : "songs"}`}</span></span>
+                {at >= 0 && <span className="num h-7 min-w-7 px-2 rounded-full bg-[var(--color-fill)] grid place-items-center text-[12.5px] font-semibold" data-music-order>{at + 1}</span>}
+              </label>
+            );
+          })}
+        </div>
+      )}
+      {full && <p className="footnote">At most {MAX_MUSIC_LOOPS} loops.</p>}
+      <p className="footnote" data-licence-line>Play only music you are allowed to play in public.</p>
+      <div className="flex justify-end">
+        <Button type="button" disabled={choices === null} loading={pending && busy === "music"} data-save="music"
+          onClick={() => save("music", { music_loops: picked }, (s) => setPicked(s.music_loops))}>Save music loops</Button>
+      </div>
+      <Note m={msg.music ?? null} />
     </Card>
   );
 }
