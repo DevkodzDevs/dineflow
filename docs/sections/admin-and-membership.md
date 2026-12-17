@@ -146,7 +146,7 @@ way into the property. The tab carries a red count of requests whose latest word
 **Add-ons (0175, 2026-11-09 — the owner: "everything the review called unwanted: make each one an option, switched here,
 per property, set by the subscription").** Finer than a module: a screen that was never one (Intelligence, Cash & controls,
 Audit trail, Outlets, Payroll, Expenses, Checklists, Work records, Staff feedback, the Cleaning board, the Tables screen,
-Display lock, Connections, Night audit, the **Bar** — 0222, off by default, any kind of property: [bar.md](bar.md)), a piece inside a screen (the on-time promise, "Goes well with", the receipt's
+Display lock, Connections, Night audit, the **Bar** — 0222, off by default, any kind of property: [bar.md](bar.md); the **Staff corner** — 0233, off by default, group *Team screens*: [corner.md](corner.md)), a piece inside a screen (the on-time promise, "Goes well with", the receipt's
 extras, "Say the order", photo recognition, ID-card reading, the OTA push buttons) or a paid thing (AI help, White label).
 The list is `FEATURES` in `packages/shared/src/features.ts`, grouped as the sheet shows it. **Who decides:** the property's
 own list (`restaurants.enabled_features`, the Access sheet's *Add-ons* block — *Follow plan* is NULL, *Custom* saves a list,

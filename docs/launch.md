@@ -84,3 +84,6 @@ Each B item: its own branch or commit, all four gates, its probe, the section no
   - **Rules for B:** games open only in break time, with a daily limit set by the owner. They lock the moment a new
     order or KOT reaches that person's role.
   - **C. Music:** extend TV signage music (B20) to a staff phone player.
+  - **Being built now (the owner, 2026-12-17: "ipave irukhatum"), an exception to the freeze:** an add-on, off by default, so it
+    changes nothing for a property until Master control switches it on. Tasks T1–T11 ([sections/corner.md](sections/corner.md));
+    T1 (0233: settings, rounds, the server rules; the /corner screen and Setup) built 2026-12-17.

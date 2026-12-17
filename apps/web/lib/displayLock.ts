@@ -29,7 +29,7 @@ export const LOCK_PAGES: Record<string, string> = {
   bar: "/bar",   // 0222: the Bar's stock, on a screen at the bar
 };
 /** Never lockable: where the lock is set and released, the settings, the account. */
-export const NEVER_LOCK = ["settings", "lock", "me", "voice", "chat", "help", "connections"];
+export const NEVER_LOCK = ["settings", "lock", "me", "voice", "chat", "help", "connections", "corner"];
 
 /**
  * A work lock's own steps: the pages a job on this page goes through. Orders → the till (/orders/new) → the bill

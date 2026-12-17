@@ -1,7 +1,7 @@
 "use client";
 import { useState, useTransition, useEffect, useRef } from "react";
 import Link from "next/link";
-import { Plus, Trash2, Sparkles, KeyRound, Server, Palette, Building2, CreditCard, LayoutGrid, ChevronRight, Shield, Wifi, Download, ExternalLink, MonitorSmartphone, HeartHandshake, QrCode, BellRing, Receipt, BedDouble, ChefHat, Timer, Sunrise, Mail, Crown, Check, AlertTriangle, Loader2, Fingerprint, MessageCircle } from "lucide-react";
+import { Plus, Trash2, Sparkles, KeyRound, Server, Palette, Building2, CreditCard, LayoutGrid, ChevronRight, Shield, Wifi, Download, ExternalLink, MonitorSmartphone, HeartHandshake, QrCode, BellRing, Receipt, BedDouble, ChefHat, Timer, Sunrise, Mail, Crown, Check, AlertTriangle, Loader2, Fingerprint, MessageCircle, Gamepad2 } from "lucide-react";
 import { NotificationSettings } from "@/components/shell/Notifier";
 import { LogoUpload } from "./LogoUpload";
 import { AttendanceSettings } from "./AttendanceSettings";
@@ -61,9 +61,9 @@ function QuickLink({ href, icon, label, hint }: { href: string; icon: React.Reac
   );
 }
 
-export function SettingsClient({ restaurant, tables, gateway, signInId, contactEmail, owner = false, phoneReady = true, wa = null, website = null, bar = false }:
+export function SettingsClient({ restaurant, tables, gateway, signInId, contactEmail, owner = false, phoneReady = true, wa = null, website = null, bar = false, corner = false }:
   { restaurant: Rest; tables: Table[]; gateway: { key_id: string; hasSecret: boolean; hasWebhook: boolean };
-    signInId: string; contactEmail: string | null; owner?: boolean; phoneReady?: boolean; wa?: WaProps | null; website?: WebsiteProps | null; bar?: boolean }) {
+    signInId: string; contactEmail: string | null; owner?: boolean; phoneReady?: boolean; wa?: WaProps | null; website?: WebsiteProps | null; bar?: boolean; corner?: boolean }) {
   const [promise, setPromise] = useState<boolean>(restaurant.promise_enabled ?? false);
   const [gstinOn, setGstinOn] = useState<boolean>(!!restaurant.gstin?.trim());
   const [msg, setMsg] = useState<string | null>(null);
@@ -399,6 +399,8 @@ export function SettingsClient({ restaurant, tables, gateway, signInId, contactE
             <QuickLink href="/settings/booking-page" icon={<ExternalLink size={16} />} label="Direct booking page" hint="Your own booking link" />
             <QuickLink href="/tax" icon={<Building2 size={16} />} label="Tax & GST" hint="Returns, filings, documents" />
             <QuickLink href="/settings/screens" icon={<MonitorSmartphone size={16} />} label="Screens & feedback" hint="TV, kiosk, feedback QR" />
+            {/* 0233: the Staff corner add-on is on (the owner's) — its break time, games and prize are set on its own screen */}
+            {corner && <QuickLink href="/corner?tab=setup" icon={<Gamepad2 size={16} />} label="Staff corner" hint="Break games, scoreboard, music" />}
           </div>
         </div>
       )}

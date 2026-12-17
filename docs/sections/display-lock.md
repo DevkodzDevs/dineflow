@@ -20,7 +20,7 @@ manager role) turns a page's lock on, locks a device, or unlocks one.
 ## How it works
 
 - **The setting** — `/lock` lists every page the person can open, under the menu's headings (`menuGroups`), minus
-  `NEVER_LOCK` (settings, the lock page itself, the person's own pages, Connections). Each row: a switch (on/off) and, when on,
+  `NEVER_LOCK` (settings, the lock page itself, the person's own pages, Connections, the Staff corner — a game pinned to a screen would defeat its own lock). Each row: a switch (on/off) and, when on,
   its kind and **Lock this display**. Every change asks first in a sheet: *Turn on lock: Billing?* (with the kind to
   pick), *How Billing locks*, *Turn off lock: Billing?*, *Lock screen to Billing?*. The setting is
   `restaurants.display_lock = { "<page key>": "view"|"work" }`, written only by `display_lock_set` (role checked in the

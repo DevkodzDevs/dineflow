@@ -21,6 +21,16 @@ describe("the menu's headings (2026-10-21)", () => {
     expect(flat).not.toContain("settings");
     expect(flat).not.toContain("frontdesk");
     expect(m.find(([t]) => t === "Orders & kitchen")?.[1]).toEqual(["orders", "online-orders", "kitchen", "order-board", "bar", "billing"]);   // 0222: Bar sits after the Order board (no list of add-ons: nothing is off)
+    // 0233: the Staff corner closes Team & work (every job sees the row; the add-on switches it)
+    expect(m.find(([t]) => t === "Team & work")?.[1].at(-1)).toBe("corner");
+  });
+  it("0233: the Staff corner is in Team & work for a waiter and a chef too, after the work rows, and never in More", () => {
+    for (const role of ["waiter", "chef", "cashier", "housekeeping", "frontdesk"] as const) {
+      const m = menu(role, "restaurant");
+      const team = m.find(([t]) => t === "Team & work")?.[1] ?? [];
+      expect(team[team.length - 1], role).toBe("corner");
+      expect(m.map(([t]) => t), role).not.toContain("More");
+    }
   });
   it("a resort owner gets Rooms & stays second, and no row is lost to a More group", () => {
     const m = menu("owner", "resort");

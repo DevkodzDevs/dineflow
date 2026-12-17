@@ -94,4 +94,27 @@ describe("add-ons (0175)", () => {
     expect(seesFresh("bar", "housekeeping", "housekeeping", ["bar"])).toBe(false);
     expect(seesFresh("bar", "waiter", "service", [])).toBe(false);   // the add-on off: nobody
   });
+  /** The Staff corner (0233): an add-on, off until Master control switches it on — default_features() does not change. */
+  it("the Staff corner is a screen add-on, off by default, for every kind of property, and /corner needs it", () => {
+    const corner = FEATURES.find((f) => f.key === "corner");
+    expect(corner?.kind).toBe("screen");
+    expect(corner?.on).toBe(false);
+    expect(corner?.types).toBeUndefined();
+    expect(corner?.group).toBe("Team screens");
+    expect(DEFAULT_FEATURES).not.toContain("corner");
+    expect(FEATURE_ROUTES.corner).toBe("corner");
+    expect(featureForPath("/corner")).toBe("corner");
+    expect(featureForPath("/corner/anything")).toBe("corner");
+    for (const t of ["restaurant", "hotel", "resort"] as const) {
+      expect(featuresFor(t, null, null)).not.toContain("corner");
+      expect(featuresFor(t, ["corner", "audit"], null)).toContain("corner");
+    }
+    // the menu row follows the add-on and is for every signed-in job
+    expect(freshFor("owner", null, ["audit"]).map((i) => i.key)).not.toContain("corner");
+    expect(freshFor("owner", null, ["corner"]).map((i) => i.key)).toContain("corner");
+    for (const [role, dept] of [["owner", null], ["manager", null], ["supervisor", null], ["supervisor_2", null], ["employee", "security"], ["cashier", "service"], ["waiter", "service"], ["chef", "kitchen"], ["store", "stores"], ["frontdesk", "front_office"], ["housekeeping", "housekeeping"]] as const) {
+      expect(seesFresh("corner", role, dept, ["corner"]), role).toBe(true);
+      expect(seesFresh("corner", role, dept, []), role + " with the add-on off").toBe(false);
+    }
+  });
 });

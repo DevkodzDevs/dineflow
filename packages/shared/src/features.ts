@@ -62,6 +62,9 @@ export const FEATURES: Feature[] = [
   // 0222 (the Bar, 2026-12-11): bottles in ml, pegs, state VAT on liquor, the bar's stock. Off by default — in Tamil Nadu only a hotel
   // with rooms or a club can hold a bar licence, so the owner switches it on in Master control. default_features() is untouched.
   { key: "bar", label: "Bar", hint: "Bottles in ml, pegs, liquor VAT, the bar's stock", group: "Floor screens", kind: "screen", on: false },
+  // 0233 (Staff corner, 2026-12-17): a team scoreboard, short break games and music for every staff login. Off by default — the owner
+  // switches it on per property in Master control. default_features() is untouched.
+  { key: "corner", label: "Staff corner", hint: "Scoreboard, break games and music for the team", group: "Team screens", kind: "screen", on: false },
   { key: "night-audit", label: "Night audit", hint: "The rooms side's daily close", group: "Hotel screens", kind: "screen", on: true, types: ["hotel", "resort"] },
   // ── pieces inside a screen ────────────────────────────────────────────────────────────────────────────────────────
   { key: "promise", label: "On-time promise", hint: "A fee the guest chooses; the food is free if late. On the till, the bill and the invoice", group: "Till & paper", kind: "feature", on: true },
@@ -99,7 +102,7 @@ export const hasFeature = (features: readonly string[] | null | undefined, key: 
 export const FEATURE_ROUTES: Record<string, string> = {
   intelligence: "intelligence", controls: "controls", audit: "audit", chain: "chain", payroll: "payroll", expenses: "expenses",
   tasks: "tasks", "work-records": "work-records", voice: "voice", chat: "chat", cleaning: "cleaning", tables: "tables", lock: "lock", files: "files",
-  connections: "connections", "frontdesk/night-audit": "night-audit", "settings/signage": "signage", bar: "bar",
+  connections: "connections", "frontdesk/night-audit": "night-audit", "settings/signage": "signage", bar: "bar", corner: "corner",
 };
 /** The add-on a path needs, if any: the longest listed prefix wins ("/frontdesk/night-audit" before "/frontdesk"). */
 export function featureForPath(path: string): string | null {
