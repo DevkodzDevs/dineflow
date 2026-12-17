@@ -211,7 +211,7 @@ pnpm --filter @dineflow/web build
   words and `justify-between` spread nothing — the bottom half sat empty. The wall is now `lg:self-stretch` and a flex column: the
   logo, then the clock + headline + line + **the live board** (`Showcase.tsx` / `Showcase.module.css`, `[data-auth-showcase]`)
   taking what is left, then the tagline at the foot. The board: a glass panel tilted in perspective, four tiles (Kitchen, Front
-  desk, Pantry, Till) with one lifting toward the viewer every 2.8 s, a bar chart, a grid floor and a soft orb. Pure CSS motion,
+  desk, Pantry, Till) with one lifting toward the viewer every 5.2 s (was 2.8 s; slowed 2026-12-17), a bar chart, a grid floor and a soft orb. Pure CSS motion,
   still for reduced motion. Under 960px tall it drops the chart and the small labels and tilts less (at 834 its near corner
   reached the tagline; at 1440×900 the full board made the wall 978px and the page scrolled); under 700px it is hidden. The
   flap clock is untouched. shots49: at 1194×834 dark/royal, 1366×1024 paper, 1440×900, 1920×1080 the wall is the screen's
@@ -311,3 +311,9 @@ The form side of `(auth)/layout.tsx` is the page's `<main>` (was a `<section>`; 
 a `<div>`, never a second `<main>` (verify's wrapper changed for that). The Password box is labelled through `Field`
 (PasswordInput.fieldControl). The description is in `<head>` (next.config `htmlLimitedBots`, shell-and-nav.md). Measured
 on the build: /login desktop 96 / 100 / 100 / 100, mobile 93 / 100 / 100 / 100 (was 97/93/100/92 desktop, 75 mobile).
+
+## 2026-12-17 — the wall's motion, slowed (the owner: "the card animations are too fast")
+Every loop on the sign-in wall now runs about half as fast, nothing else changed: the live board's lit tile moves every
+**5.2 s** (was 2.8) and glides in 1.2 s (was 0.7); the bar sway 8 s (4), the Live and pill dots' ping 2.8 s (1.6), the floor
+16 s (6), the orb 16 s (9), the board's drift 18 s (10). The headline's light along Orders · Rooms · Stock runs a 7.2 s
+loop, 2.4 s a token (was 3.6 / 1.2). Still for reduced motion.
