@@ -2,6 +2,8 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { readBoard } from "@/lib/board";
 import { requireSession } from "@/lib/auth";
+import { modulesFor } from "@dineflow/shared";
+import { opensFor } from "@/lib/routeModule";
 import { formatINR, todayIST } from "@/lib/format";
 import { greetingAt, istHour } from "@/lib/greeting";
 import { Live } from "./Live";
@@ -46,6 +48,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const open = rows.open?.slice().sort((x, y) => x.created_at.localeCompare(y.created_at) || x.order_no - y.order_no);
 
   const hotel = session.restaurant.property_type !== "restaurant";   // decides what is drawn, not what is asked
+  /* a tile or a link is offered only into a section this person can open (lib/routeModule.ts — 2026-12-17: the demo has nine
+     modules, and its board linked to Online orders and Room status: a click showed them, a reload sent the visitor back) */
+  const mods = modulesFor(session.restaurant.property_type, session.profile.role, session.restaurant.enabled_modules ?? null, session.profile.allowed_modules ?? null);
+  const opens = (href: string) => opensFor(mods, href);
   const fig = (figs ?? null) as { sales_today: number; week: { day: string; total: number }[]; top: { name: string; qty: number }[] } | null;
   const sales = Number(fig?.sales_today ?? 0);
   const inHouse = (bookings ?? []).filter((b: { status: string }) => b.status === "checked_in");
@@ -80,7 +86,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   /* A helper only so each branch of the ternaries below is typed as it is written: without a
      contextual type the string literals widen and "mint" stops being a Tone. */
   const tile = (t: Tile): Tile => t;
-  const tiles: Tile[] = [
+  const tiles: Tile[] = ([
     hotel
       ? tile({ icon: "BedDouble", label: "Occupancy", value: `${occ}%`, sub: `${inHouse.length} in house · ${ready} ready`, tone: occ >= 80 ? "mint" : "plain", href: "/rooms" })
       : tile({ icon: "Users", label: "Tables", value: `${occupied}/${tables?.length ?? 0}`, sub: `${open?.length ?? 0} open orders`, tone: occupied ? "mint" : "plain", href: "/orders" }),
@@ -90,7 +96,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     ...(hotel ? [tile({ icon: "Sparkles", label: "Room status", value: hkCount, sub: hkCount ? "Rooms still to turn" : "All rooms ready", tone: hkCount > 3 ? "chili" : hkCount ? "amber" : "plain", href: "/housekeeping" })] : []),
     tile({ icon: "Timer", label: "Running late", value: late, sub: late ? "Tickets over 15 minutes" : "Kitchen is on time", tone: late ? "chili" : "plain", href: "/kitchen" }),
     tile({ icon: "Boxes", label: "Low stock", value: low?.length ?? 0, sub: low?.length ? low.slice(0, 2).map((l) => l.name).join(", ") : "Pantry healthy", tone: low?.length ? "chili" : "plain", href: "/inventory" }),
-  ];
+  ] as Tile[]).filter((t) => opens(t.href));
 
   const floor: LiveRow[] = (open ?? []).map((o) => {
     const items = (o.order_items as { qty: number; price_snapshot: number; status: string }[]).filter((i) => i.status !== "cancelled");
@@ -147,11 +153,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         days={days}
         floor={floor}
         rooms={roomRows}
-        web={webRows}
+        web={opens("/online-orders") ? webRows : []}
+        locked={["reports", "billing", "staff", "frontdesk"].filter((k) => !opens(`/${k}`))}
         onFloor={onFloor}
         kitchen={kots?.length ?? 0}
       />
-      {hour >= 17 && (
+      {hour >= 17 && opens("/tomorrow") && (
         <Link href="/tomorrow" className="feather feather-lift edge-lit flex items-center gap-4 p-5 mt-4 bg-gradient-to-r from-card to-champagne-2/50 border-champagne/50">
           <span className="h-11 w-11 rounded-2xl bg-gradient-to-b from-saffron-2 to-saffron text-ink grid place-items-center shrink-0"><Sun size={20} /></span>
           <div className="flex-1 min-w-0"><div className="font-semibold">Tomorrow&apos;s brief is ready</div><div className="text-xs text-steel">Prep, buying, guests</div></div>

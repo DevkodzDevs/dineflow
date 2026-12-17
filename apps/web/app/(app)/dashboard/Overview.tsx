@@ -160,13 +160,13 @@ function Head({ title, note, href, label }: { title: string; note?: string; href
  * chart library: it is four numbers and a total, and the control room is the screen people open
  * most — it should not carry a plotting engine to draw five arcs.
  */
-function Gauge({ parts, total }: { parts: Money[]; total: number }) {
+function Gauge({ parts, total, href }: { parts: Money[]; total: number; href?: string }) {
   const R = 82, C = Math.PI * R;                       // half a circle's length, for the dash offsets
   const sum = parts.reduce((t, p) => t + p.value, 0);
   let run = 0;
   return (
     <div className="feather p-5 flex flex-col">
-      <Head title="Where it came from" href="/reports" label="Reports" />
+      <Head title="Where it came from" href={href} label="Reports" />
       {/* my-auto: in a band the panel is as tall as its neighbour, and the slack belongs around
           the dial rather than under it */}
       <div className="relative mx-auto my-auto w-full max-w-[230px]" style={{ aspectRatio: "210 / 118" }}>
@@ -268,7 +268,7 @@ function Week({ days }: { days: { day: string; value: number }[] }) {
 }
 
 export function Overview({
-  greet, name, property, money, parts, tiles, flaps, dishes, tx, staff, days, floor, rooms, web, onFloor,
+  greet, name, property, money, parts, tiles, flaps, dishes, tx, staff, days, floor, rooms, web, onFloor, locked = [],
 }: {
   /* `owner` and `kitchen` are still taken — the page passes them and both are one line from being
      wanted again — but nothing on the board reads them now: the owner card said only what the
@@ -278,7 +278,10 @@ export function Overview({
   money: number; parts: Money[]; tiles: Tile[]; flaps: Flap[];
   dishes: Rank[]; tx: Tx[]; staff: Who[]; days: { day: string; value: number }[];
   floor: LiveRow[]; rooms: LiveRow[]; web: LiveRow[]; onFloor: number; kitchen: number;
+  /** sections this person cannot open: their "→" links are not drawn (page.tsx, lib/routeModule.ts) */
+  locked?: string[];
 }) {
+  const go = (href: string) => (locked.includes(href.split("/")[1]) ? undefined : href);
   /* One panel, three lists — the floor, the rooms, the orders coming off the internet. They are
      the same shape, so they share a row and a tab rather than three cards the eye must re-learn. */
   const panels = [
@@ -401,7 +404,7 @@ export function Overview({
           )}
         </div>
         <div className="flex flex-col gap-4 min-w-0">
-          <Gauge parts={parts} total={money} />
+          <Gauge parts={parts} total={money} href={go("/reports")} />
           {/* the week absorbs whatever height the taller panel beside it sets, so the band's two
               sides end on the same line */}
           <div className="flex-1 flex flex-col [&>*]:flex-1"><Week days={days} /></div>
@@ -411,9 +414,9 @@ export function Overview({
       {/* ── band: the three ledgers. A flex row rather than a grid: the rota is only drawn when
          somebody else is on the books, and a three-column grid holding two cards leaves a hole. ── */}
       <div className="board-row">
-        <Ranked title="Selling today" rows={dishes} href="/reports" empty="Nothing sold yet today." />
+        <Ranked title="Selling today" rows={dishes} href={go("/reports")} empty="Nothing sold yet today." />
         <div className="feather p-5 flex flex-col min-w-0">
-          <Head title="Settled" href="/billing" label="Billing" />
+          <Head title="Settled" href={go("/billing")} label="Billing" />
           {tx.length === 0 ? <p className="flex-1 grid place-items-center text-sm text-steel text-center py-6">No bills yet</p> : (
             <div className="space-y-2.5">
               {tx.map((t) => (
@@ -431,7 +434,7 @@ export function Overview({
         </div>
         {staff.length > 0 && (
           <div className="feather p-5 flex flex-col min-w-0">
-            <Head title="On the rota" href="/staff" label="Staff" />
+            <Head title="On the rota" href={go("/staff")} label="Staff" />
             {/* names, not a huddle of overlapping initials: the name used to live in a title
                 attribute, which a finger cannot open */}
             <ul className="space-y-2.5">

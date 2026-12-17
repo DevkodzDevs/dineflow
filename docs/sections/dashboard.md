@@ -191,3 +191,13 @@ and a live refresh during a hiccup replaced real numbers with zeros. Seen on the
 beside it read 2/12; `dashboard_board` on live: 2,842 calls, mean 553 ms, max 7.7 s. The read now goes through
 `readBoard`: one retry after 400 ms, then it throws and `app/(app)/error.tsx` keeps the sidebar and offers Try again.
 Kitchen (`kitchen_board`) and Billing (`billing_board`) read the same way. `lib/board.test.ts`.
+
+## 2026-12-17 — the board links only into sections this person can open (`lib/routeModule.ts`)
+
+The Try Demo property has nine modules (0052), but the Control room drew an **Online orders** tile (restaurant) and a
+**Room status** tile (hotel, resort) linking to sections it does not have. A click opened them anyway — the module gate is in
+`(app)/layout.tsx`, and a layout is not drawn again on a move inside the app — and a reload sent the visitor back here
+with "That section isn't switched on". Now `page.tsx` asks `opensFor(mods, href)` (the layout's own route → module map,
+moved to `lib/routeModule.ts`): a tile into a locked section is left out, the **Online** tab is not drawn, the
+Tomorrow's-brief card needs Tomorrow, and the "Reports →", "Billing →", "Staff →" heads lose their link (`locked` prop,
+`go()` in Overview.tsx). A full property sees the same board as before. Tests: `lib/routeModule.test.ts`.

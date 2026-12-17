@@ -29,6 +29,7 @@ import { AssistLazy as Assist } from "@/components/assist/AssistLazy";
 import { ReadyDock } from "@/components/shell/ReadyDock";
 import { AutoAssign } from "@/components/shell/AutoAssign";
 import { UpdateNotice } from "@/components/shell/UpdateNotice";
+import { moduleOf } from "@/lib/routeModule";
 
 /**
  * There is deliberately no loading.tsx beside this file, and putting one back will make every
@@ -49,8 +50,7 @@ import { UpdateNotice } from "@/components/shell/UpdateNotice";
  * own loading.tsx; do not give one to all of them.
  */
 
-/** first path segment → module key; anything not listed is open to every signed-in person (e.g. /membership) */
-const ROUTE_MODULE: Record<string, string> = { dashboard: "dashboard", orders: "orders", tables: "orders", "online-orders": "online-orders", kitchen: "kitchen", billing: "billing", invoices: "invoices", menu: "menu", inventory: "inventory", scan: "scan", tomorrow: "tomorrow", frontdesk: "frontdesk", rooms: "rooms", housekeeping: "housekeeping", guests: "guests", facilities: "facilities", reservations: "reservations", pulse: "pulse", channels: "channels", labour: "labour", proof: "proof", neighbours: "neighbours", reports: "reports", staff: "staff", settings: "settings", tax: "tax" };
+/* first path segment → module key: lib/routeModule.ts (the dashboard asks the same map before it offers a link) */
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const s = await requireSession();
   // An owner signing in on a temporary password gets no further than this until they change it —
@@ -59,7 +59,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const inGrace = tempAccess && new Date(tempAccess) > new Date();
   if (s.profile.must_change_password && !inGrace) redirect("/account/password");
   const path = (await headers()).get("x-pathname") ?? "";
-  const key = ROUTE_MODULE[path.split("/")[1] ?? ""];
+  const key = moduleOf(path);
   const mods = modulesFor(s.restaurant.property_type, s.profile.role, s.restaurant.enabled_modules ?? null, s.profile.allowed_modules ?? null);
   /**
    * Send someone who lands on a locked section to one they actually have. This used to redirect
