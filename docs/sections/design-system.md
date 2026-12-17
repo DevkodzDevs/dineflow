@@ -1035,3 +1035,12 @@ wrapping on a phone (two inline boxes, not an overlap).
   listed `toast` ran again. **Close shift** reopened on the next, empty shift and the summary it had just shown (with
   Copy / WhatsApp) was gone, the counted cash still in the box ("₹878 over vs ₹0 expected"); **Chat** dropped and re-made
   its live channel. Do not make it unstable again.
+
+## 2026-12-17 — the card's bottom edge reaches the card's sides (`.deck-foot`)
+
+The B22 foot (2026-12-13) sat in main.deck-card's content box, so its two round corners were drawn 32px inside the card (48px
+from 1536px): on paper a dark wedge showed on the cream card at the content's left edge while the card's own corner stood
+beside it. `.deck-foot` now takes `margin-inline: -2rem` (`-3rem` from 1536px, the card's `md:px-8 2xl:px-12`), and its
+`::after` runs 2px past each side with frame-coloured strips, so royal's 1px gold ring does not run on beside the arc.
+Checked in paper, dark, royal and ember at 1920, 1440 and 834, scrolled and at rest: the foot spans the card exactly
+(main 256–1416 = foot 256–1416 at 1440). Phones have no foot, as before.

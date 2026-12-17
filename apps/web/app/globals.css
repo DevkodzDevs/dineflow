@@ -545,16 +545,22 @@ html[data-palette="royal"] .deck { --deck-ring: rgb(184 145 58 / .45); --deck-ri
 html[data-palette="ember"] .deck { --deck-ring: rgb(255 255 255 / .05); }
 .deck-foot { display: none; }
 @media (min-width: 768px) {
-  .deck-foot { display: block; position: sticky; bottom: 12px; height: 0; margin-top: 40px; z-index: 20; pointer-events: none; }
-  .deck-foot::before { content: ""; position: absolute; left: calc(-1 * var(--deck-ring-w)); right: calc(-1 * var(--deck-ring-w)); top: 0; height: 12px; background: var(--deck-bg); }
+  .deck-foot { display: block; position: sticky; bottom: 12px; height: 0; margin-top: 40px; z-index: 20; pointer-events: none;
+    /* the card's whole width, not its content box: main.deck-card is px-8 (2xl: px-12), and inside that padding the corners sat 32px
+       in — a dark wedge on the cream card in paper (2026-12-17) */
+    margin-inline: -2rem; }
+  @media (min-width: 1536px) { .deck-foot { margin-inline: -3rem; } }
+  .deck-foot::before { content: ""; position: absolute; left: calc(-1 * var(--deck-ring-w) - 2px); right: calc(-1 * var(--deck-ring-w) - 2px); top: 0; height: 12px; background: var(--deck-bg); }
   /* no border-radius here: a box's background is clipped to its rounded shape, which would cut away the very corners we paint.
      The arcs are gradients: transparent inside the circle, the ring colour on its edge, the frame colour outside; the straight
      hairline joins them along the bottom (the card's own ring runs down the sides above). */
-  .deck-foot::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: var(--radius-xl);
+  .deck-foot::after { content: ""; position: absolute; left: -2px; right: -2px; bottom: 0; height: var(--radius-xl);   /* 2px past each side: the card's own ring (1px in royal) runs down beside the arc otherwise */
     background:
-      radial-gradient(circle at 100% 0, transparent calc(var(--radius-xl) - var(--deck-ring-w)), var(--deck-ring) calc(var(--radius-xl) - var(--deck-ring-w)), var(--deck-ring) var(--radius-xl), var(--deck-bg) var(--radius-xl)) left bottom / var(--radius-xl) var(--radius-xl) no-repeat,
-      radial-gradient(circle at 0 0, transparent calc(var(--radius-xl) - var(--deck-ring-w)), var(--deck-ring) calc(var(--radius-xl) - var(--deck-ring-w)), var(--deck-ring) var(--radius-xl), var(--deck-bg) var(--radius-xl)) right bottom / var(--radius-xl) var(--radius-xl) no-repeat,
-      linear-gradient(var(--deck-ring), var(--deck-ring)) left var(--radius-xl) bottom 0 / calc(100% - 2 * var(--radius-xl)) var(--deck-ring-w) no-repeat; }
+      radial-gradient(circle at 100% 0, transparent calc(var(--radius-xl) - var(--deck-ring-w)), var(--deck-ring) calc(var(--radius-xl) - var(--deck-ring-w)), var(--deck-ring) var(--radius-xl), var(--deck-bg) var(--radius-xl)) left 2px bottom 0 / var(--radius-xl) var(--radius-xl) no-repeat,
+      radial-gradient(circle at 0 0, transparent calc(var(--radius-xl) - var(--deck-ring-w)), var(--deck-ring) calc(var(--radius-xl) - var(--deck-ring-w)), var(--deck-ring) var(--radius-xl), var(--deck-bg) var(--radius-xl)) right 2px bottom 0 / var(--radius-xl) var(--radius-xl) no-repeat,
+      linear-gradient(var(--deck-ring), var(--deck-ring)) left calc(var(--radius-xl) + 2px) bottom 0 / calc(100% - 2 * var(--radius-xl) - 4px) var(--deck-ring-w) no-repeat,
+      linear-gradient(var(--deck-bg), var(--deck-bg)) left bottom / 2px 100% no-repeat,
+      linear-gradient(var(--deck-bg), var(--deck-bg)) right bottom / 2px 100% no-repeat; }
 }
 @media print { .deck-foot { display: none; } }
 
