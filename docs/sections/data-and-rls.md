@@ -2053,3 +2053,24 @@ the app's server counts the visitor first.
   words; another visitor and another kind are separate; null / empty / junk fingerprints pass uncounted; an unknown kind
   22023; book ten then refused; as the service role `dine_track` runs; six hits recorded; no `visitor_gate` after rollback;
   the ten functions kept with anon still are.
+
+## 0242 — check-in, check-out and a new stay ask who is calling (2026-12-17, after T7)
+
+- **What was wrong:** `check_in`, `check_out` and `create_booking` (0228's bodies) asked only that the booking or room be this
+  property's. Any signed-in login of a resort — chef, housekeeper, waiter, store — could check a guest in or out, take the
+  check-out payment or make a stay straight through the API. T7 (0240) fenced `booking_move_room`; these three were left.
+- **What it is now:** the live bodies, unchanged, plus one line at the top of each: `has_module('frontdesk') is not true` →
+  42501 *Front desk is not open to you here* — the menu's own rule (effective_modules), as 0240 gave the room move. Callers:
+  Front desk's board, folio and online check-in panel, its offline queue, and the flow test (a front-desk login). The guest's
+  booking page uses `public_book`, untouched. The check comes before 0228's replay answers, so a login whose Front desk was
+  taken away is told so instead of "done"; the queue holds that refusal for a person (`sync.ts`, "not open to you").
+- A property with no section list (`enabled_modules` null — three of the five restaurants on live) passes the check, as its
+  menu rule does; a restaurant has no rooms, so `create_booking` stops at *room not found*.
+- **Checked:** `dry0242.mjs` 61/61 in one rolled-back transaction (live, disk warm 73 ms, open 13 s; only rows it made and the
+  three definitions): each body is the live one but for the check; grants unchanged; on a throwaway resort, owner, manager,
+  front desk and a cashier ticked into Front desk go through all three (a whole stay: booked → in → out, invoice made), and a
+  front-desk login with its tick off, cashier, waiter, chef, housekeeping, store, supervisor and employee are refused on all
+  three with the plain words; a restaurant whose sections leave out Front desk is refused, one with none stops at *room not
+  found*; another resort's owner still meets *not found*; 0228's replay still answers done for the desk and is refused for a
+  chef; anon cannot execute any of them. `lib/offline/more.test.ts` +3: a queued check-in, check-out or booking refused this
+  way is held at once, sent once.

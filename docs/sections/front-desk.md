@@ -50,7 +50,9 @@ same room type only, free of other stays for those nights, ready by the property
 when `hk_inspect_required`, else clean or inspected), inspected before clean, same floor first.
 The arrival row shows *Move to 308*; `booking_move_room` (0081) re-checks all of that, releases the
 old room if this booking was holding it today and holds the new one. Since 0240 (T7) it also asks that the caller holds Front
-desk — the only screen with *Move to N* — else 42501 *Front desk is not open to you here* (data-and-rls.md 0240 *Who may*).
+desk — the only screen with *Move to N* — else 42501 *Front desk is not open to you here* (data-and-rls.md 0240 *Who may*). Since 0242 (same day)
+check-in, check-out and a new booking ask the same — whoever cannot open Front desk is refused with the same words
+(data-and-rls.md, 0242).
 
 **WhatsApp from the folio** (`[id]/FolioClient.tsx`, in the Guest card). Reserved: *Confirm on
 WhatsApp* — room type and number, both dates, nights, booking number. Checked in: *Welcome on

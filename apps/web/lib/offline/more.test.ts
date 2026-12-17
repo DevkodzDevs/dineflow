@@ -95,6 +95,21 @@ describe("a refusal from 0240's checks waits for a person at once (0240)", () =>
   });
 });
 
+describe("0242: a queued check-in, check-out or booking by a login without Front desk waits for a person", () => {
+  it.each([
+    ["check_in", { booking_id: "b1", client_id: "i1", at: AT }, "check_in"],
+    ["check_out", { booking_id: "b1", payments: [{ method: "cash", amount: 500 }], client_id: "o1", at: AT }, "check_out"],
+    ["booking_new", { guest: { full_name: "Asha" }, room_id: "r1", check_in: "2026-12-18", check_out: "2026-12-19", adults: 2, children: 0, rate: 2000, advance: 0, source: "walk_in", notes: null, client_id: "n1", at: AT }, "create_booking"],
+  ] as const)("%s refused with \"Front desk is not open to you here\" is held, sent once", async (kind, args, fn) => {
+    rpc.mockResolvedValue({ error: { message: "Front desk is not open to you here", code: "42501" } });
+    await seed(kind as JobKind, { ...args });
+    await flush();
+    const j = await only();
+    expect(sent()).toEqual([fn]);
+    expect(j.held).toBe(true); expect(j.tries).toBe(0); expect(j.error).toBe("Front desk is not open to you here");
+  });
+});
+
 describe("one thing at a time, in the order it was done (0240)", () => {
   it("a check-in waits while that stay's room move has not gone", async () => {
     rpc.mockImplementation(async (fn: string) => (fn === "booking_move_room" ? { error: { message: "network down" } } : { error: null }));

@@ -1138,3 +1138,13 @@ renders it again; see website.md before making it cacheable.
 - **Not run: the sync half** — it needs 0240 on the server, and 0240 is dry-run only. When it is applied: `p0240.mjs` with the
   line back before the browser closes — each row once, dated when done; then a move onto a room booked meanwhile is held with
   its reason and the stay has not moved.
+
+## 2026-12-17 — who may check in, check out or book a stay (0242): `dry0242.mjs` (61), scratchpad `r242`
+
+| Probe | Checks | What |
+| --- | --- | --- |
+| `dry0242.mjs` | 61 | 0242 in ONE rolled-back transaction on live (`node dry0242.mjs <worktree>`; stops if the warm `pg_timezone_names` is over 800 ms; `lock_timeout` 2 s). The three bodies compared with the live ones line by line but for the check; grants and one-function-per-name unchanged; a throwaway resort with fourteen logins (every role, a desk login with its Front desk tick off, a cashier ticked into it), a restaurant with sections, one without, another resort: each login × each function refused 42501 exactly when `has_module('frontdesk')` is false for it; a whole stay by the desk; 0228's replays (same client id) answered for the desk, refused for a chef; anon; then: no `dry42` property left, live `check_in` untouched. |
+| `lib/offline/more.test.ts` (committed) | +3 | `check_in`, `check_out`, `booking_new` jobs refused with *Front desk is not open to you here* are held at once, tries 0, the call made once. |
+
+Probe slip, fixed before the 61: the first run expected a throwaway restaurant inserted without `enabled_modules` to lack
+Front desk — a null section list means every section (effective_modules), so the migration's header was corrected to say so.
