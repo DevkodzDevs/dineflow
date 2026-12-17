@@ -12,19 +12,30 @@ import { Loader2 } from "lucide-react";
 import type { GameKey } from "@/lib/corner";
 import type { GameProps } from "@/lib/corner/kit";
 
-function GameLoading() {
-  return (
-    <div className="h-full w-full grid place-items-center text-[var(--color-label-2)]" role="status" aria-label="Loading the game" data-game-loading>
-      <Loader2 size={28} className="animate-spin" aria-hidden />
-    </div>
-  );
+/**
+ * The games already drawn in the new look (look, T3). A game in this set fills the whole frame and reserves the HUD band itself
+ * (`padding-top: var(--hud-top)`); a game not in it plays inside a rounded, theme-coloured card below the HUD, on the world's gradient
+ * (`play/GameFrame.tsx`). T5–T8 add their key as each game is redrawn; T8 deletes this set and the legacy card.
+ */
+export const NEW_LOOK: ReadonlySet<GameKey> = new Set<GameKey>();
+
+/** The spinner while a game's chunk loads: white on the world for a new-look game, the theme's grey on an old game's card. */
+function loadingFor(game: GameKey) {
+  const fresh = NEW_LOOK.has(game);
+  return function GameLoading() {
+    return (
+      <div className="h-full w-full grid place-items-center" style={{ color: fresh ? "var(--g-white)" : "var(--color-label-2)", paddingTop: fresh ? "var(--hud-top)" : undefined }} role="status" aria-label="Loading the game" data-game-loading>
+        <Loader2 size={28} className="animate-spin" aria-hidden />
+      </div>
+    );
+  };
 }
 
 export const GAME_COMPONENTS: Record<GameKey, ComponentType<GameProps>> = {
-  menu_master: dynamic<GameProps>(() => import("../games/MenuMaster"), { ssr: false, loading: GameLoading }),
-  super_over: dynamic<GameProps>(() => import("../games/SuperOver"), { ssr: false, loading: GameLoading }),
-  kitchen_rush: dynamic<GameProps>(() => import("../games/KitchenRush"), { ssr: false, loading: GameLoading }),
-  carrom: dynamic<GameProps>(() => import("../games/Carrom"), { ssr: false, loading: GameLoading }),
+  menu_master: dynamic<GameProps>(() => import("../games/MenuMaster"), { ssr: false, loading: loadingFor("menu_master") }),
+  super_over: dynamic<GameProps>(() => import("../games/SuperOver"), { ssr: false, loading: loadingFor("super_over") }),
+  kitchen_rush: dynamic<GameProps>(() => import("../games/KitchenRush"), { ssr: false, loading: loadingFor("kitchen_rush") }),
+  carrom: dynamic<GameProps>(() => import("../games/Carrom"), { ssr: false, loading: loadingFor("carrom") }),
 };
 
 const LOADERS: Record<GameKey, () => Promise<unknown>> = {

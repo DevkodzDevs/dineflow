@@ -6,6 +6,8 @@
  * - `seeded`: the server's seed → the same run of numbers on every device (mulberry32, shared with the TV loop).
  * - `startLoop`: a fixed-step loop on requestAnimationFrame that runs only while asked; the game stops it on pause and unmount.
  * - `fitCanvas`: a sharp canvas (device pixel ratio capped at 2, or lower: `maxDpr`, which `perf.ts` perfGuard cuts on a slow phone).
+ * - `topInset`: the HUD band a game keeps clear — the frame floats its HUD over the scene and gives a new-look game's root
+ *   `padding-top: var(--hud-top)`; canvas code reads the resolved number from that padding (look, T3).
  * - `themeColors`: the app theme's colours, for the old games only. The new look does not follow the theme: its colours are
  *   `lib/corner/art/palette.ts` (docs/decisions.md, 2026-12-17), and `themeColors` goes when the last game has moved (T8).
  * - `sfx`: a few short WebAudio blips of our own (no audio files), silent until a tap has unlocked sound (`lib/notify.ts`).
@@ -100,6 +102,16 @@ export function fitCanvas(canvas: HTMLCanvasElement, maxDpr = 2): { ctx: CanvasR
   const ctx = canvas.getContext("2d");
   ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
   return { ctx, w, h };
+}
+
+/**
+ * The pixels the frame's HUD takes from the top of a game's root: its resolved `padding-top` (`var(--hud-top)`, the HUD's height plus the
+ * safe area). A game that draws on a canvas calls this on mount and on resize and keeps its play field below it. 0 for no element.
+ */
+export function topInset(el: Element | null): number {
+  if (!el || typeof getComputedStyle === "undefined") return 0;
+  const v = parseFloat(getComputedStyle(el).paddingTop);
+  return Number.isFinite(v) ? v : 0;
 }
 
 /** The theme's colours, read from the CSS tokens — read at round start and again when the theme changes (`onThemeChange`). */

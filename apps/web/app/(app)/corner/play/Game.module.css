@@ -1,0 +1,335 @@
+/*
+ * The Staff corner's game kit (look, T3): the frame, the HUD, the buttons and the paper cards.
+ *
+ * Colours are only `var(--g-*)` — the custom properties `worldVars()` sets on the frame's root (lib/corner/art/palette.ts) — so the
+ * frame looks the same in dark, paper, royal and ember. The one exception is `.legacy`, the card an old game plays in until its own
+ * task: that follows the theme on purpose. No backdrop-filter, no CSS filter, no blend modes, no animated shadows: transform and
+ * opacity only. A module class beats a Tailwind utility (unlayered), so colour and type live here; layout may live in utilities.
+ */
+
+/* ───────── the scope root: the frame itself ───────── */
+.scope {
+  --g-font: var(--font-baloo), var(--font-manrope), "Noto Sans Tamil", "Noto Sans Devanagari", "Tamil Sangam MN", "Kohinoor Devanagari", "Nirmala UI", "Latha", "Mangal", system-ui, sans-serif;
+  --g-body: var(--font-manrope), "Noto Sans Tamil", "Noto Sans Devanagari", "Tamil Sangam MN", "Kohinoor Devanagari", "Nirmala UI", "Latha", "Mangal", system-ui, sans-serif;
+  --hud-h: 60px;
+  --hud-top: calc(var(--hud-h) + env(safe-area-inset-top, 0px));
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  z-index: 60;
+  overflow: hidden;
+  font-family: var(--g-body);
+  color: var(--g-white);
+  -webkit-tap-highlight-color: transparent;
+}
+@media (min-width: 640px) {
+  .scope { --hud-h: 72px; }
+}
+
+.stage {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  min-width: 0;
+}
+.fill { position: absolute; inset: 0; min-width: 0; }
+
+/* an old game: a rounded, theme-coloured card on the world, below the HUD, until its own task redraws it */
+.legacy {
+  position: absolute;
+  top: var(--hud-top);
+  left: max(12px, env(safe-area-inset-left, 0px));
+  right: max(12px, env(safe-area-inset-right, 0px));
+  bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  border-radius: 24px;
+  overflow: hidden;
+  background: var(--color-card);
+  color: var(--color-label);
+  box-shadow: 0 6px 0 var(--g-shadow);
+}
+
+/* ───────── the world behind everything ───────── */
+.backdrop { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.world_super_over { background: linear-gradient(to bottom, var(--g-sky-1) 0, var(--g-sky-2) 34%, var(--g-grass-1) 34%, var(--g-grass-2) 100%); }
+.world_kitchen_rush { background: linear-gradient(to bottom, var(--g-tile) 0, var(--g-tile) 70%, var(--g-steel-1) 70%, var(--g-steel-2) 100%); }
+.world_menu_master { background: linear-gradient(to bottom, var(--g-stage-1), var(--g-stage-2)); }
+.world_carrom { background: linear-gradient(to bottom, var(--g-room-1), var(--g-room-2)); }
+.world_lobby { background: linear-gradient(to bottom, var(--g-bg-1), var(--g-bg-3) 60%, var(--g-bg-4)); }
+/* a soft light from above: one static radial, no animation */
+.glow {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 70% 45% at 50% 0%, color-mix(in srgb, var(--g-white) 22%, transparent), transparent 70%);
+}
+
+/* ───────── the HUD ───────── */
+.hud {
+  position: absolute;
+  z-index: 30;
+  top: env(safe-area-inset-top, 0px);
+  left: max(10px, env(safe-area-inset-left, 0px));
+  right: max(10px, env(safe-area-inset-right, 0px));
+  height: var(--hud-h);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  pointer-events: none;
+}
+.hud > * { pointer-events: auto; }
+.hud > .spacer { flex: 1 1 0; min-width: 0; pointer-events: none; }
+@media (min-width: 640px) {
+  .hud { left: max(24px, env(safe-area-inset-left, 0px)); right: max(24px, env(safe-area-inset-right, 0px)); gap: 14px; }
+}
+
+.pill {
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 1 auto;
+  min-width: 0;
+  height: 44px;
+  padding: 0 14px 0 6px;
+  border-radius: 999px;
+  background: var(--g-pill);
+  color: var(--g-pill-ink);
+  font-family: var(--g-font);
+  font-weight: 800;
+  font-size: 16px;
+  line-height: 1;
+  box-shadow: 0 4px 0 var(--g-shadow);
+}
+/* the global royal rule `html[data-palette="royal"] :is(h1, h2, h3, .large-title)` weighs (0,2,1): the doubled class (0,3,0) keeps the games on Baloo */
+.scope .pillText.pillText { margin: 0; font: inherit; letter-spacing: inherit; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pillNoText { padding-right: 6px; }
+.disc {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--g-disc, var(--g-ink-soft));
+  color: var(--g-white);
+}
+@media (min-width: 640px) {
+  .pill { height: 52px; font-size: 22px; padding: 0 20px 0 8px; gap: 10px; }
+  .pillNoText { padding-right: 8px; }
+  .disc { width: 36px; height: 36px; }
+}
+/* a phone, mid-round: the title's words give way to the score and the time (the title is on the Ready card already) */
+@media (max-width: 639px) {
+  .scope .pillCompact .pillText.pillText { display: none; }
+  .pillCompact { flex: none; padding-right: 6px; }
+}
+/* a small phone, mid-round: the round pill is dropped too — close, Practice, score, time and sound is all that fits at 360 */
+@media (max-width: 420px) {
+  .hud { gap: 6px; }
+  .pillCompact { display: none; }
+  .chip { min-width: 50px; padding: 0 7px; }
+  .chipValue { font-size: 22px; }
+  .tag { padding: 0 7px; font-size: 11px; }
+}
+
+/* the small tag beside the title: Practice, Live */
+.tag {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: var(--g-chip);
+  color: var(--g-ink);
+  font-family: var(--g-font);
+  font-weight: 800;
+  font-size: 12px;
+  line-height: 1;
+  box-shadow: 0 3px 0 var(--g-shadow);
+}
+.tagLive { background: var(--g-right); color: var(--g-ink); }
+
+/* a number chip: small caps label over a big Baloo number */
+.chip {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 58px;
+  height: 52px;
+  padding: 0 10px;
+  border-radius: 16px;
+  background: var(--g-chip);
+  color: var(--g-ink);
+  box-shadow: 0 4px 0 var(--g-shadow);
+}
+.chipLabel { font-family: var(--g-body); font-weight: 800; font-size: 10px; line-height: 1; letter-spacing: .12em; text-transform: uppercase; color: var(--g-chip-label); }
+.chipValue { font-family: var(--g-font); font-weight: 800; font-size: 24px; line-height: 1.05; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chipGold { background: linear-gradient(var(--g-gold-1), var(--g-gold-2)); color: var(--g-gold-ink); }
+.chipGold .chipLabel { color: var(--g-gold-label); }
+.chipDanger .chipValue { color: var(--g-wrong); }
+@media (min-width: 640px) {
+  .chip { min-width: 96px; height: 60px; padding: 0 18px; border-radius: 20px; box-shadow: 0 5px 0 var(--g-shadow); }
+  .chipLabel { font-size: 11px; }
+  .chipValue { font-size: 30px; }
+}
+
+/* ───────── buttons ───────── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 18px;
+  font-family: var(--g-font);
+  font-weight: 800;
+  font-size: 18px;
+  line-height: 1.1;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: 0 5px 0 var(--g-shadow);
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform .08s;
+}
+.btn:active { transform: translateY(3px); }
+.btn:focus-visible { outline: 3px solid var(--g-ring); outline-offset: 3px; }
+.btn:disabled, .btn[aria-disabled="true"] { opacity: .65; cursor: default; }
+.btn:disabled:active { transform: none; }
+.btnLg { min-height: 56px; font-size: 22px; padding: 0 28px; border-radius: 20px; }
+.btnBlock { width: 100%; }
+.btnIcon { width: 44px; padding: 0; border-radius: 14px; flex: none; }
+.btnGold { background: linear-gradient(var(--g-gold-1), var(--g-gold-2)); color: var(--g-gold-ink); }
+.btnWhite { background: var(--g-chip); color: var(--g-ink); }
+.btnSoft { background: color-mix(in srgb, var(--g-ink) 9%, var(--g-white)); color: var(--g-ink); box-shadow: 0 4px 0 color-mix(in srgb, var(--g-ink) 20%, transparent); }
+.btnDark { background: var(--g-pill); color: var(--g-pill-ink); }
+@media (min-width: 640px) {
+  .btnIcon { width: 52px; min-height: 52px; border-radius: 18px; }
+}
+.spin { animation: gspin .8s linear infinite; }
+@keyframes gspin { to { transform: rotate(360deg); } }
+
+/* ───────── paper cards (Ready, Not now, the result, the lock) ───────── */
+.panel {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow-y: auto;
+  display: flex;
+  padding: calc(var(--hud-top) + 8px) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+}
+.paper {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 24rem;
+  min-width: 0;
+  margin: auto;
+  padding: 22px 20px 20px;
+  border-radius: 28px;
+  background: var(--g-white);
+  color: var(--g-ink);
+  text-align: center;
+  box-shadow: 0 8px 0 var(--g-shadow), 0 22px 40px var(--g-shadow);
+  animation: gpop .28s ease-out both;
+}
+@keyframes gpop { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: none; } }
+.stack { display: flex; flex-direction: column; align-items: stretch; gap: 12px; min-width: 0; }
+.scope .cardTitle.cardTitle { margin: 0; letter-spacing: normal; text-wrap: wrap; font-family: var(--g-font); font-weight: 800; font-size: 30px; line-height: 1.1; color: var(--g-ink); overflow-wrap: anywhere; }
+.cardText { margin: 0; font-family: var(--g-body); font-weight: 600; font-size: 15px; line-height: 1.4; color: var(--g-ink-soft); overflow-wrap: anywhere; }
+.cardLabel { font-family: var(--g-body); font-weight: 800; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--g-chip-label); }
+.cardScore { font-family: var(--g-font); font-weight: 800; font-size: 64px; line-height: 1; color: var(--g-ink); overflow-wrap: anywhere; }
+.cardStatus { margin: 0; font-family: var(--g-body); font-weight: 800; font-size: 15px; line-height: 1.35; color: var(--g-ink); overflow-wrap: anywhere; }
+.badge {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: linear-gradient(var(--g-gold-1), var(--g-gold-2));
+  color: var(--g-gold-ink);
+  font-family: var(--g-font);
+  font-weight: 800;
+  font-size: 18px;
+  line-height: 1;
+  box-shadow: 0 3px 0 var(--g-shadow);
+}
+/* the corner's mascot peeks over the card's top edge; gone on a short screen */
+.mascot { display: flex; justify-content: center; height: 120px; margin: -88px 0 12px; pointer-events: none; }
+.mascotSlot { display: block; height: 120px; margin: -88px 0 12px; width: 1px; }
+@media (max-height: 520px) {
+  .mascot, .mascotSlot { display: none; }
+}
+.iconDisc {
+  align-self: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 20px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(var(--g-gold-1), var(--g-gold-2));
+  color: var(--g-gold-ink);
+  box-shadow: 0 5px 0 var(--g-shadow);
+}
+
+/* the scrim behind a card that covers a running game (sending, lock) */
+.scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  padding: calc(var(--hud-top) + 8px) 16px max(16px, env(safe-area-inset-bottom, 0px));
+  background: color-mix(in srgb, var(--g-pill) 62%, transparent);
+  overflow-y: auto;
+}
+.lockScrim { z-index: 20; }
+.sending { display: inline-flex; align-items: center; justify-content: center; gap: 10px; font-family: var(--g-font); font-weight: 800; font-size: 20px; }
+
+/* ───────── big words and bubbles (used by the games' own screens) ───────── */
+.big {
+  font-family: var(--g-font);
+  font-weight: 800;
+  line-height: 1;
+  color: var(--g-white);
+  text-align: center;
+  text-shadow:
+    -3px 0 0 var(--g-outline), 3px 0 0 var(--g-outline), 0 -3px 0 var(--g-outline), 0 3px 0 var(--g-outline),
+    -2px -2px 0 var(--g-outline), 2px -2px 0 var(--g-outline), -2px 2px 0 var(--g-outline), 2px 2px 0 var(--g-outline),
+    0 7px 0 var(--g-outline);
+}
+.bigGold { color: var(--g-gold-1); }
+.bubble {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  padding: 10px 16px;
+  border-radius: 22px;
+  background: var(--g-white);
+  color: var(--g-ink);
+  font-family: var(--g-font);
+  font-weight: 800;
+  font-size: 18px;
+  line-height: 1.2;
+  box-shadow: 0 5px 0 var(--g-shadow);
+  overflow-wrap: anywhere;
+}
+.bubble::after {
+  content: "";
+  position: absolute;
+  left: 26px;
+  bottom: -14px;
+  border: 10px solid transparent;
+  border-top: 14px solid var(--g-white);
+  border-bottom: 0;
+}
+.bubbleRight::after { left: auto; right: 26px; }

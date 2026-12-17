@@ -3,7 +3,7 @@
 **Routes** `/corner` · `/corner?tab=board|games|music|setup` (`setup` is the owner's; anyone else lands on Board)
 **Files**
 - Screen: `app/(app)/corner/page.tsx` (fetches; works out `watches`) · `CornerClient.tsx` (the tabs) · `CornerBoard.tsx` · `CornerGames.tsx` · `CornerMusic.tsx` · `CornerSetup.tsx` (the owner's six cards) · `actions.ts`
-- The game shell: `play/GameFrame.tsx` (the pane) · `play/useRound.ts` (the server calls) · `play/roundReducer.ts` + test · `play/LockOverlay.tsx` · `play/registry.tsx` (`GAME_COMPONENTS`, `prefetchGames`)
+- The game shell: `play/GameFrame.tsx` (the full-screen frame) · `play/useRound.ts` (the server calls) · `play/roundReducer.ts` + test · `play/LockOverlay.tsx` · `play/registry.tsx` (`GAME_COMPONENTS`, `NEW_LOOK`, `prefetchGames`) · `play/hud.tsx` + `play/Game.module.css` (the kit) · `play/WorldBackdrop.tsx` · `play/PanelArt.tsx` (the mascot, its own chunk)
 - The games: `games/MenuMaster.tsx` · `games/SuperOver.tsx` · `games/KitchenRush.tsx` · `games/Carrom.tsx` · `games/CarromTable.tsx` · `games/CarromLive.tsx`
 - The look (see **Look** below): `play/Art.tsx` · `play/gameFont.ts` · `lib/corner/art/` (`palette` `svg` `sprite` `people` `food` + `art.test.ts`) · `lib/corner/perf.ts` · `lib/corner/look.test.ts` · `public/fonts/Baloo2.woff2`
 - Logic, each with a test: `lib/corner.ts` (types, `GAMES`, `BOUNDS`, settings, `gateOf`) · `lib/corner/kit.ts` (`GameProps`, `seeded`, `startLoop`, `fitCanvas`, `themeColors`, `sfx`, `buzz`) ·
@@ -40,8 +40,8 @@ The owner or a manager takes a score off with **Take off** (`corner_score_void`;
 
 ## The game shell (T4)
 
-`CornerGames` shows the gate (`gateOf`: off → busy → limit → break → open, `data-gate`) and one card per game the owner has on (or *No game is on* when none is); **Play** opens `GameFrame` — a full
-screen on a phone, a centred card from 834 px — with a history entry, so Back, Escape and the × all close it. `useRound` runs the round:
+`CornerGames` shows the gate (`gateOf`: off → busy → limit → break → open, `data-gate`) and one card per game the owner has on (or *No game is on* when none is); **Play** opens `GameFrame` — the
+whole screen at every width (see **The frame**, below) — with a history entry, so Back, Escape and the × all close it. `useRound` runs the round:
 
 - **start** `corner_session_start({p_game, p_client_id})`, a fresh UUID; a network retry sends the same id and replays the same round. Offline (or the call
   fails on the network) and `offline_play` on → a **practice** round with a local seed, never sent. Carrom always starts as practice (see live, below).
@@ -56,7 +56,7 @@ screen on a phone, a centred card from 834 px — with a history entry, so Back,
   `router.refresh()` runs once when it closes after a counted round.
 
 `GameProps` = `{seed, allowS, practice, paused, timeUp, menu, onScore, onEnd, session?, locked?, onLive?}`. Every game root fills the stage
-(`h-full`, `min-h-0`) and carries `data-game-root={key}`. Sound: `sfx` (WebAudio, mute in localStorage `df-corner-mute`).
+(`h-full`, `min-h-0`) and carries `data-game-root={key}`; a new-look game also pads its root by `var(--hud-top)`. Sound: `sfx` (WebAudio, mute in localStorage `df-corner-mute`).
 
 ## The games
 
@@ -117,10 +117,25 @@ All RPCs return jsonb; writes are `security definer` with a pinned `search_path`
 re-marks Menu Master, and refuses a one-device Carrom score. `corner_matches` (0236) is a live match; RLS lets a property read its own, the browser writes
 nothing. Realtime policy `corner_match_listen`: select only, the two players only. `_corner_rt()` returns true — make it false and both phones poll, no deploy.
 
-## Look (the visual redesign, 2026-12-17 — T2 foundation; the screens follow in T3–T8)
+## Look (the visual redesign, 2026-12-17 — T2 foundation, T3 the frame; the games follow in T5–T8)
 
-Each game has a fixed world, palette and display font that **do not follow the app theme** (decisions.md, 2026-12-17). Nothing visible
-uses the kit yet; later tasks move one screen at a time.
+Each game has a fixed world, palette and display font that **do not follow the app theme** (decisions.md, 2026-12-17). The frame (T3) is the first thing
+that uses the kit; each game moves to it in its own task.
+
+**The frame (T3).** `play/GameFrame.tsx` is no longer a popup: a `position: fixed` box the size of the viewport (`100dvh`, safe areas) at **every** width — no centred card from 834 px.
+The root (`data-corner-frame`, `data-corner-world`, `role="dialog" aria-modal`) carries `baloo.variable`, the world's `worldVars()` inline, and the module class `.scope`, which defines
+`--g-font` / `--g-body`, **`--hud-h`** (60 px under 640 wide, 72 px above) and **`--hud-top`** (`--hud-h` + the top safe area). Layers, back to front: `WorldBackdrop` (a CSS gradient of the
+world's colours, nothing else) · the stage (`data-frame-stage`, `touch-action: none`: the game, or a paper card) · the HUD (`data-frame-hud`, floating over both: × · title pill with the game's
+Lucide icon · Practice / Live tag · score chip (not for Carrom) · time chip, red at 10 s · sound). The HUD bar lets taps through; its controls are 44 px (52 from 640 px). Under 640 px the
+title's words go while a round is on (the Ready card names the game), and under 420 px the pill goes too, so × · Practice · Score · Time · sound fits 360 px.
+Ready, Not now, the error, the result, *Sending your score…* and the lock are **paper cards** (`PaperCard`, white, ink text, `--g-*` only) centred on the world, so they are the same in the four themes;
+the corner's mascot (`PanelArt`, Ravi or Selvi, mood by result) peeks over the Ready and result cards and is its own `next/dynamic` chunk (hidden under 520 px tall). Buttons live in `GameFrame` /
+`LockOverlay` (`back.test.ts` allows *Back to* only there). Kept exactly: the history entry and Back / Escape / × closing, the body scroll lock, `key={state.startedAt}`, the sound button's two
+labels and every `data-*` hook.
+`registry.tsx` `NEW_LOOK` (empty until T5) is the set of games already redrawn: those fill the frame; any other plays inside `.legacy`, a rounded **theme-coloured** card below the HUD on the world's gradient,
+so an old game's colours still follow the theme until its task (T8 deletes the set and the card). `kit.ts` `topInset(el)` reads a game root's resolved `padding-top` for canvas code.
+The kit (`play/hud.tsx`): `GameButton` (gold / white / soft / dark, `loading` → spinner + `aria-busy`; `gameButtonClass` for a `<Link>`), `Chip`, `Pill`, `Tag`, `PaperCard`, `BigWord` (outline by `text-shadow`), `Bubble`.
+**Trap:** the global royal rule `html[data-palette="royal"] :is(h1, h2, h3, .large-title)` weighs (0,2,1), so a single class loses and royal shows Georgia; the heading classes in `Game.module.css` are doubled (`.cardTitle.cardTitle`) on purpose.
 
 **Art module** — `lib/corner/art/`:
 - `palette.ts` — the one file that owns colours: `PAL` (groups `ui`, `lobby`, `super_over`, `kitchen_rush`, `menu_master`, `carrom`) and
