@@ -55,7 +55,7 @@
 .backdrop { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
 .world_kitchen_rush { background: linear-gradient(to bottom, var(--g-tile) 0, var(--g-tile) 70%, var(--g-steel-1) 70%, var(--g-steel-2) 100%); }
 .world_menu_master { background: linear-gradient(to bottom, var(--g-stage-1), var(--g-stage-2)); }
-.world_double_up { background: linear-gradient(to bottom, var(--g-room-1), var(--g-room-2)); }
+.world_double_up { background: linear-gradient(to bottom, var(--g-felt-1), var(--g-felt-2)); }
 .world_lobby { background: linear-gradient(to bottom, var(--g-bg-1), var(--g-bg-3) 60%, var(--g-bg-4)); }
 /* a soft light from above: one static radial, no animation */
 .glow {

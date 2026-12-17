@@ -30,7 +30,7 @@ describe("the games and their bounds", () => {
   it("the bounds (as the client holds them)", () => {
     expect(BOUNDS.menu_master).toEqual({ capS: 180, maxScore: 1500, perSecond: null, minS: 10 });
     expect(BOUNDS.kitchen_rush).toEqual({ capS: 180, maxScore: 9000, perSecond: 50, minS: 20 });
-    expect(BOUNDS.double_up).toEqual({ capS: 180, maxScore: 20000, perSecond: 120, minS: 10 });
+    expect(BOUNDS.double_up).toEqual({ capS: 180, maxScore: 30000, perSecond: 160, minS: 10 });
     // a game cannot be shorter than its minimum nor longer than its cap
     for (const b of Object.values(BOUNDS)) expect(b.minS).toBeLessThan(b.capS);
   });

@@ -36,7 +36,7 @@ export const gameLabel = (k: string): string => GAMES.find((g) => g.key === k)?.
 export const BOUNDS: Record<GameKey, { capS: number; maxScore: number | null; perSecond: number | null; minS: number }> = {
   menu_master: { capS: 180, maxScore: 1500, perSecond: null, minS: 10 },
   kitchen_rush: { capS: 180, maxScore: 9000, perSecond: 50, minS: 20 },
-  double_up: { capS: 180, maxScore: 20000, perSecond: 120, minS: 10 },
+  double_up: { capS: 180, maxScore: 30000, perSecond: 160, minS: 10 },
 };
 
 /* ───────── settings ───────── */

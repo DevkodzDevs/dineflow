@@ -82,7 +82,7 @@ whole screen at every width (see **The frame**, below) — with a history entry,
 | --- | --- | --- |
 | **Menu Master** (T5) | 10 of this property's priced dishes (`corner_menu()`, cached in localStorage `df-corner-menu`); pick its price; 10 s each; at the end the missed ones to learn | 100 a right answer + up to 50 for speed (50 under 1 s, −1 per 200 ms after). **The server re-marks it** from `stats.answers [{item, price, ms}]` against `menu_items`; needs 8 dishes |
 | **Kitchen Rush** (T7) | tickets with dish photos (up to 24 thumbnails in Cache Storage `df-corner-v1`); three lives | ≤ min(9000, 45 × seconds); a perfect play ≈ 7,000. A round that loses three lives in under 20 s is refused as too short — on purpose |
-| **Double Up** (new, 0244) | a 4×4 slide-and-merge number puzzle on plates (its own task) | ≤ 20,000, 120 a second, a round 10–180 s |
+| **Double Up** (new, 0244) | a 4×4 slide-and-merge number puzzle on plates (its own task) | ≤ 30,000, 160 a second, a round 10–180 s |
 
 **Retired games.** The corner has three games: Kitchen Rush, Menu Master and Double Up. Tray Runner (the owner, 2026-12-17) and Super Over and Carrom (2026-12-18, with their files, tests and art) are gone from the code — `RETIRED_GAMES` in `lib/corner.ts` is the one place their keys
 are named — but **the SQL still knows the keys on purpose**: `0233`'s check constraint on `corner_sessions.game`, `_corner_game` and the old rounds in `corner_sessions` keep them (`0244` adds `double_up`, makes the three games the default and stops the owner's Setup from saving a retired one); retiring needed no migration of its own. Three reads therefore strip it, on the read path only:
@@ -91,6 +91,32 @@ three), `asBoard` drops the best of any game that is not a current key, and `asS
 champion badge. The save path (`validateSettings`) refuses it; the owner's next save of Games writes only the three. A phone with an old cached bundle can still start
 a round and the server accepts it — harmless, it ends when the bundle refreshes. To bring a game back, or retire another, change `GAME_KEYS` / `RETIRED_GAMES` and
 the SQL together.
+
+## Double Up (new, 2026-12-18 — key `double_up`, migration 0244 pending)
+
+A 4 × 4 slide-and-join puzzle on a tray of plates, one of the three games the corner keeps (decisions.md). The mechanic is the well-known sliding-number
+puzzle; its name, colours, tile style and layout are never used — plates carry our own ramp (`lib/corner/art/doubleUp.ts`) and dish pictures from `food.ts`.
+
+- **Rules** (`lib/corner/doubleUp.ts`, pure, tests in `doubleUp.test.ts`): a move slides every plate to the edge; two equal plates that meet join into their sum,
+  **once per move** (`4 4 8` slides to `8 8`, `2 2 2 2` to `4 4`, the pair nearest the edge first). A move that changes nothing is not a move — nothing spawns, the
+  generator is not touched. After a real move one plate spawns on a free cell: a 2 nine times in ten, a 4 one in ten, picked by `seeded()` from `kit.ts` — the same
+  seed and the same moves give the same game. Each plate has an id; a join makes a new plate (new id), so the screen slides the same element.
+- **Score** = the sum of the plates made by joins (4 + 4 → 8). The round ends when no move is left (`canMove`) or when the frame's clock reaches zero
+  (`GameProps.timeUp` → `onEnd` at once). `stats` = `{ biggest, moves }`. A finish in under ten seconds waits for the ten (the server's `minS`).
+- **Bounds (0244)** (`BOUNDS.double_up`): `capS 180`, `maxScore 30000`, `perSecond 160`, `minS 10` — loosened from a first 20,000 / 120 after the strong bot below passed both. Checked by simulation in `doubleUp.test.ts`:
+  a greedy bot at 6 moves a second for 180 s over 200 seeds scores at most 8,844 (29 % of the cap) and 87.7 points a second (55 % of the rate); a stronger
+  expectimax bot (not committed) reaches 22,188 and 123 a second (74 % / 77 %) — a person at about 3–4 moves a second makes 8–9,000, so the bounds never refuse a
+  real round and stop tampering, not scripts. If the owner wants scripts stopped too, the bounds are the place to tighten and the server could also check `stats.moves`.
+- **Screen** (`games/DoubleUp.tsx`, `DoubleUp.module.css`): plates are DOM cards (not canvas) moved by `transform` with a 0.11 s transition; a join pops (scale
+  .6 → 1.14 → 1, 0.2 s after the slide), a spawn grows in; the two plates that joined stay as ghosts for 150 ms and fade. Reduced motion: no transition, no
+  animation. Colours are `--g-*` from `TRAY_VARS` (felt, tray, wells) and the plate's own `--du-a/-b/-rim/-ink` set inline from `art/doubleUp.ts` (every ink holds 4.5:1,
+  `art/doubleUp.test.ts`). Sizes follow the board: `--bs` comes from container units (`cqw`/`cqh`), portrait = board over the little panel, landscape (aspect ≥ 13:10) = the panel
+  beside. Swipe is pointer events on the whole play area (24 px, one move per touch, `touch-action: none`), plus arrows and WASD. Panel: Best (local), Biggest, **New board**
+  (two taps; the clock keeps running, the score restarts, the seed becomes `seed + deal × 7919`). Plates from 64 up show a dish (dosa, biryani, curry bowl, gulab jamun,
+  chilli chicken), from 2048 a chef's crown.
+- **Wiring** (done by the lead at merge, not in this file's commit): a `double_up` entry in `GAME_KEYS`, `GAMES`, `BOUNDS`, `GAME_COMPONENTS`, `LOADERS`, the `NEW_LOOK` set,
+  `PILL` in `GameFrame.tsx`, the lobby's icon table; the tray colours are `TRAY_VARS` in `art/doubleUp.ts`; the frame backdrop group (felt) goes in `palette.ts` at merge. The frame's result card does not show the biggest plate (it has
+  no `stats`); the game shows it in the "Biggest" chip until the round ends.
 
 ## Music (T3 — 0235)
 

@@ -79,11 +79,11 @@ export const PAL = {
     answerViolet: { top: "#7c4dff", bottom: "#5b21b6", ink: "#ffffff" } as Answer,
   },
   /**
-   * Double Up's world — a first, small set (look, A2) so the frame and the backdrop have a world to read. The game's own task
-   * replaces it with the full palette (plates, tiles, the board); `room` is only the backdrop's gradient.
+   * Double Up's world: the green felt the tray sits on, for the frame's backdrop (Ready, result). The game paints the same
+   * felt itself from `TRAY_VARS` in `art/doubleUp.ts`; the plates' own ramp lives there too.
    */
   double_up: {
-    room: ["#14b8a6", "#0f4c5c"] as Pair,
+    felt: ["#1f9d6a", "#0a3d2c"] as Pair,
   },
 } as const;
 

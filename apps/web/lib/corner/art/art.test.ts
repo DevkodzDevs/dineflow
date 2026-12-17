@@ -159,7 +159,7 @@ describe("palette (look, T2)", () => {
       expect(v["--g-gold-2"]).toBe(PAL.ui.gold[1]);
     }
     expect(worldVars("menu_master")["--g-answer-violet-ink"]).toBe("#ffffff");
-    expect(worldVars("double_up")["--g-room-2"]).toBe(PAL.double_up.room[1]);
+    expect(worldVars("double_up")["--g-felt-2"]).toBe(PAL.double_up.felt[1]);
   });
   it("never reuses a shared name: no world key collides with the UI's (the kebab-cased variable would)", () => {
     const shared = new Set(Object.keys(PAL.ui));

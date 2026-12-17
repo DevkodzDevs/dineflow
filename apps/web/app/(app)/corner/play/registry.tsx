@@ -17,7 +17,7 @@ import type { GameProps } from "@/lib/corner/kit";
  * (`padding-top: var(--hud-top)`); a game not in it plays inside a rounded, theme-coloured card below the HUD, on the world's gradient
  * (`play/GameFrame.tsx`). T5–T8 add their key as each game is redrawn; T8 deletes this set and the legacy card.
  */
-export const NEW_LOOK: ReadonlySet<GameKey> = new Set<GameKey>();
+export const NEW_LOOK: ReadonlySet<GameKey> = new Set<GameKey>(["double_up"]);
 
 /** The spinner while a game's chunk loads: white on the world for a new-look game, the theme's grey on an old game's card. */
 function loadingFor(game: GameKey) {
@@ -38,11 +38,13 @@ function loadingFor(game: GameKey) {
 export const GAME_COMPONENTS: Partial<Record<GameKey, ComponentType<GameProps>>> = {
   menu_master: dynamic<GameProps>(() => import("../games/MenuMaster"), { ssr: false, loading: loadingFor("menu_master") }),
   kitchen_rush: dynamic<GameProps>(() => import("../games/KitchenRush"), { ssr: false, loading: loadingFor("kitchen_rush") }),
+  double_up: dynamic<GameProps>(() => import("../games/DoubleUp"), { ssr: false, loading: loadingFor("double_up") }),
 };
 
 const LOADERS: Partial<Record<GameKey, () => Promise<unknown>>> = {
   menu_master: () => import("../games/MenuMaster"),
   kitchen_rush: () => import("../games/KitchenRush"),
+  double_up: () => import("../games/DoubleUp"),
 };
 
 const asked = new Set<GameKey>();
