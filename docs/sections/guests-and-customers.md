@@ -30,7 +30,7 @@ spent, each with a reason. `loyalty_adjust` writes a manual correction with a no
 overwrites a balance. A refund takes back its share of the points the bill earned as a `reversal`
 row, "Refund CN-0001" (0237 — [billing-and-invoices.md](billing-and-invoices.md)); points redeemed
 on that bill stay spent. A voided bill gives back the points redeemed on it and takes back what it
-earned, never below zero — and (0241, 2026-12-17, not applied yet) its ledger row is what was taken,
+earned, never below zero — and (0241, 2026-12-17) its ledger row is what was taken,
 not all it earned. `loyalty_adjust` refuses a take larger than the balance ("only N points
 available", 0077), so it never needs to stop at zero. Today's only drift on live (8 customers) is one
 demo property's balances written without ledger rows ([data-and-rls.md](data-and-rls.md) → 0241).

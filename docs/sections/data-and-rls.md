@@ -1799,7 +1799,7 @@ so no temp table). **0235** `corner_music()` over the signage loops. **0236** `c
 property, the browser writes nothing; Realtime policy `corner_match_listen` lets only the match's two players read its `crn:` topic;
 `_corner_match_close` scores both rounds only when neither player was locked by new work. Details: [corner.md](corner.md).
 
-## 0237 — a refund takes back its share of the loyalty points (2026-12-17; NOT applied live)
+## 0237 — a refund takes back its share of the loyalty points (2026-12-17; applied live 2026-12-17)
 
 - The refusal for a bill that is not paid now says "void an unpaid bill, or take the balance of a part-paid one first" (with 0238).
 - The credit-note number in the cash movement's note and the `bill.refund` audit label was `lpad(n, 4, '0')`, which cuts a
@@ -1833,7 +1833,7 @@ property, the browser writes nothing; Realtime policy `corner_match_listen` lets
   the file and records it in `_dineflow_migrations` (as 0230 was). No code depends on it (`RefundSheet` does not read the
   result), so code and migration ship in either order.
 
-## 0238 — part-paid bills: a payment that leaves a balance (2026-12-17, task T2 — written and dry-run, NOT applied)
+## 0238 — part-paid bills: a payment that leaves a balance (2026-12-17, task T2 — applied live 2026-12-17)
 
 The owner's T2 (decisions.md, Billing and money): a bill can be part-paid and shows its balance
 ([billing-and-invoices.md](billing-and-invoices.md), same date). Number 0238 because 0231–0237 are held by other branches.
@@ -1883,7 +1883,7 @@ same signatures and marked `-- 0238` lines — `create or replace` keeps their g
 - **To apply** (the owner's go): the disk check, then 0238 alone with `node scripts/migrate.mjs --live`; 0238 before the code
   or with it (the code without it falls back to the total; *Take part payment* would answer that the function is missing).
 
-## 0239 — Web Push: devices and their waiting lines (2026-12-17, not applied)
+## 0239 — Web Push: devices and their waiting lines (2026-12-17, applied live 2026-12-17)
 Notifications when the app is closed (shell-and-nav.md, *Web Push*). Two tables, five functions, additive.
 - `push_subscriptions` (user, property, `endpoint` unique, `p256dh`, `auth`, `muted text[]`, `last_ok_at`, `fail_count`): RLS own read + own
   delete; **no INSERT/UPDATE for the API roles**; SELECT is column-granted — the keys (`p256dh`, `auth`) are never readable by a
@@ -1902,7 +1902,7 @@ Notifications when the app is closed (shell-and-nav.md, *Web Push*). Two tables,
   of ten; the service role's writes; once-only hand-over; the cascade; nothing left after (no table, no property, no login).
   Disk check first, every run: `pg_timezone_names` 987/140/164 ms (the script refused on the cold first read, re-timed 76/76/76), and on the final run 472/75/75. **Not applied.**
 
-## 0240 — more writes offline: a badge punch, a table booking, a room move (2026-12-17, written and dry-run; NOT applied)
+## 0240 — more writes offline: a badge punch, a table booking, a room move (2026-12-17, applied live 2026-12-17, before its code)
 Numbered 0240 because 0231–0239 are held by other branches. The same pattern as 0199 / 0228: a client id made on the device (sent
 again = landed once) and the moment it was done; every check the live call makes runs again when it lands; a refusal is held on
 the device for a person (shell-and-nav.md). Additive: three `client_id` columns, one table, two new functions, five re-made with
@@ -1983,7 +1983,7 @@ make it). Since T7 each of the four asks who is calling — the question its scr
   nobody working on a screen notices — only a call from outside one by a login without that section is refused (the unreleased
   phone app lists Scan for everyone: a waiter's badge punch there is refused now, a chef's goes through).
 
-## 0241 — a voided bill's take-back writes what it took (2026-12-17, task T6 — written and dry-run, NOT applied)
+## 0241 — a voided bill's take-back writes what it took (2026-12-17, task T6 — applied live 2026-12-17)
 
 Number 0241 because 0240 is held by another branch. One function re-made; no table, column or policy.
 - **What was wrong:** `bill_void_loyalty` (0072, the trigger after a bill turns void) takes back the points the bill earned with
@@ -2021,7 +2021,7 @@ Number 0241 because 0240 is held by another branch. One function re-made; no tab
   only pending file, or one transaction that runs it and records it in `_dineflow_migrations`, or after them in order. No code
   depends on it.
 
-## 0231 — Per-visitor limits on the public writes (2026-12-17, launch list B3b)
+## 0231 — Per-visitor limits on the public writes (2026-12-17, launch list B3b — applied live 2026-12-17, after its code f88194d; `b3b-actions.mjs` 15/15 on live before and after)
 
 The public writes had per-phone, per-place and per-property limits (0098, 0109) but none per sender: anyone with the
 public key could call them straight at the API, cycling phone numbers or spreading across every listed property. The

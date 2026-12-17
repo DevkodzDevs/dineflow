@@ -94,5 +94,5 @@ Camera paths need a real device; the headless suites cannot cover them.
   refusal (QR attendance off, a badge not found) is shown instead of being dropped. A typed badge is cleared from the box once it
   is punched or saved (Enter again would have punched it a second time). The toast is `punchWords`: "Ravi · punched IN /
   punched OUT / already done today" (it printed "OUT · undefined h" before).
-- When it lands the server checks it all again (staff-and-labour.md, data-and-rls.md 0240). Not applied yet: 0240 is dry-run only; the
+- When it lands the server checks it all again (staff-and-labour.md, data-and-rls.md 0240). 0240 was applied live on 2026-12-17; the
   screen with the line cut is in `p0240.mjs` (testing-and-gates.md).

@@ -509,4 +509,4 @@ room back to available.
   late check-out waiver, cancelling a booking. Changing a stay's dates has no action yet.
 - Checked: `dry0240.mjs` 86/86 rolled back (data-and-rls.md); `more.test.ts` (the check-in waits for the move, a held move holds
   only its own stay, a second move to the same stay waits for the first); `p0240.mjs` 32/32 in a browser with the line cut — the
-  client half (testing-and-gates.md). 0240 is not applied, so the landing is proved by the dry run only.
+  client half (testing-and-gates.md). 0240 was applied live on 2026-12-17; the landing is proved by the dry run.

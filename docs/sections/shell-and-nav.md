@@ -1552,4 +1552,4 @@ on every `usePathname` change — a locked path draws nothing and `router.replac
 - Checked: `lib/offline/more.test.ts` **30** (each new job reaches its own call with the client id and time; 16 refusals held at
   once; the order rules above, a held move, a same-millisecond tie; `badgeOf` / `punchWords`; the helpers online send the client
   id, a "Failed to fetch" queues with the same id and flips the app offline). `dry0240.mjs` 86/86 rolled back (data-and-rls.md).
-  `p0240.mjs` 32/32 in a browser with the line cut (the client half; testing-and-gates.md). 0240 is not applied.
+  `p0240.mjs` 32/32 in a browser with the line cut (the client half; testing-and-gates.md). 0240 was applied live on 2026-12-17.

@@ -165,10 +165,10 @@ PR descriptions end with:
 - Security, after the 2026-10-13 audit (0098, 0099 — [data-and-rls.md](docs/sections/data-and-rls.md)):
   the master password 0011 shipped with no longer signs in (checked 2026-12-13). Since 2026-12-14 there is one master
   login, with two-step: the old `@gmail.com` master lost its rights (launch.md A7). The two after-deploy files were applied on
-  2026-10-19 as migrations 0120 (control room is the owner's) and 0121 (partner API keys and the old password-code call). The nonce-based `script-src` CSP is on since 2026-11-29 (middleware.ts — [shell-and-nav.md](docs/sections/shell-and-nav.md)). Still open: per-IP limits (the public writes have
-  per-phone and per-property limits — the guest's address never reaches the database; guest feedback alone
-  has a per-visitor limit since 0109, on a keyed daily hash of the address, needing `RATE_LIMIT_SECRET` or the
-  service-role key on Vercel — [guest-facing.md](docs/sections/guest-facing.md)); membership
+  2026-10-19 as migrations 0120 (control room is the owner's) and 0121 (partner API keys and the old password-code call). The nonce-based `script-src` CSP is on since 2026-11-29 (middleware.ts — [shell-and-nav.md](docs/sections/shell-and-nav.md)). Per-visitor limits on every public write
+  are live since 2026-12-17 (B3b, 0231): the guest pages write through the app, which counts a keyed daily hash of the
+  address (`lib/visitor.ts`, `visitor_gate`) and calls the function with the service-role key; the public key can no longer
+  call those fourteen functions — [guest-facing.md](docs/sections/guest-facing.md). Still open: membership
   expiry is enforced only in the layout; Supabase's *Secure password change* and minimum length 8 were switched on by the owner
   2026-12-13 (not readable from here); *Leaked password protection* waits on Supabase Pro (A4).
   [admin-and-membership.md](docs/sections/admin-and-membership.md)

@@ -401,4 +401,4 @@ year. See [my-day.md](my-day.md).
   call with the client id and time; an old `punch` job without one is sent as before); `p0240.mjs` (Labour's field and Scan with
   the line cut). T7's who-may in `dry-final.mjs` 279/279 rolled back (owner, manager, chef, store keeper, supervisor, an employee
   ticked to Scan punch — a chef the manager's badge; front desk, waiter, cashier, housekeeping, an employee refused; Scan + Labour
-  off refuses the owner too). 0240 is not applied.
+  off refuses the owner too). 0240 was applied live on 2026-12-17.

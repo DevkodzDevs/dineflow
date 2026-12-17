@@ -235,7 +235,7 @@ pnpm --filter @dineflow/web test
   a guest who has spent them gives back what they hold, and `loyalty_ledger` records what was taken (`reversal`,
   "Refund CN-0001", the bill, who gave the refund). Points **redeemed** on the bill are not given back (decisions.md,
   2026-12-17). The note's result carries `points`, and its `bill.refund` audit row too when any were taken; a bill with
-  no customer refunds as before. *Not applied live yet* — until 0237 is, a refund leaves the points with the guest.
+  no customer refunds as before. *Applied live 2026-12-17* (before its code, one file at a time).
   **Tally's export carries every credit note** as a *Credit Note* voucher (DF-CN-n, since 2026-11-09 —
   [tax-and-compliance.md](tax-and-compliance.md)); since 2026-12-17 that read is paged and a failed one is said, not
   passed over as a period without refunds.
@@ -488,7 +488,7 @@ in cash (seen on the T7b walk's receipt: paid CASH, printed UPI 1526.00). `BillC
 `billing/page.tsx` reads the board through `readBoard` (`lib/board.ts`): one retry, then `app/(app)/error.tsx` (Try again). It
 read only `data`, so a timed-out call showed no open orders and no bills. Why and numbers: dashboard.md, same date.
 
-## 2026-12-17 — a refund takes back its share of the points (0237, not applied live yet); Tally's credit notes
+## 2026-12-17 — a refund takes back its share of the points (0237, applied live 2026-12-17); Tally's credit notes
 Was: `issue_credit_note` gave the money back and left every point the bill earned with the guest — a ₹100 refund on a
 ₹1,050 bill that earned 50 left all 50. Now (0237: 0226's body line for line, plus one step before the audit row) it takes
 back `points_earned` × refund ÷ total, the closing note what is left, never more than the guest holds; the rules are under
@@ -502,7 +502,7 @@ CN numbers from 10,000 (task T6, same date, in 0237): the drawer's cash note and
 with `lpad(n, 4)`, which cuts CN-12345 to "CN-1234". They now pad only a shorter number — CN-0007, CN-9999, CN-10000,
 CN-12345 — as the ledger note and the app (bill page, GSTR-1, Tally: `padStart(4)`) already did. No live property is near it
 (the highest credit note on live is CN-0001). Proved in `dry-combined.mjs` (data-and-rls.md → 0241, testing-and-gates.md).
-A voided bill's take-back (0241, same date, not applied): its ledger row is what the balance moved, not all of
+A voided bill's take-back (0241, same date, applied live 2026-12-17): its ledger row is what the balance moved, not all of
 `points_earned` — data-and-rls.md → 0241.
 Known, not changed (2026-12-17):
 - A refund does not lower `customers.total_spend` or `visits`: they stay what `settle_bill` counted when the bill was paid.
@@ -518,7 +518,7 @@ missing). The invoice is read as it is — nothing about it changes and no migra
 format, the paisa checks and the buyer's address: tax-and-compliance.md, *e-Invoice JSON*. `einvoice.test.ts` (27).
 
 
-## 2026-12-17 — a bill can be part-paid, the balance shown (0238, task T2 — built, dry-run, not applied)
+## 2026-12-17 — a bill can be part-paid, the balance shown (0238, task T2 — applied live 2026-12-17)
 
 The owner (decisions.md, Billing and money, 2026-12-17): the cashier may take **less than is due**, by an explicit choice and
 never by accident; the bill stays open showing what is paid and what is left; the payment that covers the balance settles it
@@ -578,6 +578,6 @@ exactly as before. Until 0238 a bill was unpaid or paid — `settle_bill` refuse
   until then they show in English in those languages.
 - **Tests:** `lib/partpay.test.ts` (10: `paidSoFar`, `balanceDue`, `isPartPaid`, `payAgainst`, `partPayAllowed`),
   `payqr.test.ts` +1, `offline/local.test.ts` +2. Dry run `dry0238.mjs` **64/64** — data-and-rls.md, 0238. Not yet walked in
-  a browser: 0238 is not applied, and the database is live and shared.
+  a browser before it was applied (live 2026-12-17); `walk-gaps.mjs` 14/14 then walked part pay and the e-invoice on a throwaway restaurant (testing-and-gates.md).
 - **Deploy order:** 0238 before the code or with it. The code without 0238 is safe but incomplete: with no `bill` / `due` the
   board and the pay link fall back to the total, and *Take part payment* answers that the function does not exist.
