@@ -6,7 +6,7 @@
  *   everything else GET → stale-while-revalidate
  * Writes are never touched here; they go through the IndexedDB outbox so they survive a reload.
  */
-const V = "dineflow-v26";   // v26 (2026-12-17) the install keeps the icon only — no 23 page renders at once on a first visit; v25 (2026-11-29) the loader waits 2.5 s, not 0.9 s; v24 (2026-11-27, 0199) keeps /billing/manual, /cleaning, /work, /expenses, /controls — they save offline now; v23 (2026-11-22) keeps /billing/local, the bill with no line (one copy serves every order: the order is in the query); v22 (2026-11-03) an offline page with a query falls back to its page without one (copy); v21 (2026-11-02) the launch loader's sky reaches the foot of an installed iPad (no band); v17 dropped redirected copies; v18 kept /login and the reconnect page; v19 adds the launch loader (boot); v20 serves a kept page only with its build (whole) and drops every older copy
+const V = "dineflow-v27";   // v27 (2026-12-17) keeps the Staff corner's dish thumbnails (df-corner-*); v26 (2026-12-17) the install keeps the icon only — no 23 page renders at once on a first visit; v25 (2026-11-29) the loader waits 2.5 s, not 0.9 s; v24 (2026-11-27, 0199) keeps /billing/manual, /cleaning, /work, /expenses, /controls — they save offline now; v23 (2026-11-22) keeps /billing/local, the bill with no line (one copy serves every order: the order is in the query); v22 (2026-11-03) an offline page with a query falls back to its page without one (copy); v21 (2026-11-02) the launch loader's sky reaches the foot of an installed iPad (no band); v17 dropped redirected copies; v18 kept /login and the reconnect page; v19 adds the launch loader (boot); v20 serves a kept page only with its build (whole) and drops every older copy
 /* v26 (2026-12-17, found walking the live Try Demo): the install fetched all 23 screens at once — 23 server renders on the
    small database the moment someone first signed in on a device — and the screen they had asked for queued behind them: the
    launch loader on almost every page for the first minute (4–24 s a page; 0.3–1.5 s with the worker blocked). Those copies
@@ -34,7 +34,7 @@ self.addEventListener("install", (e) => { e.waitUntil(Promise.race([caches.open(
 self.addEventListener("activate", (e) => { e.waitUntil((async () => {
   /* every older copy of the app goes — but not a TV's signage files (df-signage-*, 0218): the player keeps its pictures and
      videos there itself, and wiping them on each update made every TV fetch every video again (2026-12-08) */
-  try { const keys = await caches.keys(); await Promise.all(keys.filter((k) => k !== V && !k.startsWith("df-signage")).map((k) => caches.delete(k))); } catch { /* storage unavailable */ }
+  try { const keys = await caches.keys(); await Promise.all(keys.filter((k) => k !== V && !k.startsWith("df-signage") && !k.startsWith("df-corner")).map((k) => caches.delete(k))); } catch { /* storage unavailable */ }
   /* navigation preload off (v19): the launch loader holds a page's answer past its own event, and Safari's engine cancels
      a preload the moment the event is answered with something else — the held answer never landed and the loader
      spun. A plain fetch belongs to the worker and finishes. Preload saved only the worker's own wake-up. */
