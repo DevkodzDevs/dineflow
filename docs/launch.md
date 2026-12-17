@@ -86,4 +86,5 @@ Each B item: its own branch or commit, all four gates, its probe, the section no
   - **C. Music:** extend TV signage music (B20) to a staff phone player.
   - **Being built now (the owner, 2026-12-17: "ipave irukhatum"), an exception to the freeze:** an add-on, off by default, so it
     changes nothing for a property until Master control switches it on. Tasks T1–T11 ([sections/corner.md](sections/corner.md));
-    T1 (0233: settings, rounds, the server rules; the /corner screen and Setup) built 2026-12-17.
+    T1–T11 built 2026-12-17: the scoreboard (0234), music (0235), the game shell and the lock, Menu Master, Super Over,
+    Kitchen Rush, Tray Runner, Carrom on one device and live between two phones (0236). 0233–0236 are live.

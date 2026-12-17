@@ -1457,3 +1457,9 @@ compute is on.
 inside the app — on a 2G line (250 kbps) about 2.7 s of the /orders move went to it (measured: 185 KB for that click, 83 KB
 of it the icon). The tab icon is favicon.png (32) and icon-192; the manifest keeps 192 and 512 for installing. The route
 → module map the layout gates by is `lib/routeModule.ts` now (the dashboard asks it before it offers a link).
+
+## 2026-12-17 — the bell also locks the Staff corner's games (sw.js v27)
+- `Notifier.announce()` now starts with `if (kind === "kot" || kind === "ready" || kind === "call" || kind === "online") emitWork(kind);` —
+  **before** the mute check, so a muted bell still stops a break game. `lib/workSignal.ts` passes the signal to the game in this tab
+  and in other tabs (`BroadcastChannel` `df-work`). Nothing else in the bell changed. [corner.md](corner.md)
+- **sw.js v27:** the clean-up of old caches keeps `df-corner*` (the corner's dish thumbnails, `df-corner-v1`) as it keeps `df-signage*`.

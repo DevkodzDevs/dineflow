@@ -1789,3 +1789,12 @@ block. Why: `purchase_items_ingredient_id_fkey`, `bills_order_id_fkey`, `booking
 NO ACTION (`confdeltype = 'a'`), so deleting a property through the cascade can fail by order — it did for two expired demos
 with purchases and Try Demo failed for everyone for four days. Any code that deletes a whole property must clear those rows
 first (Master control's delete-property too). Body otherwise the live one; `create or replace` keeps 0231's grants.
+
+## 2026-12-17 — 0233–0236: the Staff corner (add-on `corner`)
+Four files, each dry-run in a rolled-back transaction (0234 18/18, 0235 12/12, 0236 33/33 checks) and applied live alone with the
+disk check first (`pg_timezone_names` 581 / 583 / 77 / 241 ms warm; applied in 691 / 243 / 164 / 312 ms; after, 82–104 ms; anon
+REST calls answer 42501, so PostgREST reloaded). **0233** settings + rounds (`corner_settings`, `corner_sessions`, the server's score
+rules). **0234** `corner_board()` gains `scores` (`_corner_people` never lists owners; a STABLE function runs read-only in PostgREST,
+so no temp table). **0235** `corner_music()` over the signage loops. **0236** `corner_matches` (live Carrom): RLS select for the
+property, the browser writes nothing; Realtime policy `corner_match_listen` lets only the match's two players read its `crn:` topic;
+`_corner_match_close` scores both rounds only when neither player was locked by new work. Details: [corner.md](corner.md).
