@@ -2,7 +2,7 @@
 
 **Routes** `/billing` · `/billing/[orderId]` · `/invoices` · `/invoices/[id]`
 **Files** `app/(app)/billing/page.tsx` · `DayClose.tsx` · `[orderId]/BillClient.tsx` ·
-`app/(app)/invoices/InvoicesClient.tsx` · `[id]/InvoiceView.tsx` · both `actions.ts`
+`app/(app)/invoices/InvoicesClient.tsx` · `[id]/InvoiceView.tsx` · both `actions.ts` · `lib/einvoice.ts` · `components/einvoice/EInvoice.tsx`
 **Reads** `billing_board(p_from)` (0217: /billing in one request), `bills`, `orders`, `bookings`, `day_closes`, `invoices`
 **Writes** `generate_bill`, `settle_bill`, `close_day`, `shift_close`, `shift_expected`,
 `coupon_check`, `customer_lookup`, `generate_dining_invoice`, `generate_stay_invoice`, `void_bill` (0087)
@@ -487,3 +487,12 @@ took 45.24 (50.00 in all), a guest who held 20 of 100 earned went to 0 with a �
 (data-and-rls.md → 0237). No screen changes: `RefundSheet` closes on success and does not read the result.
 Tally: credit notes were already in the file (2026-11-09); the "(yet)" here was stale. The read behind it now pages and
 says a failure (tax-and-compliance.md, same date).
+
+## 2026-12-17 — e-Invoice JSON from an invoice
+`/invoices` has **e-Invoice JSON** for the days shown (`[data-einvoice-range]`, under the filter chips) and `/invoices/[id]` has **Download
+e-Invoice JSON** when the buyer has a GSTIN (`[data-einvoice]`, with the buyer-details sheet `[data-einvoice-form]` when the address is
+missing). The invoice is read as it is — nothing about it changes and no migration: the file is built from `invoices.lines` (`description`,
+`qty`, `rate`, `amount`, `taxable`, `gst_rate`, `gst`, `sac`), the header (`subtotal`, `discount`, `cgst`, `sgst`, `round_off`, `total`) and, for a stay,
+`bookings.guests.address`. Invoices with liquor, with no GST, or from a 9(5) bill are listed as not included. Everything about the
+format, the paisa checks and the buyer's address: tax-and-compliance.md, *e-Invoice JSON*. `einvoice.test.ts` (27).
+

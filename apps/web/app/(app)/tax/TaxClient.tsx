@@ -11,6 +11,7 @@ import { formatINR } from "@/lib/format";
 import { DOC_KINDS, GST_STATES, financialYear, statutoryCalendar, taxLabels, type CalendarItem } from "@dineflow/shared";
 import { saveTaxProfile, saveDoc, deleteDoc, docFileUrl, markFiled, unmarkFiled, gstr1Month } from "./actions";
 import type { Gstr1Summary } from "@/lib/gstr1";
+import { useEinvoice } from "@/components/einvoice/EInvoice";
 import { Guide } from "./Guide";
 import { TallyTab } from "./TallyTab";
 
@@ -163,6 +164,9 @@ function Returns({ r, lab, month, today, summary, error, itc, go, monthly, statu
     keepDownload(x.fileName, blob);
     setBuilt({ fileName: x.fileName, summary: x.summary });
   };
+  // e-Invoice JSON (2026-12-17): the month's B2B tax invoices in NIC's INV-01 format, for the e-invoice portal's bulk upload
+  const lastOfMonth = `${month}-${String(new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate()).padStart(2, "0")}`;
+  const einv = useEinvoice({ mode: "range", from: `${month}-01`, to: lastOfMonth });
   const outputTax = t("cgst") + t("sgst") - cn.cgst - cn.sgst;
   const mailto = r.ca_email ? `mailto:${r.ca_email}?subject=${encodeURIComponent(`GST ${monthLabel(month)} · ${r.legal_name || r.name}${r.gstin ? ` · ${r.gstin}` : ""}`)}&body=${encodeURIComponent(`Attached: the GSTR-1 JSON and the CSV for ${monthLabel(month)} from DineFlow.\n\nTaxable ₹${n2(t("taxable"))} · ${lab.central} ₹${n2(t("cgst"))} · ${lab.state} ₹${n2(t("sgst"))}${cn.count ? ` · ${cn.count} credit note${cn.count === 1 ? "" : "s"}` : ""}${eco.count ? ` · ${eco.count} platform bill${eco.count === 1 ? "" : "s"} u/s 9(5)` : ""}.\n`)}` : null;
   const csv = () => {
@@ -193,6 +197,7 @@ function Returns({ r, lab, month, today, summary, error, itc, go, monthly, statu
         </div>
         <div className="flex flex-col sm:flex-row gap-2 sm:ml-auto">
           <Button variant="outline" className="max-sm:w-full" onClick={csv} disabled={!summary}><Download size={15} /> CSV for your CA</Button>
+          {einv.button}
           <Button className="max-sm:w-full" onClick={() => void json()} disabled={!summary || building} loading={building} data-gstr1><FileJson size={15} /> GSTR-1 JSON</Button>
         </div>
       </div>
@@ -211,6 +216,7 @@ function Returns({ r, lab, month, today, summary, error, itc, go, monthly, statu
             {/* 0221: liquor is outside GST — its value goes in table 8 as non-GST supply; the VAT on it is the state's return */}
             {built.summary.nonGst.count > 0 && <span data-gstr1-nongst> · liquor ₹{n2(built.summary.nonGst.value)} in table 8 as non-GST (VAT ₹{n2(built.summary.nonGst.vat)} goes in the state VAT return)</span>}
           </p>)}
+      {einv.notes}
       {error && <p className="text-sm text-[var(--color-red)]">Could not build the summary: {error}</p>}
       <Card>
         <div className="card-title"><h3>Outward supplies</h3><span className="footnote">GSTR-3B 3.1(a) · GSTR-1 tables 4, 7</span></div>

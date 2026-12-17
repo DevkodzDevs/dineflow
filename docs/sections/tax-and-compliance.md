@@ -1,7 +1,7 @@
 # Tax and compliance (India)
 
 **Route** `/tax`
-**Files** `app/(app)/tax/page.tsx` · `TaxClient.tsx` · `Guide.tsx` · `TallyTab.tsx` · `actions.ts` · `lib/gstr1.ts` · `lib/tally.ts`
+**Files** `app/(app)/tax/page.tsx` · `TaxClient.tsx` · `Guide.tsx` · `TallyTab.tsx` · `actions.ts` · `lib/gstr1.ts` · `lib/tally.ts` · `lib/einvoice.ts` · `components/einvoice/EInvoice.tsx`
 **Reads** `restaurants`, `profiles`, `compliance_filings`, `compliance_docs`, `expenses` (input credit); for the GSTR-1 file
 and the Tally credit notes `bills`, `order_items` (+ `menu_items.hsn`), `invoices`, `credit_notes`, `order_channels` (through RLS, pinned for the master)
 **Writes** `gst_summary`, `tally_days`, `tally_settings_save` (0105)
@@ -97,6 +97,48 @@ The property's CA can be recorded (`ca_name`, `ca_firm`, `ca_membership_no`, `ca
   exist yet (no function writes that kind); if one ever does, the screen's total and the file will differ by it.
   Phase-III of the portal (2025) splits table 12 into B2B and B2C tabs; the file writes the single `data` list the offline
   tool has always taken — if an import rejects it, that split is the first thing to add.
+
+- **e-Invoice JSON (2026-12-17, no database change — "get the IRN without a GSP").** For a business that crossed ₹5 crore the
+  portal wants an IRN on every B2B tax invoice. DineFlow cannot call the IRP (no GSP / API account), so it writes the file the
+  portal's **bulk upload** takes. Returns has **e-Invoice JSON** beside the CSV and GSTR-1 buttons (`[data-einvoice]`, the month
+  shown), Invoices has the same for the days shown (`[data-einvoice-range]`), and an invoice whose buyer has a GSTIN has **Download
+  e-Invoice JSON** (the same button, one invoice). `lib/einvoice.ts` **buildEinvoices** is pure (27 tests in `einvoice.test.ts`);
+  `invoices/actions.ts` **einvoiceJson** gathers the invoices (RLS, pinned for the master; who may ask: whoever may open Invoices or
+  Tax) and `components/einvoice/EInvoice.tsx` (`useEinvoice`) downloads it and prints what it holds and what it left out. A line
+  under the buttons says what the file is for: *Upload this file on the e-invoice portal to get the IRN. Needed only if your turnover
+  crossed ₹5 crore.*
+  - **Format.** NIC's INV-01, version **"1.1"** (the workbook's attributes, bulk schema, validations and sample on
+    einvoice1.gst.gov.in, checked 2026-12-17; the API sandbox pages could not be reached from here, the sandbox.co.in copy of the
+    1.1 validations was read instead): a JSON **array** of invoices, each `Version`, `TranDtls` (GST · B2B · RegRev N), `DocDtls`
+    (INV · `INV-00012` · DD/MM/YYYY in IST), `SellerDtls`, `BuyerDtls` (+ `Pos`), `ItemList`, `ValDtls`. No nulls — an absent optional
+    field is left out. Item: SlNo, PrdDesc, IsServc (Y when the code starts 99), HsnCd, Qty, Unit **OTH**, UnitPrice, TotAmt, Discount,
+    AssAmt, GstRt, Igst/Cgst/SgstAmt, TotItemVal. Values: AssVal, CgstVal, SgstVal, IgstVal, Discount, RndOffAmt, TotInvVal.
+  - **Exact to the paisa.** Everything is added in whole paise: TotItemVal = AssAmt + taxes; TotInvVal = AssVal + taxes − invoice
+    discount + round-off (the portal allows a rupee of tolerance; the file needs none). A line's discount sits on its item (TotAmt −
+    Discount = AssAmt; `taxable` since 0100); an invoice older than 0100 has none per line, so its discount is the invoice-level
+    `ValDtls.Discount`. The round-off is whatever makes the total the printed invoice's total, and the invoice is **not exported** if that
+    is not the round-off it printed (±5 paise) or if its lines' tax is not its header's tax.
+  - **Place of supply is the property, so CGST + SGST** whoever the buyer is (IGST Act s.12(3) accommodation, s.12(4) restaurant —
+    the same line as "Not IGST" in billing-and-invoices.md, and what the printed invoice shows). `Pos` is the property's state;
+    `BuyerDtls.Stcd` is the buyer's own (the first two digits of their GSTIN). The inter-state path (`Pos` = the buyer's state, IGST) is
+    built and tested behind `options.pos: "buyer"` and **no screen turns it on**.
+  - **Left out, each listed with why** (never a broken file): no GST charged (nil-rated, section 9(5) — the invoice's bill is
+    `gst_by_operator` — or composition); **liquor** (outside GST, the state VAT has no field); a buyer GSTIN that is not a GSTIN; lines that
+    do not add up to the invoice. A voided invoice is dropped quietly.
+  - **The buyer's address is not on the invoice** (it holds name, phone, GSTIN). A stay takes the guest record's address (`guests.address`,
+    one line, taken apart: a 6-digit PIN, the town = the last part, a trailing state or *India* ignored). Anything still missing —
+    legal name (3+ letters), address, city or town, PIN — is listed against that invoice. On one invoice's page the button opens
+    *Buyer details for the e-invoice*; what is typed is **not saved in the database** — this browser keeps it per GSTIN
+    (`localStorage df-einv-buyers`) and sends it with the next request, so a company billed often is asked once. A range download
+    lists the invoices that need it (each a link to the invoice).
+  - **The seller** is the property: GSTIN, legal name (else the name; the trade name when it differs), address (`restaurants.address`
+    parsed as above, `pincode` and `district` used first), state from the GSTIN. Missing GSTIN / address / town / PIN, a composition or
+    unregistered scheme, or a state that is not the GSTIN's stop the whole file, with the list of what to add.
+  - **What the portal still checks that DineFlow cannot:** the buyer's GSTIN being active, the PIN belonging to the state, the
+    HSN being in the master, the rate being an allowed one, the document number being new for the financial year, and the 30-day
+    reporting window for big filers. A payload over 2 MB is refused by the portal; the screen says so (`tooBig`) — choose fewer days.
+  - **Traps.** Document numbers must not start with 0, / or - and are upper case (`INV-…` is fine). `Addr1` and `Loc` need 3+ characters.
+    `"` and `\` are stripped from every text. Nothing is written to the database; nothing is sent anywhere.
 
 - **Input credit card (`[data-gst-itc]`, Returns, 2026-11-09).** `page.tsx` sums `expenses.gst_amount` for the month (0105;
   voided ones out, `pinned` for the master) and the card shows output tax (the month's CGST + SGST less credit notes),
@@ -209,7 +251,7 @@ The property's CA can be recorded (`ca_name`, `ca_firm`, `ca_membership_no`, `ca
 ## Verify
 
 ```
-pnpm --filter @dineflow/web test      # the shared tax maths; gstr1.test.ts (20) and tally.test.ts (23) — 2026-12-17
+pnpm --filter @dineflow/web test      # the shared tax maths; gstr1.test.ts (20), tally.test.ts (23) and einvoice.test.ts (27) — 2026-12-17
 pnpm --filter @dineflow/web typecheck
 node diag.mjs "/tax?tab=overview@1194|…"   # all six tabs × 1366/1194/1024/834/412: 0 spill,
                                            # 0 overlapping text, 0 text past its card

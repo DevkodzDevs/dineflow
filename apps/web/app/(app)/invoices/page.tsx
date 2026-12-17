@@ -3,7 +3,8 @@ import { createClient } from "@/lib/supabase/server";
 import { requireSession } from "@/lib/auth";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { Empty, StatTile } from "@/components/ui";
-import { formatINR } from "@/lib/format";
+import { formatINR, todayIST } from "@/lib/format";
+import { EInvoiceRange } from "@/components/einvoice/EInvoice";
 import { InvoicesClient, type Invoice, type Month } from "./InvoicesClient";
 
 export const metadata = { title: "Invoices" };
@@ -79,6 +80,8 @@ export default async function Invoices({ searchParams }: { searchParams: Promise
           {[7, 30, 90, 365].map((d) => <Link key={d} href={`/invoices?days=${d}${kind ? `&kind=${kind}` : ""}`} className={`chip ${n === d ? "on" : ""}`}>{d}d</Link>)}
         </span>
       </div>
+      {/* GST e-invoice JSON for the days shown (B2B invoices only — the list below is every buyer) */}
+      <EInvoiceRange from={new Date(Date.now() + IST - (n - 1) * 86400000).toISOString().slice(0, 10)} to={todayIST()} label={`e-Invoice JSON · ${n === 365 ? "1 year" : `${n} days`}`} />
       {!rows.length
         ? <Empty title="No invoices yet" hint="After check-out or payment" />
         : <>

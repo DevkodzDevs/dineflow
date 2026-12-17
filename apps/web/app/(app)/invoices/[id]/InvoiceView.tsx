@@ -8,6 +8,7 @@ import { Button, Field, Pill, Sheet, PhoneInput, useToast } from "@/components/u
 import { formatINR } from "@/lib/format";
 import { taxLabels, billTitle, SAC, COMPOSITION_NOTE } from "@dineflow/shared";
 import { updateInvoiceGuest } from "../actions";
+import { useEinvoice } from "@/components/einvoice/EInvoice";
 import { copyText, shareText } from "@/lib/clipboard";
 
 type Line = { description: string; qty: number; rate: number; amount: number; gst_rate: number; gst: number; taxable?: number; sac?: string; liquor?: boolean; vat_rate?: number; vat?: number };
@@ -34,6 +35,8 @@ export function InvoiceView({ inv, restaurant, cashier }: { inv: Inv; restaurant
   // neither, and its amount stands in
   const gstGroups = Object.values(inv.lines.filter((l) => !l.liquor).reduce((m, l) => { const k = `${l.gst_rate}|${l.sac ?? ""}`; (m[k] ??= { rate: l.gst_rate, sac: l.sac ?? null, taxable: 0, gst: 0 }); m[k].taxable += Number(l.taxable ?? l.amount); m[k].gst += Number(l.gst); return m; }, {} as Record<string, { rate: number; sac: string | null; taxable: number; gst: number }>));
   const toast = useToast();
+  // the buyer has a GSTIN: the NIC e-invoice JSON for this invoice (lib/einvoice.ts) — Tax → Returns has the month's
+  const einv = useEinvoice({ mode: "one", id: inv.id, gstin: inv.guest_gstin, label: "Download e-Invoice JSON" });
   const share = async () => { const text = `${restaurant.name} · ${no} · ${formatINR(Number(inv.total))} · ${window.location.href}`; const shared = await shareText({ title: no, text }); if (shared === "unavailable") toast(await copyText(text) ? "Link copied" : "Couldn't copy the link"); };
   return (
     <div className="max-w-3xl mx-auto">
@@ -55,8 +58,9 @@ export function InvoiceView({ inv, restaurant, cashier }: { inv: Inv; restaurant
       <div className="no-print flex items-center gap-3 mb-6">
         <div className="min-w-0"><div className="text-xs font-semibold uppercase tracking-[0.16em] text-steel">{inv.kind} invoice</div><h1 className="text-3xl num">{no}</h1></div>
         <Pill tone={inv.status === "paid" ? "ready" : "alert"}>{inv.status}</Pill>
-        <div className="ml-auto page-actions"><Button variant="outline" onClick={() => setEdit(true)}><Pencil size={15} /> Guest / GSTIN</Button><Button variant="outline" onClick={share}><Share2 size={15} /> Share</Button><Button onClick={() => window.print()}><Printer size={15} /> Print</Button></div>
+        <div className="ml-auto page-actions"><Button variant="outline" onClick={() => setEdit(true)}><Pencil size={15} /> Guest / GSTIN</Button><Button variant="outline" onClick={share}><Share2 size={15} /> Share</Button>{einv.button}<Button onClick={() => window.print()}><Printer size={15} /> Print</Button></div>
       </div>
+      {inv.guest_gstin && <div className="no-print -mt-3 mb-5">{einv.notes}</div>}
       {/* the paper that prints — alone (data-print-root, globals.css) */}
       <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="feather p-8 print:border-0 print:shadow-none" data-print-root>
         <div className="flex justify-between gap-6 flex-wrap">
