@@ -498,6 +498,16 @@ took 45.24 (50.00 in all), a guest who held 20 of 100 earned went to 0 with a �
 (data-and-rls.md → 0237). No screen changes: `RefundSheet` closes on success and does not read the result.
 Tally: credit notes were already in the file (2026-11-09); the "(yet)" here was stale. The read behind it now pages and
 says a failure (tax-and-compliance.md, same date).
+CN numbers from 10,000 (task T6, same date, in 0237): the drawer's cash note and the `bill.refund` audit label wrote the number
+with `lpad(n, 4)`, which cuts CN-12345 to "CN-1234". They now pad only a shorter number — CN-0007, CN-9999, CN-10000,
+CN-12345 — as the ledger note and the app (bill page, GSTR-1, Tally: `padStart(4)`) already did. No live property is near it
+(the highest credit note on live is CN-0001). Proved in `dry-combined.mjs` (data-and-rls.md → 0241, testing-and-gates.md).
+A voided bill's take-back (0241, same date, not applied): its ledger row is what the balance moved, not all of
+`points_earned` — data-and-rls.md → 0241.
+Known, not changed (2026-12-17):
+- A refund does not lower `customers.total_spend` or `visits`: they stay what `settle_bill` counted when the bill was paid.
+- Points earned on an own-storefront order (0184, `dine_award_order_points`) are not touched by a refund: a credit note is on
+  a bill, and that earn row belongs to an online order (`loyalty_ledger.online_order_id`), not to a bill.
 
 ## 2026-12-17 — e-Invoice JSON from an invoice
 `/invoices` has **e-Invoice JSON** for the days shown (`[data-einvoice-range]`, under the filter chips) and `/invoices/[id]` has **Download

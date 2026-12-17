@@ -108,13 +108,16 @@ export async function tallyDays(from: string, to: string) {
   const session = await requireSession(); const rid = session.restaurant.id;
   const pin = pinTo(session.isAdmin, rid);
   const out = data as { sales: SaleDay[]; expenses: Expense[]; stays: StayInvoice[]; credits?: CreditVoucher[] };
-  const [cns, { data: charged }, barBills] = await Promise.all([
+  const [cns, charged, barBills] = await Promise.all([
     // 2026-12-17: paged, and a failed read is said — a file without its refunds would put the period's sales too high
     allRows((a, b) => pin(s.from("credit_notes").select("id, cn_no, amount, taxable, cgst, sgst, vat_base, vat, refund_method, created_at, bills(bill_no)"))
       .gte("created_at", `${from}T00:00:00+05:30`).lt("created_at", `${nextDay(to)}T00:00:00+05:30`).order("created_at").order("cn_no").range(a, b))
       .catch((e: unknown) => ({ error: e instanceof Error ? e.message : String(e) })),
-    pin(s.from("bills").select("paid_at, charges")).eq("status", "paid").gt("charges", 0)
-      .gte("paid_at", `${from}T00:00:00+05:30`).lt("paid_at", `${nextDay(to)}T00:00:00+05:30`).limit(1000),
+    // 2026-12-17 (T6): paged too, and a failed read is said — it was one 1,000-row call whose error was dropped, so a busy
+    // quarter's packing & delivery past the first 1,000 bills (or all of it, on a failed read) never reached the sales ledger
+    allRows((a, b) => pin(s.from("bills").select("paid_at, charges")).eq("status", "paid").gt("charges", 0)
+      .gte("paid_at", `${from}T00:00:00+05:30`).lt("paid_at", `${nextDay(to)}T00:00:00+05:30`).order("bill_no").range(a, b))
+      .catch((e: unknown) => ({ error: e instanceof Error ? e.message : String(e) })),
     // 0221: paged — a bar has more than PostgREST's 1,000 rows of liquor bills in a quarter. A missing column is a database
     // without the bar (no bill has liquor there); any other failure is said, not passed over as "no VAT"
     allRows((a, b) => pin(s.from("bills").select("paid_at, subtotal, discount_amount, promise_waived, service_charge, promise_fee, charges, vat_base, vat")).eq("status", "paid").neq("vat_base", 0)
@@ -122,11 +125,12 @@ export async function tallyDays(from: string, to: string) {
       .catch((e: unknown) => (missingColumn(e) ? [] : { error: e instanceof Error ? e.message : String(e) })),
   ]);
   if (!Array.isArray(cns)) return { error: cns.error };
+  if (!Array.isArray(charged)) return { error: charged.error };
   if (!Array.isArray(barBills)) return { error: barBills.error };
   out.credits = (cns as unknown as { id: string; cn_no: number; amount: number; taxable: number; cgst: number; sgst: number; vat_base?: number | null; vat?: number | null; refund_method: string; created_at: string; bills: { bill_no: number } | null }[])
     .map((c) => ({ id: c.id, no: c.cn_no, day: istDate(c.created_at), amount: Number(c.amount), taxable: Number(c.taxable), cgst: Number(c.cgst), sgst: Number(c.sgst), vat_base: Number(c.vat_base ?? 0), vat: Number(c.vat ?? 0), method: c.refund_method, bill_no: c.bills?.bill_no ?? null }));
   const byDay = new Map<string, number>();
-  for (const b of (charged ?? []) as { paid_at: string; charges: number }[]) { const d = istDate(b.paid_at); byDay.set(d, Math.round(((byDay.get(d) ?? 0) + Number(b.charges)) * 100) / 100); }
+  for (const b of charged as unknown as { paid_at: string; charges: number }[]) { const d = istDate(b.paid_at); byDay.set(d, Math.round(((byDay.get(d) ?? 0) + Number(b.charges)) * 100) / 100); }
   for (const d of out.sales ?? []) d.charges = byDay.get(String(d.day).slice(0, 10)) ?? 0;
   const bar = new Map<string, { liquor: number; vat: number }>();
   for (const b of barBills as unknown as { paid_at: string; subtotal: number; discount_amount: number; promise_waived: number | null; service_charge: number; promise_fee: number | null; charges: number | null; vat_base: number; vat: number }[]) {

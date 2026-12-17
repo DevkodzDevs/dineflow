@@ -737,7 +737,7 @@ board counts as pinned in Edit bar (it was filtered by modules and dropped).
 
 **Files** `lib/webpush.ts` (VAPID + the push request) · `lib/pushEvents.ts` (who hears what, the events) · `lib/pushApi.ts` ·
 `app/api/push/{config,subscribe,unsubscribe,muted,latest,test,event}` · `lib/pushClient.ts` · `components/shell/PushSwitch.tsx` ·
-`public/sw.js` (v27: `push`, `notificationclick`, `pushsubscriptionchange`) · `scripts/vapid-keys.mjs` · tables `push_subscriptions`, `push_inbox`.
+`public/sw.js` (v28: `push`, `notificationclick`, `pushsubscriptionchange`) · `scripts/vapid-keys.mjs` · tables `push_subscriptions`, `push_inbox`.
 
 - **Off until two things are set on the server**: `VAPID_PUBLIC_KEY` + `VAPID_PRIVATE_KEY` (`node scripts/vapid-keys.mjs` makes the pair
   and writes it to `apps/web/.env.local` without printing the private key; the **owner** adds both to Vercel → Environment
@@ -771,7 +771,7 @@ board counts as pinned in Edit bar (it was filtered by modules and dropped).
   alerts*): asks permission, subscribes with the public key, saves the device. States (`data-push-state`): `on`, `off`, `blocked` (allow
   it in the browser's site settings), `needs-install` (iPhone/iPad: add DineFlow to the Home Screen first, iOS 16.4+),
   `unsupported`; hidden when off on the server. *Send a test* (`data-push-test`, six a minute) pushes to the person's own devices.
-- **Service-worker version**: `V` is **v27**. The cache logic is unchanged, the file is not: browsers fetch the new worker (the file differs
+- **Service-worker version**: `V` is **v28** (v27 was taken by the Staff corner the same day). The cache logic is unchanged, the file is not: browsers fetch the new worker (the file differs
   byte for byte), it `skipWaiting()`s and claims, and the *update available* banner keeps working because it compares the **build id**
   (`/api/version`), not the worker. Worker code runs only in production builds (`ServiceWorker.tsx`) — test push on `next start`.
 - **Verify**: `lib/webpush.test.ts` (JWT signature checked with `node:crypto`, header format, 410 clean-up), `lib/pushEvents.test.ts`

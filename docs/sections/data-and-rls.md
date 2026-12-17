@@ -1801,6 +1801,11 @@ property, the browser writes nothing; Realtime policy `corner_match_listen` lets
 
 ## 0237 — a refund takes back its share of the loyalty points (2026-12-17; NOT applied live)
 
+- The refusal for a bill that is not paid now says "void an unpaid bill, or take the balance of a part-paid one first" (with 0238).
+- The credit-note number in the cash movement's note and the `bill.refund` audit label was `lpad(n, 4, '0')`, which cuts a
+  number of five digits to four (CN-12345 read "CN-1234"). Both now pad only a shorter one — `lpad(n, greatest(4, length(n)),
+  '0')`, as the ledger note and the app (`padStart(4)`) do: CN-0007, CN-9999, CN-10000, CN-12345 (task T6; proved in the
+  combined dry run, 0241 below). Notes already written are not revisited; the highest credit-note number on live is 1 (2026-12-17).
 - `issue_credit_note`: the 0226 live body line for line (`pg_get_functiondef` equal to 0226's file before the run) plus one
   step before the audit row. A bill with a customer and `points_earned` > 0: due = `round(points_earned × refund ÷ total, 2)`,
   capped at what earlier notes left (their `reversal` rows "Refund CN-…" on that bill and customer); the note that closes the
@@ -1901,7 +1906,8 @@ Notifications when the app is closed (shell-and-nav.md, *Web Push*). Two tables,
 Numbered 0240 because 0231–0239 are held by other branches. The same pattern as 0199 / 0228: a client id made on the device (sent
 again = landed once) and the moment it was done; every check the live call makes runs again when it lands; a refusal is held on
 the device for a person (shell-and-nav.md). Additive: three `client_id` columns, one table, two new functions, five re-made with
-two more arguments (defaults — the old ones are dropped first, so a call by the old names works as before). Role checks unchanged.
+two more arguments (defaults — the old ones are dropped first, so a call by the old names works as before, for a caller who may
+make it). Since T7 each of the four asks who is calling — the question its screen asks (**Who may**, below).
 
 - **Attendance.** `attendance_punches.client_id` + unique `attendance_punches_client_idx (restaurant_id, client_id) where client_id
   is not null`. New `_punch_at(p_at, p_client_id)` (revoked from public / anon / authenticated, as `_offline_at`): no client id or no
@@ -1930,6 +1936,24 @@ two more arguments (defaults — the old ones are dropped first, so a call by th
   move's room and changes nothing (a move sent again is never made twice, even after the stay was moved again); the old checks run
   as they did (*only a booking that has not checked in can change room*, *room N is not free*, *room N is booked for some of those
   nights*); the `bookings_no_double_booking` exclusion is the backstop and its `exclusion_violation` is said in the same words.
+- **Who may (T7, 2026-12-17).** Until now `booking_move_room`, `reservation_set`, `labour_punch` and `staff_punch_code` asked
+  nothing of the caller: any signed-in login of the property — a chef, a housekeeper — could move a stay, seat or cancel a table
+  booking, or punch a badge straight through the API. Each now asks what the screen that offers it asks — `has_module()`, the
+  menu's own rule (0058; as `reservation_add` and the 0209 / 0211 walls) — so the people allowed are exactly the people who see
+  that action today, ticks included (a cashier ticked into Front desk sees *Move to N* and may; a waiter ticked to Orders only may
+  not seat). **Move** → Front desk (*Move to N* is on its arrival card only; by default owner, manager, front desk). **Seat / done /
+  did not come / cancel** → Reservations (`reservation_add`'s rule; by default owner, manager, both supervisor ranks, cashier,
+  waiter, front desk; Assist offers its no-show only to a holder). **Labour badge** → Scan or Labour. **Staff badge** → Scan
+  (Labour's field takes labour badges only). A badge punch stays a shared kiosk: whoever is signed in at Scan or Labour punches
+  whichever badge of the property — no rank over the person punched (a chef at Scan punches the manager's badge, as on screen;
+  `created_by` keeps the scanner). Every role's ceiling holds Scan, so no job title is refused outright; on the default sets a
+  waiter, cashier, front desk, housekeeping or employee login is refused a punch until ticked into Scan (or Labour, for a labour
+  badge). Each check is `has_module(…) is not true` — a login with no sections gets null and is refused. A refusal is 42501:
+  *Front desk is not open to you here*, *Reservations is not open to you here*, *Scan is not open to you here — a staff badge is
+  punched there*, *Scan and Labour are not open to you here — a labour badge is punched at one of them*; a queued punch, seat or
+  move that meets one when it lands is held for a person (`lib/offline/sync.ts` "not open to you"; `more.test.ts`). Another
+  property's badge, booking or stay is still *not found*; anon still cannot execute. No product rule changed (decisions.md
+  untouched). Still asking no role (outside T7): `check_in`, `check_out`, `create_booking`.
 - Not here, on purpose: posting a restaurant bill to a room (another branch is changing bill payment), the tax invoice, cancelling a
   booking, and changing a stay's dates (no such action exists).
 - **Dry run `dry0240.mjs` 86/86** (scratchpad) in ONE transaction on the live database, rolled back: disk check first
@@ -1941,5 +1965,58 @@ two more arguments (defaults — the old ones are dropped first, so a call by th
   stay refused, 0 overlaps; other property's logins and anon refused; `booking_moves` read by its own property only (2 / 0) and not
   writable by hand. After the rollback the live functions are as they were and no throwaway row is left. The `exclusion_violation`
   handler needs two moves at once and was not provoked (the constraint is the backstop).
+- **Combined dry run `dry-final.mjs` 279/279** (scratchpad `t7`, 2026-12-17) — 0237, 0238, 0239, 0240 (with T7) and 0241 applied
+  in order, exactly as the files are, in ONE transaction on the live database, rolled back. Disk check first: 1 other session
+  active, none running > 5 s or waiting on a lock; `pg_timezone_names` 693 / 530 / 281 ms, then 264 / 99 / 72. Everything slow —
+  7 throwaway properties with 29 logins, the old functions' answers, the check functions (`pg_temp`) — was made before the first DDL;
+  then one pipelined batch: on the server 0237 9 ms, 0238 132, 0239 143, 0240 102, 0241 54, snapshots + every check 1369; first
+  DDL → last check 1977 ms; sending → ROLLBACK done **2053 ms — the lock window** (the T6 combined run held 21.6 s). It carries
+  T6's `dry-combined` checks and `dry0240`'s (punches now by a chef, seats by a waiter) plus 67 for T7: for each function every
+  login that holds the screen succeeds and every other is refused with 42501, the stay, booking and labourer unchanged after; a
+  property with Scan and Labour off refuses even its owner; Labour on, Scan off: a labour badge yes, a staff badge no; a login
+  with no profile refused; another property's owner *not found*; anon *permission denied* on all five. After the rollback every
+  function as it was (body and grants), nothing recorded as applied, 0 throwaway properties or logins. A no-DDL rehearsal of the
+  same setup ran first (52/52).
 - **Order when it ships: apply 0240 first, then deploy the code.** The live code keeps working on 0240 (the new arguments have
   defaults); the new code sends `p_client_id` and calls `reservation_add`, which do not exist before 0240. Disk check before the apply.
+  From the moment 0240 lands the four refuse a login without the screen (T7); the live screens sit behind the same sections, so
+  nobody working on a screen notices — only a call from outside one by a login without that section is refused (the unreleased
+  phone app lists Scan for everyone: a waiter's badge punch there is refused now, a chef's goes through).
+
+## 0241 — a voided bill's take-back writes what it took (2026-12-17, task T6 — written and dry-run, NOT applied)
+
+Number 0241 because 0240 is held by another branch. One function re-made; no table, column or policy.
+- **What was wrong:** `bill_void_loyalty` (0072, the trigger after a bill turns void) takes back the points the bill earned with
+  `greatest(0, points − points_earned)` — the balance stops at 0 — but wrote the full −`points_earned` to `loyalty_ledger`. A
+  guest who had spent some of them was left with a ledger that said more was taken than was: balance ≠ sum(ledger).
+- **What it is now:** the live body (`pg_get_functiondef`, 2026-12-17 — identical to 0072's file) plus five lines marked
+  `-- 0241`: the balance is read `for update` before the take-back and after it, and the ledger row is what it moved
+  (−`points_earned` when the guest held them, −what they held otherwise), written only when it moved. The take-back itself (stop
+  at 0) and the redeemed-points step before it are unchanged. Owner postgres, `security definer`, `search_path = public`,
+  execute for postgres and service_role only (public, anon and authenticated revoked — 0227), all as live; `trg_bill_void_loyalty`
+  is not touched.
+- **`loyalty_adjust` is not re-made:** its live body is 0077's, which refuses a take below zero ("only N points available")
+  instead of stopping at 0, so its ledger row is always what the balance moved (0072's file clamped; that is not what runs).
+  The other writers write the same amount to both: `settle_bill` (earn), `generate_bill` (redeem), `dine_award_order_points`
+  (0184), `issue_credit_note` (0237).
+- **When it fires:** `void_bill` (0087) voids only an unpaid bill and `points_earned` is set when a bill is paid, so through the
+  app the earned step finds 0 today — live (2026-12-17) has no void bill with `points_earned` > 0 and no "Bill voided" take-back
+  row. It is fixed so that any later path that voids an earning bill keeps the ledger true.
+- **Drift on live today** (read-only, 2026-12-17; the self-test's rule, |points − sum(ledger)| > 0.01): **8 of the 10
+  customers on live**, all in one demo sandbox made 2026-12-03 (not yet expired). Every one holds more than its ledger says —
+  1 452 points in all, the largest 337; seven have no ledger row at all, one has one (gap 40). The real property: 2 customers,
+  0 off. On the whole live database: 1 ledger row, no void with earned points, no adjust row, no refund row, no balance below
+  zero — so the drift is balances written straight into that demo's `customers` rows (no app code inserts a customer), not this
+  trigger. Master control → Testing's *Loyalty points match their ledger* (`points_off_ledger`, all properties) warns with 8 for
+  that reason until that demo property is deleted. Historical ledger rows are not rewritten.
+- **Combined dry run** `dry-combined.mjs` **110/110** — 0237, 0238, 0239 and 0241 applied in that order, exactly as the files
+  are, in ONE transaction on the live database, rolled back ([testing-and-gates.md](testing-and-gates.md)). Disk check
+  74 / 72 / 65 ms; the files ran in 52 / 86 / 178 / 36 ms; from the first DDL to the ROLLBACK 21.6 s (0238's `alter table
+  day_closes` and 0239's foreign keys hold their locks that long). For 0241: with the old trigger, voids on guests holding 20, 0
+  and 10 of the 50 earned left balance 0 against ledger sums of −30, −50 and −10. After 0241: held 100 → −50 as before; held
+  20 → 0 and −20 (by the owner who voided); held 0 → no row; held 10 with 30 redeemed on the bill → +30, then −40 — points =
+  ledger for all four. `loyalty_adjust` (untouched): 15 → +25 = 40, −41 refused, −40 → 0, ledger 0. Points = sum(ledger) for
+  all 13 throwaway guests. After the ROLLBACK every live function is as it was and no throwaway property or login is left.
+- **To apply** (the owner's go): the disk check, then alone. 0241 does not depend on 0237–0239 — from a tree where it is the
+  only pending file, or one transaction that runs it and records it in `_dineflow_migrations`, or after them in order. No code
+  depends on it.

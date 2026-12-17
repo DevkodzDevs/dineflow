@@ -20,6 +20,13 @@
 -- (decisions.md, 2026-12-17). A voided bill is untouched: void_bill takes only an unpaid bill and its trigger
 -- (bill_void_loyalty, 0072) is as it was; a credit note takes only a paid bill, so the two never meet on one bill.
 -- Credit notes issued before this are not revisited.
+-- Also (2026-12-17, with 0238 part-paid bills): the refusal for a bill that is not paid now reads "only a paid bill can be
+-- refunded — void an unpaid bill, or take the balance of a part-paid one first" (0238 lets a bill carry part payments, and a
+-- part-paid bill cannot be voided). Nothing in the app matches on the old wording.
+-- Also (2026-12-17, task T6): the credit-note number in the cash movement's note and the audit row's label was
+-- lpad(n, 4, '0'), which CUTS a number of five digits to four (CN-12345 read "CN-1234"). Both now pad to four only when
+-- shorter (lpad to greatest(4, length)), as the ledger note above does and as the app prints it (padStart): CN-0007,
+-- CN-9999, CN-10000, CN-12345. Notes already written are not revisited (no live property has reached CN-10000).
 --
 -- RLS: no new table, column or policy. customers and loyalty_ledger take no direct write from the API (0150 fence, 0211);
 -- this security-definer function (search_path pinned, its role check unchanged) is the writer. Same signature; grants as
@@ -43,7 +50,7 @@ begin
   begin m := p_method::payment_method; exception when others then raise exception 'choose how the money goes back'; end;
   select * into b from bills where id = p_bill_id and restaurant_id = rid for update;
   if not found then raise exception 'bill not found'; end if;
-  if b.status <> 'paid' then raise exception 'only a paid bill can be refunded — an unpaid one is voided instead'; end if;
+  if b.status <> 'paid' then raise exception 'only a paid bill can be refunded — void an unpaid bill, or take the balance of a part-paid one first'; end if;
   if amt <= 0 then raise exception 'enter the amount to give back'; end if;
   select coalesce(sum(amount), 0), coalesce(sum(cgst), 0), coalesce(sum(sgst), 0), coalesce(sum(vat_base), 0), coalesce(sum(vat), 0)
     into prior, prior_cg, prior_sg, prior_vb, prior_v from credit_notes where bill_id = b.id;
@@ -78,7 +85,7 @@ begin
     returning id into cid;
   if m = 'cash' then
     insert into cash_movements(restaurant_id, kind, amount, reason, note, created_by)
-      values (rid, 'out', amt, 'refund', format('Credit note CN-%s · bill %s', lpad(n::text, 4, '0'), b.bill_no), auth.uid());
+      values (rid, 'out', amt, 'refund', format('Credit note CN-%s · bill %s', lpad(n::text, greatest(4, length(n::text)), '0'), b.bill_no), auth.uid());   -- 0237: CN-10000 and up keep every digit
   end if;
   -- 0237: the loyalty points the bill earned go back by the same ratio; the note that closes the bill takes what is left of
   -- them, and no note takes more than is left. Never below zero: a guest who has spent them gives back what they hold, and
@@ -96,7 +103,7 @@ begin
         values (rid, b.customer_id, b.id, -pts, 'reversal', format('Refund CN-%s', lpad(n::text, greatest(4, length(n::text)), '0')), auth.uid());
     end if;
   end if;
-  perform audit_log(rid, 'bill.refund', 'bill', b.id, format('Bill %s · CN-%s', b.bill_no, lpad(n::text, 4, '0')), trim(p_reason),
+  perform audit_log(rid, 'bill.refund', 'bill', b.id, format('Bill %s · CN-%s', b.bill_no, lpad(n::text, greatest(4, length(n::text)), '0')), trim(p_reason),   -- 0237: every digit
     jsonb_build_object('total', b.total, 'refunded_before', prior), jsonb_build_object('refund', amt, 'method', m, 'vat', v)
       || case when pts > 0 then jsonb_build_object('points', pts) else '{}'::jsonb end, amt);   -- 0237: points taken back
   return jsonb_build_object('id', cid, 'cn_no', n, 'amount', amt, 'cgst', cg, 'sgst', sg, 'vat_base', vb, 'vat', v, 'points', pts);   -- 0237: points

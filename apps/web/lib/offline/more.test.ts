@@ -73,6 +73,10 @@ describe("a refusal from 0240's checks waits for a person at once (0240)", () =>
     "labour badge not found",
     "staff card not found",
     "Reservations is not open to you here",
+    // T7: who may punch, move or seat — refused for this login now, so a person sees it, not six retries
+    "Scan is not open to you here — a staff badge is punched there",
+    "Scan and Labour are not open to you here — a labour badge is punched at one of them",
+    "Front desk is not open to you here",
     "T4 is booked at 19:30 — pick another table or Auto",
     "say how many are coming",
     "give the guest's phone number",

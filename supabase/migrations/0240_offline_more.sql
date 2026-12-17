@@ -5,17 +5,19 @@
 -- lines and new bookings. This is the same pattern, nothing new invented: each write carries a client id made on the device
 -- (sent again = landed once) and the moment it was done; every check a live call makes is made again when it lands; a refusal
 -- is held on the device for a person (lib/offline), never retried blindly. Signatures gain two parameters with defaults, so the
--- old ones are dropped first and a call by the old names (the phone app, Assist, the self-tests) works as before.
+-- old ones are dropped first and a call by the old names (the phone app, Assist, the self-tests) works as before — for a caller
+-- who may make it (Who may, below).
 --
 --   Attendance   staff_punch_code / labour_punch (a staff or labour badge read at Scan or typed on Labour) → _attend. The punch
---                is the badge scan, the method that needs no server check beyond "is this a live badge, is badge attendance on"
---                — both made again when it lands. attendance_punches.client_id (unique per property): a punch sent again is the
---                punch already made. Its time is the moment the badge was read (_punch_at: believed only with the client id; a
---                few minutes of clock drift is taken as now; more than 5 minutes ahead, or more than 24 hours old, is REFUSED —
---                a punch is pay, and a wrong time is not quietly turned into "now"); the day it counts for is that moment's day
---                in India. A punch from before the one recorded (it waited on a device) starts the day earlier — never an
---                "out" before the "in". Fingerprint / Face ID and Selfie + location are NOT here: the server checks a fresh
---                one-use challenge or the distance and keeps the photo, so they still need the line (0199's reason stands for them).
+--                is the badge scan, the method that needs no server check beyond "may this login punch here (Who may), is this
+--                a live badge, is badge attendance on" — all made again when it lands. attendance_punches.client_id (unique per
+--                property): a punch sent again is the punch already made. Its time is the moment the badge was read (_punch_at:
+--                believed only with the client id; a few minutes of clock drift is taken as now; more than 5 minutes ahead, or
+--                more than 24 hours old, is REFUSED — a punch is pay, and a wrong time is not quietly turned into "now"); the day
+--                it counts for is that moment's day in India. A punch from before the one recorded (it waited on a device) starts
+--                the day earlier — never an "out" before the "in". Fingerprint / Face ID and Selfie + location are NOT here: the
+--                server checks a fresh one-use challenge or the distance and keeps the photo, so they still need the line (0199's
+--                reason stands for them).
 --   Reservations reservation_add — a booking taken at the desk, which the screen wrote straight into reservations; now an RPC
 --                (who may: the table's own insert rule, has_module('reservations')) that numbers it as before, checks the
 --                table chosen is still free then (no other live booking on it within 90 minutes that day), dedupes on
@@ -28,6 +30,34 @@
 --                again since. Availability is checked again when it lands (the room not out of order or occupied, no other stay
 --                on those nights); the database's own bookings_no_double_booking exclusion is the backstop, and its refusal is
 --                said in the same plain words. Never a double booking.
+--
+-- Who may (T7, 2026-12-17). Until now none of the four asked who was calling: any signed-in login of the property — a chef, a
+-- housekeeper — could move a stay, seat or cancel a table booking, or punch a badge straight through the API. Each now asks
+-- the question the screen that offers it asks: has_module(), the menu's own rule (effective_modules — the property's sections
+-- ∩ the role's ceiling ∩ this person's ticks; 0058: "gates that follow the sections, not a fixed list of job titles"), as
+-- reservation_add does and the 0209 / 0211 walls do. So the people allowed are exactly the people who see that action today.
+-- A list of job titles could not say that: it would let in someone whose ticks hide the screen and shut out someone ticked
+-- into it (a cashier given Front desk sees Move to N).
+--   booking_move_room  Front desk — Move to N is on its arrival card and nowhere else. Can hold it: owner, manager, the two
+--                      supervisor ranks, employee, cashier, front desk (by default: owner, manager, front desk). Never a
+--                      waiter, chef, store keeper or housekeeping.
+--   reservation_set    Reservations — Seat now / Done / Did not come / Cancel are on that screen, and Assist offers its no-show
+--                      only to someone who holds it (diagnose.ts: needs reservations). reservation_add's rule. By default the
+--                      owner, manager, both supervisor ranks, cashier, waiter and front desk hold it (an employee if ticked);
+--                      never a chef, store keeper or housekeeping.
+--   labour_punch       Scan or Labour — a labour badge is read at Scan (df:lab:) or typed in Labour's badge field.
+--   staff_punch_code   Scan — the one screen that reads a staff badge (df:staff:); Labour's field takes labour badges only.
+-- A badge punch is a shared kiosk and stays one: whoever is signed in at Scan or Labour punches whichever badge of the property
+-- is shown. The scanner is not the person punched and needs no rank over them (the punch keeps both: the badge's person, and the
+-- scanner as created_by) — a chef at Scan punches the manager's badge, as on screen today. Every role's ceiling holds Scan, so
+-- no job title is refused outright; a login is refused when its own sections hold neither screen — on the default sets the
+-- owner, manager, both supervisor ranks, chef and store keeper punch, and a waiter, cashier, front desk, housekeeping or employee
+-- login does not (until ticked into Scan, or Labour for a labour badge) — screens it cannot open. The phone app (apps/mobile,
+-- not released) lists Scan for everyone; its other Scan writes are walled to Scan since 0209 / 0211, and its badge punch now is
+-- too. Each check is "has_module(…) is not true": a login with no sections at all gets no answer (null) and is refused, never
+-- let through. A refusal is 42501, "… is not open to you here"; one that meets a queued punch, seat or move when it lands is
+-- held for a person (lib/offline/sync.ts: "not open to you"). Another property's badge, booking or stay is still "not found";
+-- anon still cannot execute any of them.
 --
 -- Not here, on purpose: posting a restaurant bill to a room (another branch is changing bill payment), the tax invoice,
 -- cancelling a booking, and changing a stay's dates (no such action exists yet).
@@ -137,6 +167,10 @@ AS $function$
 declare p uuid; r uuid := auth_restaurant_id();
 begin
   if r is null then raise exception 'sign in first' using errcode = '42501'; end if;
+  -- T7 who may: whoever can open Scan, the one screen that reads a staff badge — any badge of the property, as on screen
+  if has_module('scan') is not true then
+    raise exception 'Scan is not open to you here — a staff badge is punched there' using errcode = '42501';
+  end if;
   select id into p from profiles where restaurant_id = r and upper(staff_code) = upper(p_code) and is_active;
   if not found then raise exception 'staff card not found'; end if;
   return _attend(r, null, p, 'qr', null, null, null, null, null, auth.uid(), 'scan', p_client_id, p_at);
@@ -153,6 +187,10 @@ create function public.labour_punch(p_code text, p_client_id uuid DEFAULT NULL::
 AS $function$
 declare l uuid; r uuid := auth_restaurant_id();
 begin
+  -- T7 who may: whoever can open Scan (it reads a labour badge) or Labour (its badge field) — any badge of the property, as on screen
+  if (has_module('scan') or has_module('labour')) is not true then
+    raise exception 'Scan and Labour are not open to you here — a labour badge is punched at one of them' using errcode = '42501';
+  end if;
   select id into l from labourers where restaurant_id = r and code = upper(p_code) and status = 'active';
   if not found then raise exception 'labour badge not found'; end if;
   return _attend(r, l, null, 'qr', null, null, null, null, null, auth.uid(), 'scan', p_client_id, p_at);
@@ -176,7 +214,7 @@ declare rid uuid := auth_restaurant_id(); v reservations%rowtype; no integer; c 
 begin
   if rid is null then raise exception 'sign in first' using errcode = '42501'; end if;
   -- who may: the table's own insert rule (module_wall_insert) — anyone of the property who has Reservations
-  if not has_module('reservations') then raise exception 'Reservations is not open to you here' using errcode = '42501'; end if;
+  if has_module('reservations') is not true then raise exception 'Reservations is not open to you here' using errcode = '42501'; end if;
   -- one at a time per property: the number below, and the table check seeing a booking another screen is adding this moment
   perform pg_advisory_xact_lock(hashtextextended('reservation_add:' || rid::text, 0));
   -- the same booking sent again (a lost answer, the outbox) is the booking already made
@@ -222,6 +260,9 @@ create function public.reservation_set(p_id uuid, p_status reservation_status, p
 AS $function$
 declare v reservations%rowtype; v_at timestamptz := _offline_at(p_at, p_client_id);
 begin
+  -- T7 who may: reservation_add's rule — Seat now, Done, Did not come and Cancel are on Reservations (and Assist's no-show is
+  -- offered only to someone who has it)
+  if has_module('reservations') is not true then raise exception 'Reservations is not open to you here' using errcode = '42501'; end if;
   select * into v from reservations where id = p_id and restaurant_id = auth_restaurant_id();
   if not found then raise exception 'reservation not found'; end if;
   -- 0240: a change with a client id (it may have waited on a device) lands once. A booking already where it was sent is done —
@@ -297,6 +338,8 @@ declare rid uuid := auth_restaurant_id(); b bookings%rowtype; r rooms%rowtype; v
         mv uuid; num text;
 begin
   if rid is null then raise exception 'not signed in'; end if;
+  -- T7 who may: whoever can open Front desk — Move to N is on its arrival card and nowhere else
+  if has_module('frontdesk') is not true then raise exception 'Front desk is not open to you here' using errcode = '42501'; end if;
   -- 0240: the same move sent again (a lost answer, the outbox) is the move already made — not made twice, even if the booking
   -- has been moved again since
   if p_client_id is not null then

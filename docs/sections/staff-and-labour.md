@@ -232,7 +232,7 @@ present; only the owner changes it (Settings → Attendance, `set_attendance_set
 | Way | Who does it | Path |
 | --- | --- | --- |
 | Manual | owner / manager / supervisor (staff); any staff (labour) | Labour card *Mark present* → `labour_mark`; Staff → *Attendance today* → `staff_mark` |
-| QR badge | whoever holds the scanner | `/scan`: `df:lab:<code>` → `labour_punch`, `df:staff:<staff_code>` → `staff_punch_code` (first scan in, next out); Labour → the badge field (`labour_punch`). **Kept offline since 0240** |
+| QR badge | whoever holds the scanner — any badge of the property, no rank over the person punched; since 0240 (T7) the login must hold Scan (a staff badge) or Scan or Labour (a labour badge), else 42501 *… is not open to you here* | `/scan`: `df:lab:<code>` → `labour_punch`, `df:staff:<staff_code>` → `staff_punch_code` (first scan in, next out); Labour → the badge field (`labour_punch`). **Kept offline since 0240** |
 | Fingerprint / Face ID | the person, on their own phone | a passkey (WebAuthn, `@simplewebauthn` v13), platform authenticator, user verification required |
 | Selfie + location | the person, on their own phone | a photo (shrunk to 640px JPEG in the browser) and a GPS fix inside `attend_radius_m` of `attend_lat/lng` |
 
@@ -393,9 +393,12 @@ year. See [my-day.md](my-day.md).
   buttons off with no line and says so (`[data-punch-offline]`: "No internet — a fingerprint / Face ID or selfie punch is checked
   by the server at that moment … Try again when you're back online, or scan your badge — a badge punch is kept on the device that
   scans it …"); a send that gets no answer says the same instead of an error page. My day says it too (my-day.md). A staff
-  member's own phone does **not** get a badge-punch button of its own: a badge is read by whoever holds the scanner, as before.
+  member's own phone does **not** get a badge-punch button of its own: a badge is read by whoever holds the scanner, as before
+  (since T7, a login that holds Scan, or Labour for a labour badge — data-and-rls.md 0240 *Who may*).
 - **Manual** marking (`labour_mark`, `staff_mark`) is unchanged and needs the line.
 - Checked: `dry0240.mjs` 86/86 rolled back (replay once, device time and IST day, +2 h and −25 h refused writing nothing, a clock
   2 min fast taken as now, method off refused, another property and anon refused); `more.test.ts` (each kind reaches its own
   call with the client id and time; an old `punch` job without one is sent as before); `p0240.mjs` (Labour's field and Scan with
-  the line cut). 0240 is not applied.
+  the line cut). T7's who-may in `dry-final.mjs` 279/279 rolled back (owner, manager, chef, store keeper, supervisor, an employee
+  ticked to Scan punch — a chef the manager's badge; front desk, waiter, cashier, housekeeping, an employee refused; Scan + Labour
+  off refuses the owner too). 0240 is not applied.

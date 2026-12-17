@@ -4,7 +4,8 @@
 **Files** `app/(app)/scan/page.tsx` · `ScanClient.tsx` · `actions.ts`
 **Reads** `ingredients`, `menu_items`, `categories`, `rooms`, `bookings`, `housekeeping_tasks`,
 `labourers`, `stock_ledger`, `scan_log`
-**Writes** `labour_punch`, `staff_punch_code` (a badge punch, kept offline since 0240), `next_labour_code`
+**Writes** `labour_punch`, `staff_punch_code` (a badge punch, kept offline since 0240; since T7 each asks that the login holds
+Scan — or Labour, for a labour badge — and punches any badge of the property, as on screen), `next_labour_code`
 **Related API** `api/scan/route.ts`
 
 ## What it is

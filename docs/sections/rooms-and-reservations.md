@@ -220,6 +220,9 @@ already chosen, or one that fits the party."
   `reservation_set`). Each carries a client id (sent online too) and the moment it was done: a party is seated at the time they sat
   down, a booking is dated when it was typed. New booking is now an RPC, **`reservation_add`** (data-and-rls.md 0240) — it was a
   straight insert from `addWalkIn`: it numbers the booking as before and checks the chosen table is still free then.
+- **Who may (T7):** `reservation_set` now asks what `reservation_add` asks — that the login holds Reservations (`has_module`), else
+  42501 *Reservations is not open to you here*; before, any signed-in login of the property could seat or cancel through the API.
+  The people who see the buttons are exactly the people allowed (data-and-rls.md 0240 *Who may*).
 - **On screen offline:** a note (`[data-offline-res]`): "No internet — new bookings, seating, done, did not come and cancelling are
   kept on this device and sent when the line is back. Replying to a review waits for the line." A card changed on the device shows
   its new state with **On this device** (`[data-res-device]`); new bookings still on the device are listed above the cards

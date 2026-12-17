@@ -29,7 +29,11 @@ last seen — in one call rather than per row. `loyalty_ledger` is append-only: 
 spent, each with a reason. `loyalty_adjust` writes a manual correction with a note; it never
 overwrites a balance. A refund takes back its share of the points the bill earned as a `reversal`
 row, "Refund CN-0001" (0237 — [billing-and-invoices.md](billing-and-invoices.md)); points redeemed
-on that bill stay spent.
+on that bill stay spent. A voided bill gives back the points redeemed on it and takes back what it
+earned, never below zero — and (0241, 2026-12-17, not applied yet) its ledger row is what was taken,
+not all it earned. `loyalty_adjust` refuses a take larger than the balance ("only N points
+available", 0077), so it never needs to stop at zero. Today's only drift on live (8 customers) is one
+demo property's balances written without ledger rows ([data-and-rls.md](data-and-rls.md) → 0241).
 
 **Ideas from your sales** (`customers/MarketingIdeas.tsx`, above the filter chips). *Get ideas*
 calls `marketingIdeas()`: the last 30 days of order lines (cancelled orders left out) become
@@ -67,7 +71,9 @@ Coupons are checked at the till by `coupon_check` (see
   Ideas from your sales sit under the cards now.
 
 - **The loyalty ledger is append-only.** A balance is the sum of the ledger, never a stored number
-  somebody can edit.
+  somebody can edit. A function that moves a balance writes the same amount to the ledger — what it
+  actually moved, after any stop at zero (0237, 0241). Master control → Testing's *Loyalty points match
+  their ledger* counts the guests where the two differ.
 - **Guests and customers are separate tables on purpose.** Do not merge them; the hotel side needs
   ID and address fields the dining side must not collect.
 - **Under India's DPDP Act the property — not DineFlow — is the Data Fiduciary for these people.**

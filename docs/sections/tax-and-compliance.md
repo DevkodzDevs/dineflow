@@ -158,6 +158,12 @@ The property's CA can be recorded (`ca_name`, `ca_firm`, `ca_membership_no`, `ca
   two undo its Sales voucher ledger by ledger (Food Sales, CGST, SGST, Cash net 0); the file credits CGST 25.00 (*No*) on the
   sale and debits −2.38 and −22.62 (*Yes*) on the notes. Still as built: a note's whole taxable part is debited to the sales
   ledger, its share of a service charge or a round-off included (`credit_notes` does not split them out).
+  *2026-12-17 (task T6):* the packing & delivery read is paged too (`allRows`, in `bill_no` order — unique per property, so
+  no page skips or repeats a bill) and a failed read returns `{ error }`. It was one `.limit(1000)` call whose error was
+  dropped: a busy quarter's charges past the first 1,000 bills — or all of them, on a failed read — never reached the sales
+  ledger. `app/(app)/tax/tallyDays.test.ts` (4, a mocked Supabase client): 1,501 charged bills over two IST days are all
+  counted (₹15,000 and ₹25; two pages, 0–999 and 1,000–1,999, no `limit`); a failed first read, and a failure on the
+  second page, each return the error; the master's read is pinned to the property.
 
 - **A credit note on a bill with liquor (0226, 2026-12-12 — the Bar, T7b).** The note carries `vat_base`, `vat`, `vat_lines`
   (billing-and-invoices.md, 0226). **`gst_summary`**: `credit_notes` adds `vat_base` and `vat`; the **VAT** section nets the
