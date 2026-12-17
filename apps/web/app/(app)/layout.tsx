@@ -1,7 +1,7 @@
 import { requireSession, daysLeft, assistAllowed, connectionsAllowed, reportsAllowed } from "@/lib/auth";
 import { headers, cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { modulesFor, landingFor, featureForPath, hasFeature } from "@dineflow/shared";
+import { modulesFor, landingFor, hasFeature } from "@dineflow/shared";
 import { FeaturesProvider } from "@/components/shell/Features";
 import { LiveScopeProvider } from "@/components/shell/LiveScope";
 import { createClient } from "@/lib/supabase/server";
@@ -29,7 +29,8 @@ import { AssistLazy as Assist } from "@/components/assist/AssistLazy";
 import { ReadyDock } from "@/components/shell/ReadyDock";
 import { AutoAssign } from "@/components/shell/AutoAssign";
 import { UpdateNotice } from "@/components/shell/UpdateNotice";
-import { moduleOf } from "@/lib/routeModule";
+import { gateFor } from "@/lib/routeModule";
+import { ModuleGate } from "@/components/ModuleGate";
 
 /**
  * There is deliberately no loading.tsx beside this file, and putting one back will make every
@@ -59,7 +60,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const inGrace = tempAccess && new Date(tempAccess) > new Date();
   if (s.profile.must_change_password && !inGrace) redirect("/account/password");
   const path = (await headers()).get("x-pathname") ?? "";
-  const key = moduleOf(path);
   const mods = modulesFor(s.restaurant.property_type, s.profile.role, s.restaurant.enabled_modules ?? null, s.profile.allowed_modules ?? null);
   /**
    * Send someone who lands on a locked section to one they actually have. This used to redirect
@@ -68,28 +68,17 @@ export default async function AppLayout({ children }: { children: React.ReactNod
    * screen. Now it picks the first section they hold — and if they hold none, it says so plainly
    * rather than bouncing them between two closed doors.
    */
-  if (key && !mods.includes(key)) {
-    /* The control room is the owner's (and a manager's the owner ticks): everyone else who reaches /dashboard — after
-       signing in, from the logo, from the forty links that end there — goes to their own screen, quietly. Any other
-       section they cannot open sends them home with a note. Staff's home is My day (/home, open to everyone, 2026-10-20);
-       the owner's and a manager's is homeFor, which always has an answer: Work is open to everyone. */
-    const home = landingFor(s.profile.role, mods, s.profile.position ?? null);
-    redirect(key === "dashboard" ? `/${home}` : `/${home}?locked=${key}`);
-  }
   /* Two screens are the owner's, and whoever the owner gave them to (0140 grants): Connections (no module) and Reports (a module
      *and* the grant — the ceilings above still apply). Everyone else is sent home with the same note as a locked section. */
-  const seg = path.split("/")[1] ?? "";
-  if ((seg === "connections" && !connectionsAllowed(s.profile)) || (seg === "reports" && !reportsAllowed(s.profile))) {
-    redirect(`/${landingFor(s.profile.role, mods, s.profile.position ?? null)}?locked=${seg}`);
-  }
   /* Add-ons (0175): a screen Master control switched off for this property — by its plan or by hand — is not reachable by
      its URL either (features.ts FEATURE_ROUTES: Intelligence, Cash & controls, the Audit trail, Outlets, Payroll, Expenses,
      Checklists, Work records, Staff feedback, the Cleaning board, the Tables screen, Display lock, Connections, Night audit, the Bar).
      The same note as a locked module; the menu never offered the row (sections.ts asks the same list). */
-  const needs = featureForPath(path);
-  if (needs && !hasFeature(s.features, needs)) {
-    redirect(needs === "cleaning" || needs === "work-records" ? "/work" : `/${landingFor(s.profile.role, mods, s.profile.position ?? null)}?locked=${needs}`);
-  }
+  /* the three rules above — a locked module, the owner-only screens, a switched-off add-on — are one function (lib/routeModule.ts
+     gateFor), which ModuleGate asks again on a click inside the app, where this layout is not drawn again */
+  const gate = { mods, home: landingFor(s.profile.role, mods, s.profile.position ?? null), reports: reportsAllowed(s.profile), connections: connectionsAllowed(s.profile), features: s.features };
+  const to = gateFor(path, gate);
+  if (to) redirect(to);
   // the profile avatar opens the property's Settings for whoever may open them, and everyone else's own settings (/me, 2026-10-20)
   const accountHref = mods.includes("settings") ? "/settings" : "/me";
   // 0213: Chat — the add-on on, and a person of this property (the master standing in a property is not one of its people)
@@ -144,7 +133,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
         {/* a new version is live: what changed, and Update (UpdateNotice.tsx, /api/version) */}
         {!lock && <UpdateNotice />}
-        {lock ? <div data-lock-area={lock.mode}>{children}</div> : children}
+        <ModuleGate gate={gate}>{lock ? <div data-lock-area={lock.mode}>{children}</div> : children}</ModuleGate>
       </div>
       {/* the card's bottom edge: round, 12px in, the way its top bar starts — pinned to the frame's foot while the page scrolls under it (.deck-foot, globals.css). It carries the card's 40px bottom padding (md:pb-0 above), because a sticky box cannot leave its parent's content box */}
       <div className="deck-foot" aria-hidden="true" />

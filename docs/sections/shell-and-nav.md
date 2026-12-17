@@ -1463,3 +1463,12 @@ of it the icon). The tab icon is favicon.png (32) and icon-192; the manifest kee
   **before** the mute check, so a muted bell still stops a break game. `lib/workSignal.ts` passes the signal to the game in this tab
   and in other tabs (`BroadcastChannel` `df-work`). Nothing else in the bell changed. [corner.md](corner.md)
 - **sw.js v27:** the clean-up of old caches keeps `df-corner*` (the corner's dish thumbnails, `df-corner-v1`) as it keeps `df-signage*`.
+
+## 2026-12-17 — the module gate holds on a click inside the app too (ModuleGate)
+
+The (app) layout's three locks — a module the property or person does not hold, Reports/Connections without the grant, an
+add-on switched off — ran on a full load only: the layout is not drawn again on a soft navigation, so a link into a locked
+section opened it until the next reload. The three are one pure function now, `lib/routeModule.ts` `gateFor(path, gate)`
+(tests in routeModule.test.ts); the layout redirects by it, and `components/ModuleGate.tsx` wraps the page and asks it again
+on every `usePathname` change — a locked path draws nothing and `router.replace`s to where a reload would have gone
+(`/<home>?locked=<key>`, Cleaning and Work records → /work). It is the screen's lock; the data stays behind RLS and the RPCs.
