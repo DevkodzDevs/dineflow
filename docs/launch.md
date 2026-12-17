@@ -69,3 +69,18 @@ Each B item: its own branch or commit, all four gates, its probe, the section no
 ## After launch (ideas waiting for the freeze to lift)
 
 - Running DineFlow on the owner's own server / NAS (Option B, 2026-11-29 — after the pilot, with real usage numbers).
+- **Staff corner (the owner, 2026-12-17): A + B + C. An add-on, off by default; the owner switches it on per property.**
+  - **A. Team scoreboard:** today's top seller, fastest table turn, best guest review, and weekly badges. It reads
+    data DineFlow already has, so it helps sales as well as being fun.
+  - **B. Break games:** the owner wants strong games, not a word puzzle. Every game is DineFlow's own, never a copy
+    of an existing game, and each round runs 2-5 min, offline, on phone and tablet. Candidates, to pick from at
+    build time:
+    - *Super Over*: cricket batting by timing.
+    - *Carrom*: flick physics, 2 players, staff of the same property playing each other live.
+    - *Kitchen Rush*: an arcade game built from the property's own menu and dish photos.
+    - *Menu Master*: match a dish to its price; it also trains new staff.
+    - *Tray Runner*: an endless runner.
+    - Scores feed A, so the owner can run a weekly prize.
+  - **Rules for B:** games open only in break time, with a daily limit set by the owner. They lock the moment a new
+    order or KOT reaches that person's role.
+  - **C. Music:** extend TV signage music (B20) to a staff phone player.
