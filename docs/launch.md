@@ -81,7 +81,7 @@ Each B item: its own branch or commit, all four gates, its probe, the section no
     - *Carrom*: flick physics, 2 players, staff of the same property playing each other live.
     - *Kitchen Rush*: an arcade game built from the property's own menu and dish photos.
     - *Menu Master*: match a dish to its price; it also trains new staff.
-    - *Tray Runner*: an endless runner.
+    - *Tray Runner*: an endless runner (built, then retired 2026-12-17: the corner keeps four games).
     - Scores feed A, so the owner can run a weekly prize.
   - **Rules for B:** games open only in break time, with a daily limit set by the owner. They lock the moment a new
     order or KOT reaches that person's role.
@@ -89,4 +89,5 @@ Each B item: its own branch or commit, all four gates, its probe, the section no
   - **Being built now (the owner, 2026-12-17: "ipave irukhatum"), an exception to the freeze:** an add-on, off by default, so it
     changes nothing for a property until Master control switches it on. Tasks T1–T11 ([sections/corner.md](sections/corner.md));
     T1–T11 built 2026-12-17: the scoreboard (0234), music (0235), the game shell and the lock, Menu Master, Super Over,
-    Kitchen Rush, Tray Runner, Carrom on one device and live between two phones (0236). 0233–0236 are live.
+    Kitchen Rush, Carrom on one device and live between two phones (0236). 0233–0236 are live. Tray Runner was built and
+    then retired the same day (code only; the database is untouched) — four games.

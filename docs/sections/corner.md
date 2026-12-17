@@ -4,9 +4,9 @@
 **Files**
 - Screen: `app/(app)/corner/page.tsx` (fetches; works out `watches`) · `CornerClient.tsx` (the tabs) · `CornerBoard.tsx` · `CornerGames.tsx` · `CornerMusic.tsx` · `CornerSetup.tsx` (the owner's six cards) · `actions.ts`
 - The game shell: `play/GameFrame.tsx` (the pane) · `play/useRound.ts` (the server calls) · `play/roundReducer.ts` + test · `play/LockOverlay.tsx` · `play/registry.tsx` (`GAME_COMPONENTS`, `prefetchGames`)
-- The games: `games/MenuMaster.tsx` · `games/SuperOver.tsx` · `games/KitchenRush.tsx` · `games/TrayRunner.tsx` · `games/Carrom.tsx` · `games/CarromTable.tsx` · `games/CarromLive.tsx`
+- The games: `games/MenuMaster.tsx` · `games/SuperOver.tsx` · `games/KitchenRush.tsx` · `games/Carrom.tsx` · `games/CarromTable.tsx` · `games/CarromLive.tsx`
 - Logic, each with a test: `lib/corner.ts` (types, `GAMES`, `BOUNDS`, settings, `gateOf`) · `lib/corner/kit.ts` (`GameProps`, `seeded`, `startLoop`, `fitCanvas`, `themeColors`, `sfx`, `buzz`) ·
-  `scores.ts` · `music.ts` / `musicRead.ts` · `menuMaster.ts` · `superOver.ts` · `kitchenRush.ts` · `photos.ts` · `trayRunner.ts` · `carromPhysics.ts` · `carromRules.ts` · `carromAI.ts` · `carromLive.ts` · `line.ts`
+  `scores.ts` · `music.ts` / `musicRead.ts` · `menuMaster.ts` · `superOver.ts` · `kitchenRush.ts` · `photos.ts` · `carromPhysics.ts` · `carromRules.ts` · `carromAI.ts` · `carromLive.ts` · `line.ts`
 - Outside the folder: `lib/workSignal.ts` + test (new work → the games) · `components/shell/Notifier.tsx` (one line: `emitWork`) · `public/sw.js` (v27 keeps `df-corner*`) ·
   `packages/shared/src/features.ts` (the `corner` add-on) · `components/shell/sections.ts` (the menu row) · `lib/displayLock.ts` (`NEVER_LOCK`)
 
@@ -39,7 +39,7 @@ The owner or a manager takes a score off with **Take off** (`corner_score_void`;
 
 ## The game shell (T4)
 
-`CornerGames` shows the gate (`gateOf`: off → busy → limit → break → open, `data-gate`) and one card per game; **Play** opens `GameFrame` — a full
+`CornerGames` shows the gate (`gateOf`: off → busy → limit → break → open, `data-gate`) and one card per game the owner has on (or *No game is on* when none is); **Play** opens `GameFrame` — a full
 screen on a phone, a centred card from 834 px — with a history entry, so Back, Escape and the × all close it. `useRound` runs the round:
 
 - **start** `corner_session_start({p_game, p_client_id})`, a fresh UUID; a network retry sends the same id and replays the same round. Offline (or the call
@@ -64,8 +64,16 @@ screen on a phone, a centred card from 834 px — with a history entry, so Back,
 | **Menu Master** (T5) | 10 of this property's priced dishes (`corner_menu()`, cached in localStorage `df-corner-menu`); pick its price; 10 s each; at the end the missed ones to learn | 100 a right answer + up to 50 for speed (50 under 1 s, −1 per 200 ms after). **The server re-marks it** from `stats.answers [{item, price, ms}]` against `menu_items`; needs 8 dishes |
 | **Super Over** (T6) | tap as the ball reaches the bat; the gap decides it: ≤45 ms six, ≤100 four, ≤160 two, ≤230 one, ≤330 dot, else out; an innings 70–77 s; the day's target (24–42) from `todayIST` | runs, ≤ 150, 2 a second |
 | **Kitchen Rush** (T7) | tickets with dish photos (up to 24 thumbnails in Cache Storage `df-corner-v1`); three lives | ≤ min(9000, 45 × seconds); a perfect play ≈ 7,000. A round that loses three lives in under 20 s is refused as too short — on purpose |
-| **Tray Runner** (T8) | a runner, 6–14 m/s; keys Space, arrows, Shift (captured on `window` while it plays) | ≤ min(5400, 28 × seconds); at most 21.8 a second in play |
 | **Carrom** (T9) | against the computer (Easy / Normal / Hard) or pass and play: **practice**, never scored. First to 5; own coin 1 point and shoot again; the queen 3 if covered on the same or the next shot; the striker in a pocket returns one of your coins | one-device: 0 |
+
+**Retired games.** The corner has four games. Tray Runner (the owner, 2026-12-17) is gone from the code — `RETIRED_GAMES` in `lib/corner.ts` is the one place its key
+is named — but **the SQL still knows the key on purpose**: `0233`'s check constraint on `corner_sessions.game`, `_corner_game`, `known` in `corner_settings_save` and
+both default lists keep `tray_runner`, no migration was written, and old rounds stay in `corner_sessions`. Three reads therefore strip it, on the read path only:
+`asSettings` drops it from a saved list before validating (a list that held only it stays `[]`, and the Games tab says *No game is on* — it does not fall back to all
+four), `asBoard` drops the best of any game that is not a current key, and `asScores(v, GAME_KEYS)` (passed by `page.tsx`) drops its ranks so it has no row and no
+champion badge. The save path (`validateSettings`) refuses it; the owner's next save of Games writes only the four. A phone with an old cached bundle can still start
+a round and the server accepts it — harmless, it ends when the bundle refreshes. To bring a game back, or retire another, change `GAME_KEYS` / `RETIRED_GAMES` and
+the SQL together.
 
 **Carrom physics** (`carromPhysics.ts`) is deterministic so two devices agree: a fixed 1/120 s step, only + − × ÷ and `Math.sqrt`, a fixed pair order,
 integer shots, positions rounded to 1/100 at rest, `hashBoard` (FNV-1a). The tests pin the opening (`ce11c4ec`), a break shot (`39f702ac`) and a
@@ -99,7 +107,7 @@ the owner picked in Setup (card 6, *Music loops*, with the line *Play only music
 checks the same. A card sends the **whole** settings, validated first by `validateSettings`, and shows what the database answers. Cards: **Switches**
 (`games_on`, `board_on`, `music_on`, `music_break_only`, `offline_play`, `show_amounts`) · **Break time** (*Set windows* / *Any time*, up to 6 windows, India
 time) · **Minutes** (`daily_minutes` 5–120, `lock_minutes` 1–30) · **Games** (at least one) · **Prize** (≤ 80 characters) · **Music loops**.
-**Defaults:** games and board on, all five games, one window Mon–Sun 15:00–17:00, 15 min a day, 5 min lock, offline play on, amounts off, music off.
+**Defaults:** games and board on, all four games (the database's own default list still has a fifth, retired key — see *Retired games*), one window Mon–Sun 15:00–17:00, 15 min a day, 5 min lock, offline play on, amounts off, music off.
 
 ## The database (0233–0236)
 

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  GAMES, GAME_KEYS, BOUNDS, DEFAULT_SETTINGS, MAX_BREAKS, PRIZE_MAX, MIN_START_S,
+  GAMES, GAME_KEYS, RETIRED_GAMES, BOUNDS, DEFAULT_SETTINGS, MAX_BREAKS, PRIZE_MAX, MIN_START_S,
   validateSettings, asSettings, asBoard, inBreak, nextBreakStart, gateOf, clock12, daysLabel, windowLabel, minutesLeft, sameISTDay,
   type BreakWindow, type Board, type Settings,
 } from "./corner";
@@ -14,14 +14,21 @@ describe("the games and their bounds", () => {
   it("every game has a label, a hint and exactly one set of bounds", () => {
     expect(GAMES.map((g) => g.key)).toEqual([...GAME_KEYS]);
     expect(Object.keys(BOUNDS).sort()).toEqual([...GAME_KEYS].sort());
-    expect(GAMES.map((g) => g.label)).toEqual(["Menu Master", "Super Over", "Kitchen Rush", "Tray Runner", "Carrom"]);
+    expect(GAMES.map((g) => g.label)).toEqual(["Menu Master", "Super Over", "Kitchen Rush", "Carrom"]);
     for (const g of GAMES) expect(g.hint.length).toBeGreaterThan(10);
+  });
+  it("a retired game is not a game: no key, no label, no bounds", () => {
+    expect(RETIRED_GAMES).toEqual(["tray_runner"]);
+    for (const k of RETIRED_GAMES) {
+      expect(GAME_KEYS as readonly string[]).not.toContain(k);
+      expect(Object.keys(BOUNDS)).not.toContain(k);
+      expect(GAMES.map((g) => g.key as string)).not.toContain(k);
+    }
   });
   it("the bounds are the server's", () => {
     expect(BOUNDS.menu_master).toEqual({ capS: 180, maxScore: 1500, perSecond: null, minS: 10 });
     expect(BOUNDS.super_over).toEqual({ capS: 240, maxScore: 150, perSecond: 2, minS: 20 });
     expect(BOUNDS.kitchen_rush).toEqual({ capS: 180, maxScore: 9000, perSecond: 50, minS: 20 });
-    expect(BOUNDS.tray_runner).toEqual({ capS: 180, maxScore: 5400, perSecond: 30, minS: 10 });
     expect(BOUNDS.carrom).toEqual({ capS: 300, maxScore: null, perSecond: null, minS: 20 });
     // a game cannot be shorter than its minimum nor longer than its cap
     for (const b of Object.values(BOUNDS)) expect(b.minS).toBeLessThan(b.capS);
@@ -140,12 +147,17 @@ describe("validateSettings", () => {
     for (const v of [1, 5, 30, "10"]) expect(bad({ lock_minutes: v }).ok).toBe(true);
     for (const v of [0, 31, 2.5, "", "abc"]) expect(err({ lock_minutes: v }), String(v)).toMatch(/lock the games/);
   });
-  it("games: a subset of the five, at least one, kept in the usual order", () => {
+  it("games: a subset of the four, at least one, kept in the usual order", () => {
     const r = bad({ games: ["carrom", "menu_master", "carrom"] });
     expect(r.ok && r.value.games).toEqual(["menu_master", "carrom"]);
     expect(err({ games: [] })).toMatch(/at least one game/);
     expect(err({ games: ["chess"] })).toMatch(/A game is one of/);
     expect(err({ games: "carrom" })).toMatch(/A game is one of/);
+  });
+  it("a retired game cannot be saved: the save path refuses it, in words that name only the four", () => {
+    const e = err({ games: ["tray_runner"] });
+    expect(e).toMatch(/A game is one of Menu Master, Super Over, Kitchen Rush or Carrom\./);
+    expect(err({ games: ["menu_master", "tray_runner"] })).toBe(e);
   });
   it("break mode is windows or any; flags are on or off", () => {
     expect(bad({ break_mode: "any" }).ok).toBe(true);
@@ -191,6 +203,25 @@ describe("validateSettings", () => {
   it("asSettings keeps what reads and defaults what does not", () => {
     expect(asSettings(null)).toEqual(DEFAULT_SETTINGS);
     expect(asSettings({ daily_minutes: 30, lock_minutes: "lots", games: ["carrom"], prize: "A cake" })).toEqual({ ...DEFAULT_SETTINGS, daily_minutes: 30, games: ["carrom"], prize: "A cake" });
+  });
+  it("asSettings drops a retired game and keeps the owner's other choices (not 'all the games')", () => {
+    const s = asSettings({ games: ["menu_master", "tray_runner"], daily_minutes: 20 });
+    expect(s.games).toEqual(["menu_master"]);
+    expect(s.daily_minutes).toBe(20);
+    expect(asSettings({ games: [...GAME_KEYS, "tray_runner"] }).games).toEqual([...GAME_KEYS]);   // the old default list of five
+    expect(asSettings({ games: ["tray_runner", "carrom", "super_over"], prize: "A cake" })).toEqual({ ...DEFAULT_SETTINGS, games: ["super_over", "carrom"], prize: "A cake" });
+  });
+  it("asSettings: a list that held only the retired game stays empty — no game is on, it does not fall back to all four", () => {
+    const s = asSettings({ games: ["tray_runner"], daily_minutes: 20 });
+    expect(s.games).toEqual([]);
+    expect(s.daily_minutes).toBe(20);
+    expect(asSettings({ games: ["tray_runner", "tray_runner"] }).games).toEqual([]);
+    // the input is not changed
+    const input = { games: ["tray_runner"] }; asSettings(input); expect(input.games).toEqual(["tray_runner"]);
+    // an empty list that never held the retired game is not read as "none on": it falls back, as before
+    expect(asSettings({ games: [] }).games).toEqual([...GAME_KEYS]);
+    // a bad key next to the retired one is still just a bad key
+    expect(asSettings({ games: ["tray_runner", "chess"] }).games).toEqual([...GAME_KEYS]);
   });
 });
 
@@ -258,6 +289,14 @@ describe("asBoard", () => {
     expect(b.remaining_s).toBe(0);
     expect(b.used_s).toBe(12);
     expect(asBoard({ ...raw, lock_kind: "kot", lock_until: "2026-12-14T09:35:00Z", me: { ...raw.me, can_setup: true } })).toMatchObject({ lock_kind: "kot", me: { can_setup: true } });
+  });
+  it("drops the best of a game that is not offered (the database still returns a retired game's)", () => {
+    const b = asBoard({ ...raw, bests: [{ game: "tray_runner", best: 3000, today: 2000 }, ...raw.bests, { game: "chess", best: 1, today: null }] })!;
+    expect(b.bests).toEqual([{ game: "menu_master", best: 840, today: 700 }, { game: "carrom", best: 12, today: null }]);
+  });
+  it("reads a saved settings list that still names the retired game", () => {
+    const b = asBoard({ ...raw, settings: { ...DEFAULT_SETTINGS, games: ["menu_master", "tray_runner"] } })!;
+    expect(b.settings.games).toEqual(["menu_master"]);
   });
 });
 

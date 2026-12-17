@@ -8,7 +8,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Clock, Flame, Footprints, CircleDot, Lock, Target, UtensilsCrossed, type LucideIcon } from "lucide-react";
+import { Clock, Flame, CircleDot, Gamepad2, Lock, Target, UtensilsCrossed, type LucideIcon } from "lucide-react";
 import { Button, Card, cn } from "@/components/ui";
 import { fmtTime } from "@/lib/format";
 import { getClient } from "@/lib/supabase/lazy";
@@ -21,7 +21,7 @@ import { GameFrame } from "./play/GameFrame";
 import { prefetchGames } from "./play/registry";
 
 /** Each game's picture — resolved here, on the client: a server page cannot hand a Lucide icon across the boundary. */
-const GAME_ICON: Record<GameKey, LucideIcon> = { menu_master: UtensilsCrossed, super_over: Target, kitchen_rush: Flame, tray_runner: Footprints, carrom: CircleDot };
+const GAME_ICON: Record<GameKey, LucideIcon> = { menu_master: UtensilsCrossed, super_over: Target, kitchen_rush: Flame, carrom: CircleDot };
 /** How many dishes with a price a game that uses the menu needs. */
 const DISHES_NEEDED: Partial<Record<GameKey, number>> = { menu_master: 8, kitchen_rush: 6 };
 const MENU_KEY = "df-corner-menu";
@@ -196,6 +196,16 @@ export function CornerGames({ board, watches }: { board: Board; watches: LockKin
           {offlinePractice && <p className="text-sm text-[var(--color-label-2)] mt-0.5">You are offline. Rounds are practice and are not counted.</p>}
         </div>
       </Card>
+
+      {shown.length === 0 && (
+        <Card className="flex items-start gap-3" data-games-empty>
+          <span className="h-9 w-9 rounded-xl bg-[var(--color-fill)] text-[var(--color-label-2)] grid place-items-center shrink-0"><Gamepad2 size={16} /></span>
+          <div className="min-w-0 pt-1">
+            <h3 className="text-base font-semibold break-words">No game is on</h3>
+            <p className="text-sm text-[var(--color-label-2)] mt-0.5 break-words">The owner picks the games in Setup.</p>
+          </div>
+        </Card>
+      )}
 
       <div className="grid gap-3 grid-cols-[repeat(1,minmax(0,1fr))] sm:grid-cols-[repeat(2,minmax(0,1fr))] xl:grid-cols-[repeat(3,minmax(0,1fr))]">
         {shown.map((g) => {

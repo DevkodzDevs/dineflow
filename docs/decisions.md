@@ -170,3 +170,4 @@ detail.)
   used twice, so *Final tax invoice* waits for the line, and an offline *Check out & invoice* makes it the moment the line is
   back (0228). Posting the dinner to the room is kept on the device like a folio line, and the check-out waits for it.
   [front-desk.md](sections/front-desk.md)
+- 2026-12-17 — Tray Runner is retired; the corner has four games (Super Over, Carrom, Kitchen Rush, Menu Master). Old rounds stay in the database and are not shown.

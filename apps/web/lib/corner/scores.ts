@@ -99,11 +99,12 @@ function bestReview(v: unknown): BestReview | null {
   return { ...p, rating, comment: str(v.comment), at: at && Number.isFinite(Date.parse(at)) ? at : null };
 }
 
-function block(v: unknown): ScoreBlock {
+function block(v: unknown, known?: readonly string[]): ScoreBlock {
   const o = isObj(v) ? v : {};
   const games: Record<string, GameRow[]> = {};
   if (isObj(o.games)) {
     for (const [k, list] of Object.entries(o.games)) {
+      if (known && !known.includes(k)) continue;   // a retired game's ranks: still in the database, never shown
       const g = rows(list, gameRow, TOP_GAME);
       if (g.length) games[k] = g;
     }
@@ -120,10 +121,14 @@ function block(v: unknown): ScoreBlock {
   };
 }
 
-/** `corner_board().scores` — null when the owner switched the scoreboard off (or when the answer is not scores at all). */
-export function asScores(v: unknown): Scores | null {
+/**
+ * `corner_board().scores` — null when the owner switched the scoreboard off (or when the answer is not scores at all).
+ * `known` is the list of games that are offered now (`GAME_KEYS`): ranks of any other game are dropped, so a retired game
+ * has no row and no champion badge. Left out, every game the database sent is kept.
+ */
+export function asScores(v: unknown, known?: readonly string[]): Scores | null {
   if (!isObj(v)) return null;
-  return { today: block(v.today), week: block(v.week), last_week: block(v.last_week) };
+  return { today: block(v.today, known), week: block(v.week, known), last_week: block(v.last_week, known) };
 }
 
 /* ───────── badges ───────── */

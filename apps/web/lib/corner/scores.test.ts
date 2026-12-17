@@ -74,6 +74,15 @@ describe("asScores", () => {
     expect(s.today.games.carrom).toHaveLength(3);
   });
 
+  it("with `known`, drops the ranks of a game that is not offered (the database still ranks a retired one)", () => {
+    const withOld = { ...raw, games: { ...raw.games, tray_runner: [{ session: "s9", ...P(9), score: 4000 }] } };
+    const all = asScores({ today: withOld, week: withOld, last_week: withOld })!;
+    expect(Object.keys(all.today.games).sort()).toEqual(["carrom", "super_over", "tray_runner"]);   // no list: every game is kept
+    const s = asScores({ today: withOld, week: withOld, last_week: withOld }, ["menu_master", "super_over", "kitchen_rush", "carrom"])!;
+    for (const p of ["today", "week", "last_week"] as const) expect(Object.keys(s[p].games).sort()).toEqual(["carrom", "super_over"]);
+    expect(s.week.sellers).toHaveLength(2);   // nothing else is touched
+  });
+
   it("treats an empty comment as none and a bad date as none", () => {
     const s = asScores({ today: { best_review: { ...P(1), rating: 4, comment: "  ", at: "never" } } })!;
     expect(s.today.best_review).toMatchObject({ comment: null, at: null });
@@ -91,6 +100,17 @@ describe("badgesOf", () => {
     expect(b[1].detail).toBe("38.5 min a table");
     expect(b[2].detail).toBe("4.5 stars over 2 reviews");
     expect(b[4]).toMatchObject({ label: "Super Over champion", detail: "42" });
+  });
+
+  it("gives no champion badge for a retired game once the scores were read with the known games", () => {
+    const withOld = { ...raw, games: { ...raw.games, tray_runner: [{ session: "s9", ...P(9), score: 4000 }] } };
+    const keys = ["menu_master", "super_over", "kitchen_rush", "carrom"];
+    const read = asScores({ today: withOld, week: withOld, last_week: withOld }, keys)!.week;
+    const b = badgesOf(read, label, keys);
+    expect(b.map((x) => x.key)).toEqual(["seller", "turns", "reviews", "resets", "game:super_over", "game:carrom"]);
+    // without the list the unknown game still gets one — which is why page.tsx passes GAME_KEYS
+    const unread = asScores({ today: withOld, week: withOld, last_week: withOld })!.week;
+    expect(badgesOf(unread, label, keys).some((x) => x.key === "game:tray_runner")).toBe(true);
   });
 
   it("needs five bills for Top seller", () => {

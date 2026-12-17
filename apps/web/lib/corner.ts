@@ -10,15 +10,22 @@
 
 /* ───────── the games ───────── */
 
-export const GAME_KEYS = ["menu_master", "super_over", "kitchen_rush", "tray_runner", "carrom"] as const;
+export const GAME_KEYS = ["menu_master", "super_over", "kitchen_rush", "carrom"] as const;
 export type GameKey = (typeof GAME_KEYS)[number];
 export const isGameKey = (k: unknown): k is GameKey => typeof k === "string" && (GAME_KEYS as readonly string[]).includes(k);
+
+/**
+ * Games that were once offered and are not any more (retired 2026-12-17, decisions.md). The database still knows these keys on purpose — its check
+ * constraint, `_corner_game`, `corner_settings_save` and the saved defaults are untouched and old rounds stay in `corner_sessions` — so a
+ * saved settings list may still name one. The code strips them where it reads (`asSettings`, `asBoard`, `asScores`); it never shows them.
+ */
+export const RETIRED_GAMES: readonly string[] = ["tray_runner"];
+const isRetired = (k: unknown): boolean => typeof k === "string" && RETIRED_GAMES.includes(k);
 
 export const GAMES: { key: GameKey; label: string; hint: string }[] = [
   { key: "menu_master", label: "Menu Master", hint: "Match the dish to its price, as fast as you can" },
   { key: "super_over", label: "Super Over", hint: "Six balls to hit as many runs as you can" },
   { key: "kitchen_rush", label: "Kitchen Rush", hint: "Tickets pour in, plate them before they time out" },
-  { key: "tray_runner", label: "Tray Runner", hint: "Carry the tray across the floor without a spill" },
   { key: "carrom", label: "Carrom", hint: "Pocket your coins before the clock runs out" },
 ];
 export const gameLabel = (k: string): string => GAMES.find((g) => g.key === k)?.label ?? k;
@@ -31,7 +38,6 @@ export const BOUNDS: Record<GameKey, { capS: number; maxScore: number | null; pe
   menu_master: { capS: 180, maxScore: 1500, perSecond: null, minS: 10 },
   super_over: { capS: 240, maxScore: 150, perSecond: 2, minS: 20 },
   kitchen_rush: { capS: 180, maxScore: 9000, perSecond: 50, minS: 20 },
-  tray_runner: { capS: 180, maxScore: 5400, perSecond: 30, minS: 10 },
   carrom: { capS: 300, maxScore: null, perSecond: null, minS: 20 },
 };
 
@@ -109,10 +115,10 @@ export function validateSettings(input: unknown): Checked<Settings> {
     out[k] = r;
   }
 
-  // which games: a subset of the five, at least one
+  // which games: a subset of the four, at least one
   let games: GameKey[] = d.games;
   if (o.games !== undefined) {
-    if (!Array.isArray(o.games) || o.games.some((g) => !isGameKey(g))) return fail("A game is one of Menu Master, Super Over, Kitchen Rush, Tray Runner or Carrom.");
+    if (!Array.isArray(o.games) || o.games.some((g) => !isGameKey(g))) return fail("A game is one of Menu Master, Super Over, Kitchen Rush or Carrom.");
     const set = new Set(o.games as string[]);
     games = GAME_KEYS.filter((k) => set.has(k));
     if (!games.length) return fail("Keep at least one game.");
@@ -174,8 +180,26 @@ export function validateSettings(input: unknown): Checked<Settings> {
   };
 }
 
-/** The settings as the database answered, read defensively: anything that does not read falls back to the defaults. */
+/**
+ * The settings as the database answered, read defensively: anything that does not read falls back to the defaults.
+ * A retired game (`RETIRED_GAMES`) in the saved list is dropped first, on this read path only — otherwise the whole list would fail
+ * to read and an owner who had ticked a subset would silently get every game. If the list held nothing else it stays `[]`
+ * (no game is on; the Games tab says so) rather than falling back to all of them. `validateSettings`, the save path, still refuses it.
+ */
 export function asSettings(v: unknown): Settings {
+  const o = (v && typeof v === "object" && !Array.isArray(v) ? v : {}) as Record<string, unknown>;
+  let src: unknown = v;
+  let emptied = false;
+  if (Array.isArray(o.games) && o.games.some(isRetired)) {
+    const kept = o.games.filter((g) => !isRetired(g));
+    if (kept.length) src = { ...o, games: kept };
+    else { const rest = { ...o }; delete rest.games; src = rest; emptied = true; }
+  }
+  const s = readSettings(src);
+  return emptied ? { ...s, games: [] } : s;
+}
+
+function readSettings(v: unknown): Settings {
   const r = validateSettings(v);
   if (r.ok) return r.value;
   // one bad key must not hide the rest: keep each key that reads on its own
@@ -230,7 +254,7 @@ export function asBoard(v: unknown): Board | null {
   if (!me || typeof o.now !== "string" || !Number.isFinite(Date.parse(o.now))) return null;
   const bests: Best[] = (Array.isArray(o.bests) ? o.bests : [])
     .map((b) => (b && typeof b === "object" ? (b as Record<string, unknown>) : null))
-    .filter((b): b is Record<string, unknown> => !!b && typeof b.game === "string")
+    .filter((b): b is Record<string, unknown> => !!b && isGameKey(b.game))   // a retired game's best (the database still returns it) is not shown
     .map((b) => ({ game: String(b.game), best: int0(b.best), today: b.today === null || b.today === undefined ? null : int0(b.today) }));
   return {
     me: { id: String(me.id ?? ""), name: String(me.name ?? ""), role: String(me.role ?? ""), can_setup: me.can_setup === true, can_void: me.can_void === true },

@@ -1,6 +1,6 @@
 "use client";
 /**
- * The five games, each its own chunk (T4). Nothing here is imported by the Corner page until a game is opened:
+ * The four games, each its own chunk (T4). Nothing here is imported by the Corner page until a game is opened:
  * `next/dynamic` with `ssr: false`, so the page carries no game code, and `prefetchGames` pulls the chunks in when the
  * browser is idle so the service worker keeps them for offline play.
  *
@@ -24,7 +24,6 @@ export const GAME_COMPONENTS: Record<GameKey, ComponentType<GameProps>> = {
   menu_master: dynamic<GameProps>(() => import("../games/MenuMaster"), { ssr: false, loading: GameLoading }),
   super_over: dynamic<GameProps>(() => import("../games/SuperOver"), { ssr: false, loading: GameLoading }),
   kitchen_rush: dynamic<GameProps>(() => import("../games/KitchenRush"), { ssr: false, loading: GameLoading }),
-  tray_runner: dynamic<GameProps>(() => import("../games/TrayRunner"), { ssr: false, loading: GameLoading }),
   carrom: dynamic<GameProps>(() => import("../games/Carrom"), { ssr: false, loading: GameLoading }),
 };
 
@@ -32,7 +31,6 @@ const LOADERS: Record<GameKey, () => Promise<unknown>> = {
   menu_master: () => import("../games/MenuMaster"),
   super_over: () => import("../games/SuperOver"),
   kitchen_rush: () => import("../games/KitchenRush"),
-  tray_runner: () => import("../games/TrayRunner"),
   carrom: () => import("../games/Carrom"),
 };
 

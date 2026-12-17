@@ -5,7 +5,7 @@ import { modulesFor, landingFor } from "@dineflow/shared";
 import { seesFresh, deptOf } from "@/components/shell/sections";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { Empty } from "@/components/ui";
-import { asBoard, cornerMissing, CORNER_NEEDS_DB, type LockKind } from "@/lib/corner";
+import { asBoard, cornerMissing, CORNER_NEEDS_DB, GAME_KEYS, type LockKind } from "@/lib/corner";
 import { asScores } from "@/lib/corner/scores";
 import { CornerClient, type CornerTab } from "./CornerClient";
 export const metadata = { title: "Staff corner" };
@@ -29,7 +29,7 @@ export default async function CornerPage({ searchParams }: { searchParams: Promi
   const s = await createClient();
   const { data, error } = await s.rpc("corner_board");
   const board = error ? null : asBoard(data);
-  const scores = error ? null : asScores((data as { scores?: unknown } | null)?.scores);
+  const scores = error ? null : asScores((data as { scores?: unknown } | null)?.scores, GAME_KEYS);
   // the work that locks this person's games: the same rule as the database's _corner_watch (0233), from the same modules
   const watches: LockKind[] = [
     ...(mods.includes("kitchen") ? (["kot"] as const) : []),
