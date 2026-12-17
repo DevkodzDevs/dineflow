@@ -167,6 +167,8 @@
 /* the art (LobbyArt): the scene and the stage both fill the whole card; the words (.meta) sit over their lower part on a dark fade */
 .scene { grid-area: 1 / 1 / 3 / 2; position: relative; min-width: 0; overflow: hidden; z-index: 0; }
 .sceneImg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 100%; }
+/* Double Up's plates climb to the top of their square scene: on a wide card (a 2560 screen, or no sidebar) anchoring the bottom cut the 8 off. */
+.card_double_up .sceneImg { object-position: 50% 30%; }
 .stage { grid-area: 1 / 1 / 3 / 2; position: relative; min-width: 0; overflow: hidden; z-index: 1; }
 .fig { position: absolute; display: block; }
 .fig > * { position: absolute; display: block; max-width: none; }
