@@ -68,6 +68,7 @@ Each B item: its own branch or commit, all four gates, its probe, the section no
 
 ## After launch (ideas waiting for the freeze to lift)
 
+- **Notifications when the app is closed (Web Push, 0239 — built 2026-12-17, not applied or deployed).** The owner's steps, in order: (1) apply 0239 once (`node scripts/migrate.mjs --live` after the disk check); (2) `node scripts/vapid-keys.mjs` on a trusted computer; (3) add `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` (from `apps/web/.env.local`) to Vercel → Environment Variables (Production) and redeploy; (4) on each phone: My profile → *Notifications when the app is closed* → On, then *Send a test* with the app closed. Until step 3 nothing changes anywhere. [shell-and-nav.md](sections/shell-and-nav.md)
 - Running DineFlow on the owner's own server / NAS (Option B, 2026-11-29 — after the pilot, with real usage numbers).
 - **Staff corner (the owner, 2026-12-17): A + B + C. An add-on, off by default; the owner switches it on per property.**
   - **A. Team scoreboard:** today's top seller, fastest table turn, best guest review, and weekly badges. It reads

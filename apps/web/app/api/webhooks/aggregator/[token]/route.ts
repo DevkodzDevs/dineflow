@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { later, pushOnlineOrder } from "@/lib/pushEvents";
 
 /**
  * Aggregator webhook — give this URL to Swiggy / Zomato / UrbanPiper / your own website:
@@ -22,6 +23,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
     console.error("[aggregator]", error.code, error.message);
     return NextResponse.json({ error: "could not record the order" }, { status: 500 });
   }
+  // a new order (not a replay of one already recorded) also reaches a closed app (Web Push, 2026-12-17)
+  const got = data as { id?: string; replay?: boolean } | null;
+  if (got?.id && !got.replay) later(() => pushOnlineOrder(got.id!));
   return NextResponse.json(data);
 }
 /* A platform's partner tools check the address before they send orders to it (2026-10-29, 0153): say truthfully whether

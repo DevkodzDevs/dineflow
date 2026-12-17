@@ -37,7 +37,7 @@ to everyone: read only, highlighted until seen, with *Seen by n of N* for the to
   announcement → an orange banner that stays until opened or closed + `buzz("announce")` (three long). Not rung for the
   conversation already open in front of the reader (`isChatOpen`); on `/chat` only the sound and buzz. In the background,
   the phone's own notification carries `vibrate` (Android) when *System notifications* is on — the list's **Turn on**
-  card asks for it. A closed app gets nothing: there is no web push (VAPID keys and the service-role key would be needed).
+  card asks for it. A closed app is reached by **Web Push** (0239, 2026-12-17): after `chat_send` / `chat_announce` the browser calls `POST /api/push/event`, the server checks the row is the caller's own and under five minutes old (under the caller's sign-in, RLS), then pushes the recipient (an announcement: everyone else at the property). Needs the VAPID keys and the service-role key on the server and the device's switch on (shell-and-nav.md, *Web Push*); without them nothing changes.
 - **The count** (`useChatUnread`): `chat_unread()` once a screen settles and on return to the front (one call between the
   top bar's key and the menu row), +1 per live event, exact on the Chat screen. The key wears orange while an
   announcement waits.

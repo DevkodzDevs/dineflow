@@ -1,4 +1,5 @@
 import { availableDownloads } from "@/lib/installers";
+import { later, sweepSecurity } from "@/lib/pushEvents";
 import type { UpdateNote, VersionInfo } from "@/lib/appUpdate";
 
 /**
@@ -32,6 +33,10 @@ export async function GET(req: Request) {
      no notes, no app files, no database. The service worker never caches /api/ (sw.js). */
   if (new URL(req.url).searchParams.get("build") === "1")
     return Response.json({ build: process.env.NEXT_PUBLIC_BUILD_ID ?? "" }, { headers: { "cache-control": "no-store" } });
+  /* Web Push (2026-12-17): the Security Guard writes its alerts in the database, with no server step to push from — every open
+     screen asks here every 5 minutes, so this is where a closed app's alert is picked up (once a minute at most per instance; the
+     inbox refuses a second line for the same alert). Off, and free, when Web Push is not configured. */
+  later(() => sweepSecurity());
   const [notes, files] = await Promise.all([updates(), availableDownloads().catch(() => null)]);
   const app = (d: { version: string | null; url: string; file: string; notes?: string | null } | null | undefined) =>
     d ? { version: d.version, url: d.url, file: d.file, notes: d.notes ?? null } : null;

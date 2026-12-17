@@ -733,6 +733,50 @@ board counts as pinned in Edit bar (it was filtered by modules and dropped).
   still clears it). Four tabs and More, pins up to four, as before. shots47: 4 of 4 (412 / 360, dark and paper — the
   bar's foot 3px above the screen's, 12px corners, no +).
 
+### Web Push — notifications when the app is closed (0239, 2026-12-17)
+
+**Files** `lib/webpush.ts` (VAPID + the push request) · `lib/pushEvents.ts` (who hears what, the events) · `lib/pushApi.ts` ·
+`app/api/push/{config,subscribe,unsubscribe,muted,latest,test,event}` · `lib/pushClient.ts` · `components/shell/PushSwitch.tsx` ·
+`public/sw.js` (v27: `push`, `notificationclick`, `pushsubscriptionchange`) · `scripts/vapid-keys.mjs` · tables `push_subscriptions`, `push_inbox`.
+
+- **Off until two things are set on the server**: `VAPID_PUBLIC_KEY` + `VAPID_PRIVATE_KEY` (`node scripts/vapid-keys.mjs` makes the pair
+  and writes it to `apps/web/.env.local` without printing the private key; the **owner** adds both to Vercel → Environment
+  Variables and redeploys) and `SUPABASE_SERVICE_ROLE_KEY` (already there). `GET /api/push/config` answers `{enabled}`; with it
+  off the switch is not drawn anywhere, `sendPush` is a no-op, no route errors. `VAPID_SUBJECT` (optional) is the contact the push
+  services may write to (default: the support mailbox). Rotating the keys makes every device switch on again.
+- **The push has no payload** — nothing to encrypt (no library, `node:crypto` only): an ES256 JWT (`aud` = the push service's origin,
+  `exp` 11 h ahead, `sub`) in `Authorization: vapid t=…, k=…`, `TTL`, `Urgency: high`, an empty body, 4 s timeout. The service worker
+  wakes and asks `POST /api/push/latest {endpoint}` — **as the signed-in person, cookies included** — and `push_take` hands that
+  *device's* waiting lines over once (newest five of the last half hour). Failure or nothing waiting → "DineFlow — something new",
+  which opens the app. A DineFlow window open **and in front** suppresses the system notification (the page's own alert has told
+  them) — except on iPhone/iPad, where a push that shows nothing counts against the site. The notification's `tag` is the bell's own
+  `kind:id`, so a phone that heard it both ways shows it once. Tap: focus a window that is open, else open one; the address is
+  always one of ours.
+- **Which events** (decisions.md, 2026-12-17) are sent from the server code that creates them, after the write, in `after()`,
+  never failing it: chat → `POST /api/push/event` (the browser writes chat by RPC; the server re-checks under the caller's RLS:
+  theirs, under 5 min); storefront order and table booking → `app/dine/actions.ts`; partner order → the aggregator webhook; prepaid
+  order → `prepaySettle`; room booking → `app/book/[slug]/actions.ts` `bookingMade` and `/api/ota/sync`; **security alerts** are raised by
+  database triggers (0203) with no server step, so `sweepSecurity()` reads the newest and pushes them — after a failed sign-in and
+  from `/api/version` (every open screen asks every 5 min), at most once a minute per instance. **Known limit:** with every device of a
+  property closed *and* no one signing in, a security alert waits for the next open screen.
+- **Who hears it** is the bell's rule, on the server: `hears()` = `modulesFor(...)` → `kindsFor(...)` for each active person of the property
+  (security: owner and managers only), so nobody is pushed about a screen they cannot open. A device that switched a kind off in
+  *Alert me about* is not woken for it (`push_subscriptions.muted`, kept in step by `/api/push/muted`). Chain outlets: only the people
+  whose profile is that outlet.
+- **Exactly once**: `push_inbox` has one line per device per event (`unique (sub_id, dedupe)`); the upsert answers only the lines it
+  inserted and only those devices are woken, so a retried webhook, a second tab or a repeated `/api/push/event` pushes nobody twice.
+  A 404/410 from the push service deletes the subscription; eight failures in a row too. Backups never carry either table
+  (`NEVER_EXPORTED`).
+- **The switch** (`PushSwitch`, inside `NotificationSettings` — Settings → Notifications, My profile → This device, the bell's *Sound &
+  alerts*): asks permission, subscribes with the public key, saves the device. States (`data-push-state`): `on`, `off`, `blocked` (allow
+  it in the browser's site settings), `needs-install` (iPhone/iPad: add DineFlow to the Home Screen first, iOS 16.4+),
+  `unsupported`; hidden when off on the server. *Send a test* (`data-push-test`, six a minute) pushes to the person's own devices.
+- **Service-worker version**: `V` is **v27**. The cache logic is unchanged, the file is not: browsers fetch the new worker (the file differs
+  byte for byte), it `skipWaiting()`s and claims, and the *update available* banner keeps working because it compares the **build id**
+  (`/api/version`), not the worker. Worker code runs only in production builds (`ServiceWorker.tsx`) — test push on `next start`.
+- **Verify**: `lib/webpush.test.ts` (JWT signature checked with `node:crypto`, header format, 410 clean-up), `lib/pushEvents.test.ts`
+  (who hears what), `lib/pushClient.test.ts` (the switch's states); `dry0239.mjs` 52 (the migration, in a rolled-back transaction).
+
 ## The sidebar's six looks and the fold (2026-10-23)
 
 The owner: "a minimise for the left bar — icons only — and five or six designs to choose from, fitting every section and

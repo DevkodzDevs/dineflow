@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { timingSafeEqual } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import { privateAddr } from "@/lib/netguard";
+import { later, pushRoomBooking } from "@/lib/pushEvents";
 import { createClient as sessionClient } from "@/lib/supabase/server";
 /**
  * Pulls every configured iCal feed and blocks those dates in DineFlow.
@@ -111,7 +112,7 @@ export async function GET(req: Request) {
         if (new Date(e.end) < new Date(Date.now() - 86400000)) continue;
         if (/available|free/i.test(e.summary)) continue;
         const { data: bid } = await s.rpc("ingest_ota_booking", { p_channel_id: ch.id, p_external_ref: `${ch.kind}:${e.uid}`, p_guest: { full_name: e.summary?.slice(0, 60) || `${ch.label} guest` }, p_check_in: e.start, p_check_out: e.end, p_rate: 0, p_is_block: true });
-        if (bid) added++;
+        if (bid) { added++; later(() => pushRoomBooking(String(bid))); }   // the front desk hears it in a closed app too (Web Push, 2026-12-17)
       }
       await s.rpc("ota_log", { p_channel: ch.id, p_ok: true, p_message: `${events.length} events read, ${added} new`, p_count: added });
       report.push({ channel: ch.label, events: events.length, added });

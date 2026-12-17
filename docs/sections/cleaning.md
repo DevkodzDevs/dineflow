@@ -127,7 +127,7 @@ node cleaner.mjs     # 42 checks: a restaurant Cleaner's phone and a resort's at
 - **The alert is a card** at the top (`[data-job-alerts]`, `[data-job-alert]`, `[data-job-alert-hide]`): "T3 needs cleaning · Paid and
   left", "Room 201 · clean · Checked out"; tap → /cleaning (a Work job → /work); the device's tone and a buzz; 15 s; a 44px ×; gone
   when someone takes it; the bell keeps the line. A never-set-up Housekeeping device picks *Cleaning crew* on a tablet or desk too.
-- **Not reached:** a locked phone or a closed app (no Web Push); on iPhone, the Home Screen app with *Background alerts → Allow*;
+- **Not reached:** a locked phone or a closed app (no Web Push for cleaning and work jobs — Web Push covers only chat, orders, bookings and security alerts, shell-and-nav.md); on iPhone, the Home Screen app with *Background alerts → Allow*;
   sound after the first tap; a device that saved *Front desk* / *Kitchen* keeps tables off. Waiters (the Service team) still hear
   tables because they may take them — change `deptSees` and the database rule together to stop that.
 - **Give to… / the person-plus button** were already owner / manager / supervisor / supervisor 2 (owner / manager / supervisor since 0159) on screen and in `clean_assign`,

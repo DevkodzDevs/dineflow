@@ -32,6 +32,11 @@ health.
 | `api/assist`, `api/assist/act` | session | the AI panel: answer, check, make PDFs, and act — see *Assist* below |
 | `api/download/[file]` | session | installers (`lib/installers.ts`); only `FILES`' own names (`Object.hasOwn` — "constructor" was a 500, 2026-12-01) |
 | `api/admin/updates` | master (401 / 403), same-site only | 2026-11-30: Master control → Updates — POST `{op}`: `status`, `update {to}` (a checked *Before update* backup, then Vercel promote — `lib/release/flow.ts`), `revert {to}` (Vercel rollback), `cleanup` (before-update backups past 7 days). `to` must be the version the server itself picks. `maxDuration` 300. Off (503) until `VERCEL_TOKEN` / `VERCEL_PROJECT_ID` are set (`scripts/release.mjs --setup`). admin-and-membership.md, *Updates* |
+| `api/push/config` | public | 2026-12-17: `{enabled, key}` — Web Push is on only with `VAPID_PUBLIC_KEY` + `VAPID_PRIVATE_KEY` + `SUPABASE_SERVICE_ROLE_KEY`; `key` is the public half. Never cached |
+| `api/push/{subscribe,unsubscribe,muted}` | session, same-site only | 0239: save / remove this device (`push_save`, `push_remove`) and its switched-off kinds (`push_muted`) — the caller's own row only. `subscribe` and `muted` 404 when Web Push is off |
+| `api/push/latest` | session, same-site only | the service worker's question on a push: `push_take` hands this device its waiting lines once; `{items:null}` for an unknown device. Never cached |
+| `api/push/test` | session, same-site only | "Send a test" to the caller's own devices; 6 a minute |
+| `api/push/event` | session, same-site only | after `chat_send` / `chat_announce`: re-checks the row under the caller's RLS (theirs, under 5 min) and pushes the recipient(s); 120 a minute |
 | `api/version` | session | 2026-11-27: the build now serving (`build` = NEXT_PUBLIC_BUILD_ID inlined at build, `builtAt`), Master control's What's new notes (0197 `app_updates`, kept 30 s) and the newest app files with their notes (`availableDownloads`). `no-store` — `UpdateNotice` asks every 5 min; a `build` unlike the screen's own is "New version ready". The service worker never caches `/api/` |
 
 `middleware.ts` lets the public ones through: `/api/webhooks/`, `/api/ical/`, `/api/ota/`,
@@ -183,3 +188,5 @@ month"), `findings` (health-check cards), `doc` (a PDF's contents, drawn in the 
   and the webhook's `payment.captured` require, and what `pay/[token]/qr` issues by default and never exceeds; `qrCredit`
   (`lib/payqr.ts`) settles a `qr_code.credited` that covers the balance. A prepaid online order (0181) is unchanged — paid in
   full. Assist's billing facts and the health check's *bills unpaid > 1 h* read `payments(amount)` and give what is still to pay.
+
+**Web Push (2026-12-17):** `lib/pushEvents.ts` also runs from `app/(auth)/actions.ts` (after a failed sign-in), `api/version` (the Security Guard sweep), `api/webhooks/aggregator/[token]`, `api/ota/sync`, `lib/razorpay.ts` `prepaySettle`, `app/dine/actions.ts` and `app/book/[slug]/actions.ts` — each in `after()`, after the write, never failing it. shell-and-nav.md, *Web Push*.

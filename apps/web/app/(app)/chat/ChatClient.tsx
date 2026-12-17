@@ -12,6 +12,7 @@ import { useLiveScope } from "@/components/shell/LiveScope";
 import { useNotify } from "@/components/shell/Notifier";
 import { hueOf } from "@/app/(app)/me/MeClient";
 import { isTopThree, preview, setChatUnread, setOpenChat } from "@/lib/chat";
+import { pushEvent } from "@/lib/pushClient";
 
 /* ── the data chat_board() answers (0213) ──────────────────────────────────────────────────────────────────────────── */
 export type Person = {
@@ -257,6 +258,7 @@ export function ChatClient({ board, error, me, role, place = "", myName = "" }: 
       const { data, error: e } = await c.rpc("chat_send", { p_to: peer, p_body: text, p_client_id: cid });
       if (e) throw new Error(e.message);
       const r = data as { id: string; created_at: string };
+      void pushEvent("chat", r.id);   // a closed app on the other side hears it (Web Push, 2026-12-17); the server checks it is mine and fresh
       setThreads((t) => ({ ...t, [peer]: (t[peer] ?? []).map((x) => (x.client_id === cid ? { ...x, id: r.id, created_at: r.created_at, state: undefined } : x)) }));
     } catch (e) {
       setThreads((t) => ({ ...t, [peer]: (t[peer] ?? []).map((x) => (x.client_id === cid && x.state ? { ...x, state: "failed" } : x)) }));
@@ -561,6 +563,7 @@ function NewsPane({ news, fresh, me, myName = "", role, canAnnounce, audience, o
     try {
       const c = await getClient(); const { data, error } = await c.rpc("chat_announce", { p_body: body });
       if (error) { toast(error.message, "err"); return; }
+      void pushEvent("announce", data as string);   // everyone at the property, closed apps too
       onAdded({ id: data as string, author_id: me, author_name: myName || "You", author_role: role, body, created_at: new Date().toISOString(), seen: true, seen_n: 0 });
       setText(""); toast("Announced to everyone");
     } catch { toast("Not sent — no connection", "err"); } finally { setBusy(false); }

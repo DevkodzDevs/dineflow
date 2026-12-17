@@ -15,6 +15,7 @@ import { buzz } from "@/lib/buzz";
 import { bumpChat, isChatOpen, preview } from "@/lib/chat";
 import { shouldRing } from "@/lib/touches";
 import { CallAlert, type LiveCall } from "./CallAlert";
+import { PushSwitch } from "./PushSwitch";
 import { useLiveScope } from "./LiveScope";
 import { liveFilter } from "@/lib/liveScope";
 import { emitWork } from "@/lib/workSignal";
@@ -613,6 +614,9 @@ export function NotificationSettings() {
         {perm === "granted" ? <Switch on={p.system} onChange={(v) => set({ system: v })} name="System notifications" />
           : perm === "default" ? <button type="button" onClick={() => void ask()} className="btn btn-filled !h-10 px-4 text-sm">Allow</button> : null}
       </div>
+
+      {/* Web Push (2026-12-17): the same alerts when DineFlow is closed — hidden unless this DineFlow has VAPID keys */}
+      <PushSwitch kinds={p.kinds} />
 
       <button type="button" onClick={() => { unlockAudio(); playTone(p.tone, p.volume); }} className="btn btn-gray w-full !h-12 inline-flex items-center justify-center gap-2"><Play size={15} /> Play a test alert</button>
       <p className="text-xs text-steel -mt-3">Per device · tap screen to enable</p>

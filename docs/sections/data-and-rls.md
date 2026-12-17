@@ -1877,3 +1877,22 @@ same signatures and marked `-- 0238` lines — `create or replace` keeps their g
   - Self-test invariants 0. After ROLLBACK every function is as it was and no `dry0238-` property or login is left.
 - **To apply** (the owner's go): the disk check, then 0238 alone with `node scripts/migrate.mjs --live`; 0238 before the code
   or with it (the code without it falls back to the total; *Take part payment* would answer that the function is missing).
+
+## 0239 — Web Push: devices and their waiting lines (2026-12-17, not applied)
+Notifications when the app is closed (shell-and-nav.md, *Web Push*). Two tables, five functions, additive.
+- `push_subscriptions` (user, property, `endpoint` unique, `p256dh`, `auth`, `muted text[]`, `last_ok_at`, `fail_count`): RLS own read + own
+  delete; **no INSERT/UPDATE for the API roles**; SELECT is column-granted — the keys (`p256dh`, `auth`) are never readable by a
+  browser. `created_at` is `clock_timestamp()` so "the newest ten" is never a tie. Anon: nothing.
+- `push_inbox` (one line per **device** per event, `unique (sub_id, dedupe)`; kind, title, body, url, tag, `shown_at`): own read only; written
+  by the service role alone. Cascades with its device and its person.
+- `push_save(endpoint, p256dh, auth, user_agent, muted)` — upsert on the address (a shared phone's next sign-in takes it over), https
+  only, key sizes checked, **ten devices a person, the newest stay**; `push_muted`; `push_remove`; `push_take(endpoint)` — that device's
+  waiting lines of the last half hour, the newest five, marked shown, `null` when the address is not the caller's. All security
+  definer, `search_path` pinned, execute for `authenticated` only. The server (service role) reads devices, writes the inbox,
+  stamps counters and deletes a device the push service answered 404/410 for.
+- `push_subscriptions` and `push_inbox` join `NEVER_EXPORTED` (lib/backup/format.ts): a backup never carries a device's keys.
+- **Dry run** `dry0239.mjs`, 52/52, one rolled-back transaction on the live database (two throwaway properties, three logins): each
+  person saves, reads, changes, removes and takes only their own device; another person (same or another property) reads and
+  changes nothing; the keys unreadable; direct INSERT / UPDATE refused; anon refused on all four functions and both tables; the cap
+  of ten; the service role's writes; once-only hand-over; the cascade; nothing left after (no table, no property, no login).
+  Disk check first, every run: `pg_timezone_names` 987/140/164 ms (the script refused on the cold first read, re-timed 76/76/76), and on the final run 472/75/75. **Not applied.**

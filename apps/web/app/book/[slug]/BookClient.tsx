@@ -9,6 +9,7 @@ import { formatINR } from "@/lib/format";
 import { GuestNotice } from "@/components/legal/GuestNotice";
 import { PublicBack } from "@/components/PublicBack";
 import { StoreCover, coverKind } from "@/app/dine/[slug]/StoreCover";
+import { bookingMade } from "./actions";
 
 type RT = { id: string; name: string; base_rate: number; capacity: number; amenities: string[] };
 type P = { id: string; name: string; tagline: string | null; address: string | null; phone: string | null; cover_url: string | null; policies: string | null; check_in_time: string; check_out_time: string; room_gst_rate: number; room_gst_rate_high?: number; room_gst_threshold?: number; advance_pct: number; room_types: RT[] };
@@ -37,6 +38,7 @@ export function BookClient({ slug, property, cover = null, kind = null, siteHref
     setBusy(false);
     if (error) return setErr(error.message);
     setDone(data as never);
+    const made = (data as { booking_id?: string } | null)?.booking_id; if (made) void bookingMade(made).catch(() => {});   // the front desk hears it in a closed app too
   };
 
   if (done) return (

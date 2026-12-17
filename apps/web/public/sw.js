@@ -6,7 +6,7 @@
  *   everything else GET → stale-while-revalidate
  * Writes are never touched here; they go through the IndexedDB outbox so they survive a reload.
  */
-const V = "dineflow-v27";   // v27 (2026-12-17) keeps the Staff corner's dish thumbnails (df-corner-*); v26 (2026-12-17) the install keeps the icon only — no 23 page renders at once on a first visit; v25 (2026-11-29) the loader waits 2.5 s, not 0.9 s; v24 (2026-11-27, 0199) keeps /billing/manual, /cleaning, /work, /expenses, /controls — they save offline now; v23 (2026-11-22) keeps /billing/local, the bill with no line (one copy serves every order: the order is in the query); v22 (2026-11-03) an offline page with a query falls back to its page without one (copy); v21 (2026-11-02) the launch loader's sky reaches the foot of an installed iPad (no band); v17 dropped redirected copies; v18 kept /login and the reconnect page; v19 adds the launch loader (boot); v20 serves a kept page only with its build (whole) and drops every older copy
+const V = "dineflow-v28";   // v28 (2026-12-17) Web Push — the worker also wakes on an empty push and shows what the app says is waiting (cache unchanged); v27 (2026-12-17) keeps the Staff corner's dish thumbnails (df-corner-*); v26 (2026-12-17) the install keeps the icon only — no 23 page renders at once on a first visit
 /* v26 (2026-12-17, found walking the live Try Demo): the install fetched all 23 screens at once — 23 server renders on the
    small database the moment someone first signed in on a device — and the screen they had asked for queued behind them: the
    launch loader on almost every page for the first minute (4–24 s a page; 0.3–1.5 s with the worker blocked). Those copies
@@ -269,5 +269,68 @@ self.addEventListener("fetch", (e) => {
 
 // the app asks for a flush when the browser wakes the worker with a connection
 self.addEventListener("sync", (e) => { if (e.tag === "dineflow-outbox") e.waitUntil(self.clients.matchAll().then((cs) => cs.forEach((c) => c.postMessage({ type: "flush" })))); });
-// a tap on a DineFlow notification brings the app forward on the screen it is about
-self.addEventListener("notificationclick", (e) => { e.notification.close(); const url = (e.notification.data && e.notification.data.url) || "/dashboard"; e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((cs) => { const c = cs.find((x) => "focus" in x); if (c) { c.focus(); return c.navigate ? c.navigate(url) : undefined; } return self.clients.openWindow(url); })); });
+// a tap on a DineFlow notification brings the app forward on the screen it is about (a window already open is reused; the
+// address is always one of ours — a notification can only ever lead into DineFlow)
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  let url = new URL("/dashboard", self.location.origin).href;
+  try { const u = new URL((e.notification.data && e.notification.data.url) || "/dashboard", self.location.origin); if (u.origin === self.location.origin) url = u.href; } catch { /* keep the dashboard */ }
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (cs) => {
+    const c = cs.find((x) => new URL(x.url).origin === self.location.origin && "focus" in x);
+    if (c) { try { await c.focus(); if ("navigate" in c) await c.navigate(url); return; } catch { /* fall through: open one */ } }
+    return self.clients.openWindow(url);
+  }));
+});
+
+/* ── Notifications when the app is closed (Web Push, v27, 2026-12-17) ────────────────────────────────────────────────────
+   The server sends an EMPTY push (nothing readable ever passes through Google's, Apple's or Mozilla's push service). It only
+   wakes this worker, which asks the app — as the signed-in person, cookies included — what is waiting for THIS device
+   (`POST /api/push/latest`, answered once) and shows each line. A failed or empty answer shows a generic "something new" that
+   opens the app: a push must always end in a visible notification (Safari revokes a site that shows none). While a DineFlow
+   window is open and in front, the page's own alert has already told them, so nothing is shown — except on an iPhone or iPad,
+   where a push that shows nothing counts against the site. `tag` is the same one the page's own system notification uses
+   (`kind:id`), so a phone that heard it both ways shows it once. */
+const GENERIC = { kind: "generic", title: "DineFlow — something new", body: "Open DineFlow to see it.", url: "/dashboard", tag: "df-generic" };
+const pushLines = async () => {
+  try {
+    const sub = await self.registration.pushManager.getSubscription();
+    if (!sub) return null;
+    const r = await fetch("/api/push/latest", { method: "POST", credentials: "include", cache: "no-store", headers: { "content-type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }), signal: AbortSignal.timeout ? AbortSignal.timeout(6000) : undefined });
+    if (!r.ok) return null;
+    const j = await r.json();
+    return Array.isArray(j.items) ? j.items : null;
+  } catch { return null; }
+};
+const looks = (it) => {
+  const o = { body: it.body || "", tag: it.tag || undefined, icon: "/icon-192.png", badge: "/icon-192.png", data: { url: it.url || "/dashboard" }, renotify: false };
+  if (it.kind === "chat") o.vibrate = [200, 100, 200];
+  else if (it.kind === "announce") { o.vibrate = [400, 150, 400, 150, 400]; o.requireInteraction = true; }
+  else if (it.kind === "security") { o.vibrate = [300, 100, 300]; o.requireInteraction = true; }
+  else o.vibrate = [150, 80, 150];
+  return o;
+};
+self.addEventListener("push", (e) => {
+  e.waitUntil((async () => {
+    const items = await pushLines();
+    const cs = await self.clients.matchAll({ type: "window", includeUncontrolled: true }).catch(() => []);
+    const watching = cs.some((c) => c.visibilityState === "visible" && c.focused);
+    const apple = /iPhone|iPad|iPod/.test(self.navigator.userAgent || "");
+    const list = items && items.length ? items.slice().reverse() : [GENERIC];   // oldest first: the newest ends on top
+    for (const it of list) {
+      if (watching && !apple && it.kind !== "test") continue;
+      await self.registration.showNotification(it.title || GENERIC.title, looks(it));
+    }
+  })());
+});
+// the browser changed this device's push address (it does, now and then): take the new one and tell the app, if still signed in
+self.addEventListener("pushsubscriptionchange", (e) => {
+  e.waitUntil((async () => {
+    try {
+      const key = e.oldSubscription && e.oldSubscription.options && e.oldSubscription.options.applicationServerKey;
+      const sub = e.newSubscription || (key ? await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }) : null);
+      if (!sub) return;
+      const j = sub.toJSON();
+      await fetch("/api/push/subscribe", { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify({ endpoint: j.endpoint, keys: j.keys, muted: [] }) });
+    } catch { /* the page re-saves it the next time it is open */ }
+  })());
+});

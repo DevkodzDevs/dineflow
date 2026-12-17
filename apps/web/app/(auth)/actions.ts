@@ -7,6 +7,7 @@ import { sendJoinCode, sendSignupCode } from "@/lib/email";
 import { CODES_OFF, revealAndSend } from "@/lib/emailCodes";
 import { friendlyContactError } from "@/lib/contactErrors";
 import { allow } from "@/lib/ratelimit";
+import { later, sweepSecurity } from "@/lib/pushEvents";
 
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "").slice(0, 40) + "-" + Math.random().toString(36).slice(2, 6);
 
@@ -38,7 +39,7 @@ export async function login(_: unknown, fd: FormData) {
   let { data: signed, error } = await supabase.auth.signInWithPassword({ email, password: String(fd.get("password")) });
   for (const other of tries.slice(1)) { if (!error) break; ({ data: signed, error } = await supabase.auth.signInWithPassword({ email: other, password: String(fd.get("password")) })); }
   if (error) {
-    if (db) await db.rpc("login_failed", { p_login: email, p_ip: ip });
+    if (db) { await db.rpc("login_failed", { p_login: email, p_ip: ip }); later(() => sweepSecurity()); }   // 2026-12-17: the Security Guard may have just raised an alert — push it to a closed app
     return { error: error.message };
   }
   // the master's credentials open Master control and nothing else; owners open their own property

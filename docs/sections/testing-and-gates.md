@@ -267,6 +267,12 @@ environment (`/tmp/node_modules/...`, `/home/claude/dineflow/supabase/migrations
 migration into an in-memory PGlite instance, which is a genuinely useful check — but it needs its
 paths fixed first. Do not cite it as a passing gate until it does.
 
+## Web Push (0239, 2026-12-17) — what is tested and what is not
+
+Unit tests in the repo: `lib/webpush.test.ts` (13: the VAPID JWT is ES256, verifies with the public key, fails when tampered, `aud` is the endpoint's origin, `exp` is 12 h or less; the request headers; 404/410 remove a device, 5xx/429 retry, 8 failures remove it), `lib/pushEvents.test.ts` (who hears what: the bell's visibility, security to owner/manager only), `lib/pushClient.test.ts` (key bytes, `sameKey`, the switch's states), `lib/swPush.test.ts` (8: `public/sw.js` is loaded into a `vm` sandbox with a fake `self` — push shows the lines the endpoint returns, a generic notice when it answers nothing, nothing while a focused window is open, `notificationclick` never leaves the origin). Dry run `0239`: 52/52 in one rolled-back transaction (own-only rows, keys unreadable, anon refused, cap of 10 devices, once-only hand-over, cascades, nothing left behind). Gates on the worktree: lint 0/0, typecheck, 88 files / 805 tests, build.
+
+**Not provable here:** a real delivery needs the VAPID keys on the server, 0239 applied and a phone. Until the owner has switched it on and pressed *Send a test* on a real device, the result is "built and unit-proved", not "works".
+
 ## Two sessions on one machine — measured 2026-10-07/08
 
 Two Claude sessions worked the same request at once without knowing it, and four kinds of shared

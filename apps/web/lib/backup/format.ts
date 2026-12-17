@@ -120,7 +120,7 @@ export const SECRET_COLUMN = /(secret|token|password|passcode|otp|code_hash|api_
 export const stripSecrets = (rows: Row[]) => rows.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => !SECRET_COLUMN.test(k))));
 
 /** Never in a backup file: the backup settings themselves hold the off-site key and the Supabase token. */
-export const NEVER_EXPORTED = new Set(["data_settings", "temp_passwords", "password_otps", "contact_otps"]);   // + sign-in codes (2026-11-29)
+export const NEVER_EXPORTED = new Set(["data_settings", "temp_passwords", "password_otps", "contact_otps", "push_subscriptions", "push_inbox"]);   // + sign-in codes (2026-11-29); + each device's push address and keys (0239, 2026-12-17: a restored copy must not wake someone else's phone — a device subscribes again)
 
 /** Never restored (the database refuses them too): sign-in state, throttles, codes, the migration list, who is master. */
 export const NOT_RESTORED = new Set(["_dineflow_migrations", "platform_admins", "admin_context", "admin_session_context", "outlet_session",

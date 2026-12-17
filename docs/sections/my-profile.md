@@ -37,6 +37,8 @@ the details they keep themselves, their sign-in, today at a glance, and this dev
   taken by them → /work.
 - **This device** — `ThemePicker`, `LangPicker` and `NotificationSettings`, the very components Settings → Appearance and
   Notifications use (`[data-me-prefs]`, `[data-me-alerts]`).
+- **Notifications when the app is closed** (2026-12-17, Web Push — shell-and-nav.md): inside `NotificationSettings`, under *Background alerts*: a switch
+  (`[data-push-switch]`, `data-push-state`) with *Send a test*; only drawn once the owner has set the VAPID keys on the server.
 - **Master control acting as an owner** has no profile row here: the page shows a short card saying so, and the device part.
 - **The top bar's circle** goes to Settings for whoever may open it; for everyone else it now goes here (`[data-my-profile]`).
   The menu rows ("Settings" for staff, "My profile" for the owner) are wired in `sections.ts` / `Nav.tsx` — see

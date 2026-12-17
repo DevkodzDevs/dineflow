@@ -1,6 +1,7 @@
 "use server";
 import { guestError } from "@/lib/guestError";
 import { createClient } from "@supabase/supabase-js";
+import { later, pushOnlineOrder, pushReservation } from "@/lib/pushEvents";
 const anon = () => createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, { auth: { persistSession: false } });
 
 export async function discover(q: string, city: string, mode: string) {
@@ -13,7 +14,9 @@ export async function slots(slug: string, date: string, party: number) {
 }
 export async function reserve(slug: string, guest: { full_name: string; phone: string; email?: string }, date: string, time: string, party: number, occasion: string, note: string, offer: string | null) {
   const { data, error } = await anon().rpc("dine_reserve", { p_slug: slug, p_guest: guest, p_date: date, p_time: time, p_party: party, p_occasion: occasion || null, p_note: note || null, p_offer: offer });
-  if (error) return guestError(error, "dine"); return { ok: true, booking: data as never };
+  if (error) return guestError(error, "dine");
+  const rid = (data as { id?: string } | null)?.id; if (rid) later(() => pushReservation(rid));   // a closed app hears it too (Web Push, 2026-12-17)
+  return { ok: true, booking: data as never };
 }
 /** `table` is the code scanned on a table: the order is dine-in, on that table, with no fee. `room` is the code in a room
  *  (0170): room service on the guest's stay — `pass` is the stay's pass this phone was given, or the last four digits of
@@ -23,6 +26,7 @@ export async function placeOrder(slug: string, guest: { full_name: string; phone
   if (error) return guestError(error, "dine");
   const d = data as { ok?: boolean; error?: string; verify?: boolean } | null;
   if (d && d.ok === false) return { error: d.error ?? "could not place the order", verify: !!d.verify };
+  const oid = (data as { id?: string } | null)?.id; if (oid) later(() => pushOnlineOrder(oid));   // a closed app hears it too (Web Push, 2026-12-17)
   return { ok: true, order: data as never };
 }
 /** the tracking token for an order just placed here (0140 dine_track_token): the phone that ordered gets its own link */

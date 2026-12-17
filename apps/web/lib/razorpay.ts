@@ -1,6 +1,7 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { later, pushOnlineOrder } from "@/lib/pushEvents";
 
 /**
  * The server's side of a card payment through Razorpay.
@@ -91,7 +92,10 @@ export async function prepaySettle(token: string, ref: string) {
   if (!s) return { error: "no service role" };
   const { data, error } = await s.rpc("dine_prepay_settle", { p_token: token, p_ref: ref });
   if (error) return { error: error.message };
-  return { ok: true as const, already: !!(data as { already?: boolean })?.already };
+  const done = data as { already?: boolean; id?: string } | null;
+  // the held order is a real order from this moment: a closed app hears it (Web Push, 2026-12-17)
+  if (done && !done.already && done.id) { const oid = done.id; later(() => pushOnlineOrder(oid)); }
+  return { ok: true as const, already: !!done?.already };
 }
 
 /** Remember the UPI code issued for a held order, so the webhook can check it and a reloaded pay page shows the same one. */
