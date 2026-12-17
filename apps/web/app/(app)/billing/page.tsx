@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { readBoard } from "@/lib/board";
 import { requireSession } from "@/lib/auth";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { todayIST } from "@/lib/format";
@@ -24,9 +25,9 @@ export default async function BillingPage() {
      bills with their order and payments, the last day close, the property's people — and in the same breath as the
      session, not after it. Four requests after the session were two round trips and four of the live API's ten
      connections (2026-12-08: 15 statements per open, measured on live). */
-  const [session, { data: board }] = await Promise.all([
+  const [session, board] = await Promise.all([
     requireSession(),
-    s.rpc("billing_board", { p_from: `${today}T00:00:00+05:30` }),
+    readBoard("billing_board", () => s.rpc("billing_board", { p_from: `${today}T00:00:00+05:30` })),   // a failed read is an error, not an empty counter (lib/board.ts)
   ]);
   const { open, bills, closes, people } = (board ?? {}) as { open?: unknown[]; bills?: unknown[]; closes?: { business_date: string }[]; people?: { id: string; full_name: string }[] };
   const names = Object.fromEntries((people ?? []).map((p) => [p.id, p.full_name]));

@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { readBoard } from "@/lib/board";
 import { requireSession } from "@/lib/auth";
 import { KitchenClient, type Needs, type Bumped } from "./KitchenClient";
 export const metadata = { title: "Kitchen" };
@@ -22,9 +23,9 @@ export default async function KitchenPage() {
      as `cook` — what the board still needs, the stale count, and the recall strip (served in the last half hour, newest
      first). Five requests were five of the live API's ten connections, on the screen re-read most often in the
      building (2026-12-08: 18 statements per open, measured on live). */
-  const [session, { data: board }] = await Promise.all([
+  const [session, board] = await Promise.all([
     requireSession(),
-    s.rpc("kitchen_board", { p_since: since, p_recent: recent }),
+    readBoard("kitchen_board", () => s.rpc("kitchen_board", { p_since: since, p_recent: recent })),   // a failed read is an error, not an empty kitchen (lib/board.ts)
   ]);
   const { kots: withCook, needs, stale, bumped } = (board ?? {}) as { kots?: unknown[]; needs?: unknown; stale?: number; bumped?: unknown[] };
   const r = session.restaurant;

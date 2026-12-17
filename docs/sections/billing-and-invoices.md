@@ -464,3 +464,7 @@ The receipt on the bill page took its payment lines from the payment form's stat
 settled anywhere else (another device, the offline queue, the probe) or opened again later printed **UPI** even when it was paid
 in cash (seen on the T7b walk's receipt: paid CASH, printed UPI 1526.00). `BillClient` now prints `bill.payments` — what
 `settle_bill` recorded — and falls back to the form only when the bill has none. A cash bill opened afresh prints *CASH 294.00*.
+
+## 2026-12-17 — a failed `billing_board` read is an error, not an empty counter
+`billing/page.tsx` reads the board through `readBoard` (`lib/board.ts`): one retry, then `app/(app)/error.tsx` (Try again). It
+read only `data`, so a timed-out call showed no open orders and no bills. Why and numbers: dashboard.md, same date.

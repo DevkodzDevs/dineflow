@@ -188,3 +188,7 @@ property's people), so the page no longer reads `profiles`. The 24-hour window, 
 strip are unchanged (the page passes the two times).
 **Measured:** database statements per open **18 → 6** (`pfcost.mjs`). `same.mjs`: tickets (order, fields, lines, cook), needs,
 stale and the recall strip equal to the old reads through the API, restaurant and resort.
+
+## 2026-12-17 — a failed `kitchen_board` read is an error, not an empty kitchen
+`page.tsx` reads the board through `readBoard` (`lib/board.ts`): one retry, then `app/(app)/error.tsx` (Try again). It read only
+`data`, so a timed-out call drew "Nothing cooking" in the middle of service. Why and numbers: dashboard.md, same date.

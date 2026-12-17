@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { readBoard } from "@/lib/board";
 import { requireSession } from "@/lib/auth";
 import { formatINR, todayIST } from "@/lib/format";
 import { greetingAt, istHour } from "@/lib/greeting";
@@ -25,7 +26,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   /* The eleven lists come back from one request (dashboard_board, 0215), in the shapes the separate reads had: the
      live API has 10 database connections for everyone, and eleven requests at once for one screen — again on every live
      refresh — was what made screens queue under load (2026-12-08: 36 statements per open, measured on live). */
-  const [session, { data: board }] = await Promise.all([requireSession(), s.rpc("dashboard_board")]);
+  const [session, board] = await Promise.all([requireSession(), readBoard("dashboard_board", () => s.rpc("dashboard_board"))]);   // a failed read is an error, not an empty board (lib/board.ts)
   type Line = { qty: number; price_snapshot: number; status: string };
   const rows = (board ?? {}) as {
     figs?: unknown;

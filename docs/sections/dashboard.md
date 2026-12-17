@@ -183,3 +183,11 @@ every list equal to the old eleven reads through the API, restaurant and resort.
 (`head: true`) puts the count on the response, and the page read it from `data`, which is always null. The count now comes
 from the function (`hk`) and is the real one (the demo resort: 1, "Rooms still to turn").
 No fallback to the separate reads (unlike 0214): the function was live before the code.
+
+## 2026-12-17 — a failed read is never drawn as an empty Control room (`lib/board.ts`)
+`page.tsx` read only `data` from `dashboard_board()`: when the call failed — the Micro database past its 8 s statement limit,
+a dropped connection — the Control room showed **0/0 tables, 00 orders, no open orders, ₹0.00** as if the place were empty,
+and a live refresh during a hiccup replaced real numbers with zeros. Seen on the live demo (1440, royal) while the 834 width
+beside it read 2/12; `dashboard_board` on live: 2,842 calls, mean 553 ms, max 7.7 s. The read now goes through
+`readBoard`: one retry after 400 ms, then it throws and `app/(app)/error.tsx` keeps the sidebar and offers Try again.
+Kitchen (`kitchen_board`) and Billing (`billing_board`) read the same way. `lib/board.test.ts`.
