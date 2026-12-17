@@ -6,11 +6,20 @@
  * After the tenth answer the dishes that were missed are listed for 2.5 s (the training value), and the round never ends in
  * under ten seconds of wall time (the server's floor).
  */
-import { useEffect, useMemo, useRef, useState } from "react";
-import { UtensilsCrossed } from "lucide-react";
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { Check, X } from "lucide-react";
 import { formatINR } from "@/lib/format";
+import type { CornerDish } from "@/lib/corner";
 import { buzz, sfx, type GameProps } from "@/lib/corner/kit";
 import { buildQuestions, pointsFor, scoreOf, tooFewDishes, QUESTION_MS, type Answer } from "@/lib/corner/menuMaster";
+import { drawnDishUrl, useDishPicture } from "@/lib/corner/kitchenRushPicture";
+import { svgDataUrl, type Piece } from "@/lib/corner/art/svg";
+import { RIM_COUNT, rim } from "@/lib/corner/art/kitchen";
+import { beam, burst, confetti, curtain, podium } from "@/lib/corner/art/menu";
+import { ravi, raviBust, type Mood } from "@/lib/corner/art/people";
+import { Art } from "../play/Art";
+import { BigWord, Bubble, GameButton, PaperCard } from "../play/hud";
+import m from "./MenuMaster.module.css";
 
 const TICK = 100;
 const FEEDBACK_MS = 1000;
@@ -20,17 +29,41 @@ const MIN_WALL_MS = 10000;
 type Phase = "ask" | "feedback" | "learn";
 type Picked = { price: number | null; right: boolean };
 
-function Photo({ src }: { src: string }) {
-  const [bad, setBad] = useState(false);
-  if (bad) {
-    return (
-      <div className="flex size-14 shrink-0 items-center justify-center rounded-xl text-[var(--color-label-3)]" style={{ background: "var(--color-fill)" }} aria-hidden>
-        <UtensilsCrossed className="size-6" />
-      </div>
-    );
-  }
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src={src} alt="" loading="lazy" onError={() => setBad(true)} className="size-14 shrink-0 rounded-xl object-cover" />;
+const MOODS: readonly Mood[] = ["idle", "cheer", "oops"];
+/** The art, made once when the game loads. */
+const ART = {
+  beam: beam(), curtain: curtain(), podium: podium(), confetti: confetti(), burst: burst(),
+  rims: Array.from({ length: RIM_COUNT }, (_, i) => rim(i)),
+  ravi: { idle: ravi("idle"), cheer: ravi("cheer"), oops: ravi("oops") } satisfies Record<Mood, Piece>,
+  bust: { idle: raviBust("idle"), cheer: raviBust("cheer"), oops: raviBust("oops") } satisfies Record<Mood, Piece>,
+};
+
+/** A piece of art sized by its CSS class (the shared `Art` sets an inline size, which a class could not override). */
+function Pic({ piece, className, style }: { piece: Piece; className?: string; style?: CSSProperties }) {
+  // eslint-disable-next-line @next/next/no-img-element -- a data: URL of our own art; next/image has nothing to optimise
+  return <img src={svgDataUrl(piece.svg)} alt="" aria-hidden="true" draggable={false} decoding="async" className={`${m.pic} ${className ?? ""}`} style={style} />;
+}
+
+const rimOf = (id: string) => { let h = 0; for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0; return h % RIM_COUNT; };
+
+/** The dish's plate: a coloured rim and the property's photo (or the drawn dish) in its well. */
+const Plate = memo(function Plate({ dish, small }: { dish: Pick<CornerDish, "id" | "name" | "category" | "photo">; small?: boolean }) {
+  const { src, onError } = useDishPicture(dish.photo);
+  return (
+    <span className={`${m.plate} ${small ? m.plateSm : ""}`} aria-hidden>
+      <Pic piece={ART.rims[rimOf(dish.id)]} className={m.rim} />
+      {src
+        // eslint-disable-next-line @next/next/no-img-element -- a kept thumbnail (object URL) or a small network one; next/image cannot take a blob
+        ? <img src={src} alt="" draggable={false} decoding="async" onError={onError} className={m.well} />
+        // eslint-disable-next-line @next/next/no-img-element -- our own drawn dish (a data: URL)
+        : <img src={drawnDishUrl(dish.name, dish.category)} alt="" draggable={false} decoding="async" className={m.drawn} />}
+    </span>
+  );
+});
+
+/** Ravi's three faces, stacked: only the current one is visible, so a change never waits for an image to decode. */
+function Faces({ set, mood }: { set: Record<Mood, Piece>; mood: Mood }) {
+  return <>{MOODS.map((k) => <Pic key={k} piece={set[k]} className={`${m.mood} ${mood === k ? m.moodOn : ""}`} />)}</>;
 }
 
 export default function MenuMaster(props: GameProps) {
@@ -120,111 +153,140 @@ export default function MenuMaster(props: GameProps) {
 
   if (total === 0 || tooFewDishes(menu)) {
     return (
-      <div data-game-root="menu_master" className="flex h-full min-h-0 w-full items-center justify-center p-4">
-        <div className="w-full max-w-sm rounded-2xl p-6 text-center" style={{ background: "var(--color-card)", border: "1px solid var(--color-separator)" }}>
-          <UtensilsCrossed className="mx-auto mb-3 size-8 text-[var(--color-label-3)]" aria-hidden />
-          <p className="text-[15px] text-[var(--color-label)]">Needs at least 8 dishes with prices on the menu.</p>
-          <button
-            type="button"
-            onClick={() => { if (!ended.current) { ended.current = true; onEnd({ score: 0, stats: { answers: [] } }); } }}
-            className="mt-4 inline-flex min-h-11 min-w-28 items-center justify-center rounded-xl px-5 text-[15px] font-semibold"
-            style={{ background: "var(--color-tint)", color: "var(--color-on-tint)" }}
-          >
-            Close
-          </button>
+      <div data-game-root="menu_master" className={m.center}>
+        <div className={m.cardOnly}>
+          <PaperCard mascot={<Art piece={ART.bust.oops} h={120} />}>
+            <p className={m.sayText}>Needs at least 8 dishes with prices on the menu.</p>
+            <GameButton size="lg" block onClick={() => { if (!ended.current) { ended.current = true; onEnd({ score: 0, stats: { answers: [] } }); } }}>Close</GameButton>
+          </PaperCard>
         </div>
       </div>
     );
   }
 
   if (phase === "learn") {
+    const learnt = answers
+      .map((a, i) => ({ a, q: questions[i] }))
+      .filter(({ a, q }) => q && a.price !== Number(q.dish.price))
+      .map(({ q }) => q.dish);
     return (
-      <div data-game-root="menu_master" data-phase="learn" className="flex h-full min-h-0 w-full flex-col items-center justify-center gap-3 overflow-y-auto p-4">
-        <h2 className="text-[17px] font-semibold text-[var(--color-label)]">{missed.length ? "Dishes to learn" : "Clean sweep, you know your menu"}</h2>
-        {missed.length > 0 && (
-          <ul className="w-full max-w-md space-y-2">
-            {missed.map((m, i) => (
-              <li key={i} className="flex min-w-0 items-center justify-between gap-3 rounded-xl px-4 py-2.5" style={{ background: "var(--color-card)", border: "1px solid var(--color-separator)" }}>
-                <span className="min-w-0 truncate text-[15px] text-[var(--color-label)]">{m.name}</span>
-                <span translate="no" className="shrink-0 text-[15px] font-semibold tabular-nums text-[var(--color-tint)]">{formatINR(m.price, { whole: true })}</span>
-              </li>
-            ))}
-          </ul>
-        )}
+      <div data-game-root="menu_master" data-phase="learn" className={m.center}>
+        <div className={m.cardOnly}>
+          <PaperCard mascot={<Art piece={missed.length ? ART.bust.idle : ART.bust.cheer} h={120} />}>
+            <h2 className={m.learnTitle}>{missed.length ? "Dishes to learn" : "Clean sweep, you know your menu"}</h2>
+            {missed.length > 0 && (
+              <ul className={m.learnList}>
+                {missed.map((x, i) => (
+                  <li key={i} className={m.learnRow}>
+                    {learnt[i] ? <Plate dish={learnt[i]} small /> : null}
+                    <span className={m.learnName}>{x.name}</span>
+                    <span translate="no" className={m.learnPrice}>{formatINR(x.price, { whole: true })}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </PaperCard>
+        </div>
       </div>
     );
   }
 
   const q = questions[idx];
   const left = Math.max(0, QUESTION_MS - elapsed);
-  const pct = Math.max(0, Math.min(100, (left / QUESTION_MS) * 100));
+  const frac = Math.max(0, Math.min(1, left / QUESTION_MS));
   const hurry = left <= 3000;
   const last = answers[answers.length - 1];
-  const lastPoints = phase === "feedback" && last && picked ? pointsFor(picked.right, last.ms) : 0;
+  const showing = phase === "feedback";
+  const lastPoints = showing && last && picked ? pointsFor(picked.right, last.ms) : 0;
+  const mood: Mood = showing && picked ? (picked.right ? "cheer" : "oops") : "idle";
+  const rightCount = answers.filter((a, i) => questions[i] && a.price === Number(questions[i].dish.price)).length;
+
+  const saying = showing && picked ? (
+    picked.right ? (
+      <>Right <span translate="no">+{lastPoints}</span></>
+    ) : (
+      <>{picked.price === null ? "Time is up. " : ""}It&apos;s <span translate="no">{formatINR(Number(q.dish.price), { whole: true })}</span></>
+    )
+  ) : "What does it cost?";
 
   return (
-    <div data-game-root="menu_master" data-question={idx} className="flex h-full min-h-0 w-full flex-col gap-3 overflow-y-auto p-3 sm:p-4">
-      <div className="flex shrink-0 items-center justify-between gap-3 text-[13px] text-[var(--color-label-2)]">
-        <span translate="no" className="tabular-nums">Question {idx + 1} of {total}</span>
-        <span translate="no" className="tabular-nums">{Math.ceil(left / 1000)} s</span>
-      </div>
-      <div className="h-2 w-full shrink-0 overflow-hidden rounded-full" style={{ background: "var(--color-fill)" }} role="progressbar" aria-valuemin={0} aria-valuemax={10} aria-valuenow={Math.ceil(left / 1000)} aria-label="Time left for this question">
-        <div className="h-full rounded-full" style={{ width: `${pct}%`, background: hurry ? "var(--color-red)" : "var(--color-tint)", transition: "width 100ms linear, background-color 200ms" }} />
+    <div data-game-root="menu_master" data-question={idx} data-paused={paused ? "true" : "false"} className={m.root}>
+      <div className={m.scenery} aria-hidden>
+        <Pic piece={ART.confetti} className={m.confetti} />
+        <div className={m.hill} />
+        <Pic piece={ART.curtain} className={`${m.curtain} ${m.curtainL}`} />
+        <Pic piece={ART.curtain} className={`${m.curtain} ${m.curtainR}`} />
+        <Pic piece={ART.beam} className={`${m.beam} ${m.beamL}`} />
+        <Pic piece={ART.beam} className={`${m.beam} ${m.beamR}`} />
       </div>
 
-      <div className="flex shrink-0 items-center gap-3 rounded-2xl p-3" style={{ background: "var(--color-card)", border: "1px solid var(--color-separator)" }}>
-        {q.dish.photo ? <Photo src={q.dish.photo} /> : null}
-        <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 items-center gap-2">
-            <span
-              className="inline-block size-3 shrink-0 rounded-sm border-2"
-              style={{ borderColor: q.dish.veg ? "var(--color-green)" : "var(--color-red)", background: q.dish.veg ? "var(--color-green)" : "var(--color-red)" }}
-              role="img"
-              aria-label={q.dish.veg ? "Vegetarian" : "Non-vegetarian"}
-            />
-            <h2 className="min-w-0 break-words text-[19px] font-semibold leading-tight text-[var(--color-label)] sm:text-[22px]">{q.dish.name}</h2>
+      {/* Ravi on his podium, at the left (landscape with room) */}
+      <div className={m.host} aria-hidden>
+        <Pic piece={ART.podium} className={m.podium} />
+        <div className={m.ravi}><Faces set={ART.ravi} mood={mood} /></div>
+        <BigWord className={m.cost}>₹?</BigWord>
+        <Bubble className={m.hostBubble}>{saying}</Bubble>
+      </div>
+
+      <div className={m.main}>
+        <div className={m.card}>
+          <div className={m.cardTop}>
+            <div className={m.pips} role="img" aria-label={`${rightCount} right out of ${answers.length} answered`}>
+              {Array.from({ length: total }, (_, i) => {
+                const a = answers[i];
+                const right = a && questions[i] && a.price === Number(questions[i].dish.price);
+                return <span key={i} className={`${m.pip} ${a ? (right ? m.pipRight : m.pipWrong) : i === idx ? m.pipNow : ""}`} />;
+              })}
+            </div>
+            <span translate="no" className={m.qOf}>Question {idx + 1} of {total}</span>
           </div>
-          {q.dish.category ? <p className="mt-0.5 truncate text-[12px] text-[var(--color-label-2)]">{q.dish.category}</p> : null}
+          <div className={m.dish}>
+            <Plate dish={q.dish} />
+            <div className={m.dishText}>
+              <div className={m.nameRow}>
+                <span className={`${m.veg} ${q.dish.veg ? "" : m.nonveg}`} role="img" aria-label={q.dish.veg ? "Vegetarian" : "Non-vegetarian"} />
+                <h2 className={m.name}>{q.dish.name}</h2>
+              </div>
+              {q.dish.category ? <p className={m.cat}>{q.dish.category}</p> : null}
+            </div>
+          </div>
+          {showing && picked?.right && <Pic piece={ART.burst} className={m.burst} />}
         </div>
-      </div>
 
-      <p className="shrink-0 text-center text-[14px] text-[var(--color-label-2)]">What does it cost?</p>
+        <div className={m.timer}>
+          <span translate="no" className={`${m.num} ${hurry ? m.numHurry : ""}`}>{Math.ceil(left / 1000)}</span>
+          <div className={m.track} role="progressbar" aria-valuemin={0} aria-valuemax={10} aria-valuenow={Math.ceil(left / 1000)} aria-label="Time left for this question">
+            <span className={`${m.fill} ${hurry ? m.fillHurry : ""}`} style={{ transform: `scaleX(${frac})` }} />
+          </div>
+        </div>
 
-      <div className="grid min-h-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2.5 sm:gap-3">
-        {q.options.map((p) => {
-          const isRight = p === Number(q.dish.price);
-          const isPick = picked?.price === p;
-          const showing = phase === "feedback";
-          const color = showing && isRight ? "var(--color-green)" : showing && isPick ? "var(--color-red)" : "var(--color-separator)";
-          return (
-            <button
-              key={p}
-              type="button"
-              data-option={p}
-              data-answer={showing && isPick ? (picked?.right ? "right" : "wrong") : undefined}
-              disabled={showing || paused}
-              onClick={() => answer(p)}
-              className="flex min-h-14 min-w-0 items-center justify-center rounded-2xl px-2 py-3 text-[20px] font-semibold tabular-nums text-[var(--color-label)] transition-colors active:scale-[0.98] disabled:cursor-default sm:min-h-16 sm:text-[24px]"
-              style={{ background: showing && (isRight || isPick) ? "var(--color-fill)" : "var(--color-card)", border: `2px solid ${color}` }}
-            >
-              <span translate="no">{formatINR(p, { whole: true })}</span>
-            </button>
-          );
-        })}
-      </div>
+        <div className={m.say} aria-live="polite">
+          <div className={m.bust} aria-hidden><Faces set={ART.bust} mood={mood} /></div>
+          <Bubble className={m.sayBubble}>{saying}</Bubble>
+        </div>
 
-      <div className="min-h-9 shrink-0 text-center" aria-live="polite">
-        {phase === "feedback" && picked ? (
-          picked.right ? (
-            <p className="text-[17px] font-semibold" style={{ color: "var(--color-green)" }}>
-              Right <span translate="no" className="tabular-nums">+{lastPoints}</span>
-            </p>
-          ) : (
-            <p className="text-[17px] font-semibold" style={{ color: "var(--color-red)" }}>
-              {picked.price === null ? "Time is up. " : ""}It&apos;s <span translate="no" className="tabular-nums">{formatINR(Number(q.dish.price), { whole: true })}</span>
-            </p>
-          )
-        ) : null}
+        <div className={m.answers}>
+          {q.options.map((p, i) => {
+            const isRight = p === Number(q.dish.price);
+            const isPick = picked?.price === p;
+            return (
+              <button
+                key={p}
+                type="button"
+                data-option={p}
+                data-answer={showing && isPick ? (picked?.right ? "right" : "wrong") : undefined}
+                disabled={showing || paused}
+                onClick={() => answer(p)}
+                className={`${m.answer} ${m[`a${i % 4}`]} ${showing ? (isRight ? m.isRight : isPick ? m.isWrong : m.dim) : ""}`}
+              >
+                <span aria-hidden className={m.letter}>{"ABCD"[i % 4]}</span>
+                <span translate="no" className={m.price}>{formatINR(p, { whole: true })}</span>
+                {showing && isRight && <span className={`${m.mark} ${m.markRight}`} aria-label="Right answer"><Check size={18} strokeWidth={4} aria-hidden /></span>}
+                {showing && isPick && !isRight && <span className={`${m.mark} ${m.markWrong}`} aria-label="Your answer, wrong"><X size={18} strokeWidth={4} aria-hidden /></span>}
+              </button>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

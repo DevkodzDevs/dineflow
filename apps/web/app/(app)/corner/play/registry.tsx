@@ -17,7 +17,7 @@ import type { GameProps } from "@/lib/corner/kit";
  * (`padding-top: var(--hud-top)`); a game not in it plays inside a rounded, theme-coloured card below the HUD, on the world's gradient
  * (`play/GameFrame.tsx`). T5–T8 add their key as each game is redrawn; T8 deletes this set and the legacy card.
  */
-export const NEW_LOOK: ReadonlySet<GameKey> = new Set<GameKey>(["double_up"]);
+export const NEW_LOOK: ReadonlySet<GameKey> = new Set<GameKey>(["kitchen_rush", "menu_master", "double_up"]);
 
 /** The spinner while a game's chunk loads: white on the world for a new-look game, the theme's grey on an old game's card. */
 function loadingFor(game: GameKey) {

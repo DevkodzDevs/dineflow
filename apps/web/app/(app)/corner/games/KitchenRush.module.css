@@ -1,0 +1,305 @@
+/*
+ * Kitchen Rush (look, T6): a tiled kitchen wall, a steel rail with paper tickets, a steel pass with six plates, Selvi at the left.
+ * Colours are only `var(--g-*)` (the frame's worldVars("kitchen_rush")); no filter, no backdrop-filter, no animated shadow — transform and
+ * opacity only. Everything is visible at rest: an animation only adds a start state, and the global reduced-motion rule (and the rules
+ * at the bottom) turns them off. Layout is by shape, not by width: landscape (a chef column on the left), portrait (the chef is a bust
+ * beside the hint, tickets 2 x 2, plates 3 x 2) and a short landscape phone (no chef, tighter tickets).
+ */
+
+.pic { display: block; flex: none; max-width: none; user-select: none; -webkit-user-drag: none; }
+.heart { width: 28px; height: auto; }
+.flameImg { width: 18px; height: auto; }
+
+/* ───────── the root and its three shapes ───────── */
+.root {
+  --gx: 12px;
+  --gap: 8px;
+  --chef-w: 0px;
+  --tile-h: 104px;
+  --rows: 2;
+  --pad: 10px;
+  --plate: 62px;
+  --pass-h: calc(var(--tile-h) * var(--rows) + var(--gap) * (var(--rows) - 1) + var(--pad) * 2 + 6px);
+  position: absolute;
+  inset: 0;
+  padding-top: var(--hud-top);
+  display: grid;
+  grid-template-columns: var(--chef-w) minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  min-width: 0;
+  overflow: hidden;
+  background-color: var(--g-tile);
+  background-image: var(--wall);
+  background-size: 96px 48px;
+  color: var(--g-dish-ink);
+  font-family: var(--g-body);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+.root > .status, .root > .rail, .root > .mid, .root > .pass { grid-column: 2; min-width: 0; }
+
+/* landscape: Selvi stands at the left, the plates run across the pass in one row */
+@media (min-aspect-ratio: 20/21) {
+  .root {
+    --gx: 16px;
+    --chef-w: clamp(150px, 15vw, 240px);
+    --tile-h: clamp(132px, 19vh, 190px);
+    --rows: 1;
+    --pad: clamp(12px, 1.8vh, 20px);
+    --gap: clamp(8px, 1.2vw, 18px);
+    --plate: clamp(58px, min(7vw, 12vh), 104px);
+    --tk-h: clamp(150px, 23vh, 230px);
+    --tk-font: clamp(12px, 1.7vh, 16px);
+  }
+}
+/* a landscape phone: no room for Selvi; slim tickets and plates */
+@media (min-aspect-ratio: 20/21) and (max-height: 520px) {
+  .root { --chef-w: 0px; --tile-h: 82px; --pad: 8px; --gap: 6px; --plate: 40px; }
+}
+/* a portrait screen that is also short (a small phone) */
+@media (max-aspect-ratio: 20/21) and (max-height: 700px) {
+  .root { --tile-h: 88px; --pad: 8px; --plate: 46px; }
+}
+
+/* ───────── the wall: lamps, shelf, tools and the steel counter ───────── */
+.wall { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.counter {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--pass-h);
+  background: linear-gradient(var(--g-steel-1), var(--g-steel-2));
+  box-shadow: 0 -6px 0 var(--g-steel-2);
+}
+.counter::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 60% 120% at 50% -10%, color-mix(in srgb, var(--g-lamp) 45%, transparent), transparent 70%);
+}
+.lamp { position: absolute; top: 0; height: auto; width: clamp(170px, 19vw, 290px); transform: translateX(-50%); opacity: .95; }
+.lamp1 { left: 33%; }
+.lamp2 { left: 62%; }
+.lamp3 { left: 90%; }
+@media (max-aspect-ratio: 20/21) {
+  .lamp { width: 56vw; top: -42px; }
+  .lamp1 { left: 26%; }
+  .lamp2 { left: 76%; }
+  .lamp3 { display: none; }
+}
+.deco { position: absolute; top: 6px; z-index: 0; }
+.shelf { right: 3%; width: clamp(150px, 17vw, 250px); }
+.rack { left: 31%; width: clamp(96px, 11vw, 150px); }
+.clock { right: calc(3% + clamp(170px, 19vw, 270px)); width: clamp(44px, 5vw, 64px); }
+@media (max-height: 520px), (max-aspect-ratio: 20/21) and (max-height: 799px) {
+  .shelf, .rack, .clock { display: none; }
+}
+
+/* ───────── Selvi ───────── */
+.chef { grid-column: 1; grid-row: 1 / -1; align-self: end; position: relative; z-index: 2; display: none; margin-bottom: 10px; pointer-events: none; min-width: 0; }
+@media (min-aspect-ratio: 20/21) and (min-height: 521px) {
+  .chef { display: block; height: min(58vh, calc(var(--chef-w) * 2)); }
+  }
+.chefBob { position: absolute; inset: 0; animation: bob 2.6s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+.mood { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; visibility: hidden; }
+.moodOn { visibility: visible; }
+.chefBubble { position: absolute; z-index: 3; left: 8%; top: -62px; width: max-content; max-width: min(260px, 26vw); }
+
+/* the bust and the hint in portrait */
+.bust { display: none; position: relative; flex: none; width: clamp(112px, 14vh, 190px); height: clamp(118px, 14.6vh, 200px); }
+.hintRow { display: none; }
+@media (max-aspect-ratio: 20/21) and (min-height: 701px) {
+  .hintRow { display: flex; align-items: flex-end; gap: 10px; padding: 0 var(--gx) 6px; position: relative; z-index: 2; }
+  .bust { display: block; }
+  .bubblePort { flex: 1 1 0; min-width: 0; margin-bottom: 18px; }
+}
+/* portrait or a short phone: the hint is one bubble over the plates */
+.hintLine { display: none; }
+@media (max-aspect-ratio: 20/21) and (max-height: 700px) {
+  .hintLine { display: block; position: relative; z-index: 2; padding: 0 var(--gx); }
+}
+/* landscape with room: the bubble is Selvi's */
+.landBubble { display: none; }
+@media (min-aspect-ratio: 20/21) and (min-height: 521px) {
+  .landBubble { display: block; }
+}
+
+/* ───────── status: lives and combo ───────── */
+.status { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; padding: 2px var(--gx) 4px; }
+.status .statusHint { display: none; flex: 1 1 0; min-width: 0; margin: 0 4px; padding: 5px 12px; border-radius: 14px; font-size: 13px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; box-shadow: 0 3px 0 var(--g-shadow); }
+.status .statusHint::after { display: none; }
+@media (min-aspect-ratio: 20/21) and (max-height: 520px) { .status .statusHint { display: block; } }
+.lives { display: flex; align-items: center; gap: 5px; }
+.combo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 14px 0 8px;
+  border-radius: 999px;
+  background: var(--g-chip);
+  color: var(--g-ink);
+  font-family: var(--g-font);
+  font-weight: 800;
+  font-size: 17px;
+  line-height: 1;
+  box-shadow: 0 3px 0 var(--g-shadow);
+}
+.comboHot { background: linear-gradient(var(--g-combo-1), var(--g-combo-2)); color: var(--g-outline); }
+.flame { display: inline-flex; }
+.flameWild { animation: flame .7s ease-in-out infinite; }
+@keyframes flame { 0%, 100% { transform: scale(1) rotate(-3deg); } 50% { transform: scale(1.18) rotate(3deg); } }
+
+/* ───────── the rail and its tickets ───────── */
+.rail { position: relative; z-index: 2; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); padding: 16px var(--gx) 12px; align-items: start; }
+.rail::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 6px;
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(var(--g-steel-1), var(--g-steel-2));
+  box-shadow: 0 3px 0 var(--g-shadow);
+}
+@media (max-aspect-ratio: 20/21) {
+  .rail { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.slot, .ticket { min-height: var(--tk-h, 150px); }
+@media (max-aspect-ratio: 20/21) { .root { --tk-h: clamp(130px, 15vh, 210px); --tk-font: clamp(12px, 1.5vh, 17px); --tile-h: clamp(104px, 11vh, 160px); --plate: clamp(46px, min(7.2vh, 13.5vw), 90px); } }
+@media (max-aspect-ratio: 20/21) and (max-height: 700px) { .root { --tk-h: 112px; --tk-font: 12px; --tile-h: 88px; --plate: 46px; } }
+@media (min-aspect-ratio: 20/21) and (max-height: 520px) { .root { --tk-h: 92px; --tk-font: 11px; } }
+.slot { min-width: 0; margin-top: 4px; border-radius: 12px; border: 2px dashed color-mix(in srgb, var(--g-white) 40%, transparent); }
+
+.ticket {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  margin: 4px 0 8px;
+  padding: 10px 10px 12px;
+  border: 0;
+  border-radius: 8px 8px 0 0;
+  background: var(--g-paper);
+  color: var(--g-dish-ink);
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 3px 0 var(--g-shadow);
+  font: inherit;
+  animation: drop .26s ease-out both;
+  transition: transform .12s;
+}
+.ticket::before {
+  content: "";
+  position: absolute;
+  top: -11px;
+  left: calc(50% - 18px);
+  width: 36px;
+  height: 16px;
+  border-radius: 5px;
+  background: linear-gradient(var(--g-steel-1), var(--g-steel-2));
+  box-shadow: 0 2px 0 var(--g-shadow);
+}
+.ticket::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 8px;
+  background-image: var(--tear);
+  background-size: 24px 8px;
+  background-repeat: repeat-x;
+}
+.ticket:active { transform: translateY(2px); }
+.ticket:focus-visible, .tile:focus-visible { outline: 3px solid var(--g-ring); outline-offset: 3px; }
+.ticketArmed { outline: 3px dashed var(--g-selected); outline-offset: 2px; }
+.ticketOn { outline: 4px solid var(--g-selected); outline-offset: 2px; transform: translateY(-3px); }
+@keyframes drop { from { opacity: 0; transform: translateY(-18px) scale(.96); } to { opacity: 1; transform: none; } }
+
+.tHead { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; font-family: var(--g-font); font-weight: 800; font-size: calc(var(--tk-font, 12px) + 2px); line-height: 1.1; border-bottom: 2px dashed color-mix(in srgb, var(--g-dish-ink) 22%, transparent); padding-bottom: 4px; }
+.tHead span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tNo { flex: none; color: var(--g-ink-soft); font-size: 13px; }
+.tLines { display: flex; flex: 1 1 auto; flex-direction: column; gap: 3px; min-width: 0; }
+.line { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: 700; font-size: var(--tk-font, 12px); line-height: 1.15; }
+.lineName { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.lineDone { color: var(--g-ink-soft); }
+.lineDone .lineName { text-decoration: line-through; }
+.tick { flex: none; color: var(--g-right); }
+.bar { display: block; width: 100%; height: 7px; overflow: hidden; border-radius: 999px; background: color-mix(in srgb, var(--g-dish-ink) 14%, transparent); }
+.barFill { display: block; width: 100%; height: 100%; border-radius: 999px; transform-origin: 0 50%; background: var(--g-right); transition: transform .12s linear; }
+.barMid { background: var(--g-combo-2); }
+.barLow { background: var(--g-wrong); }
+@media (min-aspect-ratio: 20/21) and (max-height: 520px) {
+  .ticket { padding: 7px 8px 9px; gap: 3px; }
+  .tHead { padding-bottom: 2px; }
+}
+
+/* ───────── the middle: the hint, the pops, the stockpot ───────── */
+.mid { position: relative; z-index: 2; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; }
+.pot { position: absolute; right: 3%; bottom: 0; width: clamp(80px, 9vw, 128px); z-index: 1; }
+.steam { position: absolute; right: calc(3% + clamp(80px, 9vw, 128px) * .3); bottom: clamp(60px, 7vw, 100px); width: clamp(40px, 4.4vw, 64px); animation: rise 2.8s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes rise { 0% { opacity: 0; transform: translateY(10px) scale(.9); } 30% { opacity: .9; } 100% { opacity: 0; transform: translateY(-26px) scale(1.12); } }
+@media (max-aspect-ratio: 20/21), (max-height: 520px) {
+  .pot, .steam { display: none; }
+}
+.pops { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+.pop { position: absolute; bottom: 10px; font-size: 38px; animation: pop .95s ease-out both; white-space: nowrap; }
+.popBad { color: var(--g-wrong); }
+@keyframes pop { 0% { opacity: 0; transform: translateY(8px) scale(.8); } 15% { opacity: 1; transform: translateY(0) scale(1.1); } 100% { opacity: 0; transform: translateY(-46px) scale(1); } }
+@media (max-aspect-ratio: 20/21) { .pop { font-size: 30px; } }
+
+/* ───────── the pass: six plates ───────── */
+.pass { position: relative; z-index: 2; height: var(--pass-h); display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--gap); padding: var(--pad) var(--gx) calc(var(--pad) + 6px); align-content: start; }
+@media (max-aspect-ratio: 20/21) { .pass { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  height: var(--tile-h);
+  padding: 7px 5px 6px;
+  border: 0;
+  border-radius: 18px;
+  background: linear-gradient(var(--g-plate-1), var(--g-plate-2));
+  box-shadow: 0 5px 0 var(--g-plate-shadow);
+  color: var(--g-dish-ink);
+  font: inherit;
+  cursor: pointer;
+  transition: transform .12s;
+}
+.tile:active { transform: translateY(3px); }
+.tileOn { transform: translateY(-5px); box-shadow: 0 0 0 4px var(--g-selected), 0 9px 0 var(--g-selected-shadow); }
+.tileOn:active { transform: translateY(-2px); }
+.tileName { width: 100%; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; text-align: center; font-weight: 800; font-size: clamp(13px, 1.9vh, 17px); line-height: 1.12; }
+@media (max-aspect-ratio: 20/21), (max-height: 520px) { .tileName { font-size: 12px; } }
+@media (min-aspect-ratio: 20/21) and (max-height: 520px) {
+  .tile { flex-direction: row; gap: 6px; padding: 4px 8px 4px 5px; border-radius: 14px; }
+  .tileName { text-align: left; font-size: 11px; }
+}
+
+/* a plate: the coloured rim, and the photo (or the drawn dish) in its well */
+.plate { position: relative; flex: none; width: var(--plate); height: var(--plate); }
+.plateSm { width: calc(var(--tk-font, 12px) * 2.3); height: calc(var(--tk-font, 12px) * 2.3); }
+.rim { position: absolute; inset: 0; width: 100%; height: 100%; }
+.well { position: absolute; inset: 15%; width: 70%; height: 70%; border-radius: 50%; object-fit: cover; }
+.drawn { position: absolute; inset: 9%; width: 82%; height: 82%; object-fit: contain; }
+
+/* ───────── the needs-dishes card ───────── */
+.center { position: absolute; inset: 0; display: flex; padding: calc(var(--hud-top) + 8px) 16px 16px; overflow-y: auto; }
+.cardOnly { margin: auto; width: 100%; max-width: 24rem; }
+
+/* ───────── paused and reduced motion ───────── */
+.root[data-paused="true"] * { animation-play-state: paused !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .ticket, .pop, .flameWild, .chefBob, .steam { animation: none !important; }
+  .steam { opacity: .7; }
+  .ticket:active, .tile:active, .ticketOn, .tileOn { transform: none; }
+}
