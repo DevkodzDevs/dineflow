@@ -5,7 +5,9 @@
  *   component, default-exported, loaded with `next/dynamic` (`ssr: false`), so the Corner page carries no game code.
  * - `seeded`: the server's seed → the same run of numbers on every device (mulberry32, shared with the TV loop).
  * - `startLoop`: a fixed-step loop on requestAnimationFrame that runs only while asked; the game stops it on pause and unmount.
- * - `fitCanvas`, `themeColors`: a sharp canvas (device pixel ratio capped at 2) in the theme's own colours — never a hex.
+ * - `fitCanvas`: a sharp canvas (device pixel ratio capped at 2, or lower: `maxDpr`, which `perf.ts` perfGuard cuts on a slow phone).
+ * - `themeColors`: the app theme's colours, for the old games only. The new look does not follow the theme: its colours are
+ *   `lib/corner/art/palette.ts` (docs/decisions.md, 2026-12-17), and `themeColors` goes when the last game has moved (T8).
  * - `sfx`: a few short WebAudio blips of our own (no audio files), silent until a tap has unlocked sound (`lib/notify.ts`).
  *
  * Words are never drawn on a canvas: every label is a DOM overlay, so whole-app Tamil and Hindi keep working; a number that
@@ -85,11 +87,11 @@ export function startLoop(step: (dt: number) => void, draw: () => void, hz = 60)
 }
 
 /**
- * Size a canvas to its box at the device's pixel ratio (capped at 2) and return the context, scaled so drawing is in CSS pixels.
- * Call it on mount and when the box changes (a ResizeObserver).
+ * Size a canvas to its box at the device's pixel ratio (capped at `maxDpr`, default 2) and return the context, scaled so drawing is in CSS pixels.
+ * Call it on mount and when the box changes (a ResizeObserver). A game passes a lower `maxDpr` once perfGuard has stepped quality down.
  */
-export function fitCanvas(canvas: HTMLCanvasElement): { ctx: CanvasRenderingContext2D | null; w: number; h: number } {
-  const dpr = Math.min(2, typeof window === "undefined" ? 1 : window.devicePixelRatio || 1);
+export function fitCanvas(canvas: HTMLCanvasElement, maxDpr = 2): { ctx: CanvasRenderingContext2D | null; w: number; h: number } {
+  const dpr = Math.min(Math.max(1, maxDpr), typeof window === "undefined" ? 1 : window.devicePixelRatio || 1);
   const r = canvas.getBoundingClientRect();
   const w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height));
   if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {

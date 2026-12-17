@@ -25,6 +25,7 @@ detail.)
 
 - 2026-11-16 — Four themes only: dark, paper, royal classic, ember. The two colourful themes are retired.
 - 2026-11-16 — Money flow, stars, seam, burn, orbit, bell touches (mock first, then code).
+- 2026-12-17 — Staff corner games wear their own look: each game has a fixed world, palette and display font (Baloo 2) that do not follow the app theme, so a game looks the same in dark, paper, royal and ember. The one exception to 'colours are tokens, never hex'; the hex live only in `apps/web/lib/corner/art/`. Board, Music and Setup stay on tokens.
 
 ## Billing and money
 

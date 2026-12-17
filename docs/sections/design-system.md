@@ -752,6 +752,13 @@ and carry their own blues, as the walnut carries its browns; Royal's solid-colou
   sessionStorage a beat after paint, and a reload must not ring (the first probe run caught exactly that).
 - Measured by `pw/touch-probe.mjs` (266 of 266) and `pw/orbit-probe.mjs` (39 of 39) — testing-and-gates.md.
 
+## 2026-12-17 — the Staff corner's games are outside the theme
+
+The break games (Super Over, Kitchen Rush, Menu Master, Carrom) keep their own colours and font in every theme: the one place the "colours are
+tokens, never hex" rule is lifted (decisions.md, 2026-12-17). The hex live only in `lib/corner/art/palette.ts` and the art modules, as `--g-*` custom properties
+on the game's own root; a test fails on a colour literal anywhere else in the corner. Their display face, Baloo 2, is loaded only by the games
+(`play/gameFont.ts`, `preload: false`), never by the root layout. Board, Music and Setup stay on theme tokens. Detail: [corner.md](corner.md) → Look.
+
 ## 2026-12-13 — the scrollbar (the owner: "an ultra modern scrollbar design")
 
 One block in globals.css (where the old 10px bordered thumb was). Thin and round, from the theme's own tokens (`--color-label-3` /

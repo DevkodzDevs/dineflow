@@ -5,6 +5,7 @@
 - Screen: `app/(app)/corner/page.tsx` (fetches; works out `watches`) · `CornerClient.tsx` (the tabs) · `CornerBoard.tsx` · `CornerGames.tsx` · `CornerMusic.tsx` · `CornerSetup.tsx` (the owner's six cards) · `actions.ts`
 - The game shell: `play/GameFrame.tsx` (the pane) · `play/useRound.ts` (the server calls) · `play/roundReducer.ts` + test · `play/LockOverlay.tsx` · `play/registry.tsx` (`GAME_COMPONENTS`, `prefetchGames`)
 - The games: `games/MenuMaster.tsx` · `games/SuperOver.tsx` · `games/KitchenRush.tsx` · `games/Carrom.tsx` · `games/CarromTable.tsx` · `games/CarromLive.tsx`
+- The look (see **Look** below): `play/Art.tsx` · `play/gameFont.ts` · `lib/corner/art/` (`palette` `svg` `sprite` `people` `food` + `art.test.ts`) · `lib/corner/perf.ts` · `lib/corner/look.test.ts` · `public/fonts/Baloo2.woff2`
 - Logic, each with a test: `lib/corner.ts` (types, `GAMES`, `BOUNDS`, settings, `gateOf`) · `lib/corner/kit.ts` (`GameProps`, `seeded`, `startLoop`, `fitCanvas`, `themeColors`, `sfx`, `buzz`) ·
   `scores.ts` · `music.ts` / `musicRead.ts` · `menuMaster.ts` · `superOver.ts` · `kitchenRush.ts` · `photos.ts` · `carromPhysics.ts` · `carromRules.ts` · `carromAI.ts` · `carromLive.ts` · `line.ts`
 - Outside the folder: `lib/workSignal.ts` + test (new work → the games) · `components/shell/Notifier.tsx` (one line: `emitWork`) · `public/sw.js` (v27 keeps `df-corner*`) ·
@@ -115,6 +116,47 @@ All RPCs return jsonb; writes are `security definer` with a pinned `search_path`
 `refused` / `left` / `expired`); `corner_session_end` checks the busy-ness since the start, the time, the per-game `max` and `rate`, the minimum seconds,
 re-marks Menu Master, and refuses a one-device Carrom score. `corner_matches` (0236) is a live match; RLS lets a property read its own, the browser writes
 nothing. Realtime policy `corner_match_listen`: select only, the two players only. `_corner_rt()` returns true — make it false and both phones poll, no deploy.
+
+## Look (the visual redesign, 2026-12-17 — T2 foundation; the screens follow in T3–T8)
+
+Each game has a fixed world, palette and display font that **do not follow the app theme** (decisions.md, 2026-12-17). Nothing visible
+uses the kit yet; later tasks move one screen at a time.
+
+**Art module** — `lib/corner/art/`:
+- `palette.ts` — the one file that owns colours: `PAL` (groups `ui`, `lobby`, `super_over`, `kitchen_rush`, `menu_master`, `carrom`) and
+  `worldVars(world)` → the `--g-*` custom properties (a pair → `-1` top / `-2` bottom; an answer → `-1`, `-2`, `-ink`). The two scope roots
+  (the lobby panel, the frame) set them inline; components and CSS modules use `var(--g-*)`, canvas code imports `PAL`. Menu Master's answers are
+  pink, blue, yellow and violet (violet where the mock had green, so green means "right" only), with stops a touch deeper than the mock's so the text holds 4.5:1.
+- `svg.ts` — `Piece = { svg, w, h, prefix }`, `piece()` (builds the `<svg xmlns viewBox width height>` document), `svgDataUrl()` (memoised `data:` URL). Safe in the page chunk.
+- `sprite.ts` — browser only, no DOM at import: `loadSprite(piece, cssW, cssH, dpr)` → an off-screen canvas, cached by size, side ≤ 1024 device px;
+  `spriteSize`, `coverRect`, `drawCover`, `clearSprites`. Draw plain shapes until it resolves; re-make only on resize.
+- `people.ts` — Ravi and Selvi (moods `idle` / `cheer` / `oops`: mouth and brows only; full length and `*_bust_*` viewBox crops), `batter` (no bat, no writing: the "7" is a
+  path), `bat`, `bowler`, `fielder`. **The bat's pivot:** the mock's group was `rotate(-28 196 100)` in the batter's 260×440 box, so
+  `BATTER_BAT_PIVOT` = (196, 100) there and `BAT_PIVOT` = (24, 244) in the bat's own 48×250 box; `BAT_REST_DEG` = -28; positive swings clockwise.
+- `food.ts` — `plate` and seven dishes (`biryani dosa jamun soda parotta paneer c65`); `plateFor(name, category)` is pure: a keyword table (name first, then category), then a stable hash of the name.
+- Each module exports `ART`, a flat record of every finished piece; `art.test.ts` walks them: own xmlns/viewBox/numeric size, ids start with the prefix, every
+  `url(#…)` resolves, none of `<text> <filter> <image> <foreignObject> <style> <script>`, no outside link. New world modules (`stadium`, `kitchen`, `stage`, `carrom`, `lobby`) are added to that test's `ALL`.
+- Shown with `play/Art.tsx` (`<img src="data:…">`, no alt, `aria-hidden`; the only `no-img-element` disable) or rasterised with `loadSprite`. **The page chunk
+  (`CornerGames`, `GameFrame`, `hud`, `registry`, `WorldBackdrop`, `page`) may import only `art/palette` and `art/svg`** — `look.test.ts`.
+- `lib/corner/perf.ts` — `perfGuard()`: every 120 frames, if more than a quarter took over 24 ms, quality steps down one level (two windows at most, never back up;
+  gaps over 250 ms are not counted); `qualityFor(level)`. `kit.ts` `fitCanvas(canvas, maxDpr = 2)` takes the cap.
+
+**The rule, enforced.** A colour literal (hex, `rgb()`, `hsl()`) may appear only under `lib/corner/art/` — `look.test.ts` scans `app/(app)/corner/**` and
+`lib/corner/**` (`kit.ts` exempt until T8 deletes `themeColors`). Board, Music and Setup stay on theme tokens. Banned in game screens: `backdrop-filter`, CSS `filter`, SVG filters, blend modes, animated shadows.
+
+**The font — Baloo 2**, display text and numbers only (body stays Manrope). `public/fonts/Baloo2.woff2` (23,412 bytes; the variable font, weights 400–800, Latin + ₹ × · – — ‘ ’ “ ” … − °)
+plus `Baloo2-OFL.txt`. Declared in `play/gameFont.ts` with `next/font/local` — `variable: "--font-baloo"`, `weight: "400 800"`, `preload: false` — and **not** in the root layout, so no other route
+preloads it (checked: no request on `/login`, one request on a page that uses it). `baloo.variable` goes on the two scope roots; the games' `--g-font` stack starts `var(--font-baloo), var(--font-manrope), …Tamil/Devanagari…`.
+Traps: global `h1,h2,h3 { font-family: var(--font-display) }` — put the font on a class on the element; under whole-app Tamil/Hindi letter-spacing is forced normal and h1–h3 line-height 1.32; Baloo digits are not tabular, so Score and Time get a fixed `min-width`.
+*How the woff2 was made* (outside the repo; Python is not needed): download `Baloo2[wght].ttf` and `OFL.txt` from `github.com/google/fonts/raw/main/ofl/baloo2/`, then in an empty folder `npm i subset-font` and run
+```js
+import subsetFont from "subset-font"; import { readFileSync, writeFileSync } from "node:fs";
+// text = U+0020–007E plus U+00A0 B7 D7 B0 2013 2014 2018 2019 201C 201D 2026 2212 20B9
+const out = await subsetFont(readFileSync("Baloo2.ttf"), text, { targetFormat: "woff2", preserveNameIds: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,16,17] });
+writeFileSync("Baloo2.woff2", out);
+```
+(harfbuzz under the hood, the `wght` axis kept, the name table's copyright/licence/designer fields kept). Checked with `fontkit`: ₹ and × present, axis 400–800, licence fields present. The equivalent with fonttools is
+`pyftsubset Baloo2[wght].ttf --unicodes=… --flavor=woff2 --name-IDs='*'`. The service worker needs no change: the font is a hashed `/_next/static/media/` file, cache-first.
 
 ## Before you edit
 
