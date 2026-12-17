@@ -31,7 +31,8 @@ describe("Back (2026-10-22)", () => {
   });
   it("is the top bar's alone: no staff screen draws a back link of its own", () => {
     // allowed: the kitchen TV board covers the whole screen, top bar too, so it keeps its ✕; "Back to normal" resets the kitchen pace
-    const ALLOW = /kitchen[\\/]board[\\/]BoardClient|online-orders[\\/]KitchenPace/;
+    // and the Staff corner's game frame (2026-12-17): a full-screen pane over the top bar, so it and its lock card carry their own way out
+    const ALLOW = /kitchen[\\/]board[\\/]BoardClient|online-orders[\\/]KitchenPace|corner[\\/]play[\\/](GameFrame|LockOverlay)/;
     const own = files(resolve(__dirname, "../app/(app)")).filter((f) => !ALLOW.test(f) && /aria-label="Back|>Back to /.test(readFileSync(f, "utf8")));
     expect(own.map((f) => f.split(/[\\/]app[\\/]/).pop())).toEqual([]);
   });

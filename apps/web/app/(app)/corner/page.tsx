@@ -5,29 +5,37 @@ import { modulesFor, landingFor } from "@dineflow/shared";
 import { seesFresh, deptOf } from "@/components/shell/sections";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { Empty } from "@/components/ui";
-import { asBoard, cornerMissing, CORNER_NEEDS_DB } from "@/lib/corner";
+import { asBoard, cornerMissing, CORNER_NEEDS_DB, type LockKind } from "@/lib/corner";
+import { asScores } from "@/lib/corner/scores";
 import { CornerClient, type CornerTab } from "./CornerClient";
 export const metadata = { title: "Staff corner" };
 export const dynamic = "force-dynamic";
 
 /**
  * The Staff corner (0233, the add-on `corner`): a team scoreboard, short break games and music for every signed-in job. One call —
- * `corner_board()` — answers who the person is, the settings, whether the games are open now and the person's best scores. T1 is the
- * foundation: the screen, the add-on, the settings; the scoreboard, the music and the games arrive in the tasks after it. The screen
+ * `corner_board()` — answers who the person is, the settings, whether the games are open now and the person's best scores. It also
+ * carries the scoreboard (0234). Music (0235), the menu for the menu games and Carrom's live tables are read by the browser. The screen
  * still opens while the database lacks 0233 (the code ships first): it says so instead of failing.
  */
 export default async function CornerPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const session = await requireSession();
   const role = session.profile.role;
   const dept = deptOf(role, session.profile.department ?? null, session.profile.position ?? null);
+  const mods = modulesFor(session.restaurant.property_type, role, session.restaurant.enabled_modules ?? null, session.profile.allowed_modules ?? null);
   if (!seesFresh("corner", role, dept, session.features)) {
-    const mods = modulesFor(session.restaurant.property_type, role, session.restaurant.enabled_modules ?? null, session.profile.allowed_modules ?? null);
     redirect(`/${landingFor(role, mods, session.profile.position ?? null)}?locked=corner`);
   }
   const { tab } = await searchParams;
   const s = await createClient();
   const { data, error } = await s.rpc("corner_board");
   const board = error ? null : asBoard(data);
+  const scores = error ? null : asScores((data as { scores?: unknown } | null)?.scores);
+  // the work that locks this person's games: the same rule as the database's _corner_watch (0233), from the same modules
+  const watches: LockKind[] = [
+    ...(mods.includes("kitchen") ? (["kot"] as const) : []),
+    ...(mods.includes("orders") ? (["ready", "call"] as const) : []),
+    ...(mods.includes("online-orders") ? (["online"] as const) : []),
+  ];
 
   const header = <PageHeader eyebrow="Break time" title="Staff corner" sub="The team's scores, a game in your break, and some music" />;
   if (error || !board) {
@@ -46,7 +54,7 @@ export default async function CornerPage({ searchParams }: { searchParams: Promi
   return (
     <>
       {header}
-      <CornerClient board={board} initialTab={initialTab} />
+      <CornerClient board={board} scores={scores} watches={watches} initialTab={initialTab} />
     </>
   );
 }

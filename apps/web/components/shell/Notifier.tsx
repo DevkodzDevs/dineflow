@@ -17,6 +17,7 @@ import { shouldRing } from "@/lib/touches";
 import { CallAlert, type LiveCall } from "./CallAlert";
 import { useLiveScope } from "./LiveScope";
 import { liveFilter } from "@/lib/liveScope";
+import { emitWork } from "@/lib/workSignal";
 
 type Item = { id: string; kind: NotifyKind; title: string; sub: string; href: string; at: number; read: boolean };
 type Ctx = {
@@ -167,6 +168,7 @@ export function NotifierProvider({ modules, propertyType, me, role = "", dept = 
   }, []);
   const [calls, setCalls] = useState<LiveCall[]>([]);
   const announce = useCallback((kind: NotifyKind, row: Row) => {
+    if (kind === "kot" || kind === "ready" || kind === "call" || kind === "online") emitWork(kind);   // Staff corner: new work locks a game round, muted or not
     const p = live.current.prefs; if (!p || !p.kinds[kind]) return;
     const key = `${kind}:${str(row.id)}`; if (seen.current.has(key)) return; seen.current.add(key);
     const { title, sub } = describe(kind, row);

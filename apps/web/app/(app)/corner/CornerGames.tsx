@@ -1,0 +1,229 @@
+"use client";
+/**
+ * The Games tab (T4) — replaces CornerClient's `GamesTab`: the status of the games right now, a card for each game the owner
+ * switched on, and the frame a game is played in.
+ *
+ * The status is `gateOf` on the server's answer until the page is mounted; after that it is re-read every 15 s and whenever
+ * new work comes in (`onWork`), so "Games open at 3:00 pm" moves by itself. Everything that reads the clock waits for mount.
+ */
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Clock, Flame, Footprints, CircleDot, Lock, Target, UtensilsCrossed, type LucideIcon } from "lucide-react";
+import { Button, Card, cn } from "@/components/ui";
+import { fmtTime } from "@/lib/format";
+import { getClient } from "@/lib/supabase/lazy";
+import {
+  GAMES, LOCK_KIND_WORDS, gateOf, inBreak, minutesLeft, sameISTDay, windowLabel,
+  type Board, type CornerDish, type Gate, type GameKey, type LockKind,
+} from "@/lib/corner";
+import { onWork } from "@/lib/workSignal";
+import { GameFrame } from "./play/GameFrame";
+import { prefetchGames } from "./play/registry";
+
+/** Each game's picture — resolved here, on the client: a server page cannot hand a Lucide icon across the boundary. */
+const GAME_ICON: Record<GameKey, LucideIcon> = { menu_master: UtensilsCrossed, super_over: Target, kitchen_rush: Flame, tray_runner: Footprints, carrom: CircleDot };
+/** How many dishes with a price a game that uses the menu needs. */
+const DISHES_NEEDED: Partial<Record<GameKey, number>> = { menu_master: 8, kitchen_rush: 6 };
+const MENU_KEY = "df-corner-menu";
+
+/* ───────── words ───────── */
+
+/** "3:00 pm", or "Thu 3:00 pm" when it is not today in India — the same clock the status was worked out on. */
+function whenLabel(iso: string, nowIso: string): string {
+  const t = fmtTime(iso);
+  if (sameISTDay(iso, nowIso)) return t;
+  return `${new Date(iso).toLocaleDateString("en-IN", { weekday: "short", timeZone: "Asia/Kolkata" })} ${t}`;
+}
+
+const breakNote = (board: Board) => (board.settings.breaks.length ? `Break windows: ${board.settings.breaks.map(windowLabel).join(" · ")}` : undefined);
+
+function statusOf(board: Board, gate: Gate, nowIso: string): { title: string; note?: string; tone: "ok" | "wait" | "off" } {
+  const { settings } = board;
+  switch (gate.state) {
+    case "open":
+      return { title: `Break time — ${minutesLeft(board.remaining_s)} min left today`, tone: "ok" };
+    case "off":
+      return { title: "Games are switched off", note: "The owner has switched the break games off for now.", tone: "off" };
+    case "limit":
+      return { title: `Today's ${settings.daily_minutes} minutes are used`, note: "The games are back tomorrow.", tone: "wait" };
+    case "busy":
+      return {
+        title: gate.until ? `New work came in — games open at ${fmtTime(gate.until)}` : "New work came in",
+        note: board.lock_kind ? `The games wait while ${LOCK_KIND_WORDS[board.lock_kind]}.` : undefined, tone: "wait",
+      };
+    case "break": {
+      if (gate.until) return { title: `Games open at ${whenLabel(gate.until, nowIso)}`, note: breakNote(board), tone: "wait" };
+      return { title: "No break window is set", note: "The games open in the owner's break windows; none is set yet.", tone: "wait" };
+    }
+  }
+}
+
+/* ───────── the menu, for the two games that use the property's own dishes ───────── */
+
+function asDishes(v: unknown): CornerDish[] {
+  if (!Array.isArray(v)) return [];
+  const out: CornerDish[] = [];
+  for (const r of v) {
+    if (!r || typeof r !== "object") continue;
+    const o = r as Record<string, unknown>;
+    const price = Number(o.price);
+    if (typeof o.id !== "string" || typeof o.name !== "string" || !Number.isFinite(price)) continue;
+    out.push({ id: o.id, name: o.name, price, veg: o.veg === true, category: typeof o.category === "string" ? o.category : null, photo: typeof o.photo === "string" ? o.photo : null });
+  }
+  return out;
+}
+const priced = (m: readonly CornerDish[]) => m.filter((d) => d.price > 0).length;
+const readMenuCache = (): CornerDish[] | null => {
+  try { const j = JSON.parse(localStorage.getItem(MENU_KEY) ?? "null") as { dishes?: unknown } | null; const d = asDishes(j?.dishes); return d.length ? d : null; } catch { return null; }
+};
+const writeMenuCache = (dishes: CornerDish[]) => { try { localStorage.setItem(MENU_KEY, JSON.stringify({ at: Date.now(), dishes })); } catch { /* full or private mode */ } };
+
+/* ───────── the tab ───────── */
+
+export function CornerGames({ board, watches }: { board: Board; watches: LockKind[] }) {
+  const router = useRouter();
+  const { settings } = board;
+
+  /* the clock, read only after mount (the server's `board.now` until then, so server and browser agree) */
+  const skew = useRef(0);
+  const [nowMs, setNowMs] = useState<number | null>(null);
+  const [work, setWork] = useState<{ kind: LockKind; at: number } | null>(null);
+  const [online, setOnline] = useState(true);
+  useEffect(() => {
+    skew.current = Date.parse(board.now) - Date.now();   // this device's clock against the database's
+    setNowMs(Date.now() + skew.current);
+    const id = setInterval(() => setNowMs(Date.now() + skew.current), 15000);
+    return () => clearInterval(id);
+  }, [board.now]);
+  useEffect(() => onWork((w) => {
+    if (!watches.includes(w.kind)) return;
+    setWork(w);
+    setNowMs(Date.now() + skew.current);
+  }), [watches]);
+  useEffect(() => {
+    const sync = () => setOnline(typeof navigator === "undefined" || navigator.onLine !== false);
+    sync();
+    window.addEventListener("online", sync); window.addEventListener("offline", sync);
+    return () => { window.removeEventListener("online", sync); window.removeEventListener("offline", sync); };
+  }, []);
+
+  /* the board as it stands now: break windows and a fresh piece of work move on their own */
+  let live: Board = board;
+  if (nowMs !== null) {
+    let lock_until = board.lock_until, lock_kind = board.lock_kind;
+    if (work) {
+      const until = work.at + skew.current + settings.lock_minutes * 60000;
+      if (!lock_until || Date.parse(lock_until) < until) { lock_until = new Date(until).toISOString(); lock_kind = work.kind; }
+    }
+    live = { ...board, in_break: inBreak(settings.breaks, new Date(nowMs)), next_break: null, lock_until, lock_kind };
+  }
+  const gate = gateOf(live, nowMs === null ? undefined : new Date(nowMs));
+  const st = statusOf(live, gate, nowMs === null ? board.now : new Date(nowMs).toISOString());
+  const offlinePractice = !online && settings.offline_play && settings.games_on;
+  const shown = GAMES.filter((g) => settings.games.includes(g.key));
+
+  /* the menu: read from the browser's copy at once (so a card can say it needs dishes), fetched when a menu game is opened */
+  const menuRef = useRef<CornerDish[] | null>(null);
+  const [cachedCount, setCachedCount] = useState<number | null>(null);
+  useEffect(() => {
+    const c = readMenuCache();
+    if (c) { menuRef.current = menuRef.current ?? c; setCachedCount(priced(c)); }
+  }, []);
+  const loadMenu = useCallback(async (): Promise<CornerDish[] | null> => {
+    if (typeof navigator !== "undefined" && navigator.onLine !== false) {
+      try {
+        const c = await getClient();
+        // a slow line or a busy database must not leave Play spinning: after 6 s use the saved copy
+        const timeout = new Promise<never>((_, no) => setTimeout(() => no(new Error("timed out")), 6000));
+        const { data, error } = await Promise.race([c.rpc("corner_menu"), timeout]);
+        if (!error) {
+          const dishes = asDishes(data);
+          menuRef.current = dishes; writeMenuCache(dishes); setCachedCount(priced(dishes));
+          return dishes;
+        }
+      } catch { /* offline, or the function is not there: use the saved copy */ }
+    }
+    return menuRef.current ?? readMenuCache();
+  }, []);
+
+  /* opening a game */
+  const [open, setOpen] = useState<GameKey | null>(null);
+  const [frameMenu, setFrameMenu] = useState<CornerDish[]>([]);
+  const [busyKey, setBusyKey] = useState<GameKey | null>(null);
+  const [notes, setNotes] = useState<Partial<Record<GameKey, string>>>({});
+  const counted = useRef(false);
+  const play = useCallback(async (key: GameKey) => {
+    setBusyKey(key);
+    setNotes((n) => ({ ...n, [key]: undefined }));
+    try {
+      let dishes: CornerDish[] = [];
+      const need = DISHES_NEEDED[key];
+      if (need) {
+        const got = await loadMenu();
+        if (!got) { setNotes((n) => ({ ...n, [key]: "The menu could not be loaded. Open the games once while you are online." })); return; }
+        if (priced(got) < need) { setNotes((n) => ({ ...n, [key]: `Needs at least ${need} dishes with prices on the menu.` })); return; }
+        dishes = got;
+      }
+      counted.current = false;
+      setFrameMenu(dishes);
+      setOpen(key);
+      try { window.history.pushState({ cornerGame: key }, "", `?tab=games&game=${key}`); } catch { /* the frame still opens */ }
+    } finally { setBusyKey(null); }
+  }, [loadMenu]);
+  const closeFrame = useCallback(() => {
+    setOpen(null);
+    if (counted.current) { counted.current = false; router.refresh(); }   // the board's numbers moved; nothing here revalidated
+  }, [router]);
+  const onDone = useCallback((c: boolean) => { if (c) counted.current = true; }, []);
+
+  /* the games' chunks, once the tab is quiet, so the service worker keeps them for offline play */
+  useEffect(() => {
+    const conn = (navigator as unknown as { connection?: { saveData?: boolean } }).connection;
+    if (conn?.saveData) return;
+    prefetchGames(settings.games);
+  }, [settings.games]);
+
+  return (
+    <div className="space-y-5" data-corner-games>
+      <Card className="flex items-start gap-3" data-gate={gate.state}>
+        <span className={cn("h-9 w-9 rounded-xl grid place-items-center shrink-0",
+          st.tone === "ok" ? "bg-[var(--color-green-2)] text-[var(--color-green)]" : st.tone === "wait" ? "bg-[var(--color-orange-2)] text-[var(--color-orange)]" : "bg-[var(--color-fill)] text-[var(--color-label-2)]")}>
+          {st.tone === "off" ? <Lock size={16} /> : <Clock size={16} />}
+        </span>
+        <div className="min-w-0 pt-1">
+          <h3 className="text-base font-semibold break-words" data-gate-title>{st.title}</h3>
+          {st.note && <p className="text-sm text-[var(--color-label-2)] mt-0.5 break-words">{st.note}</p>}
+          {offlinePractice && <p className="text-sm text-[var(--color-label-2)] mt-0.5">You are offline. Rounds are practice and are not counted.</p>}
+        </div>
+      </Card>
+
+      <div className="grid gap-3 grid-cols-[repeat(1,minmax(0,1fr))] sm:grid-cols-[repeat(2,minmax(0,1fr))] xl:grid-cols-[repeat(3,minmax(0,1fr))]">
+        {shown.map((g) => {
+          const Icon = GAME_ICON[g.key];
+          const need = DISHES_NEEDED[g.key];
+          const short = !!need && cachedCount !== null && cachedCount < need;
+          const note = notes[g.key] ?? (short ? `Needs at least ${need} dishes with prices on the menu.` : undefined);
+          const canPlay = (gate.state === "open" || offlinePractice) && !short;
+          return (
+            <div key={g.key} className="card p-4 min-w-0 flex flex-col gap-3" data-game={g.key}>
+              <div className="flex items-start gap-3 min-w-0">
+                <span className="h-10 w-10 rounded-xl bg-[var(--color-fill)] grid place-items-center shrink-0 text-[var(--color-label-2)]"><Icon size={18} /></span>
+                <div className="min-w-0">
+                  <div className="text-base font-semibold truncate">{g.label}</div>
+                  <p className="text-sm text-[var(--color-label-2)] mt-0.5">{g.hint}</p>
+                </div>
+              </div>
+              {note && <p className="text-[13px] text-[var(--color-orange)] break-words" data-game-note>{note}</p>}
+              <Button type="button" variant={canPlay ? "primary" : "gray"} disabled={!canPlay} loading={busyKey === g.key} onClick={() => void play(g.key)}
+                className="mt-auto w-full !min-h-[44px]" data-play={g.key}>
+                {offlinePractice || (!online && canPlay) ? "Practice" : "Play"}
+              </Button>
+            </div>
+          );
+        })}
+      </div>
+
+      {open && <GameFrame key={open} game={open} board={board} menu={frameMenu} watches={watches} onClose={closeFrame} onDone={onDone} />}
+    </div>
+  );
+}
