@@ -1441,3 +1441,12 @@ compute is on.
   moment, and does not run on a **3G** line unless this is the installed app (`display-mode: standalone`); 2G and Save-Data
   were already skipped. Local build, same sequence with the worker on: /dashboard 0.47 s, /payroll 0.35, /work 0.36, no
   loader (was 4.3 s, loader; /work 24 s).
+
+## 2026-12-17 — the three app fonts ship as woff2 (a first visit on 2G)
+- **Measured on 2G** (250 kbps, 800 ms, worker blocked, the live restaurant demo): the first /dashboard is 680 KB over the wire
+  and **250 KB of it was the three fonts** — `app/layout.tsx` loaded `Oswald.ttf`, `Manrope.ttf` and `JetBrainsMono.ttf`, which
+  Vercel sends gzipped (92 + 68 + 91 KB). Usable at 11.5 s, `load` at 23.6 s; the same screen again with the cache warm is
+  35 KB and 1.5 s. Moving inside the app on 2G: Orders 4.6 s, Kitchen 1.0, Billing 0.1, Menu 4.0, Reports 2.9.
+- **Now** the layout points at `Oswald.woff2`, `Manrope.woff2`, `JetBrainsMono.woff2` (made losslessly from the same .ttf with
+  `wawoff2`; 72 + 54 + 72 KB = 197 KB, ~55 KB less, ~1.8 s on 2G). The .ttf files stay in `public/fonts` (the mobile app keeps
+  its own copies in `apps/mobile/assets`). `DMSerifDisplay` (the website) was already woff2; `Fraunces.ttf` is loaded by nothing.

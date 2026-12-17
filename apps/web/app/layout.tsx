@@ -14,9 +14,9 @@ import { FirstPaint } from "@/components/FirstPaint";
 import { NavProgress, ConfirmHost } from "@/components/ui";
 
 // Fonts ship inside the app, so builds and the on-premise Box need no internet.
-const oswald = localFont({ src: "../public/fonts/Oswald.ttf", variable: "--font-oswald", display: "swap" });
-const manrope = localFont({ src: "../public/fonts/Manrope.ttf", variable: "--font-manrope", display: "swap" });
-const jet = localFont({ src: "../public/fonts/JetBrainsMono.ttf", variable: "--font-jetbrains", display: "swap" });
+const oswald = localFont({ src: "../public/fonts/Oswald.woff2", variable: "--font-oswald", display: "swap" });
+const manrope = localFont({ src: "../public/fonts/Manrope.woff2", variable: "--font-manrope", display: "swap" });
+const jet = localFont({ src: "../public/fonts/JetBrainsMono.woff2", variable: "--font-jetbrains", display: "swap" });
 
 /**
  * Where this app answers from, used to turn the relative image paths below into the absolute URLs
