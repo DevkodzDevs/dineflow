@@ -328,6 +328,7 @@ loop, 2.4 s a token (was 3.6 / 1.2). Still for reduced motion.
   `_sweep_expired_demos` deletes purchase lines, bills and bookings (the NO ACTION keys) before the property, each demo in its
   own block. Dry run on live in a rolled-back transaction: 2 expired demos swept, 0 left, a new demo made.
 - The two video sandboxes' `demo_expires_at` moved to 31 Dec 23:59 IST (2026-12-17) so the fixed sweep does not delete them
-  before the owner says the training videos are done (memory: delete by id once approved).
+  before the owner says the training videos are done (memory: delete by id once approved). **Deleted by id on 2026-12-17 (evening)** — 2 properties, 19 logins,
+  437 bills, 15 bookings, 159 purchase lines; 0 rows left (decisions.md, the reversal).
 - **The global limit is 10 demos an hour** — a browser probe that signs in through Try Demo uses one each run; a walk of 10
   runs locks Try Demo for everyone for the rest of that hour ("Too many demo requests"). Probe with few runs, not in a loop.
