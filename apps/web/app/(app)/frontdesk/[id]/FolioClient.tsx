@@ -8,6 +8,7 @@ import { LogIn, LogOut, Plus, Printer, UtensilsCrossed, ArrowLeft, Moon, Chevron
 import { Button, Card, Pill, cn, ask } from "@/components/ui";
 import { PrinterOutput } from "@/components/receipt/PrinterOutput";
 import { formatINR, PAYMENT_METHODS, type PaymentMethod } from "@dineflow/shared";
+import { folioTax, isGstRow } from "./folioTax";
 import { postOrderToRoom, waiveLate } from "../actions";
 import { checkInAnywhere, checkOutAnywhere, addChargeAnywhere } from "@/lib/offline/desk";
 import { useJobs } from "@/lib/offline/useJobs";
@@ -23,9 +24,10 @@ import { todayIST } from "@/lib/format";
 import f from "./Folio.module.css";
 
 type B = { id: string; booking_no: number; check_in: string; check_out: string; status: string; rate: number; adults: number; children: number; source: string; notes: string | null; checked_in_at: string | null; checkin_token?: string | null; precheckin?: { nationality?: string; arrival_time?: string | null; requests?: string | null; id_type?: string; id_last4?: string } | null; precheckin_at?: string | null; guests: { full_name: string; phone: string | null; email: string | null; id_type: string | null; id_last4: string | null; visits: number; vip?: boolean; preferences?: string | null } | null; rooms: { number: string; floor: number; room_types: { name: string } | null } | null };
-type C = { id: string; kind: string; description: string; amount: number; created_at: string };
+type C = { id: string; kind: string; description: string; amount: number; created_at: string; ref_id?: string | null; vat_rate?: number | null };
 type T = { nights: number; room_total: number; extras: number; discounts: number; taxable: number; gst: number; total: number; paid: number; balance: number; late_fee?: number | null; late_label?: string | null };
-type R = { name: string; gstin: string | null; address: string | null; room_gst_rate: number; check_in_time?: string | null; check_out_time?: string | null; late_checkout_on?: boolean; late_half_after_min?: number; late_full_after_min?: number };
+
+type R = { name: string; gstin: string | null; address: string | null; room_gst_rate: number; gst_rate?: number; gst_scheme?: string | null; room_gst_rate_high?: number; room_gst_threshold?: number; facility_gst_rate?: number; check_in_time?: string | null; check_out_time?: string | null; late_checkout_on?: boolean; late_half_after_min?: number; late_full_after_min?: number };
 
 /* late check-out (0171): when the stay is due out (its date at the property's check-out time, IST), and the next moment the charge
    steps up — half after `half`, a night after `full`, again each 24 h — so the folio can fetch itself once at that moment */
@@ -70,6 +72,7 @@ export function FolioClient({ booking: b, charges, totals: t, openOrders, otherO
   const waive = (on: boolean) => start(async () => { const r = await lineOnly(() => waiveLate(b.id, on)); if ("error" in r) setErr(r.error!); else setErr(null); });
   const post = (o: O) => start(async () => { const r = await lineOnly(() => postOrderToRoom(o.id, b.id)); if ("error" in r) setErr(r.error!); else setErr(null); });
   const tone = b.status === "checked_in" ? "ready" : b.status === "reserved" ? "gold" : "served";
+  const tax = folioTax(t, charges, Number(b.rate), restaurant);
   return (
     <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_344px] lg:grid-cols-[minmax(0,1fr)_372px] xl:grid-cols-[minmax(0,1fr)_400px] items-start">
       <div className="no-print min-w-0">
@@ -211,9 +214,9 @@ export function FolioClient({ booking: b, charges, totals: t, openOrders, otherO
           when: `${b.check_in} → ${b.check_out}`, where: `Room ${b.rooms?.number ?? ""}`, cashier: b.guests?.full_name,
           lines: [{ name: `Room · ${t?.nights ?? 1} night${(t?.nights ?? 1) > 1 ? "s" : ""}`, qty: t?.nights ?? 1, price: Number(b.rate) },
             ...(Number(t?.late_fee ?? 0) > 0 ? [{ name: t?.late_label ?? "Late check-out", qty: 1, price: Number(t?.late_fee) }] : []),
-            ...charges.filter((c) => !(c.kind === "discount")).map((c) => ({ name: c.description, qty: 1, price: Number(c.amount) }))],
+            ...charges.filter((c) => !(c.kind === "discount") && !isGstRow(c)).map((c) => ({ name: c.description, qty: 1, price: Number(c.amount) }))],
           subtotal: Number(t?.room_total ?? 0) + Number(t?.late_fee ?? 0) + Number(t?.extras ?? 0), discount: Number(t?.discounts ?? 0),
-          cgst: Number(t?.gst ?? 0) / 2, sgst: Number(t?.gst ?? 0) / 2, total: Number(t?.total ?? 0),
+          cgst: tax.cgst, sgst: tax.sgst, total: Number(t?.total ?? 0), taxLines: tax.lines,
           payments: charges.filter((c) => c.description === "Advance received" || c.description.startsWith("Payment ·")).map((c) => ({ method: c.description, amount: -Number(c.amount) })),
           balance: Number(t?.balance ?? 0), footer: "We hope you enjoyed your stay" }} /></div>
       </motion.div>

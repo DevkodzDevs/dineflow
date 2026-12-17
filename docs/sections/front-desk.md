@@ -1,7 +1,7 @@
 # Front desk (hotel / resort only)
 
 **Routes** `/frontdesk` · `/frontdesk/[id]` (the folio) · `/frontdesk/night-audit`
-**Files** `app/(app)/frontdesk/page.tsx` · `FrontDeskClient.tsx` · `[id]/FolioClient.tsx` ·
+**Files** `app/(app)/frontdesk/page.tsx` · `FrontDeskClient.tsx` · `[id]/FolioClient.tsx` · `[id]/folioTax.ts` ·
 `night-audit/NightAuditClient.tsx` · `actions.ts`
 **Reads** `bookings`, `guests`, `rooms`, `room_types`, `booking_charges`, `orders`, `night_audits`
 **Writes** `booking_move_room`, `create_booking`, `check_in`, `check_out`, `folio_totals`, `post_order_to_room`,
@@ -68,6 +68,13 @@ squeezed the icon to a dot.
   tax charged when each order was posted; the total is whole rupees. The invoice used to tax the full room and
   subtract the discount after — a stay paid in full showed money due — and after check-out the folio counted
   the payments as discounts (a negative total). `dry100.cjs` shows both before and after.
+- **The folio slip's tax prints as the stay invoice's does (2026-12-17, `[id]/folioTax.ts`).** It printed one blended
+  row — room 5% + laundry 18% read "5.5%", with a restaurant order "5.2%" — and listed "GST on order #2" as an item, so
+  its items did not add up to its subtotal. Now one row per rate: `folio_totals`' gst split back the way it was made
+  (extras at the facility rate, line by line; the room and its late fee the rest at its slab), and each restaurant
+  order's GST row (`kind = 'tax'`, no `vat_rate`) folded into CGST/SGST at the dining rate, as `generate_stay_invoice`
+  labels it. The liquor's VAT rows are untouched. Checked: room 208 + laundry ₹300 + order #2 ₹400 → 5% on 8,400
+  (210/210), 18% on 300 (27/27) = the invoice's CGST/SGST 237/237 (`folioTax.test.ts`).
 - **No GSTIN, no GST**: `post_order_to_room` adds no tax row, and the folio ignores any old one, where the
   property does not collect GST (`gst_collectable`).
 - **Cancel a booking** answers when nothing was cancelled (it said ok); **a folio extra or discount** that
