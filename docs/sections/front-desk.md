@@ -477,3 +477,10 @@ The owner: "the app should run offline" — and chose to build it on the live da
 - **Live 2026-12-12** (9a8afa0, dpl_72GM — the first build of it served 500 on `/` and `/login` and was rolled back and rebuilt;
   testing-and-gates.md): `desk228.mjs` against www.dineflow.cloud on a throwaway resort, five runs — 24/25 (one React #418 in
   the minute after the promote) then 25/25 four times.
+
+## 2026-12-17 — an arrival can be cancelled on the day
+
+Arrivals carried Check in alone, so a guest who called off on the day stayed on the board until the night audit's no-show.
+Their foot is now Cancel + Check in (`arrivalBtn` in FrontDeskClient, `[data-arrival-keys]`; compact rows: the ✕
+`[data-cancel-compact]` beside Check in). The same `cancelBooking` as Upcoming: a `reserved` booking only, asks first, the
+room back to available.

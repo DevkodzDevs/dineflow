@@ -155,6 +155,9 @@ export function FrontDeskClient({ today, bookings, rooms, types, guests, inspect
   const cancelBtn = (b: Booking, compact: boolean) => compact
     ? <button type="button" className={sc.miniKey} aria-label={`Cancel booking #${b.booking_no}`} title="Cancel booking" onClick={(e) => cancel(e, b)} data-cancel-compact><X size={16} aria-hidden /></button>
     : <button type="button" className="min-h-10 [@media(pointer:coarse)]:min-h-11 px-3.5 rounded-full text-[13px] font-semibold text-[var(--color-label-2)] bg-[var(--color-fill)] hover:text-[var(--color-red)] hover:bg-[var(--color-red-2)] transition-colors" onClick={(e) => cancel(e, b)}>Cancel</button>;
+  /* today's arrival: check in, or cancel a guest who called off on the day (it used to be Check in alone — a same-day
+     cancellation waited for the night audit's no-show) */
+  const arrivalBtn = (b: Booking, compact: boolean) => <span className="inline-flex items-center gap-2" data-arrival-keys>{cancelBtn(b, compact)}{checkInBtn(b, compact)}</span>;
   const tableBtn = (b: Booking, compact: boolean) => !canBook ? undefined : compact
     ? <span className="inline-flex items-center gap-1"><button type="button" className={sc.miniKey} aria-label={`Book a table for room ${b.rooms?.number ?? ""}`} title="Book a table" data-book-table={b.rooms?.number ?? ""} onClick={(e) => { e.preventDefault(); router.push(`/reservations?new=1&stay=${b.id}`); }}><Armchair size={16} aria-hidden /></button><ChevronRight size={18} className="text-[var(--color-label-3)]" aria-hidden /></span>
     : <span className="inline-flex items-center gap-2">
@@ -186,7 +189,7 @@ export function FrontDeskClient({ today, bookings, rooms, types, guests, inspect
       {/* rows stretch (2026-11-02): an empty board takes its row-mate's height (Board.module.css), so both cells of a row end level */}
       <div className="grid gap-x-6 gap-y-7 lg:grid-cols-2" data-fd-grid>
         <section className="min-w-0 flex flex-col max-lg:order-1"><Head icon={<LogIn size={16} />} tone="green" label="Arrivals" n={arrivals.length} />
-          <div className="flex-1 flex flex-col gap-3">{stays(arrivals, "arrival", checkInBtn)}{arrivals.length === 0 && <BoardEmpty icon={LogIn} tone="green" title="No arrivals waiting" hint="Today's check-ins" kind="arrivals" action={<button type="button" onClick={() => setOpen(true)} className="svc-btn quiet sm !px-3.5"><Plus size={15} aria-hidden /> Booking</button>} />}</div></section>
+          <div className="flex-1 flex flex-col gap-3">{stays(arrivals, "arrival", arrivalBtn)}{arrivals.length === 0 && <BoardEmpty icon={LogIn} tone="green" title="No arrivals waiting" hint="Today's check-ins" kind="arrivals" action={<button type="button" onClick={() => setOpen(true)} className="svc-btn quiet sm !px-3.5"><Plus size={15} aria-hidden /> Booking</button>} />}</div></section>
         <section className="min-w-0 flex flex-col max-lg:order-2 lg:order-3"><Head icon={<CalendarDays size={16} />} tone="blue" label="Upcoming" n={upcoming.length} />
           <div className="flex-1 flex flex-col gap-3">{stays(upcoming.slice(0, 8), "upcoming", cancelBtn)}{upcoming.length === 0 && <BoardEmpty icon={CalendarDays} tone="blue" title="Nothing coming up" hint="Future bookings" kind="upcoming" action={<button type="button" onClick={() => setOpen(true)} className="svc-btn quiet sm !px-3.5"><Plus size={15} aria-hidden /> Booking</button>} />}</div></section>
         <section className="min-w-0 flex flex-col order-3 lg:order-2"><Head icon={<Moon size={16} />} tone="orange" label="In house" n={inHouse.length} />
