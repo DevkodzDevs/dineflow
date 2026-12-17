@@ -1,6 +1,6 @@
 "use client";
 /**
- * The four games, each its own chunk (T4). Nothing here is imported by the Corner page until a game is opened:
+ * The games, each its own chunk (T4). Nothing here is imported by the Corner page until a game is opened:
  * `next/dynamic` with `ssr: false`, so the page carries no game code, and `prefetchGames` pulls the chunks in when the
  * browser is idle so the service worker keeps them for offline play.
  *
@@ -31,18 +31,18 @@ function loadingFor(game: GameKey) {
   };
 }
 
-export const GAME_COMPONENTS: Record<GameKey, ComponentType<GameProps>> = {
+/**
+ * Partial on purpose: a game whose key is known to the corner but whose component is not built yet (Double Up, until its own task lands)
+ * has no entry. The lobby then shows its card as "Coming soon" and does not open it; `GameFrame` never renders a game without one.
+ */
+export const GAME_COMPONENTS: Partial<Record<GameKey, ComponentType<GameProps>>> = {
   menu_master: dynamic<GameProps>(() => import("../games/MenuMaster"), { ssr: false, loading: loadingFor("menu_master") }),
-  super_over: dynamic<GameProps>(() => import("../games/SuperOver"), { ssr: false, loading: loadingFor("super_over") }),
   kitchen_rush: dynamic<GameProps>(() => import("../games/KitchenRush"), { ssr: false, loading: loadingFor("kitchen_rush") }),
-  carrom: dynamic<GameProps>(() => import("../games/Carrom"), { ssr: false, loading: loadingFor("carrom") }),
 };
 
-const LOADERS: Record<GameKey, () => Promise<unknown>> = {
+const LOADERS: Partial<Record<GameKey, () => Promise<unknown>>> = {
   menu_master: () => import("../games/MenuMaster"),
-  super_over: () => import("../games/SuperOver"),
   kitchen_rush: () => import("../games/KitchenRush"),
-  carrom: () => import("../games/Carrom"),
 };
 
 const asked = new Set<GameKey>();
@@ -54,7 +54,7 @@ export function prefetchGames(keys: readonly GameKey[]): void {
     for (const k of keys) {
       if (asked.has(k)) continue;
       asked.add(k);
-      LOADERS[k]().catch(() => { asked.delete(k); });
+      LOADERS[k]?.().catch(() => { asked.delete(k); });
     }
   };
   const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;

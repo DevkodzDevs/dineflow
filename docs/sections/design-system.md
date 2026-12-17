@@ -754,7 +754,7 @@ and carry their own blues, as the walnut carries its browns; Royal's solid-colou
 
 ## 2026-12-17 — the Staff corner's games are outside the theme
 
-The break games (Super Over, Kitchen Rush, Menu Master, Carrom) keep their own colours and font in every theme: the one place the "colours are
+The break games (Kitchen Rush, Menu Master, Double Up) keep their own colours and font in every theme: the one place the "colours are
 tokens, never hex" rule is lifted (decisions.md, 2026-12-17). The hex live only in `lib/corner/art/palette.ts` and the art modules, as `--g-*` custom properties
 on the game's own root; a test fails on a colour literal anywhere else in the corner. Their display face, Baloo 2, is loaded only by the games
 (`play/gameFont.ts`, `preload: false`), never by the root layout. Board, Music and Setup stay on theme tokens. Detail: [corner.md](corner.md) → Look.

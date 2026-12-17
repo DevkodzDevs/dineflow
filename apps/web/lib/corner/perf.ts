@@ -14,7 +14,7 @@ export type Quality = {
   level: 0 | 1 | 2;
   /** Confetti, sparks and trails that are only decoration. */
   particles: boolean;
-  /** The looping crowd (Super Over's stands). */
+  /** The looping crowd. */
   crowdLoop: boolean;
   /** Screen shake on a wicket or a big shot. */
   shake: boolean;

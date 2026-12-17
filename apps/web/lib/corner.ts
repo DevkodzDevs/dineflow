@@ -10,35 +10,33 @@
 
 /* ───────── the games ───────── */
 
-export const GAME_KEYS = ["menu_master", "super_over", "kitchen_rush", "carrom"] as const;
+export const GAME_KEYS = ["menu_master", "kitchen_rush", "double_up"] as const;
 export type GameKey = (typeof GAME_KEYS)[number];
 export const isGameKey = (k: unknown): k is GameKey => typeof k === "string" && (GAME_KEYS as readonly string[]).includes(k);
 
 /**
- * Games that were once offered and are not any more (retired 2026-12-17, decisions.md). The database still knows these keys on purpose — its check
+ * Games that were once offered and are not any more (Tray Runner 2026-12-17; Super Over and Carrom 2026-12-18 — decisions.md). The database still knows these keys on purpose — its check
  * constraint, `_corner_game`, `corner_settings_save` and the saved defaults are untouched and old rounds stay in `corner_sessions` — so a
  * saved settings list may still name one. The code strips them where it reads (`asSettings`, `asBoard`, `asScores`); it never shows them.
  */
-export const RETIRED_GAMES: readonly string[] = ["tray_runner"];
+export const RETIRED_GAMES: readonly string[] = ["tray_runner", "super_over", "carrom"];
 const isRetired = (k: unknown): boolean => typeof k === "string" && RETIRED_GAMES.includes(k);
 
 export const GAMES: { key: GameKey; label: string; hint: string }[] = [
   { key: "menu_master", label: "Menu Master", hint: "Match dishes to prices" },
-  { key: "super_over", label: "Super Over", hint: "Chase today's target" },
   { key: "kitchen_rush", label: "Kitchen Rush", hint: "Plate the tickets fast" },
-  { key: "carrom", label: "Carrom", hint: "Pocket your coins first" },
+  { key: "double_up", label: "Double Up", hint: "Slide, match, double up" },
 ];
 export const gameLabel = (k: string): string => GAMES.find((g) => g.key === k)?.label ?? k;
 
 /**
  * What a session of each game may last and score — the server's bounds (a score above `maxScore`, above `perSecond` × the seconds
- * played, or from a session shorter than `minS` is refused). `null` = no bound of that kind (Carrom is scored by the server's replay).
+ * played, or from a session shorter than `minS` is refused). `null` = no bound of that kind.
  */
 export const BOUNDS: Record<GameKey, { capS: number; maxScore: number | null; perSecond: number | null; minS: number }> = {
   menu_master: { capS: 180, maxScore: 1500, perSecond: null, minS: 10 },
-  super_over: { capS: 240, maxScore: 150, perSecond: 2, minS: 20 },
   kitchen_rush: { capS: 180, maxScore: 9000, perSecond: 50, minS: 20 },
-  carrom: { capS: 300, maxScore: null, perSecond: null, minS: 20 },
+  double_up: { capS: 180, maxScore: 20000, perSecond: 120, minS: 10 },
 };
 
 /* ───────── settings ───────── */
@@ -115,10 +113,10 @@ export function validateSettings(input: unknown): Checked<Settings> {
     out[k] = r;
   }
 
-  // which games: a subset of the four, at least one
+  // which games: a subset of the three, at least one
   let games: GameKey[] = d.games;
   if (o.games !== undefined) {
-    if (!Array.isArray(o.games) || o.games.some((g) => !isGameKey(g))) return fail("A game is one of Menu Master, Super Over, Kitchen Rush or Carrom.");
+    if (!Array.isArray(o.games) || o.games.some((g) => !isGameKey(g))) return fail("A game is one of Menu Master, Kitchen Rush or Double Up.");
     const set = new Set(o.games as string[]);
     games = GAME_KEYS.filter((k) => set.has(k));
     if (!games.length) return fail("Keep at least one game.");

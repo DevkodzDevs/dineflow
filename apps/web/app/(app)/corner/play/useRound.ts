@@ -4,7 +4,7 @@
  *
  *  - start    `corner_session_start({p_game, p_client_id})` with a fresh UUID (a retry of the same call replays the same round).
  *             Offline, or a network failure, and the owner allows it (`settings.offline_play`) → a practice round with a local
- *             seed and `allowS = min(the game's cap, the seconds left today)`; Carrom on one device is always practice.
+ *             seed and `allowS = min(the game's cap, the seconds left today)`.
  *  - lock     `onWork` (the Notifier's signal) for a kind this person `watches` → the round locks; the server is told 'lock'.
  *  - hidden   the tab hides → pause; it shows again → `corner_busy()`: new work since the round began locks it, else it resumes.
  *  - leaving  `pagehide`, a close, or this screen unmounting during a round → `corner_session_end(..., 'left')`, fired and forgotten.
@@ -64,8 +64,6 @@ export type UseRound = {
   onEnd: (end: GameEnd) => void;
   /** Leave: a round in play is told to the server as 'left'; the state returns to idle. */
   close: () => void;
-  /** A live Carrom match began: the round is counted from here (T10). */
-  goLive: () => void;
 };
 
 export function useRound({ game, board, watches }: { game: GameKey; board: Board; watches: LockKind[] }): UseRound {
@@ -93,8 +91,7 @@ export function useRound({ game, board, watches }: { game: GameKey; board: Board
   const start = useCallback(async () => {
     if (!canStart(stateRef.current.phase)) return;
     const { board: b, game: g } = live.current;
-    const forced = g === "carrom";   // one device, one board: only a live match scores (T10)
-    dispatch({ type: "START", practice: forced, localBest: readBest(g) });
+    dispatch({ type: "START", practice: false, localBest: readBest(g) });
     const localStart = () => dispatch({
       type: "STARTED", session: null, seed: localSeed(), practice: true, at: Date.now(),
       allowS: Math.max(10, Math.min(BOUNDS[g].capS, Math.floor(b.remaining_s))),
@@ -230,12 +227,11 @@ export function useRound({ game, board, watches }: { game: GameKey; board: Board
 
   const onScore = useCallback((score: number) => dispatch({ type: "SCORE", score }), []);
   const onEnd = useCallback((end: GameEnd) => dispatch({ type: "END", score: end.score, stats: end.stats }), []);
-  const goLive = useCallback(() => dispatch({ type: "LIVE" }), []);
   const close = useCallback(() => {
     const s = stateRef.current;
     if (s.session && isLive(s.phase)) sendLeft(s.session, s.score);
     dispatch({ type: "CLOSE" });
   }, [sendLeft]);
 
-  return { state, secondsLeft: state.phase === "idle" || state.phase === "starting" ? null : left, start, onScore, onEnd, close, goLive };
+  return { state, secondsLeft: state.phase === "idle" || state.phase === "starting" ? null : left, start, onScore, onEnd, close };
 }

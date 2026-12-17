@@ -30,7 +30,7 @@ describe("the corner's colours (look, T2)", () => {
 
   it("scans the game files (guards against a path that matches nothing)", () => {
     expect(sources.length).toBeGreaterThan(20);
-    expect(sources.map(rel)).toContain("app/(app)/corner/games/Carrom.tsx");
+    expect(sources.map(rel)).toContain("app/(app)/corner/games/MenuMaster.tsx");
     expect(sources.map(rel)).toContain("app/(app)/corner/play/GameFrame.tsx");
   });
   it("has no colour literal outside lib/corner/art/", () => {
@@ -65,7 +65,7 @@ describe("the art stays out of the page chunk (look, T2)", () => {
   it("imports no art module by a relative path either", () => {
     for (const p of present) {
       for (const spec of imports(read(p))) {
-        expect(spec, `${rel(p)} imports ${spec}`).not.toMatch(/^\.{1,2}\/(.*\/)?art\/(people|food|stadium|kitchen|stage|carrom|lobby|sprite)$/);
+        expect(spec, `${rel(p)} imports ${spec}`).not.toMatch(/^\.{1,2}\/(.*\/)?art\/(people|food|kitchen|stage|lobby|sprite)$/);
       }
     }
   });

@@ -26,7 +26,7 @@ note is a bug: fix the note in the same commit as the change that outdated it.
 | `app/(app)/guests/**`, `app/(app)/customers/**` | [guests-and-customers.md](guests-and-customers.md) |
 | `app/(app)/inventory/**` | [inventory.md](inventory.md) |
 | `app/(app)/bar/**` — the Bar add-on: bottles in stock, VAT, measures, a new brand (and, to come, the register, the count, tabs); `lib/liquor` in `packages/shared` | [bar.md](bar.md) |
-| `app/(app)/corner/**`, `lib/corner.ts`, `lib/corner/**`, `lib/workSignal.ts` — the Staff corner add-on: the team's scoreboard, five break games (Carrom live between two phones) and staff music | [corner.md](corner.md) |
+| `app/(app)/corner/**`, `lib/corner.ts`, `lib/corner/**`, `lib/workSignal.ts` — the Staff corner add-on: the team's scoreboard, three break games (Kitchen Rush, Menu Master, Double Up) and staff music | [corner.md](corner.md) |
 | `app/(app)/staff/**`, `app/(app)/labour/**`, `app/(app)/attendance/**`, `app/attend/**`, `lib/attendance.ts`, `components/attendance/**` | [staff-and-labour.md](staff-and-labour.md) |
 | `app/(app)/online-orders/**`, `app/(app)/channels/**` | [online-and-channels.md](online-and-channels.md) |
 | `app/(app)/connections/**` — every outside link in one page, the owner's; `app/track/**`, `app/ride/**` — the customer's and the rider's delivery pages | [connections.md](connections.md) · [online-and-channels.md](online-and-channels.md) |

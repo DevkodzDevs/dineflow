@@ -13,7 +13,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import dynamic from "next/dynamic";
-import { CircleDot, Flame, Loader2, Target, Trophy, UtensilsCrossed, Volume2, VolumeX, X, type LucideIcon } from "lucide-react";
+import { Flame, Grid2x2, Loader2, Trophy, UtensilsCrossed, Volume2, VolumeX, X, type LucideIcon } from "lucide-react";
 import { cn } from "@/components/ui";
 import { fmtTime } from "@/lib/format";
 import { MIN_START_S, gameLabel, minutesLeft, type Board, type CornerDish, type GameKey, type LockKind } from "@/lib/corner";
@@ -34,9 +34,8 @@ const PanelArt = dynamic(() => import("./PanelArt"), { ssr: false, loading: () =
 /** The title pill's picture and disc colour, from the world's own variables (the same icons the lobby cards use). */
 const PILL: Record<GameKey, { icon: LucideIcon; disc: string }> = {
   menu_master: { icon: UtensilsCrossed, disc: "var(--g-pip-now)" },
-  super_over: { icon: Target, disc: "var(--g-four)" },
   kitchen_rush: { icon: Flame, disc: "var(--g-combo-2)" },
-  carrom: { icon: CircleDot, disc: "var(--g-turn)" },
+  double_up: { icon: Grid2x2, disc: "var(--g-pill)" },
 };
 
 const score = (n: number) => n.toLocaleString("en-IN");
@@ -136,10 +135,10 @@ export function GameFrame({ game, board, menu, watches, onClose, onDone }: {
   /* the mascot's mood on the result card: cheering for a new best, sorry when the round did not count */
   const resultMood = !r ? "idle" : r.newBest ? "cheer" : r.status === "done" || r.status === "practice" ? "idle" : "oops";
 
-  const gameEl = (
+  const gameEl = Game && (
     <Game seed={state.seed} allowS={state.allowS} practice={state.practice} paused={phase !== "playing"} timeUp={state.timeUp}
       menu={menu} onScore={round.onScore} onEnd={round.onEnd}
-      session={state.session} locked={phase === "locked"} onLive={round.goLive} />
+      session={state.session} locked={phase === "locked"} />
   );
 
   return (
@@ -165,10 +164,8 @@ export function GameFrame({ game, board, menu, watches, onClose, onDone }: {
           <Panel game={game} mood="idle">
             <h3 className={s.cardTitle}>Ready?</h3>
             <p className={s.cardText}>
-              {game === "carrom"
-                ? "Play a colleague on their own phone and the match counts. Against the computer, or two on one device, is practice."
-                : offline ? "You are offline. This round is practice and is not counted."
-                  : `You have ${minutesLeft(board.remaining_s)} min left today.`}
+              {offline ? "You are offline. This round is practice and is not counted."
+                : `You have ${minutesLeft(board.remaining_s)} min left today.`}
             </p>
             <GameButton size="lg" block loading={phase === "starting"} onClick={() => void round.start()} data-frame-start>Start</GameButton>
           </Panel>
@@ -209,9 +206,8 @@ export function GameFrame({ game, board, menu, watches, onClose, onDone }: {
         <GameButton tone="white" size="icon" onClick={requestClose} aria-label="Close the game" data-frame-close><X size={22} aria-hidden /></GameButton>
         <Pill icon={<PillIcon size={18} aria-hidden />} disc={pill.disc} compact={playing} heading>{label}</Pill>
         {state.practice && phase !== "idle" && <Tag data-practice-chip>Practice</Tag>}
-        {game === "carrom" && playing && !state.practice && <Tag live data-frame-live>Live</Tag>}
         <div className={s.spacer} />
-        {playing && game !== "carrom" && <Chip label="Score" value={score(shownScore)} valueAttrs={{ "data-frame-score": true }} />}
+        {playing && <Chip label="Score" value={score(shownScore)} valueAttrs={{ "data-frame-score": true }} />}
         {playing && <Chip label="Time" value={secs === null ? "–:––" : mmss(secs)} danger={secs !== null && secs <= 10 && phase === "playing"} valueAttrs={{ "data-frame-time": true }} />}
         <GameButton tone="dark" size="icon" onClick={() => { const m = !muted; setSfxMuted(m); setMuted(m); }} aria-pressed={muted} aria-label={muted ? "Sound is off. Turn it on" : "Sound is on. Turn it off"} data-frame-sound>
           {muted ? <VolumeX size={20} aria-hidden /> : <Volume2 size={20} aria-hidden />}

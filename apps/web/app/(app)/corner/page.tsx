@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 /**
  * The Staff corner (0233, the add-on `corner`): a team scoreboard, short break games and music for every signed-in job. One call —
  * `corner_board()` — answers who the person is, the settings, whether the games are open now and the person's best scores. It also
- * carries the scoreboard (0234). Music (0235), the menu for the menu games and Carrom's live tables are read by the browser. The screen
+ * carries the scoreboard (0234). Music (0235), the menu for the menu games are read by the browser. The screen
  * still opens while the database lacks 0233 (the code ships first): it says so instead of failing.
  */
 export default async function CornerPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {

@@ -24,15 +24,14 @@ import { onWork } from "@/lib/workSignal";
 import { GameFrame } from "./play/GameFrame";
 import { baloo } from "./play/gameFont";
 import { GameButton } from "./play/hud";
-import { prefetchGames } from "./play/registry";
-import { useWaitingTables } from "./useWaitingTables";
+import { GAME_COMPONENTS, prefetchGames } from "./play/registry";
 import s from "./Lobby.module.css";
 
 /** The lobby's pictures: their own chunk, never in the Corner page's (look.test.ts). The cards' gradients show until it arrives. */
 const LobbyArt = dynamic(() => import("./LobbyArt"), { ssr: false, loading: () => null });
 
 /** The order the cards stand in — a display choice; `GAME_KEYS` (and what the owner saves) keeps its own order. */
-const LOBBY_ORDER: readonly GameKey[] = ["super_over", "kitchen_rush", "menu_master", "carrom"];
+const LOBBY_ORDER: readonly GameKey[] = ["kitchen_rush", "menu_master", "double_up"];
 /** How many dishes with a price a game that uses the menu needs. */
 const DISHES_NEEDED: Partial<Record<GameKey, number>> = { menu_master: 8, kitchen_rush: 6 };
 const MENU_KEY = "df-corner-menu";
@@ -195,10 +194,6 @@ export function CornerGames({ board, watches }: { board: Board; watches: LockKin
     prefetchGames(settings.games);
   }, [settings.games]);
 
-  /* the badge: the first colleague waiting for a Carrom match — only while the lobby could take you there (open, Carrom on, online, no frame) */
-  const carromOn = shown.some((g) => g.key === "carrom");
-  const waiting = useWaitingTables(gate.state === "open" && carromOn && online && open === null);
-
   /* the font is only fetched when text uses it: ask once, online, so the service worker has it before anyone goes offline */
   useEffect(() => {
     if (!online) return;
@@ -257,27 +252,21 @@ export function CornerGames({ board, watches }: { board: Board; watches: LockKin
             </div>
           )}
 
-          <div className={s.cards}>
+          <div className={s.cards} data-count={shown.length}>
             {shown.map((g) => {
               const need = DISHES_NEEDED[g.key];
+              const built = !!GAME_COMPONENTS[g.key];   // a game whose screen is not built yet is shown, not opened
               const short = !!need && cachedCount !== null && cachedCount < need;
-              const note = notes[g.key] ?? (short ? `Needs at least ${need} dishes with prices on the menu.` : undefined);
-              const canPlay = (gate.state === "open" || offlinePractice) && !short;
+              const note = notes[g.key] ?? (!built ? "Coming soon" : short ? `Needs at least ${need} dishes with prices on the menu.` : undefined);
+              const canPlay = (gate.state === "open" || offlinePractice) && !short && built;
               const best = bestOf(g.key);
-              const wants = g.key === "carrom" ? waiting : null;
               const busy = busyKey === g.key;
               return (
                 <article key={g.key} className={cn(s.card, s[`card_${g.key}`])} data-game={g.key}>
                   <LobbyArt name={g.key} />
-                  {(best || wants) && (
+                  {best && (
                     <div className={s.tags}>
-                      {wants && (
-                        <button type="button" className={s.live} disabled={!canPlay} onClick={() => void play("carrom")} data-waiting-match>
-                          <span className={s.liveDot} aria-hidden />
-                          <span className={s.liveText}><span translate="no">{wants.name}</span> wants a match</span>
-                        </button>
-                      )}
-                      {best && <span className={s.best} data-best={g.key}>{best.label} · <span translate="no">{best.n.toLocaleString("en-IN")}</span></span>}
+                      <span className={s.best} data-best={g.key}>{best.label} · <span translate="no">{best.n.toLocaleString("en-IN")}</span></span>
                     </div>
                   )}
                   <div className={s.meta}>

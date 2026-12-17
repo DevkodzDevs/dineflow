@@ -73,9 +73,9 @@ export function Pill({ icon, disc, compact, heading, children, className }: {
   );
 }
 
-/** A small tag beside the title (Practice, Live). */
-export function Tag({ live, children, ...rest }: HTMLAttributes<HTMLSpanElement> & { live?: boolean }) {
-  return <span className={cn(s.tag, live && s.tagLive)} {...rest}>{children}</span>;
+/** A small tag beside the title (Practice). */
+export function Tag({ children, ...rest }: HTMLAttributes<HTMLSpanElement>) {
+  return <span className={s.tag} {...rest}>{children}</span>;
 }
 
 /** A white card with ink text: the Ready, Not now, result and lock screens. `mascot` peeks over its top edge. */

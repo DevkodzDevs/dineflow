@@ -26,7 +26,7 @@ export type GameProps = {
   seed: number;
   /** The seconds this round may run. The frame flips `timeUp` when they are spent. */
   allowS: number;
-  /** A practice round (offline, or a game that only scores live): it is never sent to the board. */
+  /** A practice round (offline): it is never sent to the board. */
   practice: boolean;
   /** True while the round must stand still — new work locked it, or the tab is hidden. Stop the loop and ignore input. */
   paused: boolean;
@@ -38,12 +38,10 @@ export type GameProps = {
   onScore: (score: number) => void;
   /** Exactly once: the game is over, or the time is up. */
   onEnd: (end: GameEnd) => void;
-  /** The server's round (null for a round with no server: offline). Carrom's live match needs it. */
+  /** The server's round (null for a round with no server: offline). */
   session?: string | null;
   /** True while new work has locked the round (the lock screen is up over the game). */
   locked?: boolean;
-  /** A practice round has become a counted one: a live Carrom match has started (T10). */
-  onLive?: () => void;
 };
 
 /** A seeded generator in [0, 1) plus the helpers every game wants. */

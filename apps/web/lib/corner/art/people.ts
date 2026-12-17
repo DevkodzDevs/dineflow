@@ -1,21 +1,10 @@
 /**
- * The characters (look, T2): Ravi the waiter, Selvi the chef, the batter, the bowler and the fielder — ported from the approved
- * mock (`GamesMock/mock.html`, symbols #ravi #selvi #batter #bowler #fielder) with only the changes the plan allows:
+ * The characters (look, T2): Ravi the waiter and Selvi the chef — ported from the approved
+ * mock (`GamesMock/mock.html`, symbols #ravi #selvi) with only the changes the plan allows:
  *  - each piece is a self-contained SVG document with its own gradient ids (`ravi-silver`, `selvi-check`, …);
- *  - the batter's two `<text>` are gone (the jersey "7" is a path, "RAVI" is dropped) and the bat is its own piece (below);
  *  - Ravi and Selvi have three moods — `idle` (the mock's drawing, unchanged), `cheer`, `oops` — that swap only brows and mouth;
  *  - a bust is the same drawing under a tighter viewBox (head and shoulders), not a second drawing.
  * Never imported by the page chunk (guard rail in look.test.ts); games and the lobby load it lazily.
- *
- * THE BAT. The swing is a rotation of `bat` about the grip. In the mock the bat was a group `rotate(-28 196 100)` inside the batter's
- * 260×440 box, so:
- *  - `BATTER_BAT_PIVOT` = (196, 100) in the batter piece's own units — where the bat's pivot goes, as a fraction of the batter's box:
- *    x 196/260, y 100/440;
- *  - in the `bat` piece the same point is (24, 244) of its 48×250 box (fraction 0.5, 0.976): the middle of the grip's lower end;
- *  - `BAT_REST_DEG` = -28 is the pose in the mock (leaning back over the shoulder); positive degrees swing it clockwise
- *    (towards the ball side on screen). CSS: `transform-origin: 50% 97.6%; rotate: <deg>deg`, or on a canvas
- *    `translate(pivot) rotate(rad) translate(-24, -244)`.
- * Draw order: batter body, then the bat, so the glove (part of the body) sits under the bat as in the mock.
  */
 import { linear, piece, type Piece } from "./svg";
 
@@ -135,74 +124,10 @@ export const selvi = (mood: Mood = "idle"): Piece => piece("selvi", [0, 0, 220, 
 /** Selvi, head and shoulders (toque and ladle stay in). Natural size 190 × 214. */
 export const selviBust = (mood: Mood = "idle"): Piece => piece("selvi", [36, 10, 190, 214], selviBody(mood));
 
-/* ───────── the BATTER from behind: 260 × 440, no bat, no writing ───────── */
-
-/** The batter's pivot for the bat, as units of the batter's own 260 × 440 box (see the header). */
-export const BATTER_BAT_PIVOT = { x: 196, y: 100 } as const;
-/** The bat's pose in the mock, degrees clockwise (negative = leaning back). */
-export const BAT_REST_DEG = -28;
-/** The same pivot inside the bat piece (48 × 250), in its own units. */
-export const BAT_PIVOT = { x: 24, y: 244 } as const;
-
-/** The jersey's "7" as a path (the mock had it as text): top bar, slanting stem, a navy outline. Spans about x 98–142, y 199–247. */
-const SEVEN = `<path d="M98 200 H143 V212 L125 247 H110 L127 212 H98 Z" fill="#ffd23f" stroke="#1e3a8a" stroke-width="3" stroke-linejoin="round"/>`;
-
-export const batter = (): Piece => piece("batter", [0, 0, 260, 440], `<ellipse cx="120" cy="428" rx="76" ry="13" fill="#000" opacity=".28"/>
-<g>
-<rect x="76" y="292" width="40" height="124" rx="14" fill="#fbfbfb"/><rect x="124" y="292" width="40" height="124" rx="14" fill="#fbfbfb"/>
-<path d="M86 300 v108 M96 300 v108 M106 300 v108 M134 300 v108 M144 300 v108 M154 300 v108" stroke="#e1e5ea" stroke-width="3"/>
-<rect x="70" y="410" width="50" height="16" rx="7" fill="#fff" stroke="#d6dbe1"/><rect x="122" y="410" width="50" height="16" rx="7" fill="#fff" stroke="#d6dbe1"/>
-</g>
-<path d="M74 262 h92 l-4 40 h-84z" fill="#1e3a8a"/>
-<path d="M62 156 Q120 136 178 156 L182 270 Q120 282 58 270 Z" fill="#2563eb"/>
-<path d="M62 156 Q120 136 178 156 L180 176 Q120 158 60 176 Z" fill="#f97316"/>
-${SEVEN}
-<path d="M170 170 Q200 150 198 112" stroke="#2563eb" stroke-width="28" stroke-linecap="round" fill="none"/>
-<path d="M70 170 Q96 128 178 112" stroke="#2563eb" stroke-width="26" stroke-linecap="round" fill="none"/>
-<rect x="176" y="92" width="34" height="30" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
-<rect x="104" y="126" width="32" height="26" rx="8" fill="#8f5636"/>
-<path d="M78 110 Q76 58 120 56 Q164 58 162 110 Q162 128 150 134 H90 Q78 128 78 110 Z" fill="#1e293b"/>
-<path d="M84 70 Q120 48 156 70" stroke="#334155" stroke-width="6" fill="none"/>
-<path d="M90 134 h60 v10 q-30 10 -60 0z" fill="#0f172a"/>
-<path d="M162 100 q10 4 10 18 M78 100 q-10 4 -10 18" stroke="#94a3b8" stroke-width="4" fill="none"/>
-<circle cx="120" cy="70" r="5" fill="#f97316"/>`);
-
-/**
- * The bat, upright, its grip's lower end at the bottom: the mock's group (grip rect, four tape lines, blade, spine) with the
- * `rotate(-28 196 100)` taken off. The viewBox 172 -144 48 250 is the group's own coordinates, so the numbers are the mock's.
- */
-export const bat = (): Piece => piece("bat", [172, -144, 48, 250], `<rect x="188" y="20" width="16" height="74" rx="7" fill="#1f2937"/>
-<path d="M188 34 h16 M188 46 h16 M188 58 h16 M188 70 h16" stroke="#374151" stroke-width="3"/>
-<rect x="178" y="-140" width="36" height="164" rx="12" fill="#f3dcae" stroke="#c79c5e" stroke-width="3"/>
-<path d="M196 -132 v148" stroke="#e2c38a" stroke-width="4"/>`);
-
-/* ───────── the BOWLER (front, running in): 120 × 220 ───────── */
-
-export const bowler = (): Piece => piece("bowler", [0, 0, 120, 220], `<ellipse cx="60" cy="212" rx="34" ry="6" fill="#000" opacity=".25"/>
-<path d="M48 130 L40 200 M72 130 L86 196" stroke="#f1f5f9" stroke-width="16" stroke-linecap="round"/>
-<path d="M36 70 Q60 60 84 70 L86 136 Q60 144 34 136 Z" fill="#f8fafc"/>
-<path d="M36 70 Q60 60 84 70 L85 86 Q60 76 35 86 Z" fill="#16a34a"/>
-<path d="M82 76 Q100 50 98 18" stroke="#f8fafc" stroke-width="13" stroke-linecap="round" fill="none"/>
-<circle cx="98" cy="14" r="7" fill="#dc2626"/>
-<path d="M38 80 Q22 100 24 120" stroke="#f8fafc" stroke-width="12" stroke-linecap="round" fill="none"/>
-<circle cx="60" cy="44" r="18" fill="#c08457"/>
-<path d="M42 40 Q44 22 60 22 Q78 22 78 40 Z" fill="#16a34a"/><path d="M76 38 h16 v5 h-16z" fill="#15803d"/>`);
-
-/* ───────── the FIELDER: 100 × 180 ───────── */
-
-export const fielder = (): Piece => piece("fielder", [0, 0, 100, 180], `<ellipse cx="50" cy="172" rx="30" ry="6" fill="#000" opacity=".22"/>
-<path d="M40 110 L34 166 M60 110 L66 166" stroke="#f1f5f9" stroke-width="14" stroke-linecap="round"/>
-<path d="M28 60 Q50 52 72 60 L74 116 Q50 124 26 116 Z" fill="#f8fafc"/>
-<path d="M28 60 Q50 52 72 60 L73 74 Q50 66 27 74 Z" fill="#16a34a"/>
-<path d="M30 70 Q14 92 22 108 M70 70 Q86 92 78 108" stroke="#f8fafc" stroke-width="11" stroke-linecap="round" fill="none"/>
-<circle cx="50" cy="38" r="16" fill="#9c6040"/>
-<path d="M34 34 Q36 18 50 18 Q66 18 66 34 Z" fill="#16a34a"/><path d="M34 32 h-12 v5 h12z" fill="#15803d"/>`);
-
 /** Every finished people piece, so tests (and the harness) can walk them. */
 export const ART = {
   ravi_idle: ravi("idle"), ravi_cheer: ravi("cheer"), ravi_oops: ravi("oops"),
   ravi_bust_idle: raviBust("idle"), ravi_bust_cheer: raviBust("cheer"), ravi_bust_oops: raviBust("oops"),
   selvi_idle: selvi("idle"), selvi_cheer: selvi("cheer"), selvi_oops: selvi("oops"),
   selvi_bust_idle: selviBust("idle"), selvi_bust_cheer: selviBust("cheer"), selvi_bust_oops: selviBust("oops"),
-  batter: batter(), bat: bat(), bowler: bowler(), fielder: fielder(),
 } satisfies Record<string, Piece>;

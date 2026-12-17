@@ -6,7 +6,7 @@
  *   any phase after idle → error (FAIL); CLOSE → idle
  *
  * `useRound` feeds it events and carries out what `pending` asks for (the one call to `corner_session_end`).
- * A practice round (offline, or a game that only scores in a live match) has no session unless the server was reached;
+ * A practice round (offline) has no session unless the server was reached;
  * with no session it never talks to the server. The score of a locked round is never sent as 'done'.
  */
 import type { LockKind, SessionEnd, SessionStatus } from "@/lib/corner";
@@ -31,7 +31,7 @@ export type Pending = { reason: EndReason; score: number; stats: Record<string, 
 
 export type RoundState = {
   phase: RoundPhase;
-  /** Never counted: offline, or Carrom on one device. */
+  /** Never counted: offline. */
   practice: boolean;
   /** The server's round, when there is one. */
   session: string | null;
@@ -61,8 +61,6 @@ export type RoundEvent =
   | { type: "SCORE"; score: number }
   | { type: "LOCK"; kind: LockKind | null; at: number }
   | { type: "TIME_UP" }
-  /** A live Carrom match began: a round with a server session is no longer practice, and its end is the server's word. */
-  | { type: "LIVE" }
   | { type: "END"; score: number; stats?: Record<string, unknown> }
   | { type: "ENDED"; answer: SessionEnd }
   | { type: "FAIL"; message: string }
@@ -121,9 +119,6 @@ export function roundReducer(s: RoundState, e: RoundEvent): RoundState {
 
     case "TIME_UP":
       return isLive(s.phase) && !s.timeUp ? { ...s, timeUp: true } : s;
-
-    case "LIVE":
-      return isLive(s.phase) && s.session ? { ...s, practice: false } : s;
 
     case "END": {
       if (!isLive(s.phase)) return s;   // a second END, or one after a lock, is ignored

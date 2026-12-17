@@ -156,7 +156,7 @@ describe("roundReducer — time up and end", () => {
     expect(run([{ type: "END", score: 10.6 }], run(live())).pending?.score).toBe(11);
   });
 
-  it("a practice round with a server session (Carrom) ends with reason 'practice' and shows Practice", () => {
+  it("a practice round with a server session ends with reason 'practice' and shows Practice", () => {
     const s = run([
       { type: "START", practice: true, localBest: 30 },
       { type: "STARTED", session: "c1", seed: 3, allowS: 300, at: 1000 },
@@ -224,25 +224,6 @@ describe("roundReducer — failure and close", () => {
     expect(roundReducer(idle, { type: "FAIL", message: "x" })).toBe(idle);
     const done = run([{ type: "END", score: 1 }, { type: "ENDED", answer: ans({ score: 1, best: 1 }) }], run(live()));
     expect(roundReducer(done, { type: "FAIL", message: "x" })).toBe(done);
-  });
-
-  it("LIVE: Carrom practice with a session becomes counted, and its end is the server's word", () => {
-    const carrom: RoundEvent[] = [
-      { type: "START", practice: true, localBest: 0 },
-      { type: "STARTED", session: "s9", seed: 1, allowS: 300, at: 1000 },
-    ];
-    const before = run(carrom);
-    expect(before.practice).toBe(true);
-    const liveNow = run([{ type: "LIVE" }], before);
-    expect(liveNow.practice).toBe(false);
-    const ending = run([{ type: "END", score: 0, stats: { mode: "live" } }], liveNow);
-    expect(ending.pending?.reason).toBe("done");
-    const done = run([{ type: "ENDED", answer: ans({ score: 15, best: 15 }) }], ending);
-    expect(done.result?.status).toBe("done");
-    expect(done.result?.score).toBe(15);
-    // without a session (offline) there is no live match: LIVE changes nothing
-    const off = run(practiceRound());
-    expect(run([{ type: "LIVE" }], off)).toBe(off);
   });
 
   it("CLOSE returns to idle from anywhere", () => {

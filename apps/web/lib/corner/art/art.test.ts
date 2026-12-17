@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { Piece } from "./svg";
 import { svgDataUrl } from "./svg";
-import { ART as PEOPLE, MOODS, BAT_PIVOT, BATTER_BAT_PIVOT, BAT_REST_DEG } from "./people";
+import { ART as PEOPLE, MOODS } from "./people";
 import { ART as FOOD, DISHES, plateFor } from "./food";
 import { ART as LOBBY } from "./lobby";
 import { PAL, WORLDS, worldVars } from "./palette";
@@ -24,10 +24,9 @@ describe("art rules (look, T2) — every piece is a self-contained document", ()
     expect(Object.keys(PEOPLE)).toEqual([
       "ravi_idle", "ravi_cheer", "ravi_oops", "ravi_bust_idle", "ravi_bust_cheer", "ravi_bust_oops",
       "selvi_idle", "selvi_cheer", "selvi_oops", "selvi_bust_idle", "selvi_bust_cheer", "selvi_bust_oops",
-      "batter", "bat", "bowler", "fielder",
     ]);
     expect(Object.keys(FOOD)).toEqual(["plate", ...DISHES]);
-    expect(Object.keys(LOBBY)).toEqual(["popper", "glow", "ball", "super_over_scene", "kitchen_scene", "quiz_scene", "carrom_scene"]);
+    expect(Object.keys(LOBBY)).toEqual(["popper", "kitchen_scene", "quiz_scene", "double_up_scene"]);
   });
 
   for (const [key, p] of Object.entries(ALL)) {
@@ -100,23 +99,6 @@ describe("art rules (look, T2) — every piece is a self-contained document", ()
       }
     }
   });
-  it("documents the bat's pivot and keeps it inside its pieces", () => {
-    const b = ALL.bat, bt = ALL.batter;
-    expect(BAT_REST_DEG).toBe(-28);
-    expect(BATTER_BAT_PIVOT).toEqual({ x: 196, y: 100 });
-    const [x, y] = /viewBox="(-?[\d.]+) (-?[\d.]+)/.exec(b.svg)!.slice(1).map(Number);
-    // the pivot of the mock's group, (196, 100), sits at (24, 244) of the bat's box
-    expect(BAT_PIVOT).toEqual({ x: 196 - x, y: 100 - y });
-    expect(BAT_PIVOT.x).toBeLessThan(b.w); expect(BAT_PIVOT.y).toBeLessThan(b.h);
-    expect(BATTER_BAT_PIVOT.x).toBeLessThan(bt.w); expect(BATTER_BAT_PIVOT.y).toBeLessThan(bt.h);
-    // the bat is no longer inside the batter
-    expect(bt.svg).not.toContain("rotate(");
-    expect(bt.svg).not.toContain('height="164"');
-  });
-  it("draws the batter's 7 as a path, with no name on the shirt", () => {
-    expect(ALL.batter.svg).toContain('fill="#ffd23f" stroke="#1e3a8a"');
-    expect(ALL.batter.svg).not.toMatch(/RAVI|>7</);
-  });
 });
 
 describe("plateFor (look, T2)", () => {
@@ -177,8 +159,7 @@ describe("palette (look, T2)", () => {
       expect(v["--g-gold-2"]).toBe(PAL.ui.gold[1]);
     }
     expect(worldVars("menu_master")["--g-answer-violet-ink"]).toBe("#ffffff");
-    expect(worldVars("super_over")["--g-sky-1"]).toBe("#0b1d4d");
-    expect(worldVars("carrom")["--g-pocket-2"]).toBe("#2a160a");
+    expect(worldVars("double_up")["--g-room-2"]).toBe(PAL.double_up.room[1]);
   });
   it("never reuses a shared name: no world key collides with the UI's (the kebab-cased variable would)", () => {
     const shared = new Set(Object.keys(PAL.ui));
@@ -193,17 +174,10 @@ describe("palette (look, T2)", () => {
     ["gold ink on gold chip (top)", PAL.ui.goldInk, PAL.ui.gold[0], 7],
     ["gold ink on gold chip (bottom)", PAL.ui.goldInk, PAL.ui.gold[1], 4.5],
     ["pill text on the pill", PAL.ui.pillInk, PAL.ui.pill, 4.5],
-    ["bug text on the score bug", PAL.super_over.bugInk, PAL.super_over.bug, 4.5],
-    ["white on a four", PAL.ui.white, PAL.super_over.four, 4.5],
-    ["white on a six", PAL.ui.white, PAL.super_over.six, 4.5],
-    ["white on a wicket", PAL.ui.white, PAL.super_over.wicket, 4.5],
-    ["ink on a single", PAL.super_over.bug, PAL.ui.white, 7],
     ["card ink on the paper card", PAL.menu_master.cardInk, PAL.ui.white, 7],
     ["lobby ink on the white timer", PAL.lobby.panelInk, PAL.ui.white, 7],
     ["kitchen ink on the plate", PAL.kitchen_rush.dishInk, PAL.kitchen_rush.plate[1], 7],
     ["kitchen ink on the ticket paper", PAL.kitchen_rush.dishInk, PAL.kitchen_rush.paper, 7],
-    ["carrom ink on the player card", PAL.carrom.cardInk, PAL.carrom.card, 7],
-    ["turn pill text", PAL.carrom.turnInk, PAL.carrom.turn, 4.5],
   ];
   for (const [name, fg, bg, min] of pairs) {
     it(`holds ${min}:1 — ${name}`, () => { expect(ratio(fg, bg)).toBeGreaterThanOrEqual(min); });

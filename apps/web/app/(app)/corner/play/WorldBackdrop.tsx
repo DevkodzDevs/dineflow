@@ -10,7 +10,7 @@ import s from "./Game.module.css";
 export function WorldBackdrop({ world }: { world: World }) {
   return (
     <div className={`${s.backdrop} ${s[`world_${world}`] ?? ""}`} aria-hidden data-world-backdrop={world}>
-      {(world === "menu_master" || world === "super_over") && <div className={s.glow} />}
+      {world === "menu_master" && <div className={s.glow} />}
     </div>
   );
 }

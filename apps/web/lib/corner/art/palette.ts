@@ -44,31 +44,10 @@ export const PAL = {
     timeTrack: "#f3dbe9",
     panelInk: "#3a1747",
     panelInkSoft: "#8b5a87",
-    live: "#c2185b",
-    liveDot: "#ff2d55",
-    /** The four cards' gradients (carrom is a flat wood). */
-    superOver: ["#3b82f6", "#1e3a8a"] as Pair,
+    /** The three cards' gradients. */
     kitchenRush: ["#ff9f43", "#e8590c"] as Pair,
     menuMaster: ["#a855f7", "#4c1d95"] as Pair,
-    carrom: "#7c3f1d",
-  },
-  super_over: {
-    sky: ["#0b1d4d", "#2a4fa8"] as Pair,
-    stands: "#1b2a55",
-    standsLight: "#24376e",
-    grass: ["#2f9e44", "#1f7a33"] as Pair,
-    stripe: "#38b24f",
-    pitch: ["#d9bf86", "#e8cf98"] as Pair,
-    board: "#ff8a00",
-    bug: "#14213d",
-    bugInk: "#ffffff",
-    ball: "#dc2626",
-    four: "#2563eb",
-    six: "#9333ea",
-    wicket: "#e11d48",
-    jersey: "#2563eb",
-    jerseyTrim: "#f97316",
-    jerseyDark: "#1e3a8a",
+    doubleUp: ["#14b8a6", "#0f4c5c"] as Pair,
   },
   kitchen_rush: {
     tile: "#2f8f8a",
@@ -99,27 +78,17 @@ export const PAL = {
     answerYellow: { top: "#ffcf3f", bottom: "#f59e0b", ink: "#5a3200" } as Answer,
     answerViolet: { top: "#7c4dff", bottom: "#5b21b6", ink: "#ffffff" } as Answer,
   },
-  carrom: {
-    room: ["#b0612f", "#4a2210"] as Pair,
-    frame: "#5a2c12",
-    frameDark: "#3a1a08",
-    surface: ["#fbe6bd", "#e9c88d"] as Pair,
-    coinWhite: ["#fffaf0", "#e3d3b0"] as Pair,
-    coinBlack: ["#5a4636", "#15100c"] as Pair,
-    queen: ["#ff6b7a", "#a30f22"] as Pair,
-    striker: ["#ffffff", "#cfe0ff"] as Pair,
-    pocket: ["#0b0604", "#2a160a"] as Pair,
-    card: "#fff8eb",
-    cardInk: "#3a2414",
-    /** The turn pill: deeper than the mock's #22c55e so its white text holds 4.5:1. */
-    turn: "#15803d",
-    turnInk: "#ffffff",
-    turnShadow: "#14532d",
+  /**
+   * Double Up's world — a first, small set (look, A2) so the frame and the backdrop have a world to read. The game's own task
+   * replaces it with the full palette (plates, tiles, the board); `room` is only the backdrop's gradient.
+   */
+  double_up: {
+    room: ["#14b8a6", "#0f4c5c"] as Pair,
   },
 } as const;
 
 export type World = Exclude<keyof typeof PAL, "ui">;
-export const WORLDS: readonly World[] = ["lobby", "super_over", "kitchen_rush", "menu_master", "carrom"];
+export const WORLDS: readonly World[] = ["lobby", "kitchen_rush", "menu_master", "double_up"];
 
 type Leaf = string | readonly string[] | { top: string; bottom: string; ink: string };
 

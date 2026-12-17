@@ -172,3 +172,4 @@ detail.)
   back (0228). Posting the dinner to the room is kept on the device like a folio line, and the check-out waits for it.
   [front-desk.md](sections/front-desk.md)
 - 2026-12-17 — Tray Runner is retired; the corner has four games (Super Over, Carrom, Kitchen Rush, Menu Master). Old rounds stay in the database and are not shown.
+- 2026-12-18 — The corner keeps three games: Kitchen Rush, Menu Master and Double Up (new, 0244); Super Over and Carrom are retired like Tray Runner — old rounds stay in the database and are not shown.
