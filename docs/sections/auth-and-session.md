@@ -317,3 +317,17 @@ Every loop on the sign-in wall now runs about half as fast, nothing else changed
 **5.2 s** (was 2.8) and glides in 1.2 s (was 0.7); the bar sway 8 s (4), the Live and pill dots' ping 2.8 s (1.6), the floor
 16 s (6), the orb 16 s (9), the board's drift 18 s (10). The headline's light along Orders · Rooms · Stock runs a 7.2 s
 loop, 2.4 s a token (was 3.6 / 1.2). Still for reduced motion.
+
+## 2026-12-17 — Try Demo was broken for everyone (0232)
+- **Since 13 Dec 23:59 IST every Try Demo answered "update or delete on table "ingredients" violates foreign key constraint
+  "purchase_items_ingredient_id_fkey""** and made no demo. `create_demo_sandbox` sweeps expired sandboxes first; the two
+  demo-video sandboxes (Malligai Kitchen, Neelam Hills Resort) expired then, and they hold stock purchases —
+  `purchase_items.ingredient_id` is NO ACTION, so the restaurant's cascade could reach an ingredient before its purchase line,
+  the sweep raised, and the raise rolled back the visitor's demo with it. Found walking the live login as a client would.
+- **0232:** the sweep runs in its own block inside `create_demo_sandbox` (a sweep that fails never stops a demo), and
+  `_sweep_expired_demos` deletes purchase lines, bills and bookings (the NO ACTION keys) before the property, each demo in its
+  own block. Dry run on live in a rolled-back transaction: 2 expired demos swept, 0 left, a new demo made.
+- The two video sandboxes' `demo_expires_at` moved to 31 Dec 23:59 IST (2026-12-17) so the fixed sweep does not delete them
+  before the owner says the training videos are done (memory: delete by id once approved).
+- **The global limit is 10 demos an hour** — a browser probe that signs in through Try Demo uses one each run; a walk of 10
+  runs locks Try Demo for everyone for the rest of that hour ("Too many demo requests"). Probe with few runs, not in a loop.

@@ -1781,3 +1781,11 @@ Additive: one constraint widened, four columns, six functions re-created from th
   `pg_timezone_names` 543 ms, `select 1` 660 ms. **Applied live** alone (`apply230.mjs`: one transaction, recorded in
   `_dineflow_migrations`) in 360 ms — the first disk check read 1 059/72/76 ms and the script refused; the second 454/72/68 ms
   (`select 1` 29 ms). After: `/api/health?deep=1` 200 ×3, and anon calling `data_cloudbox_note` gets 42501 (the API had reloaded).
+
+## 2026-12-17 — 0232: the demo sweep never blocks Try Demo
+`create_demo_sandbox` calls `_sweep_expired_demos()` inside `begin … exception when others` (a warning, not an error), and
+the sweep deletes `purchase_items`, `bills`, `bookings` by `restaurant_id` before `auth.users` and `restaurants`, one demo per
+block. Why: `purchase_items_ingredient_id_fkey`, `bills_order_id_fkey`, `bookings_guest_id_fkey`, `bookings_room_id_fkey` are
+NO ACTION (`confdeltype = 'a'`), so deleting a property through the cascade can fail by order — it did for two expired demos
+with purchases and Try Demo failed for everyone for four days. Any code that deletes a whole property must clear those rows
+first (Master control's delete-property too). Body otherwise the live one; `create or replace` keeps 0231's grants.
