@@ -108,9 +108,11 @@ export async function tallyDays(from: string, to: string) {
   const session = await requireSession(); const rid = session.restaurant.id;
   const pin = pinTo(session.isAdmin, rid);
   const out = data as { sales: SaleDay[]; expenses: Expense[]; stays: StayInvoice[]; credits?: CreditVoucher[] };
-  const [{ data: cns }, { data: charged }, barBills] = await Promise.all([
-    pin(s.from("credit_notes").select("id, cn_no, amount, taxable, cgst, sgst, vat_base, vat, refund_method, created_at, bills(bill_no)"))
-      .gte("created_at", `${from}T00:00:00+05:30`).lt("created_at", `${nextDay(to)}T00:00:00+05:30`).order("created_at").limit(1000),
+  const [cns, { data: charged }, barBills] = await Promise.all([
+    // 2026-12-17: paged, and a failed read is said — a file without its refunds would put the period's sales too high
+    allRows((a, b) => pin(s.from("credit_notes").select("id, cn_no, amount, taxable, cgst, sgst, vat_base, vat, refund_method, created_at, bills(bill_no)"))
+      .gte("created_at", `${from}T00:00:00+05:30`).lt("created_at", `${nextDay(to)}T00:00:00+05:30`).order("created_at").order("cn_no").range(a, b))
+      .catch((e: unknown) => ({ error: e instanceof Error ? e.message : String(e) })),
     pin(s.from("bills").select("paid_at, charges")).eq("status", "paid").gt("charges", 0)
       .gte("paid_at", `${from}T00:00:00+05:30`).lt("paid_at", `${nextDay(to)}T00:00:00+05:30`).limit(1000),
     // 0221: paged — a bar has more than PostgREST's 1,000 rows of liquor bills in a quarter. A missing column is a database
@@ -119,8 +121,9 @@ export async function tallyDays(from: string, to: string) {
       .gte("paid_at", `${from}T00:00:00+05:30`).lt("paid_at", `${nextDay(to)}T00:00:00+05:30`).order("bill_no").range(a, b))
       .catch((e: unknown) => (missingColumn(e) ? [] : { error: e instanceof Error ? e.message : String(e) })),
   ]);
+  if (!Array.isArray(cns)) return { error: cns.error };
   if (!Array.isArray(barBills)) return { error: barBills.error };
-  out.credits = ((cns ?? []) as unknown as { id: string; cn_no: number; amount: number; taxable: number; cgst: number; sgst: number; vat_base?: number | null; vat?: number | null; refund_method: string; created_at: string; bills: { bill_no: number } | null }[])
+  out.credits = (cns as unknown as { id: string; cn_no: number; amount: number; taxable: number; cgst: number; sgst: number; vat_base?: number | null; vat?: number | null; refund_method: string; created_at: string; bills: { bill_no: number } | null }[])
     .map((c) => ({ id: c.id, no: c.cn_no, day: istDate(c.created_at), amount: Number(c.amount), taxable: Number(c.taxable), cgst: Number(c.cgst), sgst: Number(c.sgst), vat_base: Number(c.vat_base ?? 0), vat: Number(c.vat ?? 0), method: c.refund_method, bill_no: c.bills?.bill_no ?? null }));
   const byDay = new Map<string, number>();
   for (const b of (charged ?? []) as { paid_at: string; charges: number }[]) { const d = istDate(b.paid_at); byDay.set(d, Math.round(((byDay.get(d) ?? 0) + Number(b.charges)) * 100) / 100); }

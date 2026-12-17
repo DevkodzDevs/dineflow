@@ -1798,3 +1798,32 @@ rules). **0234** `corner_board()` gains `scores` (`_corner_people` never lists o
 so no temp table). **0235** `corner_music()` over the signage loops. **0236** `corner_matches` (live Carrom): RLS select for the
 property, the browser writes nothing; Realtime policy `corner_match_listen` lets only the match's two players read its `crn:` topic;
 `_corner_match_close` scores both rounds only when neither player was locked by new work. Details: [corner.md](corner.md).
+
+## 0237 — a refund takes back its share of the loyalty points (2026-12-17; NOT applied live)
+
+- `issue_credit_note`: the 0226 live body line for line (`pg_get_functiondef` equal to 0226's file before the run) plus one
+  step before the audit row. A bill with a customer and `points_earned` > 0: due = `round(points_earned × refund ÷ total, 2)`,
+  capped at what earlier notes left (their `reversal` rows "Refund CN-…" on that bill and customer); the note that closes the
+  bill (`whole`) takes exactly what is left. Taken = least(due, the guest's balance, read `for update`), so no balance goes
+  below zero; `customers.points` − taken and one `loyalty_ledger` row (−taken, `reversal`, "Refund CN-0001", the bill,
+  `created_by` the caller) — only when something is taken, so the balance stays the sum of the ledger. Redeemed points are not
+  given back (decisions.md). The result gains `points`; the `bill.refund` audit row's *after* too when any were taken.
+- Same signature, owner, `security definer`, `search_path = public`; grants restated as live (public/anon revoked, authenticated
+  executes). No new table, column or policy: `customers` and `loyalty_ledger` take no API writes (0150, 0211), so this function is
+  their writer here. No `notify pgrst` (the signature is unchanged). Notes issued before 0237 are not revisited: on such a bill a
+  later note takes its own share, and the closing one all that is left of the earned points (the earlier note's share included).
+- Dry run `dry0237.mjs` **48/48** in one rolled-back transaction on the live database, applied inside it in 78 ms (the disk check's
+  first round read `pg_timezone_names` 1 035/78/78 ms and did not pass; the second 95/78/75 ms). A hand-built throwaway property, loyalty at
+  5 % (no `create_demo_sandbox`: 12 expired demos would make its sweep heavy). With the OLD function ₹100 back on a ₹1,050 bill
+  that earned 50 left the guest's 70 points as they were. After 0237: the note row, the cash movement and the result are the old
+  ones plus `points`; ₹100 took 4.76 (70 → 65.24; ledger −4.76 "Refund CN-0001" by the cashier; audit `points 4.76`); the closing
+  ₹950 took 45.24 — 50.00 in all, the guest's other bill's 20 kept, the two notes' GST 25/25; thirds 33.33 + 33.33 + 33.34; earned
+  100 but held 20 → 0 with a −20 row (not −100); due 25, held 10 → took 10, then the closing note 40 — 50 in all; no customer →
+  `points` 0, no row, no `points` in the audit; 30 redeemed stayed spent; a liquor note identical (taxable 216, liquor 210, VAT 21);
+  the void path identical (status void, the redeemed 40 back); every refusal kept (waiter, more than is left, unpaid, no reason,
+  anon *permission denied*) and none moved a balance; points = sum(ledger) for all six guests (the self-test's
+  `points_off_ledger` stays 0). After ROLLBACK the live body is still 0226's and no probe property or login is left.
+- **To apply:** once `pg_timezone_names` answers well under a second, and alone — `migrate.mjs --live` runs every pending file
+  in the folder, and 0231 (B3b) waits for its code: from a tree where 0237 is the only one pending, or one transaction that runs
+  the file and records it in `_dineflow_migrations` (as 0230 was). No code depends on it (`RefundSheet` does not read the
+  result), so code and migration ship in either order.

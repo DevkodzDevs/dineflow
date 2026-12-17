@@ -848,6 +848,13 @@ Gates on the result: lint 0 errors, typecheck clean, **433 unit tests in 57 file
 
 Not run: the API ops and the cron against the database (0230 went live just before the push; the ops need a signed-in master) or a real InstaBox machine — see admin-and-membership.md.
 
+## 2026-12-17 — a refund takes back points (0237): `dry0237.mjs` (48), scratchpad
+
+| Probe | Checks | What |
+| --- | --- | --- |
+| `dry0237.mjs` | 48 | Times `pg_timezone_names` three times a round and stops unless, in one of two rounds, the slowest is under 800 ms and the median under 300 ms; reads the live `issue_credit_note` (must equal 0226's file) and its grants; in one transaction it builds a throwaway property by hand (3 logins, a property with loyalty at 5 %, six guests, paid bills through `settle_bill` — not `create_demo_sandbox`, whose sweep of expired demos is heavy) and takes every answer of the OLD function in a savepoint it rolls back; applies 0237 and checks body, grants, overloads, `void_bill` / `bill_void_loyalty` untouched and the line diff to 0226 (2 changed, 20 added); then partial, closing and thirds notes, a guest short of points, no customer, redeemed points, a liquor note, the void path, the five refusals (as the throwaway cashier / waiter via `set local role authenticated` and JWT claims; anon) and points = sum(ledger). ROLLBACK; then the live body is 0226's and no probe property or login is left. Data-and-rls.md → 0237. |
+| `lib/tally.test.ts` (committed) | +2 | a bill refunded in two notes undoes its Sales voucher ledger by ledger; the file's sign rule on both sides. |
+
 ## 2026-12-03 — `bg-load.mjs`: server renders per open device, and a change still arriving
 
 - `node bg-load.mjs <base-url> <minutes>`. A demo owner (`create_demo_sandbox`, deleted by id); four Chrome contexts — Kitchen

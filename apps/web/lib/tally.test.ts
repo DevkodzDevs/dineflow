@@ -167,3 +167,35 @@ describe("Tally export — a credit note on a bill with liquor (0226)", () => {
     expect(creditLines({ ...cn, vat_base: 0, vat: 0, amount: 226.8 }, DEFAULT_LEDGERS)).toEqual([{ ledger: "Food Sales", amount: -216 }, { ledger: "Output CGST", amount: -5.4 }, { ledger: "Output SGST", amount: -5.4 }, { ledger: "Cash", amount: 226.8 }]);
   });
 });
+
+/* 2026-12-17 — a refunded bill mirrors its sale. The 0237 dry run's bill A, as issue_credit_note split it: ₹1,000 of food
+   at 5% GST paid in cash (₹1,050), then ₹100 back (95.24 + 2.38 + 2.38) and the ₹950 that was left (904.76 + 22.62 + 22.62). */
+describe("Tally export — a bill refunded in two notes mirrors its sale (2026-12-17)", () => {
+  const sale: SaleDay = { day: "2026-12-17", bills: 1, first: 2, last: 2, taxable: 1000, service: 0, cgst: 25, sgst: 25, round_off: 0, total: 1050, paid: { cash: 1050 } };
+  const notes: CreditVoucher[] = [
+    { id: "n1", no: 1, day: "2026-12-17", amount: 100, taxable: 95.24, cgst: 2.38, sgst: 2.38, method: "cash", bill_no: 2 },
+    { id: "n2", no: 2, day: "2026-12-17", amount: 950, taxable: 904.76, cgst: 22.62, sgst: 22.62, method: "cash", bill_no: 2 },
+  ];
+  const net = (vouchers: { ledger: string; amount: number }[][]) => {
+    const m = new Map<string, number>();
+    for (const l of vouchers.flat()) m.set(l.ledger, Math.round(((m.get(l.ledger) ?? 0) + l.amount) * 100) / 100);
+    return m;
+  };
+  it("each note balances, and the two undo the sale ledger by ledger: sales, CGST, SGST and cash all net to 0", () => {
+    const lines = notes.map((c) => creditLines(c, DEFAULT_LEDGERS));
+    expect(lines.every((l) => balances(l))).toBe(true);
+    const m = net([saleLines(sale, DEFAULT_LEDGERS), ...lines]);
+    expect([...m.keys()].sort()).toEqual(["Cash", "Food Sales", "Output CGST", "Output SGST"]);
+    expect([...m.values()].every((a) => a === 0)).toBe(true);
+  });
+  it("the GST split mirrors the Sales voucher: the sale credits CGST and SGST (No, positive), each note debits its share (Yes, negative)", () => {
+    const { xml, count } = tallyVouchers("", [sale], [], DEFAULT_LEDGERS, [], notes);
+    expect(count).toBe(3);
+    expect(xml.match(/VCHTYPE="Sales"/g)).toHaveLength(1); expect(xml.match(/VCHTYPE="Credit Note"/g)).toHaveLength(2);
+    expect(xml).toContain("<LEDGERNAME>Output CGST</LEDGERNAME><ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE><AMOUNT>25.00</AMOUNT>");
+    expect(xml).toContain("<LEDGERNAME>Output CGST</LEDGERNAME><ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE><AMOUNT>-2.38</AMOUNT>");
+    expect(xml).toContain("<LEDGERNAME>Output SGST</LEDGERNAME><ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE><AMOUNT>-22.62</AMOUNT>");
+    expect(xml).toContain("<LEDGERNAME>Food Sales</LEDGERNAME><ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE><AMOUNT>-904.76</AMOUNT>");
+    expect(xml).toContain("<VOUCHERNUMBER>DF-CN-2</VOUCHERNUMBER>");
+  });
+});

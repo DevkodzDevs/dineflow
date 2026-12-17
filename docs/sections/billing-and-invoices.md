@@ -218,8 +218,16 @@ pnpm --filter @dineflow/web test
   'out' / 'refund' row (the shift's expected cash follows); `bill.refund` in the audit trail; the bill is never changed.
   The paid bill lists them (`[data-credit-notes]`, each printable — `creditNoteHtml`) and offers *Refund / credit note*
   (`[data-refund]`, gone when nothing is left) → `RefundSheet` (amount, Cash/UPI/Card/Other, reasons). `close_day` keeps
-  the day's `refunds` beside the sales. Loyalty points earned on a refunded bill are not taken back (yet); Tally's export
-  does not carry credit notes (yet).
+  the day's `refunds` beside the sales. **A refund takes back the loyalty points its share of the bill earned** (0237,
+  2026-12-17): `points_earned` × the refund ÷ the bill's total, to the paisa — the GST's ratio; the note that closes the
+  bill takes exactly what is left of them, so a bill's notes together never take more than it earned. Never below zero:
+  a guest who has spent them gives back what they hold, and `loyalty_ledger` records what was taken (`reversal`,
+  "Refund CN-0001", the bill, who gave the refund). Points **redeemed** on the bill are not given back (decisions.md,
+  2026-12-17). The note's result carries `points`, and its `bill.refund` audit row too when any were taken; a bill with
+  no customer refunds as before. *Not applied live yet* — until 0237 is, a refund leaves the points with the guest.
+  **Tally's export carries every credit note** as a *Credit Note* voucher (DF-CN-n, since 2026-11-09 —
+  [tax-and-compliance.md](tax-and-compliance.md)); since 2026-12-17 that read is paged and a failed one is said, not
+  passed over as a period without refunds.
 - Probe: `pw/money151.mjs` (11). Older bills have no `tax_lines` and print as before.
 ## Money changes only through the till (2026-10-29, 0150 — item 7)
 
@@ -468,3 +476,14 @@ in cash (seen on the T7b walk's receipt: paid CASH, printed UPI 1526.00). `BillC
 ## 2026-12-17 — a failed `billing_board` read is an error, not an empty counter
 `billing/page.tsx` reads the board through `readBoard` (`lib/board.ts`): one retry, then `app/(app)/error.tsx` (Try again). It
 read only `data`, so a timed-out call showed no open orders and no bills. Why and numbers: dashboard.md, same date.
+
+## 2026-12-17 — a refund takes back its share of the points (0237, not applied live yet); Tally's credit notes
+Was: `issue_credit_note` gave the money back and left every point the bill earned with the guest — a ₹100 refund on a
+₹1,050 bill that earned 50 left all 50. Now (0237: 0226's body line for line, plus one step before the audit row) it takes
+back `points_earned` × refund ÷ total, the closing note what is left, never more than the guest holds; the rules are under
+*Credit notes* above, the decision in decisions.md. Money, tax, the cash movement, every refusal and the void path are as
+before. How we know: `dry0237.mjs` **48/48** in a rolled-back transaction — ₹100 took 4.76 (70 → 65.24), the closing ₹950
+took 45.24 (50.00 in all), a guest who held 20 of 100 earned went to 0 with a −20 ledger row, no customer → no row
+(data-and-rls.md → 0237). No screen changes: `RefundSheet` closes on success and does not read the result.
+Tally: credit notes were already in the file (2026-11-09); the "(yet)" here was stale. The read behind it now pages and
+says a failure (tax-and-compliance.md, same date).

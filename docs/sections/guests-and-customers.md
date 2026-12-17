@@ -27,7 +27,9 @@ A VIP carries a star; `preferences` is free text the front desk reads at check-i
 **`/customers`** is the dining register. `customers_overview` returns the aggregate — spend, visits,
 last seen — in one call rather than per row. `loyalty_ledger` is append-only: points in, points
 spent, each with a reason. `loyalty_adjust` writes a manual correction with a note; it never
-overwrites a balance.
+overwrites a balance. A refund takes back its share of the points the bill earned as a `reversal`
+row, "Refund CN-0001" (0237 — [billing-and-invoices.md](billing-and-invoices.md)); points redeemed
+on that bill stay spent.
 
 **Ideas from your sales** (`customers/MarketingIdeas.tsx`, above the filter chips). *Get ideas*
 calls `marketingIdeas()`: the last 30 days of order lines (cancelled orders left out) become

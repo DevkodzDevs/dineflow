@@ -37,6 +37,10 @@ detail.)
 - 2026-12-12 — The front desk saves offline too: check-in, a folio line, check-out with its payment and a new booking — once,
   dated when done. A check-out waits for that stay's folio lines still on the device; the tax invoice, posting an order to a
   room, the late check-out waiver, cancel and move still need the line. front-desk.md.
+- 2026-12-17 — A refund takes back the loyalty points its share of the bill earned (the same ratio as the GST; the note that
+  closes the bill takes what is left of them, never more than the bill earned), and never takes a balance below zero: a guest
+  who has already spent them gives back what they hold. Points **redeemed** on the bill are not given back — the guest had
+  their value as a discount on that bill. billing-and-invoices.md, 0237.
 
 ## Plans, add-ons and membership
 

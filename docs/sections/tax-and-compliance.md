@@ -110,6 +110,12 @@ The property's CA can be recorded (`ca_name`, `ca_firm`, `ca_membership_no`, `ca
   `refund_method`; a paisa gap to Round off) and credits the day's packing & delivery `charges` to the **sales** ledger, not
   Other income (they are part of the taxable supply). `tallyVouchers(…, stays, credits)`; 4 more tests (14 in all). The
   day book has a *Credit notes* sheet; the totals tile reads *Stays · credit notes*.
+  *2026-12-17:* the credit-note read is paged (`allRows`) and a failed one is shown. It was one 1,000-row call whose error
+  was dropped, so a failed read gave a file with no refunds in it — the period's sales too high in the books. `tally.test.ts`
+  +2: a bill refunded in two notes (the 0237 dry run's ₹1,050 bill — ₹100, then the ₹950 left): each note balances and the
+  two undo its Sales voucher ledger by ledger (Food Sales, CGST, SGST, Cash net 0); the file credits CGST 25.00 (*No*) on the
+  sale and debits −2.38 and −22.62 (*Yes*) on the notes. Still as built: a note's whole taxable part is debited to the sales
+  ledger, its share of a service charge or a round-off included (`credit_notes` does not split them out).
 
 - **A credit note on a bill with liquor (0226, 2026-12-12 — the Bar, T7b).** The note carries `vat_base`, `vat`, `vat_lines`
   (billing-and-invoices.md, 0226). **`gst_summary`**: `credit_notes` adds `vat_base` and `vat`; the **VAT** section nets the
@@ -203,7 +209,7 @@ The property's CA can be recorded (`ca_name`, `ca_firm`, `ca_membership_no`, `ca
 ## Verify
 
 ```
-pnpm --filter @dineflow/web test      # the shared tax maths; gstr1.test.ts (16) and tally.test.ts (17)
+pnpm --filter @dineflow/web test      # the shared tax maths; gstr1.test.ts (20) and tally.test.ts (23) — 2026-12-17
 pnpm --filter @dineflow/web typecheck
 node diag.mjs "/tax?tab=overview@1194|…"   # all six tabs × 1366/1194/1024/834/412: 0 spill,
                                            # 0 overlapping text, 0 text past its card
