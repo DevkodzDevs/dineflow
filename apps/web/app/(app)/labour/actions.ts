@@ -22,7 +22,9 @@ export async function setLabourStatus(id: string, status: "active" | "inactive")
   const s = await createClient(); const bad = wrote(await s.from("labourers").update({ status }).eq("id", id).select("id"), "That worker could not be changed.");
   if (bad) return bad; bump(); return { ok: true };
 }
-export async function punchCode(code: string) { const s = await createClient(); const { data, error } = await s.rpc("labour_punch", { p_code: code }); if (error) return { error: error.message }; bump(); return { ok: true, ...(data as object) }; }
+/** A labour badge typed in the badge field. 0240: with the device's client id (lib/offline/attend.ts) — a punch whose answer was
+ *  lost and is then queued is made once. */
+export async function punchCode(code: string, clientId?: string) { const s = await createClient(); const { data, error } = await s.rpc("labour_punch", { p_code: code, p_client_id: clientId ?? null }); if (error) return { error: error.message }; bump(); return { ok: true as const, ...(data as { name: string; event: string; hours?: number }) }; }
 export async function markAttendance(labourerId: string, date: string, present: boolean, wage: number, note?: string) {
   // through labour_mark (0086): it refuses when the owner has turned manual attendance off, and logs the punch
   const s = await createClient();

@@ -110,6 +110,21 @@ export const waitsOn = (j: Job): string | null => {
 /** A check-out waits for that stay's check-in and folio lines still on the device (0228): sent first, or held for a person —
  *  never an invoice made without a line the desk typed before it. */
 export const blocksCheckOut = (x: Job, booking: string) => (x.kind === "check_in" || x.kind === "folio_charge") && (x.args as { booking_id?: string }).booking_id === booking;
+/** What a queued change is about (0240): one table booking, or one stay's room. */
+const target = (x: Job): string | null => {
+  const a = x.args as { id?: string; booking_id?: string };
+  return x.kind === "reservation_set" ? `res:${a.id}` : x.kind === "booking_move" ? `stay:${a.booking_id}` : null;
+};
+/** Does `j` wait for `x` (0240)? A later change to the same table booking, or to the same stay's room, waits for the earlier
+ *  one still on the device — sent first, or held for a person; never the second before the first. And a check-in waits for
+ *  that stay's room move made before it: the guest is checked in to the room they were moved to, not the one first booked. */
+export const waitsBehind = (x: Job, j: Job) => {
+  const before = x.at < j.at || (x.at === j.at && x.id < j.id);   // a tie broken by id, so two jobs never wait for each other
+  if (!before || x.id === j.id) return false;
+  const t = target(j);
+  if (t && target(x) === t) return true;
+  return j.kind === "check_in" && x.kind === "booking_move" && (x.args as { booking_id?: string }).booking_id === (j.args as { booking_id?: string }).booking_id;
+};
 /** A job that makes an order on the server named by its client id — the till's order, or a Manual bill (0198/0199). */
 export const makesOrder = (x: Job, cid: string) =>
   ((x.kind === "place_order" && !(x.args as { add_to_client?: string }).add_to_client) || x.kind === "manual_order") && (x.args as { client_id?: string }).client_id === cid;
@@ -174,7 +189,10 @@ async function run(job: Job) {
     // 0169: sent with when it was counted, so the sales since are kept (a job queued before has none: 0017's rule)
     case "stock_count": { const a = job.args as { counts: unknown; counted_at?: string }; fail((await s.rpc("stock_count", { p_counts: a.counts, p_counted_at: a.counted_at ?? null })).error); break; }
     case "stock": { fail((await s.from("stock_ledger").insert(job.args)).error); break; }
-    case "punch": { const a = job.args as { code: string }; fail((await s.rpc("labour_punch", { p_code: a.code })).error); break; }
+    /* 0240: a badge read with no line — the moment it was read and its client id (sent again = the punch already made). A punch
+       queued before 0240 has neither and is sent as it always was. */
+    case "punch": { const a = job.args as { code: string; client_id?: string; at?: string }; fail((await s.rpc("labour_punch", { p_code: a.code, ...(a.client_id ? { p_client_id: a.client_id, p_at: a.at ?? null } : {}) })).error); break; }
+    case "staff_punch": { const a = job.args as Record<string, never>; fail((await s.rpc("staff_punch_code", { p_code: a.code, p_client_id: a.client_id, p_at: a.at })).error); break; }
     /* 0199 (2026-11-27, the owner: "everything kept on the device, then updated correctly with no mistakes"). Each carries the
        client id it was made with (sent twice = landed once) and the moment it was done on the device (p_at / p_placed_at —
        believed by the server only with the client id, in the past, within three days). */
@@ -190,6 +208,10 @@ async function run(job: Job) {
     case "check_out": { const a = job.args as Record<string, never>; fail((await s.rpc("check_out", { p_booking_id: a.booking_id, p_payments: a.payments, p_client_id: a.client_id, p_at: a.at })).error); break; }
     case "folio_charge": { const a = job.args as Record<string, never>; fail((await s.rpc("booking_charge_add", { p_booking_id: a.booking_id, p_kind: a.kind, p_description: a.description, p_amount: a.amount, p_client_id: a.client_id, p_at: a.at })).error); break; }
     case "clean_done": { const a = job.args as Record<string, never>; fail((await s.rpc("clean_done", { p_kind: a.kind, p_id: a.id, p_note: a.note ?? null, p_at: a.at, p_client_id: a.client_id })).error); break; }
+    // 0240: a table booking taken, then seated / done / did not come / cancelled; a stay moved to a ready room — each lands once
+    case "reservation_add": { const a = job.args as Record<string, never>; fail((await s.rpc("reservation_add", { p_name: a.name, p_phone: a.phone, p_date: a.date, p_time: a.time, p_party: a.party, p_note: a.note ?? null, p_table: a.table ?? null, p_stay: a.stay ?? null, p_client_id: a.client_id, p_at: a.at })).error); break; }
+    case "reservation_set": { const a = job.args as Record<string, never>; fail((await s.rpc("reservation_set", { p_id: a.id, p_status: a.status, p_table: a.table ?? null, p_client_id: a.client_id, p_at: a.at })).error); break; }
+    case "booking_move": { const a = job.args as Record<string, never>; fail((await s.rpc("booking_move_room", { p_booking: a.booking_id, p_room: a.room_id, p_client_id: a.client_id, p_at: a.at })).error); break; }
   }
 }
 
@@ -206,7 +228,10 @@ const alreadyDone = (msg: string) => /duplicate key|already exists|already paid|
 /* "short by" (2026-11-22): a payment that does not cover the bill will not cover it on the sixth try either */
 /* 0199: someone else is on the job or it is given to them; the switch was turned off or the role cannot — a person decides */
 /* 0228: the front desk — the room taken or not ready, the guest not in, a balance left, room service still open, a closed stay */
-const permanent = (msg: string) => /violates|not found|permission|invalid input|malformed|syntax|short by|already on it|is given to|another team|another department|was skipped|manual billing is off|only the owner|only a cashier|your role cannot|cannot be more than|must be more than|is not free|is not checked in|remains|still open|out of order|still has a guest|being cleaned|touch-up|not been inspected|stay is closed|only the front desk|say what the line|give an amount|a folio line is|longer than/i.test(msg);
+/* 0240: badge attendance turned off, a punch dated ahead or more than a day old; Reservations not open to this person, a table
+   booked meanwhile, a booking that moved on meanwhile, a table with an order open; a room booked for those nights, a stay
+   checked in before its move; a table booking missing its name, phone, date or party */
+const permanent = (msg: string) => /violates|not found|permission|invalid input|malformed|syntax|short by|already on it|is given to|another team|another department|was skipped|manual billing is off|only the owner|only a cashier|your role cannot|cannot be more than|must be more than|is not free|is not checked in|remains|still open|out of order|still has a guest|being cleaned|touch-up|not been inspected|stay is closed|only the front desk|say what the line|give an amount|a folio line is|longer than|turned off|this punch is|not open to you|is booked at|is booked for|meanwhile|already has #|can change room|say who|say how many|give the guest|give the date/i.test(msg);
 
 let running = false;
 export async function flush(): Promise<number> {
@@ -227,6 +252,8 @@ export async function flush(): Promise<number> {
       if (dep && (await allJobs()).some((x) => x.id !== j.id && makesOrder(x, dep))) continue;
       const stay = j.kind === "check_out" ? (j.args as { booking_id?: string }).booking_id : undefined;
       if (stay && (await allJobs()).some((x) => x.id !== j.id && blocksCheckOut(x, stay))) continue;
+      // 0240: a second change to the same table booking or stay's room, or a check-in after a move, after the one before it
+      if ((j.kind === "reservation_set" || j.kind === "booking_move" || j.kind === "check_in") && (await allJobs()).some((x) => waitsBehind(x, j))) continue;
       try { await run(j); await delJob(j.id); sent++; set({ lastError: null }); await pushQueue(); }
       catch (e) {
         const msg = (e as { message?: string }).message ?? "failed";

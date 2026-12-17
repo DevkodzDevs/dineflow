@@ -59,3 +59,9 @@ pnpm test                  # positions.test.ts: staff land on My day, the owner 
 
 - **2026-11-02 (0162):** *My checklists* also follows what the owner or a manager set for the person on Staff (given a list,
   taken off one) — `lib/checklists.ts` `listFor`, the database's `_checklist_for_me`.
+
+- **2026-12-17 (0240) — offline:** where the property punches by Fingerprint / Face ID or selfie (`attend`) and the person is not
+  punched in and out yet, My day shows a note with no line (`[data-home-offline]`, above the tiles): "No internet — a fingerprint /
+  Face ID or selfie punch needs the line: the server checks it at that moment. A badge scanned at the door is kept on that device
+  and sent when the line is back." The *Punch in / out* link stays; the punch page itself turns its buttons off and says the same
+  (staff-and-labour.md, `[data-punch-offline]`).

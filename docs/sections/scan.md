@@ -4,7 +4,7 @@
 **Files** `app/(app)/scan/page.tsx` · `ScanClient.tsx` · `actions.ts`
 **Reads** `ingredients`, `menu_items`, `categories`, `rooms`, `bookings`, `housekeeping_tasks`,
 `labourers`, `stock_ledger`, `scan_log`
-**Writes** `labour_punch`, `next_labour_code`
+**Writes** `labour_punch`, `staff_punch_code` (a badge punch, kept offline since 0240), `next_labour_code`
 **Related API** `api/scan/route.ts`
 
 ## What it is
@@ -81,3 +81,17 @@ Camera paths need a real device; the headless suites cannot cover them.
 - **Shorter copy (2026-10-29, the owner: "maximum 3 or 4 words, try 2 or 3 — clean and neat").** Subtitles, hints, helper
   lines and empty-state hints cut to two–four words, or removed where they said the obvious. Error and refusal messages,
   steps to follow outside the app, printed and exported text, WhatsApp bodies and tooltips were left as they were.
+
+## 2026-12-17 — with no line a badge is still punched; anything else waits for the line (0240)
+- **Offline, or a look-up that gets no answer** (`isOnline()`, `isNetworkError`): a scanned or typed `df:lab:<CODE>` /
+  `df:staff:<code>` is punched through the outbox (`lib/offline/attend.ts` `badgeOf` → `punchAnywhere`; jobs `punch` /
+  `staff_punch` with a client id and the moment it was read) — toast "Badge L-7 · punch saved on this device — sent when the line
+  is back". Anything else (a product barcode, a dish, a room) says "No internet — looking up a code needs the line. A staff or
+  labour badge (its QR) is punched on this device and sent when the line is back." and the screen goes back to *Ready to
+  scan*; it never falls to the error page.
+- **Online** a badge found by the look-up punches as before, now with a client id (a lost answer + a replay lands once), and a
+  refusal (QR attendance off, a badge not found) is shown instead of being dropped. A typed badge is cleared from the box once it
+  is punched or saved (Enter again would have punched it a second time). The toast is `punchWords`: "Ravi · punched IN /
+  punched OUT / already done today" (it printed "OUT · undefined h" before).
+- When it lands the server checks it all again (staff-and-labour.md, data-and-rls.md 0240). Not applied yet: 0240 is dry-run only; the
+  screen with the line cut is in `p0240.mjs` (testing-and-gates.md).

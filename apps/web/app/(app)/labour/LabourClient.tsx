@@ -11,7 +11,8 @@ import { ViewSwitch, useViewPref } from "@/components/ui/ViewSwitch";
 import { formatINR } from "@/lib/format";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { LABOUR_SKILLS } from "@dineflow/shared";
-import { saveLabourer, setLabourStatus, markAttendance, payLabour, punchCode, resetPasskeys } from "./actions";
+import { saveLabourer, setLabourStatus, markAttendance, payLabour, resetPasskeys } from "./actions";
+import { punchAnywhere, punchWords } from "@/lib/offline/attend";
 
 type L = { id: string; code: string; full_name: string; phone: string | null; skill: string | null; daily_wage: number; id_type: string | null; id_last4: string | null; address: string | null; emergency_contact: string | null; notes: string | null; joined_on: string; status: string; punch_token?: string | null };
 type A = { id: string; labourer_id: string; work_date: string; in_at: string | null; out_at: string | null; hours: number | null; wage: number; method_in?: string | null; method_out?: string | null };
@@ -57,7 +58,12 @@ export function LabourClient({ today, labourers, attendance, payments, tab, open
         {[["today", "Today", "Today"], ["wages", "Wages & payments", "Wages"], ["labels", "QR labels", "QR labels"]].map(([k, l, short]) => <Link key={k} href={`/labour?tab=${k}`} role="tab" aria-selected={tab === k} data-labour-tab={k}
           className={cn("chip", tab === k && "on", "max-sm:!flex-1 max-sm:justify-center max-sm:!min-h-11 max-sm:!border-transparent", tab !== k && "max-sm:!bg-transparent")}><span className="sm:hidden">{short}</span><span className="max-sm:hidden">{l}</span></Link>)}
         </div>
-        <form className="ml-2 flex gap-1 max-sm:!ml-0 max-sm:![flex:1_1_100%] max-sm:!gap-2" data-badge-form onSubmit={(e) => { e.preventDefault(); start(async () => { const r = await punchCode(code); if ("error" in r) setErr(r.error!); else { const x = r as unknown as { name: string; event: string; hours?: number }; setToast(`${x.name} · ${x.event === "in" ? "punched IN" : x.event === "out" ? `punched OUT · ${x.hours} h` : "already done today"}`); setCode(""); } }); }}><input placeholder="Badge code" aria-label="Badge code" value={code} onChange={(e) => setCode(e.target.value)} className="num !w-32 sm:!w-44 !py-2 !px-3 uppercase min-w-0 max-sm:!w-auto max-sm:flex-1 max-sm:!h-12 max-sm:!px-4" /><Button variant="outline" aria-label="Punch" className="max-sm:!h-12 max-sm:!w-12 max-sm:!px-0"><QrCode size={16} /></Button></form>
+        <form className="ml-2 flex gap-1 max-sm:!ml-0 max-sm:![flex:1_1_100%] max-sm:!gap-2" data-badge-form onSubmit={(e) => { e.preventDefault(); const c = code.trim(); if (!c) return; start(async () => {
+          /* 0240: with no line the punch is kept on this device, with the moment it was typed, and sent when the line is back */
+          const r = await punchAnywhere({ kind: "labour", code: c }, `Badge ${c.toUpperCase()}`, "labour");
+          if ("queued" in r) { setErr(null); setToast(`Badge ${c.toUpperCase()} · punch saved on this device — sent when the line is back`); setCode(""); }
+          else if ("ok" in r) { setErr(null); setToast(punchWords(r)); setCode(""); }
+          else setErr(r.error); }); }}><input placeholder="Badge code" aria-label="Badge code" value={code} onChange={(e) => setCode(e.target.value)} className="num !w-32 sm:!w-44 !py-2 !px-3 uppercase min-w-0 max-sm:!w-auto max-sm:flex-1 max-sm:!h-12 max-sm:!px-4" /><Button variant="outline" aria-label="Punch" className="max-sm:!h-12 max-sm:!w-12 max-sm:!px-0"><QrCode size={16} /></Button></form>
         </div><div className="toolbar-group toolbar-end"><Button data-kbd-new onClick={() => setEdit({ daily_wage: 500, skill: "other" })}><Plus size={16} /> Labourer</Button></div>
       </div>
       {toast && <div className="feather p-3 text-sm flex items-center gap-2 border-mint"><Check size={15} className="text-mint" /> {toast}</div>}

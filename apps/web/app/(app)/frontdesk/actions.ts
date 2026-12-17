@@ -31,8 +31,10 @@ async function tellGuestBooked(s: Awaited<ReturnType<typeof createClient>>, id: 
       params: [firstName(g.full_name ?? "") || "Guest", session.restaurant.name, room ?? "-", waDate(b.check_in), waDate(b.check_out), String(b.booking_no)] });
   } catch { /* the booking stands either way */ }
 }
-/** Moves a booking that has not checked in to another room — offered when its own room is not ready. */
-export async function moveRoom(id: string, roomId: string) { const s = await createClient(); const { data, error } = await s.rpc("booking_move_room", { p_booking: id, p_room: roomId }); if (error) return { error: error.message }; bump(); return { ok: true as const, number: data as string }; }
+/** Moves a booking that has not checked in to another room — offered when its own room is not ready. 0240: with the client id
+ *  the device made (lib/offline/desk.ts), so a move whose answer was lost and is then queued is made once; every move is written
+ *  down in booking_moves. */
+export async function moveRoom(id: string, roomId: string, clientId?: string) { const s = await createClient(); const { data, error } = await s.rpc("booking_move_room", { p_booking: id, p_room: roomId, p_client_id: clientId ?? null }); if (error) return { error: error.message }; bump(); return { ok: true as const, number: data as string }; }
 export async function checkIn(id: string, clientId?: string) { const s = await createClient(); const { error } = await s.rpc("check_in", { p_booking_id: id, p_client_id: clientId ?? null }); if (error) return { error: error.message }; bump(); return { ok: true }; }
 export async function checkOut(id: string, payments: unknown, clientId?: string) {
   const p = z.array(paymentSchema).safeParse(payments); if (!p.success) return { error: "Enter payment" };

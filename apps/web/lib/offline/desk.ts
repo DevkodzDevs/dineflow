@@ -10,13 +10,18 @@
  * balance paid); a refusal is held for a person in the outbox, never dropped. A check-out waits for that stay's queued check-in
  * and folio lines to land first (sync.ts, `blocksCheckOut`).
  *
+ * 0240 (2026-12-17): moving a booking to a ready room is kept too. When it lands the room is checked again (not out of order or
+ * occupied, no other stay on those nights — and the database's own no-double-booking rule behind that); a room taken meanwhile is
+ * refused and held for a person with the reason, never a double booking. A check-in made after it waits for it (sync.ts,
+ * `waitsBehind`), so the guest is checked in to the room they were moved to.
+ *
  * Not kept on the device (they still say "no internet"): the final tax invoice, posting a restaurant order to the room, the late
- * check-out waiver, cancelling or moving a booking. A queued booking for a returning guest does not update that guest's record.
+ * check-out waiver, cancelling a booking. A queued booking for a returning guest does not update that guest's record.
  */
 import { bookingSchema, paymentSchema } from "@dineflow/shared";
 import { z } from "zod";
 import { sendOrQueue, enqueue } from "./sync";
-import { checkIn, checkOut, addCharge, createBooking } from "@/app/(app)/frontdesk/actions";
+import { checkIn, checkOut, addCharge, createBooking, moveRoom } from "@/app/(app)/frontdesk/actions";
 
 export type Queued = { ok: true; queued: true };
 const QUEUED: Queued = { ok: true, queued: true };
@@ -43,6 +48,14 @@ export async function addChargeAnywhere(bookingId: string, kind: "extra" | "disc
   const cid = id();
   return (await sendOrQueue(() => addCharge(bookingId, kind, description, amount, cid),
     () => enqueue("folio_charge", { booking_id: bookingId, kind, description: description.trim(), amount: Math.abs(amount), client_id: cid, at: now() }, `${label} · ${kind} · ₹${Math.abs(amount)}`))) ?? QUEUED;
+}
+
+/** Move a booking that has not checked in to another room (0240). `show.room` is the new room's number, for the screens that
+ *  draw what is still on this device. */
+export async function moveRoomAnywhere(bookingId: string, roomId: string, label = "Guest", roomNo = "") {
+  const cid = id();
+  return (await sendOrQueue(() => moveRoom(bookingId, roomId, cid),
+    () => enqueue("booking_move", { booking_id: bookingId, room_id: roomId, client_id: cid, at: now() }, `${label} · move to room ${roomNo}`.trim(), { room: roomNo }))) ?? QUEUED;
 }
 
 /** A new booking. Checked here as the server action checks it; the room is checked again when it lands. */

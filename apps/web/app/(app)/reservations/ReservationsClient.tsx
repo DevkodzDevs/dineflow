@@ -3,18 +3,24 @@ import { isMobile } from "@/lib/phone";
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
-import { Users, Phone, X, Armchair, BedDouble, Plus, Star, PartyPopper, Percent, ChevronLeft, ChevronRight, MessageCircle, Clock, AlarmClock, MoreHorizontal, ClipboardList, Check, CalendarDays, List, Undo2 } from "lucide-react";
+import { Users, Phone, X, Armchair, BedDouble, Plus, Star, PartyPopper, Percent, ChevronLeft, ChevronRight, MessageCircle, Clock, AlarmClock, MoreHorizontal, ClipboardList, Check, CalendarDays, List, Undo2, CloudOff } from "lucide-react";
 import { waHref, waDate, waTime, firstName } from "@/lib/wa";
 import { Button, Card, Field, Pill, Sheet, cn, Empty, useToast, FlapClock, ask, PhoneInput } from "@/components/ui";
 import { Say } from "@/components/ui/Say";
 import { SvcHead } from "@/components/ui/Service";
 import { useLive } from "@/lib/useLive";
-import { setReservation, addWalkIn, replyReview, draftReviewReply } from "./actions";
+import { replyReview, draftReviewReply } from "./actions";
+import { addReservationAnywhere, setReservationAnywhere, type AddShow } from "@/lib/offline/reserve";
+import { lineOnly } from "@/lib/offline/sync";
+import { useJobs } from "@/lib/offline/useJobs";
+import { useOffline } from "@/lib/offline/OfflineProvider";
 import { AiButton } from "@/components/ui/AiButton";
 import { Calendar, type Day } from "./Calendar";
 
 type R = { id: string; reservation_no: number; guest_name: string; guest_phone: string; on_date: string; at_time: string; party_size: number; occasion: string | null; note: string | null; status: string; table_id: string | null; offer_label: string | null; discount_pct: number; source: string; created_at: string;
-  booking_id?: string | null; stay?: { id: string; rooms: { number: string } | null; guests: { full_name: string } | null } | null };
+  booking_id?: string | null; stay?: { id: string; rooms: { number: string } | null; guests: { full_name: string } | null } | null;
+  /** 0240: a change to it is still on this device — the card shows it as it will be */
+  onDevice?: boolean };
 /** Someone staying now (page.tsx), for New booking's Room. */
 export type Stay = { id: string; room: string; guest: string; phone: string };
 type T = { id: string; name: string; capacity: number; status: string; busy?: "cleaning" | "order" | null };
@@ -37,8 +43,20 @@ const LATE_AFTER = 15;
  * booking — the time big, the name, how many — with Seat now, a call and the WhatsApp confirmation. The
  * month grid and the guests' reviews are the other two tabs.
  */
-export function ReservationsClient({ day, today, days, list, tables, reviews, month, ai = false, restaurant = "", stays = [], openNew = null, taken = [] }: { day: string; today: string; days: { date: string; n: number }[]; list: R[]; tables: T[]; reviews: V[]; month: Day[]; ai?: boolean; restaurant?: string; stays?: Stay[]; openNew?: { stay: string } | null; taken?: Taken[] }) {
+export function ReservationsClient({ day, today, days, list: served, tables, reviews, month, ai = false, restaurant = "", stays = [], openNew = null, taken: takenServed = [] }: { day: string; today: string; days: { date: string; n: number }[]; list: R[]; tables: T[]; reviews: V[]; month: Day[]; ai?: boolean; restaurant?: string; stays?: Stay[]; openNew?: { stay: string } | null; taken?: Taken[] }) {
   const toast = useToast(); const [pending, start] = useTransition();
+  /* 0240: what is still on this device (it outlives a reload). A change to a booking shows the booking as it will be once it has
+     gone — seated, done, cancelled — with "On this device"; a new booking has no number yet and is listed above the cards; a
+     table it took is not offered again. One held for a person (a refusal) is shown as the server has it. */
+  const { online } = useOffline();
+  const jobs = useJobs().filter((j) => !j.held).sort((a, b) => a.at - b.at);
+  const queuedSet = new Map<string, { status: string; table: string | null }>();
+  for (const j of jobs) if (j.kind === "reservation_set") { const a = j.args as { id: string; status: string; table?: string | null }; queuedSet.set(a.id, { status: a.status, table: a.table ?? queuedSet.get(a.id)?.table ?? null }); }
+  const queuedNew = jobs.filter((j) => j.kind === "reservation_add").map((j) => ({ id: j.id, ...(j.args as { name: string; date: string; time: string; party: number; table: string | null }), tableName: (j.show as AddShow | undefined)?.tableName ?? null }));
+  const list = served.map((r) => { const q = queuedSet.get(r.id); return q ? { ...r, status: q.status, table_id: q.table ?? r.table_id, onDevice: true } : r; });
+  const taken: Taken[] = [...takenServed, ...queuedNew.filter((q) => q.table).map((q) => ({ id: q.id, table_id: q.table!, on_date: q.date, at_time: q.time }))];
+  const seatedHere = new Set([...queuedSet.values()].filter((q) => q.status === "seated" && q.table).map((q) => q.table!));
+  const dayNew = queuedNew.filter((q) => q.date === day);
   const [tab, setTab] = useState<"day" | "month" | "reviews">("day");
   const opened = openNew ? stays.find((x) => x.id === openNew.stay) : undefined;
   const [walkIn, setWalkIn] = useState(!!openNew); const [seating, setSeating] = useState<R | null>(null);
@@ -86,7 +104,8 @@ export function ReservationsClient({ day, today, days, list, tables, reviews, mo
   const dayLabel = day === today ? `Today, ${fmt(day, { day: "numeric", month: "short" })}` : fmt(day, { weekday: "short", day: "numeric", month: "short" });
   const dayTables = days.find((d) => d.date === day)?.n ?? list.filter((r) => r.status !== "cancelled" && r.status !== "no_show").length;
   const move = (d: number) => { const x = new Date(`${day}T00:00:00Z`); x.setUTCDate(x.getUTCDate() + d); return `/reservations?date=${x.toISOString().slice(0, 10)}`; };
-  const act = (r: R, status: Parameters<typeof setReservation>[1], table?: string) => start(async () => { const x = await setReservation(r.id, status, table); if ("error" in x) toast(x.error!, "err"); else { toast(status === "seated" ? `${r.guest_name} seated` : `Marked ${status.replace("_", " ")}`); setSeating(null); setMore(null); } });
+  // 0240: kept on this device with no line, and sent — once, in order — when it is back
+  const act = (r: R, status: "seated" | "completed" | "cancelled" | "no_show", table?: string) => start(async () => { const x = await setReservationAnywhere(r, status, table); if ("error" in x) toast(x.error!, "err"); else { toast(`${status === "seated" ? `${r.guest_name} seated` : `Marked ${status.replace("_", " ")}`}${"queued" in x ? " — saved on this device, sent when the line is back" : ""}`); setSeating(null); setMore(null); } });
   const K: Record<Kind, { cls: string; w: "coming" | "late" | "at_table"; Icon: typeof Clock }> = { coming: { cls: "st-new", w: "coming", Icon: Clock }, late: { cls: "st-late", w: "late", Icon: AlarmClock }, seated: { cls: "st-ready", w: "at_table", Icon: Armchair } };
 
   /** one booking: the time big, who and how many, where it stands; Seat now, a call, the WhatsApp confirmation */
@@ -114,6 +133,7 @@ export function ReservationsClient({ day, today, days, list, tables, reviews, mo
               {r.stay?.rooms?.number && <span className="inline-flex items-center gap-1 text-[var(--color-violet)]" data-res-room><BedDouble size={14} aria-hidden />Room {r.stay.rooms.number}</span>}
               {r.occasion && <span className="inline-flex items-center gap-1"><PartyPopper size={14} aria-hidden />{r.occasion}</span>}
               {r.offer_label && <span className="inline-flex items-center gap-1 text-[var(--color-orange)]"><Percent size={13} aria-hidden />{r.discount_pct}% off</span>}
+              {r.onDevice && <span className="inline-flex items-center gap-1 text-[var(--color-label)]" data-res-device><CloudOff size={14} aria-hidden />On this device</span>}
             </div>
             {r.note && <p className="text-[13px] text-steel mt-1 truncate">“{r.note}”</p>}
           </div>
@@ -209,6 +229,17 @@ export function ReservationsClient({ day, today, days, list, tables, reviews, mo
         </div>
       </section>
 
+      {!online && <p className="mb-4 rounded-2xl bg-[var(--color-orange-2)] text-[var(--color-label)] border-l-4 border-[var(--color-orange)] px-4 py-3 text-[13.5px] font-semibold" role="status" data-offline-res>No internet — new bookings, seating, done, did not come and cancelling are kept on this device and sent when the line is back. Replying to a review waits for the line.</p>}
+      {/* 0240: new bookings taken with no line — no number yet; seated once they have gone */}
+      {tab === "day" && dayNew.length > 0 && (
+        <section className="mb-4 rounded-2xl bg-[var(--color-green-2)] text-[var(--color-label)] border-l-4 border-[var(--color-green)] px-4 py-3 min-w-0" role="status" data-res-device-new={dayNew.length}>
+          <div className="text-[13.5px] font-semibold flex items-center gap-1.5"><CloudOff size={15} className="shrink-0" aria-hidden />On this device, not sent yet · {dayNew.length === 1 ? "1 new booking" : `${dayNew.length} new bookings`}</div>
+          <ul className="mt-1.5 space-y-1 text-[13.5px]">
+            {dayNew.map((q) => <li key={q.id} className="flex items-baseline gap-2 min-w-0"><b className="num shrink-0">{q.time.slice(0, 5)}</b><span className="truncate font-semibold">{q.name}</span><span className="shrink-0">· <span className="num">{q.party}</span>{q.tableName ? ` · ${q.tableName}` : ""}</span></li>)}
+          </ul>
+          <p className="mt-1.5 text-[12.5px]">It is numbered when the line is back — seat it once it has gone.</p>
+        </section>
+      )}
       {tab === "day" ? (
         list.length === 0 ? <Empty title="No bookings for this day" hint="Add a booking" action={<Link href="/settings/storefront"><Button variant="gray">Set up the storefront</Button></Link>} /> : (
           <div className="grid gap-3 md:grid-cols-2 min-[100rem]:grid-cols-3" data-bookings>
@@ -239,9 +270,10 @@ export function ReservationsClient({ day, today, days, list, tables, reviews, mo
           <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
             {tables.map((t) => (
               /* 0166: a table being cleaned or with an order open cannot be seated (reservation_set refuses it too) */
-              <button key={t.id} disabled={t.status === "occupied" || !!t.busy} onClick={() => seating && act(seating, "seated", t.id)} data-seat-table={t.name} data-busy={t.busy ?? undefined}
+              /* 0240: a table seated from this device with no line is taken too, though the server does not know it yet */
+              <button key={t.id} disabled={t.status === "occupied" || !!t.busy || seatedHere.has(t.id)} onClick={() => seating && act(seating, "seated", t.id)} data-seat-table={t.name} data-busy={t.busy ?? (seatedHere.has(t.id) ? "device" : undefined)}
                 className={cn("card !min-h-16 p-3 text-center disabled:opacity-35", t.capacity < (seating?.party_size ?? 0) && "border-[var(--color-red)]/40", t.id === seating?.table_id && "ring-2 ring-[var(--color-tint)]")}>
-                <div className="font-display text-xl">{t.name}</div><div className="text-[11px] text-[var(--color-label-2)]">{t.busy === "cleaning" ? "Being cleaned" : t.busy === "order" || t.status === "occupied" ? "In use" : `${t.capacity} seats`}</div>
+                <div className="font-display text-xl">{t.name}</div><div className="text-[11px] text-[var(--color-label-2)]">{t.busy === "cleaning" ? "Being cleaned" : t.busy === "order" || t.status === "occupied" || seatedHere.has(t.id) ? "In use" : `${t.capacity} seats`}</div>
               </button>
             ))}
           </div>
@@ -279,7 +311,7 @@ export function ReservationsClient({ day, today, days, list, tables, reviews, mo
               </select></label></Field>}
           </div>
           <Field label="Note"><input value={w.note} onChange={(e) => setW({ ...w, note: e.target.value })} placeholder="Window table, birthday cake…" /></Field>
-          <Button className="w-full" size="lg" loading={pending} disabled={!w.name || !isMobile(w.phone)} onClick={() => start(async () => { const r = await addWalkIn(w); if ("error" in r) toast(r.error!, "err"); else { setWalkIn(false); toast("Booking added"); } })}>Add booking</Button>
+          <Button className="w-full" size="lg" loading={pending} disabled={!w.name || !isMobile(w.phone)} onClick={() => start(async () => { const r = await addReservationAnywhere(w, { tableName: tables.find((t) => t.id === w.table)?.name ?? null }); if ("error" in r) toast(r.error!, "err"); else { setWalkIn(false); toast("queued" in r ? "Booking saved on this device — it is added when the line is back" : "Booking added"); } })}>Add booking</Button>
         </div>
       </Sheet>
 
@@ -287,10 +319,11 @@ export function ReservationsClient({ day, today, days, list, tables, reviews, mo
         <div className="space-y-4">
           <div className="flex items-start gap-3">
             <p className="text-sm text-[var(--color-label-2)] flex-1">Shown publicly</p>
-            {ai && <AiButton label="Draft it" busy={drafting} onClick={() => { setDrafting(true); void draftReviewReply(replyTo!.id).then((r) => { if ("error" in r) toast(r.error!, "err"); else setReply(r.reply); }).finally(() => setDrafting(false)); }} />}
+            {ai && <AiButton label="Draft it" busy={drafting} onClick={() => { setDrafting(true); void lineOnly(() => draftReviewReply(replyTo!.id)).then((r) => { if ("error" in r) toast(r.error!, "err"); else setReply(r.reply); }).finally(() => setDrafting(false)); }} />}
           </div>
           <textarea rows={4} value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Thanks for visiting…" />
-          <Button className="w-full" loading={pending} disabled={!reply} onClick={() => start(async () => { await replyReview(replyTo!.id, reply); setReplyTo(null); toast("Reply posted"); })}>Post reply</Button>
+          {/* 0240: this screen is kept for offline use now — a reply needs the line and says so, never the error page */}
+          <Button className="w-full" loading={pending} disabled={!reply} onClick={() => start(async () => { const r = await lineOnly(() => replyReview(replyTo!.id, reply)); if ("error" in r && r.error) { toast(r.error, "err"); return; } setReplyTo(null); toast("Reply posted"); })}>Post reply</Button>
         </div>
       </Sheet>
     </>

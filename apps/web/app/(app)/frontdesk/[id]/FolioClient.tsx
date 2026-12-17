@@ -68,7 +68,9 @@ export function FolioClient({ booking: b, charges, totals: t, openOrders, otherO
   const mine = useJobs().filter((j) => (j.args as { booking_id?: string }).booking_id === b.id && !j.held);
   const inOnDevice = mine.some((j) => j.kind === "check_in"), outOnDevice = mine.some((j) => j.kind === "check_out");
   const linesOnDevice = mine.filter((j) => j.kind === "folio_charge").length;
-  const deviceNote = [inOnDevice && "the check-in", linesOnDevice > 0 && (linesOnDevice === 1 ? "a folio line" : `${linesOnDevice} folio lines`), outOnDevice && "the check-out"].filter(Boolean).join(", ");   // B6: the folio's writes need the line — offline they are off and say so
+  // 0240: a room move made from the board with no line — the check-in waits for it (sync.ts, waitsBehind)
+  const moveOnDevice = mine.find((j) => j.kind === "booking_move"); const moveTo = (moveOnDevice?.show as { room?: string } | undefined)?.room;
+  const deviceNote = [moveOnDevice && (moveTo ? `the move to room ${moveTo}` : "the room move"), inOnDevice && "the check-in", linesOnDevice > 0 && (linesOnDevice === 1 ? "a folio line" : `${linesOnDevice} folio lines`), outOnDevice && "the check-out"].filter(Boolean).join(", ");   // B6: the folio's writes need the line — offline they are off and say so
   const waive = (on: boolean) => start(async () => { const r = await lineOnly(() => waiveLate(b.id, on)); if ("error" in r) setErr(r.error!); else setErr(null); });
   const post = (o: O) => start(async () => { const r = await lineOnly(() => postOrderToRoom(o.id, b.id)); if ("error" in r) setErr(r.error!); else setErr(null); });
   const tone = b.status === "checked_in" ? "ready" : b.status === "reserved" ? "gold" : "served";
@@ -159,11 +161,12 @@ export function FolioClient({ booking: b, charges, totals: t, openOrders, otherO
           })()}
         </div>
         {b.status === "reserved" && b.checkin_token && <OnlineCheckin token={b.checkin_token} base={base} at={b.precheckin_at ?? null} pre={b.precheckin ?? null} guest={b.guests?.full_name ?? ""} phone={b.guests?.phone ?? null} property={restaurant.name} checkIn={b.check_in} />}
-        {!online && <p className="mt-4 rounded-2xl bg-[var(--color-orange-2)] text-[var(--color-label)] border-l-4 border-[var(--color-orange)] px-4 py-3 text-[13.5px] font-semibold" role="status" data-offline-desk="folio">No internet — check-in, check-out, folio lines and new bookings are kept on this device and sent when the line is back. The tax invoice, a restaurant order to the room and moving or cancelling a booking wait for the line.</p>}
+        {!online && <p className="mt-4 rounded-2xl bg-[var(--color-orange-2)] text-[var(--color-label)] border-l-4 border-[var(--color-orange)] px-4 py-3 text-[13.5px] font-semibold" role="status" data-offline-desk="folio">No internet — check-in, check-out, folio lines, new bookings and room moves are kept on this device and sent when the line is back. The tax invoice, a restaurant order to the room and cancelling a booking wait for the line.</p>}
         {saved && <p className="mt-4 rounded-2xl bg-[var(--color-green-2)] text-[var(--color-label)] border-l-4 border-[var(--color-green)] px-4 py-3 text-[13.5px] font-semibold" role="status" data-desk-saved>{saved}</p>}
         {!saved && deviceNote && <p className="mt-4 rounded-2xl bg-[var(--color-green-2)] text-[var(--color-label)] border-l-4 border-[var(--color-green)] px-4 py-3 text-[13.5px] font-semibold" role="status" data-desk-device>On this device, not sent yet: {deviceNote}.</p>}
         {b.status === "checked_in" && linesOnDevice > 0 && !outOnDevice && <p className="mt-2 text-[13px] text-steel" data-desk-wait>Check-out waits until the folio line on this device has gone — it changes the bill.</p>}
-        {b.status === "reserved" && <Button size="lg" className="mt-4 w-full" disabled={pending || !!saved || inOnDevice} onClick={() => start(async () => { const r = await checkInAnywhere(b.id, b.guests?.full_name ?? "Guest"); if ("error" in r) setErr(r.error!); else if ("queued" in r) { setErr(null); setSaved("Check-in saved on this device — it is sent when the line is back."); } })}><LogIn size={16} /> Check in guest</Button>}
+        {b.status === "reserved" && moveOnDevice && !inOnDevice && <p className="mt-2 text-[13px] text-steel" data-desk-wait="move">Check-in waits until the room move on this device has gone — the guest is checked in to the new room.</p>}
+        {b.status === "reserved" && <Button size="lg" className="mt-4 w-full" disabled={pending || !!saved || inOnDevice || !!moveOnDevice} onClick={() => start(async () => { const r = await checkInAnywhere(b.id, b.guests?.full_name ?? "Guest"); if ("error" in r) setErr(r.error!); else if ("queued" in r) { setErr(null); setSaved("Check-in saved on this device — it is sent when the line is back."); } })}><LogIn size={16} /> Check in guest</Button>}
         {b.status === "checked_in" && (
           <div className="mt-4 grid gap-4 grid-cols-[repeat(auto-fit,minmax(15rem,1fr))]">
             <Card><h3 className="text-lg mb-3">Add to folio</h3>

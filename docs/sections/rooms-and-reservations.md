@@ -5,7 +5,7 @@
 `Calendar.tsx` · `app/(app)/facilities/FacilitiesClient.tsx` · each `actions.ts`
 **Reads** `rooms`, `room_types`, `bookings`, `housekeeping_tasks`, `reservations`, `dining_tables`,
 `offers`, `reviews`, `profiles`, `facilities`, `facility_bookings`
-**Writes** `reservation_set`, facility actions
+**Writes** `reservation_set`, `reservation_add` (0240), facility actions
 
 ## What it is
 
@@ -206,10 +206,35 @@ already chosen, or one that fits the party."
   within 90 min of the chosen time on the chosen day, and — for a time within 90 min of now, today — no open order, no cleaning job and
   is not occupied. *Auto* stays (it reads "Auto · none free now" when nothing is). Under it, "3 of 5 free" / "No table seats them"
   (`[data-new-table-free]`). A table chosen and then made busy by another date, time or party goes back to Auto. **`addWalkIn`** checks
-  the 90 minutes again on save ("T3 is booked at 19:30 — pick another table or Auto").
+  the 90 minutes again on save ("T3 is booked at 19:30 — pick another table or Auto") — since 2026-12-17 inside `reservation_add` (0240).
 
 ## 2026-11-10 — WhatsApp after the write (0177)
-- `reservations/actions.ts`: **`setReservation(…, "confirmed")`** and **`addWalkIn`** (which now inserts `.select("id")`) call
+- `reservations/actions.ts`: **`setReservation(…, "confirmed")`** and **`addWalkIn`** (which now inserts `.select("id")`; since 0240 it calls `reservation_add` and takes the id it returns) call
   `tellGuestConfirmed` → `dineflow_reservation` to `guest_phone` (first name, property, `waDate`, `waTime`, party, reservation no;
   dedupe `reservation:<id>:confirmed`). Queued through `wa_queue` after `reservation_set` succeeds — the RPC is untouched; off
   when the add-on, the settings or the switch is off; never fails the action. [settings.md](settings.md), [api-routes.md](api-routes.md).
+
+## 2026-12-17 — offline: table bookings are kept on the device (0240)
+- **Kept** (`lib/offline/reserve.ts`, as the front desk's desk.ts): **New booking** (`addReservationAnywhere` → `addWalkIn`, else
+  the outbox's `reservation_add`) and **Seat now / Done / Did not come / Cancel** (`setReservationAnywhere` → `setReservation`, else
+  `reservation_set`). Each carries a client id (sent online too) and the moment it was done: a party is seated at the time they sat
+  down, a booking is dated when it was typed. New booking is now an RPC, **`reservation_add`** (data-and-rls.md 0240) — it was a
+  straight insert from `addWalkIn`: it numbers the booking as before and checks the chosen table is still free then.
+- **On screen offline:** a note (`[data-offline-res]`): "No internet — new bookings, seating, done, did not come and cancelling are
+  kept on this device and sent when the line is back. Replying to a review waits for the line." A card changed on the device shows
+  its new state with **On this device** (`[data-res-device]`); new bookings still on the device are listed above the cards
+  (`[data-res-device-new]`, "On this device, not sent yet · 1 new booking", time, name, party, table; "It is numbered when the line
+  is back — seat it once it has gone."); a table seated on this device is *In use* on the Seat sheet (`data-busy="device"`).
+  The toasts say "… — saved on this device, sent when the line is back" / "Booking saved on this device — it is added when the
+  line is back".
+- **When it lands every check runs again:** a new booking's table has no other booking within 90 min; a party is seated only at
+  a table with no open order that is not being cleaned (0166); a booking that moved on meanwhile is not turned back — a cancelled booking is not seated, a seated party is not
+  cancelled ("… meanwhile"). A refusal is held for a person in the outbox, never dropped. A second change to the same booking
+  waits for the first (`waitsBehind`).
+- **Still needs the line:** **Confirm** (it sends the guest's WhatsApp), replying to a review (Draft and Post through `lineOnly`).
+  A booking still on the device cannot be seated or cancelled until it has gone (it has no number yet). A booking that
+  lands from the outbox sends **no WhatsApp confirmation** (the online one does). Only this screen draws a change still on the
+  device: the front desk's *Table bookings* lane and the Orders floor show it once it has landed.
+- Checked: `dry0240.mjs` 86/86 rolled back (numbering, trim, device time, replay once, the 90-minute clash, a waiter refused, the
+  "meanwhile" refusals, an open order refused); `more.test.ts` (the calls, the refusals held, the order); `p0240.mjs` in a browser with the line cut (seat, cancel, a new booking —
+  testing-and-gates.md). 0240 is not applied.

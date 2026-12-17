@@ -232,7 +232,7 @@ present; only the owner changes it (Settings → Attendance, `set_attendance_set
 | Way | Who does it | Path |
 | --- | --- | --- |
 | Manual | owner / manager / supervisor (staff); any staff (labour) | Labour card *Mark present* → `labour_mark`; Staff → *Attendance today* → `staff_mark` |
-| QR badge | whoever holds the scanner | `/scan`: `df:lab:<code>` → `labour_punch`, `df:staff:<staff_code>` → `staff_punch_code` (first scan in, next out) |
+| QR badge | whoever holds the scanner | `/scan`: `df:lab:<code>` → `labour_punch`, `df:staff:<staff_code>` → `staff_punch_code` (first scan in, next out); Labour → the badge field (`labour_punch`). **Kept offline since 0240** |
 | Fingerprint / Face ID | the person, on their own phone | a passkey (WebAuthn, `@simplewebauthn` v13), platform authenticator, user verification required |
 | Selfie + location | the person, on their own phone | a photo (shrunk to 640px JPEG in the browser) and a GPS fix inside `attend_radius_m` of `attend_lat/lng` |
 
@@ -376,3 +376,26 @@ year. See [my-day.md](my-day.md).
   punch link could add their own phone and punch for them. Labour → the worker → **Reset Fingerprint / Face ID**
   (`[data-reset-faceid]`, `resetPasskeys` → `attendance_passkey_reset`, owner/manager/supervisor, audited) frees it for a new
   phone. Staff with their own sign-in are unchanged (their password is the proof).
+
+## 2026-12-17 — a badge punch is kept offline; Fingerprint / Face ID and selfie need the line (0240)
+- **Kept on the device:** the **QR badge** way — `/scan` reading `df:lab:<code>` or `df:staff:<staff_code>` (scan.md) and Labour's
+  *Badge code* field (`[data-badge-form]`). `lib/offline/attend.ts` `punchAnywhere`: the server action when the line is up
+  (`punch` / `punchStaff` / `punchCode`, each now sending a client id), else the outbox (`punch` for a labour badge, `staff_punch`
+  for a staff card) with the moment the badge was read. Toast: "Badge L-7 · punch saved on this device — sent when the line is
+  back"; online it says "Ravi · punched IN" / "Ravi · punched OUT" / "Ravi · already done today" (`punchWords`; the old
+  toast printed "OUT · undefined h" — `_attend` gives `hours` only with "done", and the hours show only when it does).
+- **When it lands** (`_attend`, data-and-rls.md 0240): the badge still live, QR attendance still on (*qr attendance is turned off
+  for this property* is held for a person); a punch sent again is the punch already made; the time is the device's — refused, and
+  held for a manager, if it is more than 5 minutes ahead of the server or more than 24 hours old (*a manager marks that day by
+  hand*); the day is that moment's IST day; a punch older than the recorded *in* moves the *in* earlier.
+- **Needs the line, on purpose:** **Fingerprint / Face ID** (a one-use WebAuthn challenge the server made, verified at that
+  moment) and **Selfie + location** (the distance and the photo are checked and kept by the server). `PunchPanel` turns its punch
+  buttons off with no line and says so (`[data-punch-offline]`: "No internet — a fingerprint / Face ID or selfie punch is checked
+  by the server at that moment … Try again when you're back online, or scan your badge — a badge punch is kept on the device that
+  scans it …"); a send that gets no answer says the same instead of an error page. My day says it too (my-day.md). A staff
+  member's own phone does **not** get a badge-punch button of its own: a badge is read by whoever holds the scanner, as before.
+- **Manual** marking (`labour_mark`, `staff_mark`) is unchanged and needs the line.
+- Checked: `dry0240.mjs` 86/86 rolled back (replay once, device time and IST day, +2 h and −25 h refused writing nothing, a clock
+  2 min fast taken as now, method off refused, another property and anon refused); `more.test.ts` (each kind reaches its own
+  call with the client id and time; an old `punch` job without one is sent as before); `p0240.mjs` (Labour's field and Scan with
+  the line cut). 0240 is not applied.

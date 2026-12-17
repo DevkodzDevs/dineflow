@@ -6,7 +6,12 @@ import { Camera, Upload, Leaf, Drumstick, BedDouble, HardHat, Boxes, UtensilsCro
 import { Button, Field, Card, Pill, cn, PhoneInput } from "@/components/ui";
 import { formatINR } from "@/lib/format";
 import { QUICK_QTY, INGREDIENT_CATEGORIES, LABOUR_SKILLS, UNITS, type ScanResult } from "@dineflow/shared";
-import { lookupCode, createProductFromScan, stockFromScan, createDishFromScan, createLabourFromScan, punch, punchStaff, roomQuick } from "./actions";
+import { lookupCode, createProductFromScan, stockFromScan, createDishFromScan, createLabourFromScan, roomQuick } from "./actions";
+import { badgeOf, punchAnywhere, punchWords, type Badge } from "@/lib/offline/attend";
+import { isOnline, isNetworkError, markUnreachable } from "@/lib/offline/sync";
+
+/** 0240: with no line a badge is punched on this device; anything else scanned needs the server to look it up */
+const NO_LOOKUP = "No internet — looking up a code needs the line. A staff or labour badge (its QR) is punched on this device and sent when the line is back.";
 
 type Mode = "idle" | "camera" | "result";
 type Found = Awaited<ReturnType<typeof lookupCode>>;
@@ -45,12 +50,29 @@ export function ScanClient({ categories, recent, aiEnabled, idScan = false, prop
   const stopCamera = () => { readerRef.current?.stop(); readerRef.current = null; const v = videoRef.current; (v?.srcObject as MediaStream | null)?.getTracks().forEach((t) => t.stop()); if (v) v.srcObject = null; };
   useEffect(() => { const code = new URLSearchParams(window.location.search).get("code"); if (code) handleCode(code, "manual"); return () => stopCamera(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /* a badge punched: in or out, or — 0240, no line — kept on this device with the moment it was read; a refusal said plainly */
+  const punchBadge = async (b: Badge, label?: string) => {
+    const p = await punchAnywhere(b, label);
+    if ("queued" in p) { setToast(`${label ?? `Badge ${b.code}`} · punch saved on this device — sent when the line is back`); setManual(""); }   // a typed badge left in the box would punch again on Enter
+    else if ("ok" in p) { setToast(punchWords(p)); setManual(""); }
+    else setErr(p.error);
+  };
+  /* no line (or no answer to the look-up): a badge is punched on the device, anything else waits for the line — the scan screen
+     never falls to the error page (0240) */
+  const offlineCode = async (code: string) => {
+    setBusy(null); stopCamera(); setMode("idle"); setFound(null);
+    const b = badgeOf(code);
+    if (b) await punchBadge(b); else setErr(NO_LOOKUP);
+  };
   const handleCode = async (code: string, source: "barcode" | "manual") => {
-    setBusy("Looking up…"); setErr(null);
-    const r = await lookupCode(code);
+    setBusy("Looking up…"); setErr(null); setToast(null);
+    if (!isOnline()) return offlineCode(code);
+    let r: Found;
+    try { r = await lookupCode(code); }
+    catch (e) { if (!isNetworkError(e)) throw e; markUnreachable(); return offlineCode(code); }
     setFound(r); setMode("result"); setBusy(null); stopCamera();
-    if (r.kind === "labour" && "labourer" in r) { /* badge scan → punch */ const p = await punch(r.labourer.code); if ("event" in p) setToast(`${p.name} punched ${p.event === "in" ? "IN" : p.event === "out" ? `OUT · ${p.hours} h` : "(already done today)"}`); }
-    if (r.kind === "staff" && "person" in r && r.person) { const p = await punchStaff(String(r.person.staff_code)); if ("event" in p) setToast(`${p.name} punched ${p.event === "in" ? "IN" : p.event === "out" ? `OUT · ${p.hours} h` : "(already done today)"}`); else if ("error" in p) setErr(p.error ?? null); }
+    if (r.kind === "labour" && "labourer" in r) await punchBadge({ kind: "labour", code: String(r.labourer.code) }, r.labourer.full_name);   // badge scan → punch
+    if (r.kind === "staff" && "person" in r && r.person) await punchBadge({ kind: "staff", code: String(r.person.staff_code) }, r.person.full_name);
     if (r.kind === "unknown" && source === "barcode") setAi({ kind: "ingredient", name: "", confidence: 0, unit: "kg", barcode: code, category: "grocery" });
   };
   const snap = async () => {

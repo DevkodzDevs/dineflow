@@ -1290,6 +1290,7 @@ compute is on.
   list it belongs to until it lands (the toast says *saved on this device*; the shell's pill counts it).
 - **Since 2026-12-12 (0228, B6b)** the front desk is kept too: check-in, a folio line, check-out with its payment and a new
   booking (`lib/offline/desk.ts`; jobs `check_in`, `folio_charge`, `check_out`, `booking_new`) — front-desk.md.
+- **Since 2026-12-17 (0240)** a badge punch, table bookings and a front-desk room move are kept too — the section at the end.
 - Checked: `dry199.mjs` 31; `local.test.ts` + `outbox.test.ts` (+5: a Manual bill as a local order, its bill after it, *already
   done* dropped, *already on it* and *manual billing is off* held); `offline199.mjs` 19 in a real browser with the line cut.
 
@@ -1521,3 +1522,34 @@ section opened it until the next reload. The three are one pure function now, `l
 (tests in routeModule.test.ts); the layout redirects by it, and `components/ModuleGate.tsx` wraps the page and asks it again
 on every `usePathname` change — a locked path draws nothing and `router.replace`s to where a reload would have gone
 (`/<home>?locked=<key>`, Cleaning and Work records → /work). It is the screen's lock; the data stays behind RLS and the RPCs.
+
+## 2026-12-17 — offline: a badge punch, table bookings and a room move (0240)
+- The same pattern as 0199 / 0228, nothing new invented: the screen's own server action when the line is up, else the outbox, with
+  a client id made on the device (sent online too — a lost answer then a replay lands once) and the moment it was done.
+  - **Attendance by badge** — `lib/offline/attend.ts`: `badgeOf` (`df:lab:` / `df:staff:`), `punchAnywhere`, `punchWords`. Jobs
+    `punch` (a labour badge; now `{ code, client_id, at }` — a job left by the old code without them is sent as before) and the
+    new **`staff_punch`**. Scan punches a badge with no line and says anything else needs it (scan.md); Labour's badge field
+    likewise (staff-and-labour.md). **Fingerprint / Face ID and selfie stay line-only** (the server checks a one-use challenge, or
+    the distance and the photo, at that moment): `PunchPanel` and My day say so plainly.
+  - **Table bookings** — `lib/offline/reserve.ts`: `addReservationAnywhere` (job **`reservation_add`**), `setReservationAnywhere`
+    (job **`reservation_set`**: seated, done, did not come, cancelled). Confirm (WhatsApp) and review replies stay line-only
+    (rooms-and-reservations.md).
+  - **A room move** — `desk.ts` `moveRoomAnywhere` (job **`booking_move`**). Availability is checked again when it lands; never a
+    double booking (front-desk.md).
+- **One thing at a time** (`sync.ts`, exported **`waitsBehind(x, j)`**, unit-tested): a `reservation_set` waits for an earlier `reservation_set`
+  of the same reservation, a `booking_move` for an earlier move of the same stay, and a `check_in` for an earlier `booking_move` of its
+  stay (the guest is checked in to the room they were moved to). Earlier = `at`, then the job id, so two jobs made in the same
+  millisecond never wait on each other. A held job still counts: a held move keeps its stay's check-in back until a person lets it
+  go; another stay's jobs go on.
+- **`permanent`** gained *turned off, this punch is, not open to you, is booked at, is booked for, meanwhile, already has #, can change
+  room, say who, say how many, give the guest, give the date* — refusals held for a person at once, never retried blindly.
+- **Kept on the device** (`OFFLINE_SCREENS`): `/reservations` and `/labour` added (by module, as the others; `/scan` already was).
+  sw.js not bumped — its own files did not change.
+- **Still needs the line:** Fingerprint / Face ID and selfie punches, manual attendance marking, confirming a table booking (it sends
+  WhatsApp), review replies, posting a restaurant order to a room (another branch is changing bill payment), the tax invoice,
+  cancelling a room booking; changing a stay's dates has no action yet. A queued table booking has no number until it lands and
+  cannot be seated before; it sends no WhatsApp when it lands.
+- Checked: `lib/offline/more.test.ts` **30** (each new job reaches its own call with the client id and time; 16 refusals held at
+  once; the order rules above, a held move, a same-millisecond tie; `badgeOf` / `punchWords`; the helpers online send the client
+  id, a "Failed to fetch" queues with the same id and flips the app offline). `dry0240.mjs` 86/86 rolled back (data-and-rls.md).
+  `p0240.mjs` 32/32 in a browser with the line cut (the client half; testing-and-gates.md). 0240 is not applied.

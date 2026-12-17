@@ -10,9 +10,11 @@ import { queueWhatsApp } from "@/lib/whatsapp";
 import { waDate, waTime, firstName } from "@/lib/wa";
 const bump = () => ["/reservations", "/orders", "/tables", "/dashboard"].forEach((p) => revalidatePath(p));
 
-export async function setReservation(id: string, status: "confirmed" | "seated" | "completed" | "cancelled" | "no_show", tableId?: string | null) {
+/** 0240: with the client id the device made (lib/offline/reserve.ts), so a change whose answer was lost and is then queued lands
+ *  once, and one that waited is not turned back if the booking moved on meanwhile (reservation_set says so). */
+export async function setReservation(id: string, status: "confirmed" | "seated" | "completed" | "cancelled" | "no_show", tableId?: string | null, clientId?: string) {
   const s = await createClient();
-  const { error } = await s.rpc("reservation_set", { p_id: id, p_status: status, p_table: tableId ?? null });
+  const { error } = await s.rpc("reservation_set", { p_id: id, p_status: status, p_table: tableId ?? null, p_client_id: clientId ?? null });
   if (error) return { error: error.message };
   if (status === "confirmed") await tellGuestConfirmed(s, id);   // 0177: queued, best effort — the write above is done
   bump(); return { ok: true };
@@ -28,24 +30,17 @@ async function tellGuestConfirmed(s: Awaited<ReturnType<typeof createClient>>, i
       params: [firstName(v.guest_name ?? "") || "Guest", session.restaurant.name, waDate(v.on_date), waTime(v.at_time), String(v.party_size ?? 2), String(v.reservation_no ?? "")] });
   } catch { /* the reservation is confirmed either way */ }
 }
-export async function addWalkIn(v: { name: string; phone: string; date: string; time: string; party: number; note: string; table?: string; stay?: string }) {
-  const s = await createClient(); const { data: { user } } = await s.auth.getUser();
-  const { data: p } = await s.from("profiles").select("restaurant_id").eq("id", user!.id).maybeSingle();
-  const rid = p?.restaurant_id ?? (await s.rpc("admin_acting_as")).data;
-  // a table chosen must still be free then (2026-11-04): no other live booking on it within 90 min that day — the sheet offers
-  // only free tables, this catches one booked from another screen meanwhile
-  if (v.table) {
-    const { data: near } = await s.from("reservations").select("at_time, dining_tables(name)").eq("table_id", v.table).eq("on_date", v.date).in("status", ["requested", "confirmed", "seated"]);
-    const toMin = (t: string) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
-    const clash = ((near ?? []) as unknown as { at_time: string; dining_tables: { name: string } | null }[]).find((r) => Math.abs(toMin(r.at_time) - toMin(v.time)) < 90);
-    if (clash) return { error: `${clash.dining_tables?.name ?? "That table"} is booked at ${clash.at_time.slice(0, 5)} — pick another table or Auto.` };
-  }
-  const { data: last } = await s.from("reservations").select("reservation_no").order("reservation_no", { ascending: false }).limit(1).maybeSingle();
-  // a table chosen now is held for them when their time comes; none — one that seats them is given then (0154). Another
-  // property's table is refused by the same-property trigger. A guest staying here names their stay (0157, booking_id) —
-  // another property's stay is refused the same way.
-  const { data: made, error } = await s.from("reservations").insert({ restaurant_id: rid, reservation_no: (last?.reservation_no ?? 0) + 1, guest_name: v.name, guest_phone: v.phone, on_date: v.date, at_time: v.time, party_size: v.party, note: v.note, status: "confirmed", source: "phone", table_id: v.table || null, booking_id: v.stay || null }).select("id").maybeSingle();
+export type NewTableBooking = { name: string; phone: string; date: string; time: string; party: number; note: string; table?: string; stay?: string };
+/** A booking taken at the desk (New booking). 0240: through reservation_add — it was a straight insert from here — which checks
+ *  the table chosen is still free then (no other live booking on it within 90 minutes that day; the sheet offers only free tables,
+ *  this catches one booked from another screen meanwhile), numbers it, and — with the client id the device made
+ *  (lib/offline/reserve.ts) — lands once. A table chosen now is held for them when their time comes; none — one that seats them
+ *  is given then (0154). A guest staying here names their stay (0157); another property's table or stay is refused. */
+export async function addWalkIn(v: NewTableBooking, clientId?: string) {
+  const s = await createClient();
+  const { data, error } = await s.rpc("reservation_add", { p_name: v.name, p_phone: v.phone, p_date: v.date, p_time: v.time, p_party: v.party, p_note: v.note || null, p_table: v.table || null, p_stay: v.stay || null, p_client_id: clientId ?? null });
   if (error) return { error: error.message };
+  const made = data as { id?: string } | null;
   if (made?.id && v.phone) await tellGuestConfirmed(s, made.id);   // 0177: a booking taken by phone is confirmed at once
   await holdDue(s); bump(); return { ok: true };
 }

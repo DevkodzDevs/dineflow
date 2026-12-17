@@ -462,9 +462,10 @@ The owner: "the app should run offline" — and chose to build it on the live da
   device** and the board toasts "Booking saved on this device — it is confirmed when the line is back" (no folio to open yet).
   The note (`[data-offline-desk]`) now reads: "No internet — check-in, check-out, folio lines and new bookings are kept on this
   device and sent when the line is back. The tax invoice, a restaurant order to the room and moving or cancelling a booking wait
-  for the line."
+  for the line." *(Since 2026-12-17 a room move is kept too and the words changed — 0240, the section at the end.)*
 - **Still needs the line:** the final tax invoice, posting a restaurant order to a room, the late check-out waiver, cancelling or
-  moving a booking. A queued booking for a returning guest does not update the guest's record and sends no WhatsApp welcome.
+  moving a booking (*moving: kept since 2026-12-17, 0240*). A queued booking for a returning guest does not update the guest's
+  record and sends no WhatsApp welcome.
 - **Checked:** `dry0228.mjs` 25/25 rolled back (replays land once; the times honoured; a 5-day-old time replaced; a clash refused;
   the late fee as-of; the invoice replay pays nothing twice; old-style calls work). `outbox.test.ts` +9 (a check-out waits on its
   stay's check-in and on a held folio line but not on another stay's; it follows in the same pass with its client id and time; six
@@ -484,3 +485,27 @@ Arrivals carried Check in alone, so a guest who called off on the day stayed on 
 Their foot is now Cancel + Check in (`arrivalBtn` in FrontDeskClient, `[data-arrival-keys]`; compact rows: the ✕
 `[data-cancel-compact]` beside Check in). The same `cancelBooking` as Upcoming: a `reserved` booking only, asks first, the
 room back to available.
+
+## 2026-12-17 — offline: a room move is kept on the device too (0240)
+- **Move to N · ready now** (the arrival card, `[data-move-room]`) goes through `moveRoomAnywhere` (`lib/offline/desk.ts`): the
+  server action when the line is up (`moveRoom` now sends the client id too), else the outbox (`booking_move`, with the moment it
+  was pressed). Offline it toasts "… · move to room N saved on this device — sent when the line is back", and the card shows
+  **Move to N · on this device** (`[data-move-device]`) in place of the button until it has gone.
+- **When it lands availability is checked again** (`booking_move_room`, data-and-rls.md 0240): the room still not out of order or
+  occupied, no other stay on those nights, the guest not checked in meanwhile. A refusal (*room N is booked for some of those
+  nights*, *room N is not free*, *only a booking that has not checked in can change room*) is held for a person in the outbox with
+  that reason, never retried blindly — and the stay stays where it was: **never a double booking**. Every move is written down
+  (`booking_moves`: from, to, who, when) and a move sent again is not made twice.
+- **The check-in waits for the move.** While a move for the stay is on the device, the board's *Check in* and the folio's *Check
+  in guest* are off ("Check-in waits until the room move on this device has gone — the guest is checked in to the new room",
+  `[data-desk-wait="move"]`), and the folio's *On this device, not sent yet* names "the move to room N". The outbox also sends that
+  stay's `check_in` only after its `booking_move` (`waitsBehind`, shell-and-nav.md). A move held for a person does not hold the
+  buttons; a check-in queued behind it waits until the person lets the move go.
+- The offline note (`[data-offline-desk]`, board and folio) now reads: "No internet — check-in, check-out, folio lines, new
+  bookings and room moves are kept on this device and sent when the line is back. The tax invoice, a restaurant order to the room
+  and cancelling a booking wait for the line."
+- **Still needs the line:** the tax invoice, posting a restaurant order to a room (another branch is changing bill payment), the
+  late check-out waiver, cancelling a booking. Changing a stay's dates has no action yet.
+- Checked: `dry0240.mjs` 86/86 rolled back (data-and-rls.md); `more.test.ts` (the check-in waits for the move, a held move holds
+  only its own stay, a second move to the same stay waits for the first); `p0240.mjs` 32/32 in a browser with the line cut — the
+  client half (testing-and-gates.md). 0240 is not applied, so the landing is proved by the dry run only.

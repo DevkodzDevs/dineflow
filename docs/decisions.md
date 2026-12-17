@@ -57,6 +57,13 @@ detail.)
 - 2026-12-17 — The bill page and the printed bill show the payments so far and the balance; the guest's pay link and Scan to
   pay ask for the balance, not the total.
 
+- 2026-12-17 — More writes save offline and sync once, dated when done (0240): a badge (QR) punch at Scan or Labour, table bookings
+  (new, seated, done, did not come, cancelled) and the front desk's room move. This reverses the line above for **move**, and 0199's
+  "attendance needs the line, on purpose" for the **badge** alone. Fingerprint / Face ID and selfie punches (checked by the server at
+  that moment), confirming a table booking (WhatsApp), posting an order to a room, the tax invoice and cancelling a booking still
+  need the line. A move that lands onto a room taken meanwhile is refused and held with its reason — never a double booking; a
+  punch ahead of the clock or more than a day old is refused, never made "now". staff-and-labour.md, rooms-and-reservations.md.
+
 ## Plans, add-ons and membership
 
 - 2026-11-09 — Every "unwanted" item is an add-on: a Master control switch per plan and per property, not a deletion.

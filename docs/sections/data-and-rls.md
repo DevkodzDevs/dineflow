@@ -1896,3 +1896,50 @@ Notifications when the app is closed (shell-and-nav.md, *Web Push*). Two tables,
   changes nothing; the keys unreadable; direct INSERT / UPDATE refused; anon refused on all four functions and both tables; the cap
   of ten; the service role's writes; once-only hand-over; the cascade; nothing left after (no table, no property, no login).
   Disk check first, every run: `pg_timezone_names` 987/140/164 ms (the script refused on the cold first read, re-timed 76/76/76), and on the final run 472/75/75. **Not applied.**
+
+## 0240 — more writes offline: a badge punch, a table booking, a room move (2026-12-17, written and dry-run; NOT applied)
+Numbered 0240 because 0231–0239 are held by other branches. The same pattern as 0199 / 0228: a client id made on the device (sent
+again = landed once) and the moment it was done; every check the live call makes runs again when it lands; a refusal is held on
+the device for a person (shell-and-nav.md). Additive: three `client_id` columns, one table, two new functions, five re-made with
+two more arguments (defaults — the old ones are dropped first, so a call by the old names works as before). Role checks unchanged.
+
+- **Attendance.** `attendance_punches.client_id` + unique `attendance_punches_client_idx (restaurant_id, client_id) where client_id
+  is not null`. New `_punch_at(p_at, p_client_id)` (revoked from public / anon / authenticated, as `_offline_at`): no client id or no
+  time → `now()`; more than **5 minutes ahead** → *this punch is dated ahead of now — check the clock on the device that made it*;
+  more than **24 hours old** → *this punch is more than a day old — a manager marks that day by hand* (a punch is pay: a wrong time
+  is refused, not turned into now; `_offline_at`'s 3 days is for sales); a clock a few minutes fast is taken as now.
+  `_attend(…, p_client_id uuid default null, p_at timestamptz default null)` (service role only, as before): a replay returns the
+  punch already made (`again: true`); the method switch is checked as before; the day is the punch's IST day; a punch from before
+  the recorded *in* (it waited on a device) moves `in_at` earlier — never an *out* before the *in*. `staff_punch_code(p_code,
+  p_client_id, p_at)` and `labour_punch(p_code, p_client_id, p_at)` pass them on (authenticated, service_role). Fingerprint /
+  Face ID and selfie still need the line (a one-use challenge, the distance and the photo are checked at that moment).
+- **Table bookings.** `reservations.client_id` + `reservations_client_idx`. New **`reservation_add(p_name, p_phone, p_date, p_time,
+  p_party, p_note, p_table, p_stay, p_client_id, p_at) returns {id, reservation_no}`** replaces the screen's straight insert:
+  *sign in first*; `has_module('reservations')` (the table's own insert rule, `module_wall_insert`) else *Reservations is not open to
+  you here*; one at a time per property (advisory lock); the client id dedupes; name, phone, date + time, party 1–500 asked for in
+  words; the table must be this property's and free then (no other live booking on it within 90 min that day: *T3 is booked at 19:30
+  — pick another table or Auto*); the stay this property's; numbered max + 1 as before; `confirmed`, source `phone`, dated
+  `_offline_at`. `reservation_set(p_id, p_status, p_table, p_client_id, p_at)`: `seated_at` is when they sat down; with a client
+  id a change already made is done (seated → completed counts; cancelled and no-show stand for each other) and one overtaken is
+  refused — *… 's booking was cancelled meanwhile — not seated*, *… was seated meanwhile — the booking is not cancelled*; without one
+  the old rule stands. The table checks (0166) unchanged.
+- **Room moves.** New table **`booking_moves`** (`restaurant_id`, `booking_id` → bookings on delete cascade, `from_room`, `to_room`,
+  `client_id`, `created_by`, `created_at`): unique client index, indexes on property and booking; RLS on, `booking_moves_read` (select,
+  this property — `(select auth_restaurant_id())`), anon and authenticated revoked, then select granted to authenticated; written only
+  by the function. `booking_move_room(p_booking, p_room, p_client_id, p_at)`: a client id already in `booking_moves` returns that
+  move's room and changes nothing (a move sent again is never made twice, even after the stay was moved again); the old checks run
+  as they did (*only a booking that has not checked in can change room*, *room N is not free*, *room N is booked for some of those
+  nights*); the `bookings_no_double_booking` exclusion is the backstop and its `exclusion_violation` is said in the same words.
+- Not here, on purpose: posting a restaurant bill to a room (another branch is changing bill payment), the tax invoice, cancelling a
+  booking, and changing a stay's dates (no such action exists).
+- **Dry run `dry0240.mjs` 86/86** (scratchpad) in ONE transaction on the live database, rolled back: disk check first
+  (`pg_timezone_names` 629 / 77 / 74 ms — the first includes the connection); migration + checks 561 ms on the server, 623 ms from
+  sending to ROLLBACK (the most any 0240 lock was held). One overload each, definer, pinned `search_path`, grants as before
+  (`reservation_add` = `reservation_set`'s, `_punch_at` = `_offline_at`'s); old callers' answers identical; each write sent twice
+  with one client id lands once; device time kept (a punch 3 h ago, its IST day; out 1 h ago → 2.00 h), +2 h and −25 h refused
+  writing nothing, +2 min taken as now; a move onto a room booked for those nights / out of order / occupied refused, a checked-in
+  stay refused, 0 overlaps; other property's logins and anon refused; `booking_moves` read by its own property only (2 / 0) and not
+  writable by hand. After the rollback the live functions are as they were and no throwaway row is left. The `exclusion_violation`
+  handler needs two moves at once and was not provoked (the constraint is the backstop).
+- **Order when it ships: apply 0240 first, then deploy the code.** The live code keeps working on 0240 (the new arguments have
+  defaults); the new code sends `p_client_id` and calls `reservation_add`, which do not exist before 0240. Disk check before the apply.

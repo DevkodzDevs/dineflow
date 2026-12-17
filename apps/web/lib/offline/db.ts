@@ -9,7 +9,9 @@ export type JobKind = "place_order" | "settle_bill" | "generate_bill" | "stock" 
   // 0199 (2026-11-27): the Manual bill, cash in / out, an expense, a room's condition, a cleaning job taken or finished
   | "manual_order" | "cash_move" | "expense_add" | "room_condition" | "clean_take" | "clean_done"
   // 0228 (2026-12-12, B6b): the front desk — a new booking, check-in, check-out with its payments, a folio line
-  | "booking_new" | "check_in" | "check_out" | "folio_charge";
+  | "booking_new" | "check_in" | "check_out" | "folio_charge"
+  // 0240 (2026-12-17): a staff badge punch (a labour badge is "punch"), a table booking taken / seated / done / cancelled, a room move
+  | "staff_punch" | "reservation_add" | "reservation_set" | "booking_move";
 /**
  * A queued write. `held` is set when the outbox has given up trying on its own: the job stays in
  * the store, stops being retried, and waits for a person to send it again or throw it away. It is

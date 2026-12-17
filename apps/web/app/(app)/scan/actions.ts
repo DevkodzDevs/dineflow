@@ -77,10 +77,11 @@ export async function createLabourFromScan(p: { full_name: string; phone?: strin
   await s.from("scan_log").insert({ source: "photo", kind: "labour", action: "create_labour", target_id: data.id, created_by: user?.id });
   ["/labour", "/scan"].forEach((x) => revalidatePath(x)); return { ok: true, id: data.id, code: data.code };
 }
-/** Labour badge scanned → punch in/out. */
-export async function punch(code: string) {
-  const s = await createClient(); const { data, error } = await s.rpc("labour_punch", { p_code: code });
-  if (error) return { error: error.message }; revalidatePath("/labour"); return { ok: true, ...(data as { name: string; event: string; hours?: number }) };
+/** Labour badge scanned → punch in/out. 0240: with the client id the device made (lib/offline/attend.ts), so a punch whose
+ *  answer was lost and is then queued is made once. */
+export async function punch(code: string, clientId?: string) {
+  const s = await createClient(); const { data, error } = await s.rpc("labour_punch", { p_code: code, p_client_id: clientId ?? null });
+  if (error) return { error: error.message }; revalidatePath("/labour"); return { ok: true as const, ...(data as { name: string; event: string; hours?: number }) };
 }
 /** Room scanned → quick status change. */
 export async function roomQuick(roomId: string, action: "cleaning" | "available" | "maintenance") {
@@ -92,8 +93,8 @@ export async function roomQuick(roomId: string, action: "cleaning" | "available"
   else { const { error } = await s.from("housekeeping_tasks").insert({ room_id: roomId, kind: action === "cleaning" ? "clean" : "maintenance" }); if (error) return { error: error.message }; }
   ["/rooms", "/housekeeping", "/scan"].forEach((x) => revalidatePath(x)); return { ok: true };
 }
-/** Staff badge (df:staff:<code>) scanned → punch in/out through staff_punch_code. */
-export async function punchStaff(code: string) {
-  const s = await createClient(); const { data, error } = await s.rpc("staff_punch_code", { p_code: code });
-  if (error) return { error: error.message }; revalidatePath("/staff"); return { ok: true, ...(data as { name: string; event: string; hours?: number }) };
+/** Staff badge (df:staff:<code>) scanned → punch in/out through staff_punch_code (0240: with the device's client id). */
+export async function punchStaff(code: string, clientId?: string) {
+  const s = await createClient(); const { data, error } = await s.rpc("staff_punch_code", { p_code: code, p_client_id: clientId ?? null });
+  if (error) return { error: error.message }; revalidatePath("/staff"); return { ok: true as const, ...(data as { name: string; event: string; hours?: number }) };
 }

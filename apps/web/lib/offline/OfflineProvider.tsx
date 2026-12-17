@@ -15,7 +15,9 @@ export const useOffline = () => useContext(Ctx);
 /* 2026-11-27 (0199): the Manual bill, Expenses, Cash & controls, Cleaning and Work save offline now, so they are kept too. The
    last four are opened by role, not by module (sections.ts FRESH): they are warmed for anyone, and a copy the server answered
    with a redirect (a role that cannot open it) is never kept (sw.js v17). */
-const OFFLINE_SCREENS = ["/orders", "/orders/new", "/billing/local", "/billing/manual", "/kitchen", "/billing", "/pulse", "/rooms", "/frontdesk", "/housekeeping", "/cleaning", "/work", "/expenses", "/controls", "/inventory", "/tomorrow", "/scan"];
+/* 2026-12-17 (0240): Reservations (bookings taken, seated, done, cancelled) and Labour (a badge typed in its field) save offline
+   now, so they are kept too — for whoever has those modules */
+const OFFLINE_SCREENS = ["/orders", "/orders/new", "/billing/local", "/billing/manual", "/kitchen", "/billing", "/pulse", "/rooms", "/frontdesk", "/housekeeping", "/cleaning", "/work", "/expenses", "/controls", "/inventory", "/tomorrow", "/scan", "/reservations", "/labour"];
 const BY_ROLE = ["cleaning", "work", "expenses", "controls"];
 
 export function OfflineProvider({ children, modules, outlet = null }: { children: React.ReactNode; modules?: string[]; outlet?: string | null }) {
