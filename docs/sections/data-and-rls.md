@@ -2074,3 +2074,26 @@ the app's server counts the visitor first.
   found*; another resort's owner still meets *not found*; 0228's replay still answers done for the desk and is refused for a
   chef; anon cannot execute any of them. `lib/offline/more.test.ts` +3: a queued check-in, check-out or booking refused this
   way is held at once, sent once.
+
+## 0243 — a restaurant order posted to a room, kept offline (2026-12-18)
+
+- **What was wrong:** `post_order_to_room(order, booking)` had no client id or time, so the folio's *Post to room* and the bill
+  page's *Post* needed the line: a front desk with no internet could not put the dinner on the room, and the one thing the
+  offline queue could not hold was a charge the check-out must include.
+- **What it is now:** `post_order_to_room(p_order_id, p_booking_id, p_client_id uuid default null, p_at timestamptz default null)`
+  — the two-argument one dropped, the live body kept line for line, its four refusals in the same order (*guest not checked
+  in*, *order not found or already settled*, *this order already has a bill — take payment or void it*, *your role cannot
+  charge an order to a room* 42501). With a client id: an order already billed to **this** stay answers done (a replay, from
+  this device or another) instead of *guest not checked in* / *order not found* — never a second charge; an order billed to
+  another stay is still refused. The time goes through `_offline_at` (0228: none, a future one, or one over a day old → now),
+  and the folio lines `_post_order_to_folio` made for the order are dated with it. Without a client id it is exactly the old
+  call. Grants: authenticated + service_role, not anon.
+- The live code calls it by name with two arguments, which the new defaults still answer, so the migration went first and
+  the code after.
+- **Checked:** `dry0243.mjs` 28/28 in one rolled-back transaction (live, disk warm 74 ms, open 5 s; only rows it made and the
+  one definition): one function, four arguments; grants; every line of the live body still there and the refusals in order;
+  the two-argument call still posts (order billed, ₹300 food line, items and KOT served, lines dated now); a queued posting
+  dated 2 h ago lands with its lines dated then; sent again, and from another device, it answers done with no second charge;
+  without a client id the old refusal; a 5-day-old time and a future time replaced by now; an order on another stay still
+  refused; an order with its bill out refused; a chef refused 42501; another property's owner refused; a cashier may post;
+  after check-out the landed posting answers done, a new one is refused; anon cannot execute; then no `dry43` property left.

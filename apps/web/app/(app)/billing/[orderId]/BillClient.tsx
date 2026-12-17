@@ -18,7 +18,7 @@ import { QR, qrDataUrl } from "@/components/QR";
 import { useLive } from "@/lib/useLive";
 import { upiUri, validVpa } from "@/lib/upi";
 import { copyText } from "@/lib/clipboard";
-import { postOrderToRoom } from "../../frontdesk/actions";
+import { postToRoomAnywhere } from "@/lib/offline/desk";
 import { BedDouble, FileText } from "lucide-react";
 import { diningInvoice } from "../../invoices/actions";
 
@@ -97,6 +97,7 @@ export function BillClient({ order, bill, restaurant, cashier, inHouse = [], bil
      the payments so far and prints BALANCE DUE */
   const billData = (part?: { rows: { method: string; amount: number }[]; balance: number }) => ({ restaurant: printRest, title: billTitle(restaurant.gst_scheme, restaurant.gstin, bill?.status === "paid"), gstRate: printRate, sac: SAC.restaurant, charges: Number(bill?.charges ?? 0), taxLines: shownTax, operatorNote: eco ? OPERATOR_NOTE : undefined, billNo: bill ? `BILL-${String(bill.bill_no).padStart(4, "0")}` : "BILL", when: new Date(bill?.created_at ?? Date.now()).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }), tableOrType: order.dining_tables?.name ?? `${order.type === "takeaway" ? "Takeaway" : order.type === "room_service" ? "Room service" : order.type === "dine_in" ? "Eat here" : "Delivery"}${order.token_no ? ` · Token ${order.token_no}` : ""}${order.delivery_address ? ` · ${order.delivery_address}` : ""}`, cashier, items: order.order_items.filter((i) => i.status !== "cancelled").map((i) => ({ name: i.name_snapshot, qty: i.qty, price: Number(i.price_snapshot), note: i.notes ?? null, extras: lineExtras(i), liquor: i.vat_rate != null })), vatBase: Number(bill?.vat_base ?? 0), vat: Number(bill?.vat ?? 0), vatLines: bill?.vat_lines ?? [], vatTin: restaurant.bar_vat_tin ?? null, subtotal: Number(bill?.subtotal ?? 0), discount: Number(bill?.discount_amount ?? 0), service: Number(bill?.service_charge ?? 0), promiseFee: Number(bill?.promise_fee ?? 0), promiseWaived: Number(bill?.promise_waived ?? 0), cgst: Number(bill?.cgst ?? 0), sgst: Number(bill?.sgst ?? 0), roundOff: Number(bill?.round_off ?? 0), total: Number(bill?.total ?? 0), payments: (bill?.status === "paid" && bill.payments?.length ? bill.payments : [...earlier, ...(part ? part.rows : pays)]).map((p) => ({ method: p.method, amount: Number(p.amount) })), balance: part?.balance, offline: !online, upiQr: payUrl ?? undefined, qrPng, loyalty: bill && Number(bill.points_earned ?? 0) > 0 ? `You earned ${Math.round(Number(bill.points_earned))} points on this visit` : undefined });
   const router = useRouter(); const [pending, start] = useTransition(); const [err, setErr] = useState<string | null>(null);
+  const [roomKept, setRoomKept] = useState<string | null>(null);   // 0243: a posting to a room kept on this device
   /* A composition dealer or an unregistered business may not collect tax, so the preview must not
      show any — the bill the server raises will not have it either. */
   const taxRate = gstCollectable(restaurant.gst_scheme, restaurant.gstin) ? Number(restaurant.gst_rate) : 0;
@@ -367,7 +368,15 @@ export function BillClient({ order, bill, restaurant, cashier, inHouse = [], bil
               <div className="mt-4 pt-4 border-t border-dashed border-line"><div className="text-xs font-semibold uppercase tracking-wide text-steel mb-2 flex items-center gap-1"><BedDouble size={12} /> Or charge to a room</div>
                 {/* 0225: post_order_to_room posts liquor too — as its own restaurant charge plus a tax charge for its VAT (0221 refused it) */}
                 <div className="flex gap-2"><select value={roomFor} onChange={(e) => setRoomFor(e.target.value)}><option value="">In-house guest</option>{inHouse.map((g) => <option key={g.id} value={g.id}>Room {g.rooms?.number} · {g.guests?.full_name}</option>)}</select>
-                  <Button variant="outline" disabled={pending || !roomFor} onClick={() => start(async () => { const r = await postOrderToRoom(order.id, roomFor); if ("error" in r) setErr(r.error!); else router.push(`/frontdesk/${roomFor}`); })}>Post</Button></div>
+                  <Button variant="outline" disabled={pending || !roomFor || !!roomKept} onClick={() => start(async () => {
+                    // 0243: with no line it is kept on this device and posted when the line is back (every check made again then)
+                    const g = inHouse.find((x) => x.id === roomFor);
+                    const r = await postToRoomAnywhere(order.id, roomFor, `${g?.guests?.full_name ?? "Guest"} · order #${order.order_no} to room ${g?.rooms?.number ?? ""}`.trim());
+                    if ("error" in r) return setErr(r.error!); setErr(null);
+                    if ("queued" in r) setRoomKept(`Saved on this device — order #${order.order_no} goes on room ${g?.rooms?.number ?? ""}'s bill when the line is back.`);
+                    else router.push(`/frontdesk/${roomFor}`);
+                  })}>Post</Button></div>
+                {roomKept && <p className="text-sm font-semibold text-[var(--color-label)] mt-2" role="status" data-room-post-kept>{roomKept}</p>}
                 <p className="text-xs text-steel mt-2">Paid at check-out</p>
                 {vatBill && <p className="text-xs text-steel mt-1" data-room-liquor>Liquor goes to the room with its VAT</p>}</div>
             )}

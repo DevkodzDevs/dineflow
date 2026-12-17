@@ -62,7 +62,10 @@ export async function runNightAudit(date: string, markNoShows: boolean, notes: s
   const s = await createClient(); const { data, error } = await s.rpc("run_night_audit", { p_date: date, p_mark_no_shows: markNoShows, p_notes: notes.trim() || null });
   if (error) return { error: error.message }; bump(); revalidatePath("/reports"); revalidatePath("/frontdesk/night-audit"); return { ok: true, audit: data as unknown };
 }
-export async function postOrderToRoom(orderId: string, bookingId: string) {
-  const s = await createClient(); const { error } = await s.rpc("post_order_to_room", { p_order_id: orderId, p_booking_id: bookingId }); if (error) return { error: error.message };
+/** `clientId` (0243): the device's id for this posting — sent again (a lost answer, the outbox) it is the posting already made. */
+export async function postOrderToRoom(orderId: string, bookingId: string, clientId?: string) {
+  const s = await createClient();
+  const { error } = await s.rpc("post_order_to_room", { p_order_id: orderId, p_booking_id: bookingId, ...(clientId ? { p_client_id: clientId } : {}) });
+  if (error) return { error: error.message };
   ["/orders", "/billing", "/kitchen"].forEach((p) => revalidatePath(p)); bump(); return { ok: true };
 }

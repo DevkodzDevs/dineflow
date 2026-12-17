@@ -507,8 +507,38 @@ room back to available.
 - The offline note (`[data-offline-desk]`, board and folio) now reads: "No internet — check-in, check-out, folio lines, new
   bookings and room moves are kept on this device and sent when the line is back. The tax invoice, a restaurant order to the room
   and cancelling a booking wait for the line."
-- **Still needs the line:** the tax invoice, posting a restaurant order to a room (another branch is changing bill payment), the
-  late check-out waiver, cancelling a booking. Changing a stay's dates has no action yet.
+- **Still needs the line:** the tax invoice, posting a restaurant order to a room (*kept since 2026-12-18, 0243 — the section after
+  this*), the late check-out waiver, cancelling a booking. Changing a stay's dates has no action yet.
 - Checked: `dry0240.mjs` 86/86 rolled back (data-and-rls.md); `more.test.ts` (the check-in waits for the move, a held move holds
   only its own stay, a second move to the same stay waits for the first); `p0240.mjs` 32/32 in a browser with the line cut — the
   client half (testing-and-gates.md). 0240 was applied live on 2026-12-17; the landing is proved by the dry run.
+
+## 2026-12-18 — offline: a restaurant order posted to a room is kept too (0243)
+- **Post to room** (the folio's *Orders from the restaurant* — this room's own and the property's other open orders) and the
+  bill page's **Post** to an in-house guest go through `postToRoomAnywhere` (`lib/offline/desk.ts`): the server action when the
+  line is up (`postOrderToRoom` now sends the client id too), else the outbox (`room_post`: order, stay, client id, the moment).
+  Offline the folio says "Order #N saved on this device — it goes on this room's bill when the line is back" and the order's row
+  shows **On this device** (`[data-folio-post-device]`) in place of its button; the bill page says "Saved on this device — order #N
+  goes on room R's bill when the line is back" (`[data-room-post-kept]`) and its Post turns off. The button is no longer off
+  just because the line is down.
+- **When it lands every check is made again** (`post_order_to_room`, data-and-rls.md 0243): the guest still checked in, the order
+  still open and this property's, no bill made for it meanwhile, the role. Its folio lines are dated when it was done, not when
+  the line came back. Sent twice (the same client id, or another device's), it answers done — **never a second charge**. An order
+  billed at the counter or posted to another stay meanwhile is refused (*order not found or already settled*) and **held for a
+  person** in the outbox, never dropped as "already done" (`sync.ts`).
+- **Order:** a posting waits for that stay's check-in made before it (`waitsBehind`); a check-out waits for that stay's postings
+  (`blocksCheckOut`). On the folio a posting on the device counts with the folio lines: *On this device, not sent yet* names "a
+  restaurant order to this room", and *Check out & invoice* stays off ("Check-out waits until the restaurant order on this device
+  has gone — it changes the bill", `[data-desk-wait]`). **The dinner is never left off the invoice.**
+- The offline note (`[data-offline-desk]`, board and folio) now reads: "No internet — check-in, check-out, folio lines, restaurant
+  orders to the room, new bookings and room moves are kept on this device and sent when the line is back. The tax invoice and
+  cancelling a booking wait for the line."
+- **The tax invoice stays online — on purpose** (decisions.md, 2026-12-18): its number is the next in the property's one series
+  on the server; a device cannot take one without a gap or a twice-used number. An offline *Check out & invoice* already makes
+  the invoice the moment the line is back (0228).
+- **Still needs the line:** the final tax invoice, the late check-out waiver, cancelling a booking. Changing a stay's dates has no
+  action yet.
+- Checked: `dry0243.mjs` 28/28 rolled back (data-and-rls.md 0243); `lib/offline/more.test.ts` +9 (the job reaches its call with
+  its client id and time; four refusals held, sent once; a check-out waits for a held posting but another stay's goes; a posting
+  waits for its stay's check-in and follows it in the same pass; the helper online sends its client id, offline keeps the job).
+  Two of them were seen to fail with the rule they guard taken out. Not yet walked in a browser with the line cut.

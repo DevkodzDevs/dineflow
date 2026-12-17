@@ -581,3 +581,10 @@ exactly as before. Until 0238 a bill was unpaid or paid — `settle_bill` refuse
   a browser before it was applied (live 2026-12-17); `walk-gaps.mjs` 14/14 then walked part pay and the e-invoice on a throwaway restaurant (testing-and-gates.md).
 - **Deploy order:** 0238 before the code or with it. The code without 0238 is safe but incomplete: with no `bill` / `due` the
   board and the pay link fall back to the total, and *Take part payment* answers that the function does not exist.
+
+## 2026-12-18 — the bill page's *Post* to a room works with no line (0243)
+The bill page's **Post** to an in-house guest (`BillClient`, `postToRoomAnywhere`) is kept on the device when the line is down —
+"Saved on this device — order #N goes on room R's bill when the line is back" (`[data-room-post-kept]`), the button off — and
+posted when it is back, every check made again then (the guest still in, no bill made for the order meanwhile). Online it opens
+the stay's folio as before. The rules, the order against the check-out and the tests: front-desk.md (2026-12-18) and
+data-and-rls.md 0243.

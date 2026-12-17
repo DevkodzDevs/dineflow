@@ -6,6 +6,9 @@
  * waits for that stay's room move. Then the screens' helpers: online they send the client id they would have queued, a send
  * with no answer is kept with that same id (sent again = landed once), and offline they keep the write with its time.
  *
+ * 0243 adds a restaurant order posted to a room: it waits for that stay's check-in, a check-out waits for it, and a refusal is
+ * held for a person — never dropped as "already done", since "already settled" means the order went somewhere else.
+ *
  * The tests run in order: the app goes offline part way (a send that gets no answer), as it does on a device.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -14,17 +17,17 @@ import type { Job, JobKind } from "./db";
 const rpc = vi.fn();
 vi.mock("@/lib/supabase/lazy", () => ({ getClient: async () => ({ rpc: (...a: unknown[]) => rpc(...a), from: () => ({}) }) }));
 /* the screens' own server actions — what the helpers send when the line is up */
-const punch = vi.fn(), punchStaff = vi.fn(), punchCode = vi.fn(), addWalkIn = vi.fn(), setReservation = vi.fn(), moveRoom = vi.fn();
+const punch = vi.fn(), punchStaff = vi.fn(), punchCode = vi.fn(), addWalkIn = vi.fn(), setReservation = vi.fn(), moveRoom = vi.fn(), postOrderToRoom = vi.fn();
 vi.mock("@/app/(app)/scan/actions", () => ({ punch: (...a: unknown[]) => punch(...a), punchStaff: (...a: unknown[]) => punchStaff(...a) }));
 vi.mock("@/app/(app)/labour/actions", () => ({ punchCode: (...a: unknown[]) => punchCode(...a) }));
 vi.mock("@/app/(app)/reservations/actions", () => ({ addWalkIn: (...a: unknown[]) => addWalkIn(...a), setReservation: (...a: unknown[]) => setReservation(...a) }));
-vi.mock("@/app/(app)/frontdesk/actions", () => ({ moveRoom: (...a: unknown[]) => moveRoom(...a), checkIn: vi.fn(), checkOut: vi.fn(), addCharge: vi.fn(), createBooking: vi.fn() }));
+vi.mock("@/app/(app)/frontdesk/actions", () => ({ moveRoom: (...a: unknown[]) => moveRoom(...a), postOrderToRoom: (...a: unknown[]) => postOrderToRoom(...a), checkIn: vi.fn(), checkOut: vi.fn(), addCharge: vi.fn(), createBooking: vi.fn() }));
 
 const { flush, discardJob, isOnline } = await import("./sync");
 const { allJobs, delJob, putJob } = await import("./db");
 const { badgeOf, punchAnywhere, punchWords } = await import("./attend");
 const { addReservationAnywhere, setReservationAnywhere } = await import("./reserve");
-const { moveRoomAnywhere } = await import("./desk");
+const { moveRoomAnywhere, postToRoomAnywhere } = await import("./desk");
 
 const clear = async () => { for (const j of await allJobs()) await delJob(j.id); };
 const only = async () => { const j = await allJobs(); expect(j).toHaveLength(1); return j[0]; };
@@ -36,7 +39,7 @@ const seed = async (kind: JobKind, args: Record<string, unknown>, at = T, id = c
   const job: Job = { id, kind, args, at, tries: 0, label: `${kind} job` }; await putJob(job); return job;
 };
 
-beforeEach(async () => { await tick(20); await clear(); for (const f of [rpc, punch, punchStaff, punchCode, addWalkIn, setReservation, moveRoom]) f.mockReset(); });
+beforeEach(async () => { await tick(20); await clear(); for (const f of [rpc, punch, punchStaff, punchCode, addWalkIn, setReservation, moveRoom, postOrderToRoom]) f.mockReset(); });
 
 describe("each new write reaches its own call (0240)", () => {
   it("with the client id it was made with and the moment it was done", async () => {
@@ -195,7 +198,64 @@ describe("the badge reader (0240)", () => {
   });
 });
 
+describe("0243: a restaurant order posted to a room, kept on the device", () => {
+  it("reaches post_order_to_room with the order, the stay, the client id and the moment", async () => {
+    rpc.mockResolvedValue({ error: null });
+    await seed("room_post", { order_id: "o1", booking_id: "b1", client_id: "p1", at: AT });
+    await flush();
+    expect(rpc.mock.calls).toEqual([["post_order_to_room", { p_order_id: "o1", p_booking_id: "b1", p_client_id: "p1", p_at: AT }]]);
+    expect(await allJobs()).toHaveLength(0);
+  });
+
+  it.each([
+    "guest not checked in",
+    "order not found or already settled",   // billed at the counter, or posted to another stay, meanwhile — a person sees it, not dropped
+    "this order already has a bill — take payment or void it",
+    "your role cannot charge an order to a room",
+  ])("\"%s\" is held for a person, sent once", async (message) => {
+    rpc.mockResolvedValue({ error: { message } });
+    await seed("room_post", { order_id: "o1", booking_id: "b1", client_id: "p1", at: AT });
+    await flush();
+    const j = await only(); expect(sent()).toEqual(["post_order_to_room"]);
+    expect(j.held).toBe(true); expect(j.tries).toBe(0); expect(j.error).toBe(message);
+  });
+
+  it("a check-out waits for that stay's posting held on the device — another stay's check-out goes", async () => {
+    rpc.mockImplementation(async (fn: string) => (fn === "post_order_to_room" ? { error: { message: "guest not checked in" } } : { error: null }));
+    await seed("room_post", { order_id: "o1", booking_id: "b1", client_id: "p1", at: AT }, T);
+    await seed("check_out", { booking_id: "b1", payments: [], client_id: "o1", at: AT }, T + 1000);
+    await seed("check_out", { booking_id: "b2", payments: [], client_id: "o2", at: AT }, T + 2000);
+    await flush();
+    expect(sent()).toEqual(["post_order_to_room", "check_out"]);
+    expect(rpc.mock.calls[1][1].p_booking_id).toBe("b2");   // never an invoice made without the dinner on it
+    const left = await allJobs(); expect(left.map((j) => j.kind).sort()).toEqual(["check_out", "room_post"]);
+    expect(left.find((j) => j.kind === "check_out")!.held).toBeFalsy();
+  });
+
+  it("a posting waits for that stay's check-in made before it, and follows it in the same pass", async () => {
+    rpc.mockImplementation(async (fn: string) => (fn === "check_in" ? { error: { message: "canceling statement due to statement timeout" } } : { error: null }));
+    await seed("check_in", { booking_id: "b1", client_id: "i1", at: AT }, T);
+    await seed("room_post", { order_id: "o1", booking_id: "b1", client_id: "p1", at: AT }, T + 1000);
+    await flush();
+    expect(sent()).toEqual(["check_in"]);
+    expect(await allJobs()).toHaveLength(2);
+
+    rpc.mockReset(); rpc.mockResolvedValue({ error: null });
+    for (const j of await allJobs()) await putJob({ ...j, nextTry: undefined });   // the check-in's wait is over
+    await flush();
+    expect(sent()).toEqual(["check_in", "post_order_to_room"]);
+    expect(await allJobs()).toHaveLength(0);
+  });
+});
+
 describe("the screens' helpers: one client id, sent or kept (0240)", () => {
+  it("online, a posting to a room sends the client id it would have queued (0243)", async () => {
+    postOrderToRoom.mockResolvedValue({ ok: true });
+    expect(await postToRoomAnywhere("o1", "b1", "Asha · order #12 to room 204")).toEqual({ ok: true });
+    expect(postOrderToRoom).toHaveBeenCalledWith("o1", "b1", expect.stringMatching(UUID));
+    expect(await allJobs()).toHaveLength(0);
+  });
+
   it("online, a badge punch sends the client id it would have queued — by Scan's action, or Labour's own", async () => {
     punch.mockResolvedValue({ ok: true, name: "Ravi", event: "in" }); punchCode.mockResolvedValue({ ok: true, name: "Ravi", event: "out" }); punchStaff.mockResolvedValue({ ok: true, name: "Meena", event: "in" });
     expect(await punchAnywhere({ kind: "labour", code: "L0007" })).toMatchObject({ ok: true, event: "in" });
@@ -238,5 +298,13 @@ describe("the screens' helpers: one client id, sent or kept (0240)", () => {
     expect(by("Kumar · cancelled")).toMatchObject({ kind: "reservation_set", args: { id: "r2", status: "cancelled", table: null } });
     expect(by("Arjun · move to room 102")).toMatchObject({ kind: "booking_move", args: { booking_id: "b1", room_id: "rm2" }, show: { room: "102" } });
     expect(new Set(jobs.map((j) => j.args.client_id)).size).toBe(3);
+  });
+
+  it("offline: a posting to a room is kept with its order, stay, client id and moment (0243)", async () => {
+    expect(await postToRoomAnywhere("o1", "b1", "Asha · order #12 to room 204")).toEqual({ ok: true, queued: true });
+    expect(postOrderToRoom).not.toHaveBeenCalled();
+    const j = await only();
+    expect(j).toMatchObject({ kind: "room_post", label: "Asha · order #12 to room 204", args: { order_id: "o1", booking_id: "b1" } });
+    expect(j.args.client_id).toMatch(UUID); expect(Date.parse(j.args.at as string)).toBeLessThanOrEqual(Date.now());
   });
 });

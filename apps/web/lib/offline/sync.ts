@@ -107,9 +107,9 @@ export const waitsOn = (j: Job): string | null => {
   const a = j.args as { add_to_client?: string; order_client?: string };
   return j.kind === "place_order" ? a.add_to_client ?? null : j.kind === "bill_settle" ? a.order_client ?? null : null;
 };
-/** A check-out waits for that stay's check-in and folio lines still on the device (0228): sent first, or held for a person —
+/** A check-out waits for that stay's check-in, folio lines and restaurant postings (0243) still on the device (0228): sent first, or held for a person —
  *  never an invoice made without a line the desk typed before it. */
-export const blocksCheckOut = (x: Job, booking: string) => (x.kind === "check_in" || x.kind === "folio_charge") && (x.args as { booking_id?: string }).booking_id === booking;
+export const blocksCheckOut = (x: Job, booking: string) => (x.kind === "check_in" || x.kind === "folio_charge" || x.kind === "room_post") && (x.args as { booking_id?: string }).booking_id === booking;
 /** What a queued change is about (0240): one table booking, or one stay's room. */
 const target = (x: Job): string | null => {
   const a = x.args as { id?: string; booking_id?: string };
@@ -123,7 +123,10 @@ export const waitsBehind = (x: Job, j: Job) => {
   if (!before || x.id === j.id) return false;
   const t = target(j);
   if (t && target(x) === t) return true;
-  return j.kind === "check_in" && x.kind === "booking_move" && (x.args as { booking_id?: string }).booking_id === (j.args as { booking_id?: string }).booking_id;
+  const same = (x.args as { booking_id?: string }).booking_id === (j.args as { booking_id?: string }).booking_id;
+  if (j.kind === "check_in" && x.kind === "booking_move" && same) return true;
+  // 0243: a posting to a stay waits for that stay's check-in made before it — the order goes on a stay that is in
+  return j.kind === "room_post" && x.kind === "check_in" && same;
 };
 /** A job that makes an order on the server named by its client id — the till's order, or a Manual bill (0198/0199). */
 export const makesOrder = (x: Job, cid: string) =>
@@ -212,6 +215,8 @@ async function run(job: Job) {
     case "reservation_add": { const a = job.args as Record<string, never>; fail((await s.rpc("reservation_add", { p_name: a.name, p_phone: a.phone, p_date: a.date, p_time: a.time, p_party: a.party, p_note: a.note ?? null, p_table: a.table ?? null, p_stay: a.stay ?? null, p_client_id: a.client_id, p_at: a.at })).error); break; }
     case "reservation_set": { const a = job.args as Record<string, never>; fail((await s.rpc("reservation_set", { p_id: a.id, p_status: a.status, p_table: a.table ?? null, p_client_id: a.client_id, p_at: a.at })).error); break; }
     case "booking_move": { const a = job.args as Record<string, never>; fail((await s.rpc("booking_move_room", { p_booking: a.booking_id, p_room: a.room_id, p_client_id: a.client_id, p_at: a.at })).error); break; }
+    // 0243: a restaurant order posted to a stay — sent again, the posting already made answers done (its order is on this stay)
+    case "room_post": { const a = job.args as Record<string, never>; fail((await s.rpc("post_order_to_room", { p_order_id: a.order_id, p_booking_id: a.booking_id, p_client_id: a.client_id, p_at: a.at })).error); break; }
   }
 }
 
@@ -228,10 +233,11 @@ const alreadyDone = (msg: string) => /duplicate key|already exists|already paid|
 /* "short by" (2026-11-22): a payment that does not cover the bill will not cover it on the sixth try either */
 /* 0199: someone else is on the job or it is given to them; the switch was turned off or the role cannot — a person decides */
 /* 0228: the front desk — the room taken or not ready, the guest not in, a balance left, room service still open, a closed stay */
+/* 0243: a posting to a stay checked out meanwhile, or to an order whose bill was made meanwhile (the order taken elsewhere is "not found") */
 /* 0240: badge attendance turned off, a punch dated ahead or more than a day old; Reservations not open to this person, a table
    booked meanwhile, a booking that moved on meanwhile, a table with an order open; a room booked for those nights, a stay
    checked in before its move; a table booking missing its name, phone, date or party */
-const permanent = (msg: string) => /violates|not found|permission|invalid input|malformed|syntax|short by|already on it|is given to|another team|another department|was skipped|manual billing is off|only the owner|only a cashier|your role cannot|cannot be more than|must be more than|is not free|is not checked in|remains|still open|out of order|still has a guest|being cleaned|touch-up|not been inspected|stay is closed|only the front desk|say what the line|give an amount|a folio line is|longer than|turned off|this punch is|not open to you|is booked at|is booked for|meanwhile|already has #|can change room|say who|say how many|give the guest|give the date/i.test(msg);
+const permanent = (msg: string) => /violates|not found|permission|invalid input|malformed|syntax|short by|already on it|is given to|another team|another department|was skipped|manual billing is off|only the owner|only a cashier|your role cannot|cannot be more than|must be more than|is not free|is not checked in|remains|still open|out of order|still has a guest|being cleaned|touch-up|not been inspected|stay is closed|only the front desk|say what the line|give an amount|a folio line is|longer than|turned off|this punch is|not open to you|is booked at|is booked for|meanwhile|already has #|guest not checked in|already has a bill|can change room|say who|say how many|give the guest|give the date/i.test(msg);
 
 let running = false;
 export async function flush(): Promise<number> {
@@ -253,13 +259,15 @@ export async function flush(): Promise<number> {
       const stay = j.kind === "check_out" ? (j.args as { booking_id?: string }).booking_id : undefined;
       if (stay && (await allJobs()).some((x) => x.id !== j.id && blocksCheckOut(x, stay))) continue;
       // 0240: a second change to the same table booking or stay's room, or a check-in after a move, after the one before it
-      if ((j.kind === "reservation_set" || j.kind === "booking_move" || j.kind === "check_in") && (await allJobs()).some((x) => waitsBehind(x, j))) continue;
+      if ((j.kind === "reservation_set" || j.kind === "booking_move" || j.kind === "check_in" || j.kind === "room_post") && (await allJobs()).some((x) => waitsBehind(x, j))) continue;
       try { await run(j); await delJob(j.id); sent++; set({ lastError: null }); await pushQueue(); }
       catch (e) {
         const msg = (e as { message?: string }).message ?? "failed";
         // no answer at all: the line is down, not the job — stop here, keep its place, and wait for the probe
         if (isNetworkError(e)) { markUnreachable(); set({ lastError: null }); break; }
-        if (alreadyDone(msg)) { await delJob(j.id); await pushQueue(); }
+        /* 0243: a posting answers done itself when its order is already on this stay; "order not found or already settled" then
+           means the order went elsewhere (billed at the counter, or another stay) — a person sees it, it is not quietly dropped */
+        if (alreadyDone(msg) && j.kind !== "room_post") { await delJob(j.id); await pushQueue(); }
         else if (permanent(msg) || j.tries >= 6) {
           /* Held, not dropped. This used to delete the job outright, so an order taken from a guest
              on a bad connection could disappear with nothing but a toast to say so. It now stays in

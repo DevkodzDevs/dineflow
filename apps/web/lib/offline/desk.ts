@@ -15,13 +15,18 @@
  * refused and held for a person with the reason, never a double booking. A check-in made after it waits for it (sync.ts,
  * `waitsBehind`), so the guest is checked in to the room they were moved to.
  *
- * Not kept on the device (they still say "no internet"): the final tax invoice, posting a restaurant order to the room, the late
- * check-out waiver, cancelling a booking. A queued booking for a returning guest does not update that guest's record.
+ * 0243 (2026-12-17): posting a restaurant order to a checked-in stay is kept too. When it lands every check is made again (the
+ * stay still in, the order still open with no bill out, the role); sent again it is the posting already made. It waits for that
+ * stay's queued check-in, and that stay's check-out waits for it, so the invoice carries it.
+ *
+ * Not kept on the device (they still say "no internet"): the final tax invoice (its number is the next in the property's one
+ * series, given by the server — decisions.md), the late check-out waiver, cancelling a booking. A queued booking for a returning
+ * guest does not update that guest's record.
  */
 import { bookingSchema, paymentSchema } from "@dineflow/shared";
 import { z } from "zod";
 import { sendOrQueue, enqueue } from "./sync";
-import { checkIn, checkOut, addCharge, createBooking, moveRoom } from "@/app/(app)/frontdesk/actions";
+import { checkIn, checkOut, addCharge, createBooking, moveRoom, postOrderToRoom } from "@/app/(app)/frontdesk/actions";
 
 export type Queued = { ok: true; queued: true };
 const QUEUED: Queued = { ok: true, queued: true };
@@ -66,4 +71,11 @@ export async function createBookingAnywhere(input: unknown, label = "Booking") {
     guest: d.guest, room_id: d.room_id, check_in: d.check_in, check_out: d.check_out, adults: d.adults, children: d.children, rate: d.rate,
     advance: d.advance, advance_method: d.advance > 0 ? d.advance_method : null, source: d.source, notes: d.notes ?? null, client_id: cid, at: now(),
   }, `${label} · ${d.guest.full_name}`))) ?? QUEUED;
+}
+
+/** Post a restaurant order to a checked-in stay (0243). `label` names it in the outbox: "Asha · order #12 to room 204". */
+export async function postToRoomAnywhere(orderId: string, bookingId: string, label = "Order") {
+  const cid = id();
+  return (await sendOrQueue(() => postOrderToRoom(orderId, bookingId, cid),
+    () => enqueue("room_post", { order_id: orderId, booking_id: bookingId, client_id: cid, at: now() }, label))) ?? QUEUED;
 }

@@ -1148,3 +1148,13 @@ renders it again; see website.md before making it cacheable.
 
 Probe slip, fixed before the 61: the first run expected a throwaway restaurant inserted without `enabled_modules` to lack
 Front desk — a null section list means every section (effective_modules), so the migration's header was corrected to say so.
+
+## 2026-12-18 — a restaurant order posted to a room offline (0243): `dry0243.mjs` (28), scratchpad `r243`
+
+| Probe | Checks | What |
+| --- | --- | --- |
+| `dry0243.mjs` | 28 | 0243 in ONE rolled-back transaction on live (`node dry0243.mjs <migration file>`; stops if the warm `pg_timezone_names` is over 800 ms; `lock_timeout` 2 s). One four-argument function and its grants; the live body's lines and refusals in order; the old call still posts; a queued posting dated when it was done; replays (same id, another device's id) done with no second charge; old/future times replaced; another stay's order, an order with a bill, a chef, another property refused; a cashier may; after check-out; anon; then no `dry43` property left and live untouched. |
+| `lib/offline/more.test.ts` (committed) | +9 | `room_post` reaches `post_order_to_room` with its client id and time; *guest not checked in*, *order not found or already settled*, *already has a bill*, *your role cannot* held at once (not dropped as done); a check-out waits for its stay's held posting, another stay's goes; a posting waits for its stay's check-in and follows it in the same pass; `postToRoomAnywhere` online sends its client id, offline keeps the job. Mutation check: with the "never drop a posting" and "wait for the check-in" rules taken out, 2 of them fail. |
+
+Probe slips, fixed before the 28: a name clash on `order` in the script; line-for-line checks too strict for the reshaped
+if-blocks (now: every condition and refusal still there, in order); `kot_status` has no `new` (`pending`).

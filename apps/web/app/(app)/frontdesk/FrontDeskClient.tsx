@@ -178,7 +178,7 @@ export function FrontDeskClient({ today, bookings, rooms, types, guests, inspect
 
   return (
     <div className="space-y-6">
-      {!online && <p className="rounded-2xl bg-[var(--color-orange-2)] text-[var(--color-label)] border-l-4 border-[var(--color-orange)] px-4 py-3 text-[13.5px] font-semibold" role="status" data-offline-desk="board">No internet — check-in, check-out, folio lines, new bookings and room moves are kept on this device and sent when the line is back. The tax invoice, a restaurant order to the room and cancelling a booking wait for the line.</p>}
+      {!online && <p className="rounded-2xl bg-[var(--color-orange-2)] text-[var(--color-label)] border-l-4 border-[var(--color-orange)] px-4 py-3 text-[13.5px] font-semibold" role="status" data-offline-desk="board">No internet — check-in, check-out, folio lines, restaurant orders to the room, new bookings and room moves are kept on this device and sent when the line is back. The tax invoice and cancelling a booking wait for the line.</p>}
       <div className={cn("grid grid-cols-2 gap-3", tables ? "min-[900px]:grid-cols-5" : "min-[900px]:grid-cols-4")}>
         <StatTile label="Arrivals today" value={String(arrivals.length)} sub={arrivals.length ? "waiting to check in" : "all arrived"} />
         <StatTile label="Departures today" value={String(departures.length)} delay={0.05} />

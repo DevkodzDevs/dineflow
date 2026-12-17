@@ -9,8 +9,8 @@ import { Button, Card, Pill, cn, ask } from "@/components/ui";
 import { PrinterOutput } from "@/components/receipt/PrinterOutput";
 import { formatINR, PAYMENT_METHODS, type PaymentMethod } from "@dineflow/shared";
 import { folioTax, isGstRow } from "./folioTax";
-import { postOrderToRoom, waiveLate } from "../actions";
-import { checkInAnywhere, checkOutAnywhere, addChargeAnywhere } from "@/lib/offline/desk";
+import { waiveLate } from "../actions";
+import { checkInAnywhere, checkOutAnywhere, addChargeAnywhere, postToRoomAnywhere } from "@/lib/offline/desk";
 import { useJobs } from "@/lib/offline/useJobs";
 import { stayInvoice } from "../../invoices/actions";
 import { lineOnly } from "@/lib/offline/sync";
@@ -67,12 +67,19 @@ export function FolioClient({ booking: b, charges, totals: t, openOrders, otherO
      pays changes when they land, and the shown balance does not have them yet. */
   const mine = useJobs().filter((j) => (j.args as { booking_id?: string }).booking_id === b.id && !j.held);
   const inOnDevice = mine.some((j) => j.kind === "check_in"), outOnDevice = mine.some((j) => j.kind === "check_out");
-  const linesOnDevice = mine.filter((j) => j.kind === "folio_charge").length;
+  // 0243: restaurant orders posted to this stay with no line — counted with the folio lines: the check-out waits for them
+  const postsOnDevice = mine.filter((j) => j.kind === "room_post").map((j) => (j.args as { order_id?: string }).order_id);
+  const linesOnDevice = mine.filter((j) => j.kind === "folio_charge").length + postsOnDevice.length;
   // 0240: a room move made from the board with no line — the check-in waits for it (sync.ts, waitsBehind)
   const moveOnDevice = mine.find((j) => j.kind === "booking_move"); const moveTo = (moveOnDevice?.show as { room?: string } | undefined)?.room;
-  const deviceNote = [moveOnDevice && (moveTo ? `the move to room ${moveTo}` : "the room move"), inOnDevice && "the check-in", linesOnDevice > 0 && (linesOnDevice === 1 ? "a folio line" : `${linesOnDevice} folio lines`), outOnDevice && "the check-out"].filter(Boolean).join(", ");   // B6: the folio's writes need the line — offline they are off and say so
+  const deviceNote = [moveOnDevice && (moveTo ? `the move to room ${moveTo}` : "the room move"), inOnDevice && "the check-in", linesOnDevice > 0 && (linesOnDevice === 1 ? (postsOnDevice.length ? "a restaurant order to this room" : "a folio line") : `${linesOnDevice} folio lines`), outOnDevice && "the check-out"].filter(Boolean).join(", ");   // B6: the folio's writes need the line — offline they are off and say so
   const waive = (on: boolean) => start(async () => { const r = await lineOnly(() => waiveLate(b.id, on)); if ("error" in r) setErr(r.error!); else setErr(null); });
-  const post = (o: O) => start(async () => { const r = await lineOnly(() => postOrderToRoom(o.id, b.id)); if ("error" in r) setErr(r.error!); else setErr(null); });
+  // 0243: kept on this device when the line is down; every check is made again when it lands (lib/offline/desk.ts)
+  const post = (o: O) => start(async () => {
+    const r = await postToRoomAnywhere(o.id, b.id, `${b.guests?.full_name ?? "Guest"} · order #${o.order_no} to room ${b.rooms?.number ?? ""}`.trim());
+    if ("error" in r) return setErr(r.error!); setErr(null);
+    if ("queued" in r) setSaved(`Order #${o.order_no} saved on this device — it goes on this room's bill when the line is back.`);
+  });
   const tone = b.status === "checked_in" ? "ready" : b.status === "reserved" ? "gold" : "served";
   const tax = folioTax(t, charges, Number(b.rate), restaurant);
   return (
@@ -161,10 +168,10 @@ export function FolioClient({ booking: b, charges, totals: t, openOrders, otherO
           })()}
         </div>
         {b.status === "reserved" && b.checkin_token && <OnlineCheckin token={b.checkin_token} base={base} at={b.precheckin_at ?? null} pre={b.precheckin ?? null} guest={b.guests?.full_name ?? ""} phone={b.guests?.phone ?? null} property={restaurant.name} checkIn={b.check_in} />}
-        {!online && <p className="mt-4 rounded-2xl bg-[var(--color-orange-2)] text-[var(--color-label)] border-l-4 border-[var(--color-orange)] px-4 py-3 text-[13.5px] font-semibold" role="status" data-offline-desk="folio">No internet — check-in, check-out, folio lines, new bookings and room moves are kept on this device and sent when the line is back. The tax invoice, a restaurant order to the room and cancelling a booking wait for the line.</p>}
+        {!online && <p className="mt-4 rounded-2xl bg-[var(--color-orange-2)] text-[var(--color-label)] border-l-4 border-[var(--color-orange)] px-4 py-3 text-[13.5px] font-semibold" role="status" data-offline-desk="folio">No internet — check-in, check-out, folio lines, restaurant orders to the room, new bookings and room moves are kept on this device and sent when the line is back. The tax invoice and cancelling a booking wait for the line.</p>}
         {saved && <p className="mt-4 rounded-2xl bg-[var(--color-green-2)] text-[var(--color-label)] border-l-4 border-[var(--color-green)] px-4 py-3 text-[13.5px] font-semibold" role="status" data-desk-saved>{saved}</p>}
         {!saved && deviceNote && <p className="mt-4 rounded-2xl bg-[var(--color-green-2)] text-[var(--color-label)] border-l-4 border-[var(--color-green)] px-4 py-3 text-[13.5px] font-semibold" role="status" data-desk-device>On this device, not sent yet: {deviceNote}.</p>}
-        {b.status === "checked_in" && linesOnDevice > 0 && !outOnDevice && <p className="mt-2 text-[13px] text-steel" data-desk-wait>Check-out waits until the folio line on this device has gone — it changes the bill.</p>}
+        {b.status === "checked_in" && linesOnDevice > 0 && !outOnDevice && <p className="mt-2 text-[13px] text-steel" data-desk-wait>Check-out waits until {linesOnDevice === 1 ? (postsOnDevice.length ? "the restaurant order" : "the folio line") : "the folio lines"} on this device {linesOnDevice === 1 ? "has" : "have"} gone — it changes the bill.</p>}
         {b.status === "reserved" && moveOnDevice && !inOnDevice && <p className="mt-2 text-[13px] text-steel" data-desk-wait="move">Check-in waits until the room move on this device has gone — the guest is checked in to the new room.</p>}
         {b.status === "reserved" && <Button size="lg" className="mt-4 w-full" disabled={pending || !!saved || inOnDevice || !!moveOnDevice} onClick={() => start(async () => { const r = await checkInAnywhere(b.id, b.guests?.full_name ?? "Guest"); if ("error" in r) setErr(r.error!); else if ("queued" in r) { setErr(null); setSaved("Check-in saved on this device — it is sent when the line is back."); } })}><LogIn size={16} /> Check in guest</Button>}
         {b.status === "checked_in" && (
@@ -182,7 +189,8 @@ export function FolioClient({ booking: b, charges, totals: t, openOrders, otherO
                     <span className={f.orderText}><span className={f.orderNo}>#{o.order_no} · <span className="num">{formatINR(orderAmt(o))}</span></span>
                       {/* 0170: room service ordered from this room's QR — it posts itself once the kitchen marks it served */}
                       <span className={f.orderSub}>{mine ? "From this room · goes on the bill when served" : orderWhere(o)}</span></span>
-                    <Button size="sm" variant="outline" disabled={pending || !online} onClick={() => post(o)}>Post to room</Button>
+                    {postsOnDevice.includes(o.id) ? <span className="text-xs font-semibold text-steel" data-folio-post-device>On this device</span>
+                      : <Button size="sm" variant="outline" disabled={pending} onClick={() => post(o)}>Post to room</Button>}
                   </li>); })}</ul>
               )}
               {/* someone staying who ate at a table and gave no phone: the other open orders, only when asked for */}
@@ -192,7 +200,7 @@ export function FolioClient({ booking: b, charges, totals: t, openOrders, otherO
                   {otherOrders.map((o) => (
                     <div key={o.id} className={f.order} data-folio-other-order>
                       <span className={f.orderText}><span className={f.orderNo}>#{o.order_no} · <span className="num">{formatINR(orderAmt(o))}</span></span><span className={f.orderSub}>{[orderWhere(o), o.customer_name].filter(Boolean).join(" · ")}</span></span>
-                      <Button size="sm" variant="outline" disabled={pending} onClick={async () => { if (await ask({ title: `Post #${o.order_no} to room ${b.rooms?.number ?? ""}?`, body: `${formatINR(orderAmt(o))} goes on ${b.guests?.full_name ?? "this guest"}'s bill.`, ok: "Post to room", tone: "go" })) post(o); }}>Post</Button>
+                      {postsOnDevice.includes(o.id) ? <span className="text-xs font-semibold text-steel" data-folio-post-device>On this device</span> : <Button size="sm" variant="outline" disabled={pending} onClick={async () => { if (await ask({ title: `Post #${o.order_no} to room ${b.rooms?.number ?? ""}?`, body: `${formatINR(orderAmt(o))} goes on ${b.guests?.full_name ?? "this guest"}'s bill.`, ok: "Post to room", tone: "go" })) post(o); }}>Post</Button>}
                     </div>
                   ))}
                 </div>
