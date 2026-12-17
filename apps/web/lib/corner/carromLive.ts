@@ -30,8 +30,8 @@ export type LiveRow = {
   host: LivePlayer; guest: LivePlayer | null;
   points: Points; winner: Role | "draw" | null; why: string | null; shots: WireShot[];
 };
-/** An open table, from `corner_match_list()`. */
-export type TableRow = { match: string; name: string; createdAt: string; mine: boolean };
+/** An open table, from `corner_match_list()` — moved to `tables.ts` (look, T4) so the Games tab can read it without the physics. */
+export { asTables, type TableRow } from "./tables";
 
 const STATUSES: readonly LiveStatus[] = ["waiting", "playing", "done", "left", "disputed", "expired"];
 const isRole = (v: unknown): v is Role => v === "host" || v === "guest";
@@ -75,20 +75,6 @@ export function asLiveRow(v: unknown): LiveRow | null {
     match: o.match, topic: o.topic, status, seq: Math.max(0, seq), turn: isRole(o.turn) ? o.turn : "host",
     host, guest: asPlayer(o.guest), points: asPoints(o.points), winner, why: typeof o.why === "string" ? o.why : null, shots,
   };
-}
-
-export function asTables(v: unknown): TableRow[] {
-  if (!Array.isArray(v)) return [];
-  const out: TableRow[] = [];
-  for (const x of v) {
-    const o = obj(x);
-    if (!o || typeof o.match !== "string") continue;
-    out.push({
-      match: o.match, name: typeof o.name === "string" && o.name.trim() ? o.name.trim() : "A colleague",
-      createdAt: typeof o.created_at === "string" ? o.created_at : "", mine: o.mine === true,
-    });
-  }
-  return out;
 }
 
 /** The resting board, small: one `[in, x, y]` per coin. What the server keeps as the match's state (≤ 8000 bytes). */

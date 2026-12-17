@@ -3,11 +3,12 @@ import type { Piece } from "./svg";
 import { svgDataUrl } from "./svg";
 import { ART as PEOPLE, MOODS, BAT_PIVOT, BATTER_BAT_PIVOT, BAT_REST_DEG } from "./people";
 import { ART as FOOD, DISHES, plateFor } from "./food";
+import { ART as LOBBY } from "./lobby";
 import { PAL, WORLDS, worldVars } from "./palette";
 import { coverRect, spriteSize, MAX_SPRITE_SIDE } from "./sprite";
 
 /** Every finished piece in every art module. Later tasks add their module here. */
-const ALL: Record<string, Piece> = { ...PEOPLE, ...FOOD };
+const ALL: Record<string, Piece> = { ...PEOPLE, ...FOOD, ...LOBBY };
 
 /* ───────── contrast ───────── */
 
@@ -26,6 +27,7 @@ describe("art rules (look, T2) — every piece is a self-contained document", ()
       "batter", "bat", "bowler", "fielder",
     ]);
     expect(Object.keys(FOOD)).toEqual(["plate", ...DISHES]);
+    expect(Object.keys(LOBBY)).toEqual(["popper", "glow", "ball", "super_over_scene", "kitchen_scene", "quiz_scene", "carrom_scene"]);
   });
 
   for (const [key, p] of Object.entries(ALL)) {

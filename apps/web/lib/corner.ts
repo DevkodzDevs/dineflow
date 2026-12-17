@@ -23,10 +23,10 @@ export const RETIRED_GAMES: readonly string[] = ["tray_runner"];
 const isRetired = (k: unknown): boolean => typeof k === "string" && RETIRED_GAMES.includes(k);
 
 export const GAMES: { key: GameKey; label: string; hint: string }[] = [
-  { key: "menu_master", label: "Menu Master", hint: "Match the dish to its price, as fast as you can" },
-  { key: "super_over", label: "Super Over", hint: "Six balls to hit as many runs as you can" },
-  { key: "kitchen_rush", label: "Kitchen Rush", hint: "Tickets pour in, plate them before they time out" },
-  { key: "carrom", label: "Carrom", hint: "Pocket your coins before the clock runs out" },
+  { key: "menu_master", label: "Menu Master", hint: "Match dishes to prices" },
+  { key: "super_over", label: "Super Over", hint: "Chase today's target" },
+  { key: "kitchen_rush", label: "Kitchen Rush", hint: "Plate the tickets fast" },
+  { key: "carrom", label: "Carrom", hint: "Pocket your coins first" },
 ];
 export const gameLabel = (k: string): string => GAMES.find((g) => g.key === k)?.label ?? k;
 
@@ -297,6 +297,44 @@ export function inBreak(breaks: readonly BreakWindow[] | null | undefined, at: D
     if (f < e) return days.includes(dow) && min >= f && min < e;
     return (days.includes(dow) && min >= f) || (days.includes(prev) && min < e);
   });
+}
+
+/**
+ * When the break that holds `at` ends — the "games close at 5:00 pm" line — or null when `at` is in no window. Same rules as `inBreak`
+ * (India time, `from` inclusive, `to` exclusive, a window may pass midnight, from = to or an unreadable window is no window). When several
+ * windows hold `at` the latest end wins, and when another window is running at that moment the break goes on to its end (back-to-back
+ * 3–5 and 5–7 close at 7). A chain that never stops (windows that cover the whole week) has no closing time: null after seven days.
+ */
+export function breakEndsAt(breaks: readonly BreakWindow[] | null | undefined, at: Date): Date | null {
+  if (!Array.isArray(breaks) || Number.isNaN(at.getTime())) return null;
+  /** The end, as an instant, of the latest-ending window that holds `t` — or null. */
+  const endHolding = (t: number): number | null => {
+    const { dow, min } = istClock(new Date(t));
+    const prev = dow === 1 ? 7 : dow - 1;
+    const midnight = Math.floor((t + IST_MS) / DAY_MS) * DAY_MS - IST_MS;   // India's midnight today, as a real instant
+    let best: number | null = null;
+    for (const b of breaks) {
+      if (!b || !readable(b)) continue;
+      const days = b.days.map(Number);
+      const f = toMin(b.from), e = toMin(b.to);
+      let end: number | null = null;
+      if (f < e) { if (days.includes(dow) && min >= f && min < e) end = midnight + e * 60000; }
+      else if (days.includes(dow) && min >= f) end = midnight + DAY_MS + e * 60000;   // the evening part: it ends tomorrow
+      else if (days.includes(prev) && min < e) end = midnight + e * 60000;            // the small hours: it ends today
+      if (end !== null && (best === null || end > best)) best = end;
+    }
+    return best;
+  };
+  const t0 = at.getTime();
+  let end = endHolding(t0);
+  if (end === null) return null;
+  for (let guard = 0; guard < 64; guard++) {
+    if (end - t0 > 7 * DAY_MS) return null;
+    const more = endHolding(end);
+    if (more === null || more <= end) return new Date(end);
+    end = more;
+  }
+  return null;
 }
 
 /** When the next break window starts after `at`, within seven days — or null. (A window already running does not count.) */

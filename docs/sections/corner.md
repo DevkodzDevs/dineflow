@@ -2,12 +2,12 @@
 
 **Routes** `/corner` · `/corner?tab=board|games|music|setup` (`setup` is the owner's; anyone else lands on Board)
 **Files**
-- Screen: `app/(app)/corner/page.tsx` (fetches; works out `watches`) · `CornerClient.tsx` (the tabs) · `CornerBoard.tsx` · `CornerGames.tsx` · `CornerMusic.tsx` · `CornerSetup.tsx` (the owner's six cards) · `actions.ts`
+- Screen: `app/(app)/corner/page.tsx` (fetches; works out `watches`) · `CornerClient.tsx` (the tabs) · `CornerBoard.tsx` · `CornerGames.tsx` (+ `Lobby.module.css` · `LobbyArt.tsx` · `useWaitingTables.ts`) · `CornerMusic.tsx` · `CornerSetup.tsx` (the owner's six cards) · `actions.ts`
 - The game shell: `play/GameFrame.tsx` (the full-screen frame) · `play/useRound.ts` (the server calls) · `play/roundReducer.ts` + test · `play/LockOverlay.tsx` · `play/registry.tsx` (`GAME_COMPONENTS`, `NEW_LOOK`, `prefetchGames`) · `play/hud.tsx` + `play/Game.module.css` (the kit) · `play/WorldBackdrop.tsx` · `play/PanelArt.tsx` (the mascot, its own chunk)
 - The games: `games/MenuMaster.tsx` · `games/SuperOver.tsx` · `games/KitchenRush.tsx` · `games/Carrom.tsx` · `games/CarromTable.tsx` · `games/CarromLive.tsx`
-- The look (see **Look** below): `play/Art.tsx` · `play/gameFont.ts` · `lib/corner/art/` (`palette` `svg` `sprite` `people` `food` + `art.test.ts`) · `lib/corner/perf.ts` · `lib/corner/look.test.ts` · `public/fonts/Baloo2.woff2`
-- Logic, each with a test: `lib/corner.ts` (types, `GAMES`, `BOUNDS`, settings, `gateOf`) · `lib/corner/kit.ts` (`GameProps`, `seeded`, `startLoop`, `fitCanvas`, `themeColors`, `sfx`, `buzz`) ·
-  `scores.ts` · `music.ts` / `musicRead.ts` · `menuMaster.ts` · `superOver.ts` · `kitchenRush.ts` · `photos.ts` · `carromPhysics.ts` · `carromRules.ts` · `carromAI.ts` · `carromLive.ts` · `line.ts`
+- The look (see **Look** below): `play/Art.tsx` · `play/gameFont.ts` · `lib/corner/art/` (`palette` `svg` `sprite` `people` `food` `lobby` + `art.test.ts`) · `lib/corner/perf.ts` · `lib/corner/look.test.ts` · `public/fonts/Baloo2.woff2`
+- Logic, each with a test: `lib/corner.ts` (types, `GAMES`, `BOUNDS`, settings, `gateOf`, `inBreak` / `nextBreakStart` / `breakEndsAt`) · `lib/corner/kit.ts` (`GameProps`, `seeded`, `startLoop`, `fitCanvas`, `themeColors`, `sfx`, `buzz`) ·
+  `scores.ts` · `music.ts` / `musicRead.ts` · `menuMaster.ts` · `superOver.ts` · `kitchenRush.ts` · `photos.ts` · `carromPhysics.ts` · `carromRules.ts` · `carromAI.ts` · `carromLive.ts` · `tables.ts` (`TableRow`, `asTables`; `carromLive.ts` re-exports them) · `line.ts`
 - Outside the folder: `lib/workSignal.ts` + test (new work → the games) · `components/shell/Notifier.tsx` (one line: `emitWork`) · `public/sw.js` (v27 keeps `df-corner*`) ·
   `packages/shared/src/features.ts` (the `corner` add-on) · `components/shell/sections.ts` (the menu row) · `lib/displayLock.ts` (`NEVER_LOCK`)
 
@@ -37,6 +37,28 @@ badges. The week is Monday–Sunday, India time. Owners are never on the board (
 | Games | `corner_sessions` done and not voided | the top 3 per game; Carrom only above 0 |
 
 The owner or a manager takes a score off with **Take off** (`corner_score_void`; `CornerBoard`'s `onVoid`).
+
+## The lobby (look T4)
+
+The Games tab is a rounded **lobby panel** (`Lobby.module.css`, `data-corner-world="lobby"`, `data-gate`) inside the tab, not full-bleed, and it is **identical in the four themes**: the root carries
+`baloo.variable` and `worldVars("lobby")` inline, so Baloo 2 and the palette never follow the app theme. `GameFrame` is rendered as a **sibling** of the panel, not inside it — the panel is a
+container (`container-type: inline-size`) and that would make it the containing block of the frame's `position: fixed`. The layout follows the panel's width (container queries, `cqi`), not the
+viewport: 1 card per row under 340 px, 2 per row to 980 px, 4 across above (a real 1440 screen gives the panel about 1096 px, 4 across; the sidebar is why).
+- **Cards**, in the display order `LOBBY_ORDER` = Super Over, Kitchen Rush, Menu Master, Carrom (a display constant; `GAME_KEYS` is not reordered): a scene plus a figure drawn with the art kit
+  (`LobbyArt.tsx`, a `next/dynamic` chunk that loads after the page; the card is complete and playable without it), the game's name, a hint of at most four words (`GAMES` in `lib/corner.ts`; `corner.test.ts` holds the list)
+  and a white **Play** button (44 px; *Practice* offline). The words sit on a dark fade, so white holds on every scene. No emoji icons, no `backdrop-filter`, no CSS `filter`, no animation.
+- **Best pill** (`data-best`): *Best today · N* when a round today scored, else *Best · N* (the saved all-time best, `readBest`), else none. Numbers are `toLocaleString("en-IN")` in `translate="no"`.
+- **Time ring** (`data-lobby-time`, while games are on): minutes left today as a ring (`live.remaining_s` of `daily_minutes`), and — only when the gate is open and `break_mode` is `windows` —
+  *games close at HH:MM* from `breakEndsAt(breaks, at)` (the latest end of the window now holding, following windows that start exactly where one ends, null past 7 days or when none holds).
+  `breakEndsAt` mirrors `inBreak` and is pure; with `break_mode "any"` nothing is said.
+- **"X wants a match"** (`data-waiting-match`, on the Carrom card): `useWaitingTables(enabled)` asks `corner_match_list()` when `enabled` turns on and every 15 s, only while the tab is visible
+  and the phone is online (coming back to the tab asks at once). `enabled` = gate open, Carrom on, online, no game frame open — otherwise nothing is requested and the badge is gone. Your own table
+  (`mine`) is skipped; a failed call hides the badge. The colleague's real name is shown (`translate="no"`, two lines at most); tapping the badge opens Carrom. The badge is a 26 px pill with a 44 px hit area.
+- Kept exactly: `data-corner-games`, `data-gate`, `data-gate-title`, `data-game`, `data-game-note`, `data-play`, `data-games-empty` (T1), `statusOf`'s words, the 15 s clock, offline Practice, the
+  *needs N dishes* notes (cached menu count), `prefetchGames`, the menu cache. The Baloo font is asked for once, online, so the service worker holds it before anyone goes offline.
+- The lobby's art (`lib/corner/art/lobby.ts`: `popper`, `glow`, `ball`, four 400×400 scenes) is drawn in the kit and lists itself in `art.test.ts`'s `ALL`. `LobbyArt` reuses Ravi, Selvi, the batter and bat
+  (the bat is placed from `BATTER_BAT_PIVOT` / `BAT_PIVOT`) and two dishes.
+- `tables.ts` holds `TableRow` and `asTables` (moved verbatim from `carromLive.ts`, which re-exports them) so the Games tab reads the table list without pulling the Carrom physics into the Corner page's chunk.
 
 ## The game shell (T4)
 
@@ -150,7 +172,7 @@ The kit (`play/hud.tsx`): `GameButton` (gold / white / soft / dark, `loading` �
   `BATTER_BAT_PIVOT` = (196, 100) there and `BAT_PIVOT` = (24, 244) in the bat's own 48×250 box; `BAT_REST_DEG` = -28; positive swings clockwise.
 - `food.ts` — `plate` and seven dishes (`biryani dosa jamun soda parotta paneer c65`); `plateFor(name, category)` is pure: a keyword table (name first, then category), then a stable hash of the name.
 - Each module exports `ART`, a flat record of every finished piece; `art.test.ts` walks them: own xmlns/viewBox/numeric size, ids start with the prefix, every
-  `url(#…)` resolves, none of `<text> <filter> <image> <foreignObject> <style> <script>`, no outside link. New world modules (`stadium`, `kitchen`, `stage`, `carrom`, `lobby`) are added to that test's `ALL`.
+  `url(#…)` resolves, none of `<text> <filter> <image> <foreignObject> <style> <script>`, no outside link. `lobby` is in that test's `ALL` (T4); the later world modules (`stadium`, `kitchen`, `stage`, `carrom`) are added the same way.
 - Shown with `play/Art.tsx` (`<img src="data:…">`, no alt, `aria-hidden`; the only `no-img-element` disable) or rasterised with `loadSprite`. **The page chunk
   (`CornerGames`, `GameFrame`, `hud`, `registry`, `WorldBackdrop`, `page`) may import only `art/palette` and `art/svg`** — `look.test.ts`.
 - `lib/corner/perf.ts` — `perfGuard()`: every 120 frames, if more than a quarter took over 24 ms, quality steps down one level (two windows at most, never back up;
@@ -175,7 +197,7 @@ writeFileSync("Baloo2.woff2", out);
 
 ## Before you edit
 
-- **`inBreak` / `nextBreakStart` mirror `_happy_hour_pct`** (0224): India time, ISO weekdays, `from` inclusive, `to` exclusive, past midnight belongs to the
+- **`inBreak` / `nextBreakStart` / `breakEndsAt` mirror `_happy_hour_pct`** (0224): India time, ISO weekdays, `from` inclusive, `to` exclusive, past midnight belongs to the
   evening's day. Change the SQL and the test together. Every shown time is pinned to `Asia/Kolkata`; the Games tab reads the server's `board.now`.
 - **A game's score rules live twice** — the game (`lib/corner/<game>.ts`) and the SQL (`_corner_game`, Menu Master's re-mark). Change both, or the server refuses honest rounds.
 - **The lock must stay before the mute check** in `Notifier.announce()`: a muted bell still locks the games.
@@ -192,7 +214,10 @@ pnpm lint && pnpm typecheck && pnpm test    # corner, scores, music, each game, 
 ```
 Browser (rebuild per session, scratchpad): a throwaway `create_demo_sandbox('restaurant')` with `corner` + `signage` on and `break_mode 'any'`, staff
 logins (waiter, chef, cashier) made by SQL and deleted in `finally`. Owner: the four tabs at 1920, 1440, 1194, 834, 412 in the four themes, no sideways
-scroll, 44 px targets. Waiter: no Setup tab; every game opens, fills the stage and closes, no round left `open`; a Menu Master round played to the end
+scroll, 44 px targets. The lobby can be checked without a database on a throwaway page that renders `CornerGames` with a built `Board`/settings
+(`/dine-…`, never committed) and the three rpcs answered by the browser tool: the panel must be pixel-identical across the themes (ignore its four rounded corners), the gate states
+(`off`, `busy`, `limit`, `break`, `open`) and the dishes-needed notes show, the badge appears for a table that is not yours and no `corner_match_list` call is made offline, with the gate shut or while a game is open.
+In a phone-emulating browser (`isMobile`) the *dev* server can report a 9 px sideways overflow that comes and goes between loads (`innerWidth` 421 on a 412 screen, `scrollX` stays 0, and any DOM change clears it); a production build does not show it. Waiter: no Setup tab; every game opens, fills the stage and closes, no round left `open`; a Menu Master round played to the end
 is `done` with the screen's score. Chef in Super Over: a KOT inserted by SQL shows `[data-lock-overlay=kot]` within 3 s, the round is `locked`, the
 Games tab says *busy*, a waiter is not locked. Carrom live: two browsers, open + join, shots both ways, the match `done`, both rounds scored.
 **Not checkable here:** music with the screen locked on a phone, and the games' feel on a low-end phone.

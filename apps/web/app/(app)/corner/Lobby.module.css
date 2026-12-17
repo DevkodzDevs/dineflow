@@ -1,0 +1,276 @@
+/*
+ * The Games tab's lobby (look, T4): a rounded panel inside the page — not full-bleed — with a header (the status, the minutes ring) and
+ * one illustrated card per game.
+ *
+ * Colours are only `var(--g-*)`, set on `.panel` by `worldVars("lobby")` (lib/corner/art/palette.ts), so the lobby is the same in dark,
+ * paper, royal and ember. The panel is a size container: the cards' grid and the header follow the PANEL's width, not the window's (the
+ * app's sidebar takes a different slice at every size); each card is a container too, so its text sits beside the Play button only when
+ * the card is wide enough. No backdrop-filter, no CSS filter, no blend modes, no animation. A module class beats a Tailwind utility
+ * (unlayered), so colour and type live here.
+ *
+ * The frame (`GameFrame`) is a SIBLING of the panel, never inside it: `container-type` makes the panel a containing block for fixed
+ * descendants, which would shrink the full-screen frame to the panel.
+ */
+
+.panel {
+  --g-font: var(--font-baloo), var(--font-manrope), "Noto Sans Tamil", "Noto Sans Devanagari", "Tamil Sangam MN", "Kohinoor Devanagari", "Nirmala UI", "Latha", "Mangal", system-ui, sans-serif;
+  --g-body: var(--font-manrope), "Noto Sans Tamil", "Noto Sans Devanagari", "Tamil Sangam MN", "Kohinoor Devanagari", "Nirmala UI", "Latha", "Mangal", system-ui, sans-serif;
+  position: relative;
+  container-type: inline-size;
+  container-name: lobby;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 28px;
+  color: var(--g-white);
+  font-family: var(--g-body);
+  background: radial-gradient(1200px 700px at 20% -10%, var(--g-bg-1) 0, var(--g-bg-2) 35%, var(--g-bg-3) 70%, var(--g-bg-4) 100%);
+  box-shadow: 0 8px 0 var(--g-shadow);
+}
+.inner { display: flex; flex-direction: column; gap: 18px; padding: 16px 12px 14px; min-width: 0; }
+@container lobby (min-width: 560px) {
+  .inner { gap: 22px; padding: 24px 24px 22px; }
+}
+@container lobby (min-width: 980px) {
+  .inner { gap: 26px; padding: 30px 32px 28px; }
+}
+
+/* ───────── header ───────── */
+.head { display: flex; flex-direction: column; align-items: stretch; gap: 14px; min-width: 0; }
+@container lobby (min-width: 680px) {
+  .head { flex-direction: row; align-items: flex-end; justify-content: space-between; gap: 24px; }
+}
+.headText { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; min-width: 0; }
+.titleRow { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.mark { flex: none; width: 56px; height: 56px; display: grid; place-items: center; }
+.markIcon {
+  border-radius: 18px;
+  background: linear-gradient(var(--g-gold-1), var(--g-gold-2));
+  color: var(--g-gold-ink);
+  box-shadow: 0 4px 0 var(--g-shadow);
+}
+@container lobby (min-width: 560px) {
+  .mark { width: 72px; height: 72px; }
+  .markIcon { border-radius: 22px; }
+}
+/* the royal rule `html[data-palette="royal"] :is(h1, h2, h3)` weighs (0,2,1): the doubled class keeps Baloo */
+.panel .title.title {
+  margin: 0;
+  min-width: 0;
+  font-family: var(--g-font);
+  font-weight: 800;
+  font-size: clamp(24px, 5cqi, 44px);
+  line-height: 1.08;
+  letter-spacing: normal;
+  color: var(--g-white);
+  overflow-wrap: anywhere;
+  text-shadow:
+    -2px 0 0 var(--g-outline), 2px 0 0 var(--g-outline), 0 -2px 0 var(--g-outline), 0 2px 0 var(--g-outline),
+    -2px -2px 0 var(--g-outline), 2px -2px 0 var(--g-outline), -2px 2px 0 var(--g-outline), 2px 2px 0 var(--g-outline),
+    0 5px 0 var(--g-outline);
+}
+/* a solid dark pill, so the words hold 4.5:1 on the orange end of the panel */
+.sub {
+  margin: 0;
+  max-width: 100%;
+  padding: 6px 14px;
+  border-radius: 16px;
+  background: var(--g-pill);
+  color: var(--g-pill-ink);
+  font-family: var(--g-body);
+  font-weight: 800;
+  font-size: 15px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  box-shadow: 0 3px 0 var(--g-shadow);
+}
+
+.time {
+  flex: none;
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+  padding: 10px 20px 10px 12px;
+  border-radius: 22px;
+  background: var(--g-chip);
+  color: var(--g-panel-ink);
+  box-shadow: 0 5px 0 var(--g-shadow);
+}
+@container lobby (min-width: 680px) {
+  .time { align-self: auto; }
+}
+.ring { flex: none; width: 52px; height: 52px; display: block; }
+.ringTrack { fill: none; stroke: var(--g-time-track); stroke-width: 8; }
+.ringFill { fill: none; stroke: var(--g-time-ring); stroke-width: 8; stroke-linecap: round; }
+.timeText { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.timeText b { font-family: var(--g-font); font-weight: 800; font-size: 26px; line-height: 1; }
+.timeText small { font-family: var(--g-body); font-weight: 800; font-size: 13px; line-height: 1.25; color: var(--g-panel-ink-soft); overflow-wrap: anywhere; }
+
+/* ───────── the empty state ───────── */
+.empty {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px 18px;
+  border-radius: 22px;
+  background: var(--g-white);
+  color: var(--g-ink);
+  box-shadow: 0 6px 0 var(--g-shadow);
+}
+.empty .emptyIcon { flex: none; width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: linear-gradient(var(--g-gold-1), var(--g-gold-2)); color: var(--g-gold-ink); }
+.panel .emptyTitle.emptyTitle { margin: 0; font-family: var(--g-font); font-weight: 800; font-size: 22px; line-height: 1.1; letter-spacing: normal; color: var(--g-ink); }
+.emptyText { margin: 4px 0 0; font-family: var(--g-body); font-weight: 600; font-size: 15px; line-height: 1.4; color: var(--g-ink-soft); }
+
+/* ───────── the cards ───────── */
+.cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; min-width: 0; }
+@container lobby (max-width: 339px) {
+  .cards { grid-template-columns: minmax(0, 1fr); }
+}
+@container lobby (min-width: 560px) {
+  .cards { gap: 16px; }
+}
+@container lobby (min-width: 980px) {
+  .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+}
+
+.card {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(160px, 1fr) auto;
+  min-width: 0;
+  min-height: 370px;
+  overflow: hidden;
+  border-radius: 24px;
+  color: var(--g-white);
+  container-type: inline-size;
+  container-name: card;
+  box-shadow: 0 8px 0 var(--g-shadow);
+}
+@container lobby (min-width: 560px) {
+  .card { min-height: 410px; border-radius: 28px; }
+}
+.card_super_over { background: linear-gradient(var(--g-super-over-1), var(--g-super-over-2)); }
+.card_kitchen_rush { background: linear-gradient(var(--g-kitchen-rush-1), var(--g-kitchen-rush-2)); }
+.card_menu_master { background: linear-gradient(var(--g-menu-master-1), var(--g-menu-master-2)); }
+.card_carrom { background: var(--g-carrom); }
+
+/* the art (LobbyArt): the scene and the stage both fill the whole card; the words (.meta) sit over their lower part on a dark fade */
+.scene { grid-area: 1 / 1 / 3 / 2; position: relative; min-width: 0; overflow: hidden; z-index: 0; }
+.sceneImg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 100%; }
+.stage { grid-area: 1 / 1 / 3 / 2; position: relative; min-width: 0; overflow: hidden; z-index: 1; }
+.fig { position: absolute; display: block; }
+.fig > * { position: absolute; display: block; max-width: none; }
+.fill { inset: 0; width: 100%; height: 100%; }
+.symbol {
+  position: absolute;
+  left: 8%;
+  top: 6%;
+  font-family: var(--g-font);
+  font-weight: 800;
+  font-size: clamp(30px, 22cqi, 52px);
+  line-height: 1;
+  color: var(--g-white);
+  text-shadow: 0 3px 0 var(--g-shadow);
+}
+
+/* top corners: the live badge on the left, the best pill on the right */
+.tags { position: absolute; z-index: 3; top: 10px; left: 10px; right: 10px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: space-between; align-items: flex-start; pointer-events: none; }
+.tags > * { pointer-events: auto; }
+.best {
+  margin-left: auto;
+  max-width: 100%;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--g-pill);
+  color: var(--g-pill-ink);
+  font-family: var(--g-body);
+  font-weight: 800;
+  font-size: 13px;
+  line-height: 1.1;
+  white-space: nowrap;
+  box-shadow: 0 3px 0 var(--g-shadow);
+}
+.live {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: 5px 11px 5px 9px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--g-white);
+  color: var(--g-live);
+  font-family: var(--g-body);
+  font-weight: 800;
+  font-size: 13px;
+  line-height: 1.1;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 3px 0 var(--g-shadow);
+  -webkit-tap-highlight-color: transparent;
+}
+.live:disabled { cursor: default; }
+.live:focus-visible { outline: 3px solid var(--g-ring); outline-offset: 2px; }
+/* a 44 px target around a 26 px badge */
+.live::before { content: ""; position: absolute; inset: -9px -4px; }
+.liveDot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--g-live-dot); box-shadow: 0 0 0 3px color-mix(in srgb, var(--g-live-dot) 25%, transparent); }
+.liveText { min-width: 0; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+
+/* the words: a dark fade over the art, so white text holds on every scene */
+.meta {
+  grid-area: 2 / 1;
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 40px 12px 12px;
+  background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--g-pill) 82%, transparent) 42%);
+}
+.words { min-width: 0; }
+.panel .name.name {
+  margin: 0;
+  font-family: var(--g-font);
+  font-weight: 800;
+  font-size: 24px;
+  line-height: 1;
+  letter-spacing: normal;
+  color: var(--g-white);
+  overflow-wrap: anywhere;
+  text-shadow: 0 3px 0 var(--g-shadow);
+}
+.hint { margin: 5px 0 0; font-family: var(--g-body); font-weight: 700; font-size: 14px; line-height: 1.25; color: var(--g-white); overflow-wrap: anywhere; }
+.note {
+  margin: 8px 0 0;
+  padding: 5px 9px;
+  border-radius: 12px;
+  background: var(--g-chip);
+  color: var(--g-ink);
+  font-family: var(--g-body);
+  font-weight: 700;
+  font-size: 12.5px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.playWrap { min-width: 0; }
+.playWrap > button { width: 100%; }
+
+@container card (max-width: 220px) {
+  .panel .name.name { font-size: 21px; }
+  .hint { font-size: 12.5px; }
+  .meta { padding: 36px 10px 10px; }
+}
+/* a wide card: the words on the left, Play on the right */
+@container card (min-width: 330px) {
+  .meta { flex-direction: row; align-items: flex-end; gap: 12px; padding: 48px 16px 16px; }
+  .words { flex: 1 1 auto; }
+  .playWrap { flex: none; width: 124px; }
+  .panel .name.name { font-size: 28px; }
+}

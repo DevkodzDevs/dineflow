@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   GAMES, GAME_KEYS, RETIRED_GAMES, BOUNDS, DEFAULT_SETTINGS, MAX_BREAKS, PRIZE_MAX, MIN_START_S,
-  validateSettings, asSettings, asBoard, inBreak, nextBreakStart, gateOf, clock12, daysLabel, windowLabel, minutesLeft, sameISTDay,
+  validateSettings, asSettings, asBoard, inBreak, breakEndsAt, nextBreakStart, gateOf, clock12, daysLabel, windowLabel, minutesLeft, sameISTDay,
   type BreakWindow, type Board, type Settings,
 } from "./corner";
 
@@ -112,6 +112,70 @@ describe("nextBreakStart", () => {
       expect(s.getTime()).toBeGreaterThan(at.getTime());
       expect(inBreak(DEFAULT_SETTINGS.breaks, s)).toBe(true);
       expect(inBreak(DEFAULT_SETTINGS.breaks, new Date(s.getTime() - 60000))).toBe(false);
+    }
+  });
+});
+
+describe("breakEndsAt — when the running break closes (look, T4)", () => {
+  const iso = (d: Date | null) => d?.toISOString() ?? null;
+  const at = (d: Date) => iso(d);
+  it("a plain window closes at its `to`, the same day", () => {
+    const b = [win([1, 2, 3, 4, 5], "15:00", "17:00")];
+    expect(iso(breakEndsAt(b, ist(1, 15, 0)))).toBe(at(ist(1, 17, 0)));    // from is inclusive
+    expect(iso(breakEndsAt(b, ist(3, 16, 59)))).toBe(at(ist(3, 17, 0)));
+    expect(breakEndsAt(b, ist(1, 17, 0))).toBeNull();                       // to is exclusive
+    expect(breakEndsAt(b, ist(1, 14, 59))).toBeNull();
+    expect(breakEndsAt(b, ist(6, 15, 30))).toBeNull();                      // Saturday is not ticked
+  });
+  it("a window past midnight: the evening closes tomorrow, the small hours close today", () => {
+    const b = [win([5], "22:00", "01:00")];    // Friday 22:00 to Saturday 01:00
+    expect(iso(breakEndsAt(b, ist(5, 22, 0)))).toBe(at(ist(6, 1, 0)));
+    expect(iso(breakEndsAt(b, ist(5, 23, 30)))).toBe(at(ist(6, 1, 0)));
+    expect(iso(breakEndsAt(b, ist(6, 0, 0)))).toBe(at(ist(6, 1, 0)));
+    expect(iso(breakEndsAt(b, ist(6, 0, 59)))).toBe(at(ist(6, 1, 0)));
+    expect(breakEndsAt(b, ist(6, 1, 0))).toBeNull();
+    expect(breakEndsAt(b, ist(5, 0, 30))).toBeNull();                       // Friday's small hours belong to Thursday
+    expect(breakEndsAt(b, ist(6, 22, 30))).toBeNull();                      // Saturday evening is not ticked
+    // the week wraps: Sunday evening closes on Monday
+    expect(iso(breakEndsAt([win([7], "23:00", "02:00")], ist(7, 23, 30)))).toBe(at(ist(8, 2, 0)));
+  });
+  it("from = to is no window; windows that do not read are no window; none is null", () => {
+    expect(breakEndsAt([win(ALL, "15:00", "15:00")], ist(1, 15, 0))).toBeNull();
+    expect(breakEndsAt([win(ALL, "3pm", "5pm")], ist(1, 15, 30))).toBeNull();
+    expect(breakEndsAt([], ist(1, 15, 30))).toBeNull();
+    expect(breakEndsAt(null, ist(1, 15, 30))).toBeNull();
+    expect(breakEndsAt(undefined, ist(1, 15, 30))).toBeNull();
+    expect(breakEndsAt([win(ALL, "15:00", "17:00")], new Date("nope"))).toBeNull();
+    // an unreadable window beside a good one does not spoil it
+    expect(iso(breakEndsAt([win(ALL, "3pm", "5pm"), win(ALL, "15:00", "17:00")], ist(2, 16, 0)))).toBe(at(ist(2, 17, 0)));
+  });
+  it("overlapping windows: the latest end among those that hold the moment", () => {
+    const b = [win(ALL, "15:00", "17:00"), win([1], "16:00", "18:00")];
+    expect(iso(breakEndsAt(b, ist(1, 15, 30)))).toBe(at(ist(1, 18, 0)));    // only the first holds it, but the second is running when it ends
+    expect(iso(breakEndsAt(b, ist(1, 16, 30)))).toBe(at(ist(1, 18, 0)));    // both hold it: the later end
+    expect(iso(breakEndsAt([win(ALL, "15:00", "17:30"), win(ALL, "16:00", "17:00")], ist(1, 16, 30)))).toBe(at(ist(1, 17, 30)));   // the longer one, whichever is listed first
+    expect(iso(breakEndsAt(b, ist(1, 17, 30)))).toBe(at(ist(1, 18, 0)));    // only the second
+    expect(iso(breakEndsAt(b, ist(2, 16, 30)))).toBe(at(ist(2, 17, 0)));    // the second is Monday's
+  });
+  it("back-to-back windows run on to the last one's end", () => {
+    const b = [win(ALL, "15:00", "17:00"), win(ALL, "17:00", "19:00"), win(ALL, "19:00", "20:00")];
+    expect(iso(breakEndsAt(b, ist(2, 16, 0)))).toBe(at(ist(2, 20, 0)));
+    expect(iso(breakEndsAt(b, ist(2, 19, 59)))).toBe(at(ist(2, 20, 0)));
+    expect(breakEndsAt(b, ist(2, 20, 0))).toBeNull();
+    // a window that starts in a gap is not joined to the one before it
+    expect(iso(breakEndsAt([win(ALL, "15:00", "17:00"), win(ALL, "17:01", "18:00")], ist(2, 16, 0)))).toBe(at(ist(2, 17, 0)));
+    // an overnight window continues into the next day's own window
+    expect(iso(breakEndsAt([win([1], "22:00", "00:00"), win([2], "00:00", "01:00")], ist(1, 22, 30)))).toBe(at(ist(2, 1, 0)));
+  });
+  it("a chain that never stops has no closing time", () => {
+    expect(breakEndsAt([win(ALL, "00:00", "12:00"), win(ALL, "12:00", "00:00")], ist(3, 9, 0))).toBeNull();
+  });
+  it("what it returns is a moment inBreak agrees is the end (a minute before: in; at it: out)", () => {
+    for (const a of [ist(1, 15, 0), ist(3, 16, 30), ist(5, 16, 59)]) {
+      const e = breakEndsAt(DEFAULT_SETTINGS.breaks, a)!;
+      expect(e.getTime()).toBeGreaterThan(a.getTime());
+      expect(inBreak(DEFAULT_SETTINGS.breaks, new Date(e.getTime() - 60000))).toBe(true);
+      expect(inBreak(DEFAULT_SETTINGS.breaks, e)).toBe(false);
     }
   });
 });
