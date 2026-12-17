@@ -57,10 +57,10 @@ export default async function OrdersPage() {
   }
   // the people a table can be given to (2026-11-01, the owner: "only the cleaning people — never the owner, manager or
   // supervisor"): the cleaners, on duty first, then by name. A property with no cleaner at all gets everyone below the
-  // bosses instead, so a table can still be given to someone (JobCard's peopleFor does the same).
+  // bosses instead, so a table can still be given to someone; one run by its bosses alone, the bosses (JobCard's peopleFor does the same).
   const below = staff.filter((p) => !CLEAN_BOSSES.includes(p.role));
   const cleaners = below.filter((p) => isCleaner(p.role, p.department, p.position));
-  const crew = boss ? (cleaners.length ? cleaners : below)
+  const crew = boss ? (cleaners.length ? cleaners : below.length ? below : staff)
     .map((p) => ({ id: p.id, name: p.full_name, title: positionByKey(p.position)?.title ?? null, on_duty: onDuty.has(p.id), cleans: isCleaner(p.role, p.department, p.position) }))
     .sort((a, b) => Number(b.on_duty) - Number(a.on_duty) || a.name.localeCompare(b.name)) : [];
   const cleaning =((cleans ?? []) as { id: string; table_id: string; status: "pending" | "in_progress"; created_at: string; assigned_to: string | null; taken_by: string | null; taken_at: string | null }[])

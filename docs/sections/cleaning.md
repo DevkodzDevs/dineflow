@@ -194,3 +194,11 @@ Housekeeping `supervisor_2` — `_clean_fits`), and **still signs rooms off** (`
   (`dine_order`), Move, seating a booking or a walk-in. So "*Seated again before it was marked clean*" now comes only from a path that
   reopens the table's own order (a voided bill). Rooms: `check_in` refuses a dirty / being-cleaned / touch-up / not-inspected room,
   and `create_booking` a stay from today on one. [orders-and-till.md](orders-and-till.md) · [front-desk.md](front-desk.md)
+
+## 2026-12-17 — a property run by its bosses alone gives the job to a boss
+
+`peopleFor` (JobCard), the Orders tile's crew (orders/page.tsx) and Room status's `crewFor` offered nobody when the property
+has no one below owner / manager / supervisor (the Try Demo, a small owner-run place): a room sent to cleaning could never be
+given, taken or finished. With nobody below, they offer the bosses themselves; the owner gives it to themself, takes it and
+marks it done. `clean_assign` already took any active person and `clean_take` lets whoever it was given to take it — no
+migration. Any property with even one person below the bosses is unchanged: never a boss.

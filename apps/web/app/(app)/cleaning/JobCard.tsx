@@ -86,7 +86,10 @@ export const worksOn = (j: Job, p: { role: string; dept: string | null; position
 export function peopleFor(people: Person[], j: Job) {
   const below = people.filter((p) => !CLEAN_BOSSES.includes(p.role));
   const fit = below.filter((p) => worksOn(j, p));
-  return [...(fit.length ? fit : below)].sort((a, b) => Number(b.on_duty) - Number(a.on_duty) || a.name.localeCompare(b.name));
+  /* a property run by its owner alone (or by bosses only) has nobody below them: the bosses themselves, or a room sent to
+     cleaning could never be finished (2026-12-17 — clean_assign takes any active person, and clean_take lets whoever it was
+     given to take it) */
+  return [...(fit.length ? fit : below.length ? below : people)].sort((a, b) => Number(b.on_duty) - Number(a.on_duty) || a.name.localeCompare(b.name));
 }
 
 /**

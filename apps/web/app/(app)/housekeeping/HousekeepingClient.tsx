@@ -65,6 +65,8 @@ export function HousekeepingClient({ today, tasks, rooms, stays, done, canInspec
     const ok = (p: Person) => !CLEAN_BOSSES.includes(p.role);
     let list = people.filter((p) => ok(p) && deptOf(p.role, p.department ?? null, p.position ?? null) === team);
     if (!list.length) list = people.filter((p) => ok(p) && (p.role === "housekeeping" || p.role === "employee"));
+    // a property run by its bosses alone: the bosses, or the task could never be given and finished (JobCard's peopleFor)
+    if (!list.length && !people.some(ok)) list = [...people];
     const now = t.assigned_to && !list.some((p) => p.id === t.assigned_to) ? people.filter((p) => p.id === t.assigned_to) : [];
     return [...now, ...list.sort((a, b) => a.full_name.localeCompare(b.full_name))];
   };

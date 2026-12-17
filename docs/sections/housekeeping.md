@@ -195,3 +195,7 @@ options like To do, In progress and New task only".
   `xl` (340px), under it below.
 - **A task card: *Give to…* first, then Start / Done at the foot** (`[data-task-assign]` above `[data-task-actions]`,
   `[data-task-done]`); the actions keep `mt-auto`, so cards in a row end level.
+
+## 2026-12-17 — bosses only: the bosses are offered
+
+`crewFor` offers the owner / manager / supervisor themselves when the property has nobody below them (an owner-run place, the Try Demo), so a task can still be given and finished — the same rule as JobCard `peopleFor`; see cleaning.md.
