@@ -1,0 +1,177 @@
+/*
+ * Double Up (look): the tray, the plates and the little panel beside or above them.
+ *
+ * Colours are `var(--g-*)` (the world, set on the frame by worldVars) and the plates' `--du-a / --du-b / --du-rim / --du-ink`, set
+ * inline per plate from `lib/corner/art/doubleUp.ts`. Everything moves by transform and opacity only — no filter, no animated shadow.
+ * Sizes follow the board (`--bs`, from the container's own size), so the same CSS fits a 360 px phone and a 1920 px screen.
+ */
+
+.root {
+  position: absolute;
+  inset: 0;
+  padding-top: var(--hud-top);
+  background: linear-gradient(var(--g-felt-1), var(--g-felt-2));
+  container-type: size;
+  container-name: du;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  font-family: var(--g-font);
+  color: var(--g-white);
+}
+
+.layout {
+  /* portrait: the board takes the width, the little panel sits under it */
+  --bs: min(calc(100cqw - 24px), calc(100cqh - 132px), 760px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: max(10px, calc(var(--bs) * .04));
+  min-width: 0;
+  padding: 6px 0 max(6px, env(safe-area-inset-bottom, 0px));
+}
+/* landscape or a wide screen: the board takes the height, the panel stands beside it */
+@container du (min-aspect-ratio: 13/10) {
+  .layout {
+    --bs: min(calc(100cqh - 40px), calc(100cqw - 270px), 760px);
+    flex-direction: row;
+    gap: 22px;
+    padding: 0;
+  }
+}
+
+/* ───────── the tray ───────── */
+.board {
+  position: relative;
+  flex: none;
+  width: var(--bs);
+  height: var(--bs);
+  --gap: calc(var(--bs) * .03);
+  --r: calc(var(--bs) * .045);
+  border-radius: calc(var(--bs) * .06);
+  background: var(--g-tray);
+  box-shadow: 0 calc(var(--bs) * .016) 0 var(--g-tray-edge), 0 calc(var(--bs) * .03) 0 var(--g-shadow);
+  touch-action: none;
+}
+.board:focus-visible { outline: 3px solid var(--g-ring); outline-offset: 4px; }
+.field { position: absolute; inset: calc(var(--gap) / 2); }
+.wells { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(4, minmax(0, 1fr)); }
+.well { position: relative; min-width: 0; }
+.well::before { content: ""; position: absolute; inset: calc(var(--gap) / 2); border-radius: var(--r); background: var(--g-well); }
+
+/* a plate: a 25 % cell moved by transform; its face sits inside with half a gap round it */
+.tile {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 25%;
+  height: 25%;
+  transform: translate(calc(var(--tc) * 100%), calc(var(--tr) * 100%));
+  transition: transform .11s cubic-bezier(.22, .8, .3, 1), opacity .08s linear .06s;
+  will-change: transform;
+  pointer-events: none;
+}
+.ghost { opacity: 0; }
+.face {
+  position: absolute;
+  inset: calc(var(--gap) / 2);
+  border-radius: var(--r);
+  background: linear-gradient(var(--du-a), var(--du-b));
+  box-shadow: 0 calc(var(--bs) * .012) 0 var(--du-rim);
+  color: var(--du-ink);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  /* the plate's own ring: a round inside the card, so a card reads as a plate */
+}
+.face::before {
+  content: "";
+  position: absolute;
+  inset: 9%;
+  border-radius: 50%;
+  border: calc(var(--bs) * .006) solid color-mix(in srgb, var(--du-ink) 20%, transparent);
+}
+.num {
+  position: relative;
+  font-weight: 800;
+  font-size: calc(var(--bs) * .108);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.01em;
+}
+.n3 { font-size: calc(var(--bs) * .088); }
+.n4 { font-size: calc(var(--bs) * .07); }
+.n5 { font-size: calc(var(--bs) * .058); }
+.withIcon { gap: calc(var(--bs) * .004); }
+.withIcon .num { font-size: calc(var(--bs) * .066); }
+.withIcon .n4 { font-size: calc(var(--bs) * .056); }
+.withIcon .n5 { font-size: calc(var(--bs) * .048); }
+.icon { position: relative; flex: none; width: calc(var(--bs) * .105); height: calc(var(--bs) * .105); }
+/* the biggest plates shine: a still gold rim, no animation */
+.top .face { box-shadow: 0 calc(var(--bs) * .012) 0 var(--du-rim), 0 0 0 calc(var(--bs) * .006) var(--g-spark); }
+
+.popJoin .face { animation: duPop .2s ease-out .09s both; }
+.popNew .face { animation: duNew .18s ease-out .1s both; }
+.popFirst .face { animation: duNew .22s ease-out both; }
+@keyframes duPop { 0% { transform: scale(.6); opacity: 0; } 45% { opacity: 1; } 65% { transform: scale(1.14); } 100% { transform: scale(1); opacity: 1; } }
+@keyframes duNew { 0% { transform: scale(0); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+
+/* the end word over the tray */
+.over { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; pointer-events: none; border-radius: inherit; background: color-mix(in srgb, var(--g-tray) 50%, transparent); }
+
+/* ───────── the little panel: best, biggest, a new board ───────── */
+.panel {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+  width: var(--bs);
+}
+@container du (min-aspect-ratio: 13/10) {
+  .panel { flex-direction: column; align-items: stretch; justify-content: center; width: 210px; gap: 14px; }
+}
+.panel > div { flex: 1 1 0; min-width: 0; }
+@container du (min-aspect-ratio: 13/10) {
+  .panel > div { flex: none; }
+}
+.panel > div { min-width: 0; }
+.again { flex: 1.15 1 0; min-width: 0; padding: 0 12px; white-space: nowrap; }
+@container du (min-aspect-ratio: 13/10) {
+  .again { flex: none; }
+}
+.hint {
+  margin: 0;
+  max-width: var(--bs);
+  text-align: center;
+  font-family: var(--g-body);
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1.3;
+  color: var(--g-white);
+  text-wrap: balance;
+}
+@container du (min-aspect-ratio: 13/10) {
+  .hint { max-width: 210px; text-align: left; }
+}
+/* a short phone: no room for the line */
+@container du (max-height: 520px) and (max-aspect-ratio: 13/10) {
+  .hint { display: none; }
+}
+
+.side { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 0; }
+@container du (min-aspect-ratio: 13/10) {
+  .side { align-items: stretch; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile { transition: none; }
+  .popJoin .face, .popNew .face, .popFirst .face { animation: none; }
+}
