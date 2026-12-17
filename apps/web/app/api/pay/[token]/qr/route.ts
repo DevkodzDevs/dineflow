@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { gatewayFor, razorpay, serviceClient } from "@/lib/razorpay";
+import { gatewayFor, razorpay, serviceClient, dueOf } from "@/lib/razorpay";
 import { paise, qrName, QR_LIFE_SECONDS } from "@/lib/payqr";
 import { allow } from "@/lib/ratelimit";
 
@@ -22,8 +22,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
   const gw = g.gw;
   if (gw.status !== "unpaid") return NextResponse.json({ error: "This bill is not open for payment." }, { status: 409 });
   const body = (await req.json().catch(() => ({}))) as { amount?: number };
-  const want = Math.round(Number(body.amount ?? gw.total) * 100) / 100;
-  if (!(want > 0) || want > Number(gw.total) + 0.01) return NextResponse.json({ error: "That amount is not part of this bill." }, { status: 400 });
+  // 0238: never more than is still to pay — the balance of a part-paid bill
+  const want = Math.round(Number(body.amount ?? dueOf(gw)) * 100) / 100;
+  if (!(want > 0) || want > dueOf(gw) + 0.01) return NextResponse.json({ error: "That amount is not part of this bill." }, { status: 400 });
   const billNo = qrName(gw.bill_no);
   try {
     // the code already issued for this amount, while it is still open

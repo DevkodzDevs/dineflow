@@ -4,7 +4,7 @@
 **Files** `app/(app)/billing/page.tsx` · `DayClose.tsx` · `[orderId]/BillClient.tsx` ·
 `app/(app)/invoices/InvoicesClient.tsx` · `[id]/InvoiceView.tsx` · both `actions.ts` · `lib/einvoice.ts` · `components/einvoice/EInvoice.tsx`
 **Reads** `billing_board(p_from)` (0217: /billing in one request), `bills`, `orders`, `bookings`, `day_closes`, `invoices`
-**Writes** `generate_bill`, `settle_bill`, `close_day`, `shift_close`, `shift_expected`,
+**Writes** `generate_bill`, `settle_bill`, `take_part_payment` (0238), `close_day`, `shift_close`, `shift_expected`,
 `coupon_check`, `customer_lookup`, `generate_dining_invoice`, `generate_stay_invoice`, `void_bill` (0087)
 
 ## What it is
@@ -17,8 +17,12 @@ requirements, generated from a bill or a stay.
 
 **Bill → payment → settle.** `generate_bill` freezes the ticket into a `bills` row with its own
 numbering and its GST breakdown. `settle_bill` records one or more payments (`cash`, `card`, `upi`…)
-against it. **A bill cannot be part-paid**: `settle_bill` (0077) refuses unless the payments in one call
-cover the total — the till's "Split" is several methods on one settlement, not a deferred balance.
+against it. **A bill can be part-paid (0238, 2026-12-17).** *Take part payment* (`take_part_payment`) records money that
+leaves a balance: the bill stays `unpaid`, its table stays occupied, and every list of unpaid bills shows *Part paid* and the
+balance. `settle_bill` counts the payments already on the bill, so the payments in the call need cover only the **balance**;
+the one that covers it settles the bill exactly as before (paid, table freed, points earned, receipt). The till's "Split" is
+still several methods on one settlement. Before 0238 `settle_bill` (0077) refused unless one call covered the whole total.
+The section at the end has the rules.
 
 **The maths lives in `@dineflow/shared/billing.ts`**, not in the screen, because the mobile app and
 the printed receipt must agree with it to the paisa.
@@ -33,13 +37,20 @@ cash out (Cash & controls records the in/out), so a float top-up no longer reads
 writes the day's row for the reports; **it does not lock anything** — it is an upsert that can be run
 again, and nothing refuses a change to a closed day. Monthly sealing is `business_periods` (`proof`).
 0087 also fixed its `total_sales`: it joined bills to payments and summed the bill once per payment,
-so a bill paid half cash / half UPI counted twice.
+so a bill paid half cash / half UPI counted twice. Since 0238 its cash / UPI / card / other are the money **taken that day**
+(a part payment on the day it was taken, the balance on the day the bill was paid), `day_closes.unpaid` is the balance still
+due on unpaid bills, and `total_sales` is as before (the totals of the bills paid that day).
 
 **Invoices** are a separate, numbered series. `/invoices` has a month strip with a bar per month and
 a reading pane beside the list; on a phone that pane becomes a sheet.
 
 ## Before you edit
 
+- **An unpaid bill can have money on it (0238, 2026-12-17).** What an unpaid bill still owes is `total − sum(payments)`
+  (`balanceDue` in `@dineflow/shared`, the same sum in SQL), not `total`. Anything that shows or charges an unpaid bill's
+  amount — a list, a QR, the pay link, the gateway, the offline queue — takes the balance; anything that counts money taken
+  counts payments by `created_at`, whatever the bill's status. Never word an error "already paid" in a path the offline
+  queue replays: the outbox reads it as *landed* and drops the job.
 - **A bill can carry VAT (0221, 2026-12-11 — the Bar).** A liquor line (`order_items.vat_rate` set) is outside GST:
   `bills.vat_base / vat / vat_lines` hold its part, and `bills.total` includes the VAT. Anything that reads `total` (or
   `subtotal − discount + service`) as GST sales must take `vat_base` / `vat` out, as `gst_summary`, GSTR-1, Tally and
@@ -496,3 +507,67 @@ missing). The invoice is read as it is — nothing about it changes and no migra
 `bookings.guests.address`. Invoices with liquor, with no GST, or from a 9(5) bill are listed as not included. Everything about the
 format, the paisa checks and the buyer's address: tax-and-compliance.md, *e-Invoice JSON*. `einvoice.test.ts` (27).
 
+
+## 2026-12-17 — a bill can be part-paid, the balance shown (0238, task T2 — built, dry-run, not applied)
+
+The owner (decisions.md, Billing and money, 2026-12-17): the cashier may take **less than is due**, by an explicit choice and
+never by accident; the bill stays open showing what is paid and what is left; the payment that covers the balance settles it
+exactly as before. Until 0238 a bill was unpaid or paid — `settle_bill` refused anything short of the whole total.
+
+- **Take part payment** (bill page, Take payment). The full payment stays the default: the rows start at the balance and
+  *Mark paid* is the big button. When the rows come to more than ₹0 but less than the balance, a second, outline button shows
+  under it — *Take part payment · ₹X* (`[data-part-pay]`, 44px+), with "The bill stays open with ₹Y to pay" — and it asks
+  first (*Take ₹X now?* … *Take part payment*). It shows only for the roles that may take one (`partPayAllowed` in
+  `@dineflow/shared`: owner, manager, cashier, supervisor, supervisor_2, front desk). Offline it is disabled and reads *Part
+  payment needs the line* (`lineOnly`): a part payment is never queued.
+- **`take_part_payment(p_bill_id, p_payments jsonb)`** (0238, security definer, `search_path = public`, granted to
+  authenticated and service_role, not anon): the caller's property only; refuses chef, store, housekeeping, employee **and
+  waiter** (42501 — a waiter can still Mark paid, as since 0200); locks the bill `for update` (a part payment and Mark paid at
+  two tills go one after the other); refuses a paid or void bill, an empty list and a line of ₹0 or less; writes each line as
+  an ordinary `payments` row (method, ref, `received_by` = who is signed in, `created_at` = now; a line's `client_id` makes a
+  resend a no-op); and refuses money that **covers** the balance — "that covers the balance (₹…) — use Mark paid" — because
+  only `settle_bill` marks the order billed, frees the table and earns the points. Answers `{bill_id, total, paid, balance, took}`.
+- **After a part payment** the card shows *Paid ₹X · Balance ₹Y* and each payment taken, with its method, ref and IST time
+  (`[data-part-paid]`), and *Print with balance* (`[data-print-part]`); the pill reads *part paid*. With a printer set up the
+  bill prints with the payments so far and a bold **BALANCE DUE** row (`BillData.balance`: `escpos.ts`, `raster.ts`,
+  `html.ts`; the screen receipt too); a cash line opens the drawer. Every amount on the card is against the balance: Use it,
+  Split, Full UPI, Full cash, ÷n, the cash keys, Exact and the change banner.
+- **Mark paid on a part-paid bill.** The rows need cover only the balance (`payAgainst` turns cash over it into change, as
+  before). `settle_bill` is the live body plus one change: the payments already on the bill count towards the total ("short by
+  …" is short of the balance). `settleBill` sends what the screen believed was paid (`seen`); if another till took a part
+  payment since, it answers "₹X was taken on this bill on another till — the balance is now ₹Y. Take payment again." —
+  `payments` is not in the realtime publication and a part payment does not touch `bills`, so the other screen cannot know.
+- **No void once money is on the bill.** "Part paid ₹X — take the balance, then use Refund / credit note" — on the screen
+  (`[data-void-refused]` instead of *Void & edit*) and in `void_bill`. A credit note stays on a fully paid bill only
+  (`issue_credit_note` is untouched).
+- **Wherever unpaid bills are listed, the balance:** Billing's *Unpaid* tile adds up balances ("N waiting · M part paid") and
+  its payment mix counts part payments; *Ready to bill* has a *Part paid* chip and the balance with "paid ₹X" (`billing_board`
+  gives an open order its unpaid `bill {id, bill_no, total, paid}`); *Today's bills* reads *part paid* and "Balance ₹Y";
+  Tables (the tile and the detail, "Part paid ₹X · balance"); the Bar's tabs ("Part paid ₹X · balance ₹Y"); Close shift ("N
+  bills unpaid, ₹X due (M part paid)", `shift_expected.unpaid_due / part_paid`); the assistant's unpaid bills say what is
+  still to pay.
+- **Cash-up.** `shift_expected` already summed every payment since the last close by `created_at`, whatever the bill's
+  status, so a part payment counts in the shift it was taken, by method, and in `shift_close`'s expected cash. `close_day`:
+  see *Shift and day close* above. A bill paid in one go gives the same day close as before (dry run).
+- **Scan to pay and the pay link ask for the balance.** The counter's QR: "UPI part of ₹… (still to pay)" and "Balance · bill
+  ₹…" (`[data-qr-balance]`); the WhatsApp text "has ₹… still to pay (of ₹…)". The guest's `/pay/<token>`: *To pay* is the
+  balance (`[data-pay-due]`), "Bill ₹… · paid ₹… at the counter" with the payments (`[data-pay-part]`), UPI `am=` and *Pay ₹…
+  by card* the balance. `pay_link_gateway` adds `due`; the order / verify / qr routes and the webhook charge and check
+  `dueOf(gw)` (`due`, or `total` before 0238); `qrCredit` settles on the balance; `pay_link_settle` records the balance (it
+  would have recorded the whole total again).
+- **Offline.** A full settle queued offline (`bill_settle`) on a bill that was part-paid meanwhile still lands: the job fits
+  its payments to the balance at sync (`balanceDue`, cash trimmed first, as it fitted them to the total), and short of the
+  balance it is held: "short by X — the bill came to T (P of it paid at the counter) when it synced; take the rest on the
+  bill". The server side (`p_client_id` + each line's client id on a part-paid bill, replay-safe) is in the dry run.
+- **Limits, left as built.** A card order made for one balance, then a counter part payment before the guest pays:
+  `pay_link_settle` records the balance at that moment, so the gateway took more than is recorded (a variance to refund).
+  The report functions count the payments of paid bills, so a part payment reaches Reports when its bill is paid (the cash-up
+  and the day close count it on its day). Close shift's *Sales* is money taken since the last close, as before — now with part
+  payments. `day_closes.unpaid` is recorded, not yet shown anywhere. **The new words are not in the Tamil and Hindi
+  dictionaries yet** (about 20 strings — `node scripts/i18n-check.mjs --missing`, then translate and `--merge`, design-system.md);
+  until then they show in English in those languages.
+- **Tests:** `lib/partpay.test.ts` (10: `paidSoFar`, `balanceDue`, `isPartPaid`, `payAgainst`, `partPayAllowed`),
+  `payqr.test.ts` +1, `offline/local.test.ts` +2. Dry run `dry0238.mjs` **64/64** — data-and-rls.md, 0238. Not yet walked in
+  a browser: 0238 is not applied, and the database is live and shared.
+- **Deploy order:** 0238 before the code or with it. The code without 0238 is safe but incomplete: with no `bill` / `due` the
+  board and the pay link fall back to the total, and *Take part payment* answers that the function does not exist.

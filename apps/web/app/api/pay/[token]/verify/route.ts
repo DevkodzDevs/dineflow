@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { gatewayFor, razorpay, signatureOk, methodOf, paise, settle } from "@/lib/razorpay";
+import { gatewayFor, razorpay, signatureOk, methodOf, paise, settle, dueOf } from "@/lib/razorpay";
 
 /**
  * The checkout window hands the browser an order id, a payment id and a signature. The signature is
@@ -26,10 +26,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
   try {
     const order = await razorpay<{ amount?: number; notes?: Record<string, string> }>(g.gw, `/orders/${oid}`);
     if (order.notes?.pay_token !== token) return NextResponse.json({ error: "This payment belongs to another bill" }, { status: 400 });
-    if ((order.amount ?? 0) < paise(g.gw.total)) return NextResponse.json({ error: "The payment is short of the bill total" }, { status: 400 });
+    // 0238: against what is due — the balance of a part-paid bill (pay_link_settle records the same)
+    if ((order.amount ?? 0) < paise(dueOf(g.gw))) return NextResponse.json({ error: "The payment is short of the bill total" }, { status: 400 });
     const p = await razorpay<{ order_id?: string; method?: string; amount?: number; status?: string }>(g.gw, `/payments/${pid}`);
     if (p.order_id !== oid) return NextResponse.json({ error: "Payment and order do not match" }, { status: 400 });
-    if ((p.amount ?? 0) < paise(g.gw.total)) return NextResponse.json({ error: "The payment is short of the bill total" }, { status: 400 });
+    if ((p.amount ?? 0) < paise(dueOf(g.gw))) return NextResponse.json({ error: "The payment is short of the bill total" }, { status: 400 });
     /* "authorized" is a hold on the guest's money, not the money: on an account that captures by hand
        it is released back to the guest after a few days — with the bill already marked paid. So an
        authorized payment is captured here first (the amount was checked above); if Razorpay answers

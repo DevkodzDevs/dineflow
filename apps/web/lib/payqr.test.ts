@@ -25,5 +25,11 @@ describe("qr_code.credited (0178)", () => {
   it("a paise rounding error never blocks a full payment", () => {
     expect(qrCredit(qr, { id: "p", amount: 38300 }, { ...gw, total: 382.999 }).do).toBe("settle");
   });
+  it("0238: on a part-paid bill the balance is what settles it — and less than the balance is still a claim", () => {
+    const part = { ...gw, total: 1050, due: 550, qr_amount: 550 };
+    expect(qrCredit(qr, { id: "p", amount: 55000, status: "captured" }, part).do).toBe("settle");
+    expect(qrCredit(qr, { id: "p", amount: 30000, status: "captured" }, { ...part, qr_amount: 300 }).do).toBe("claim");
+    expect(qrCredit(qr, { id: "p", amount: 38300 }, { ...gw, due: null }).do).toBe("settle");   // before the migration: the total
+  });
   it("the code's name is the bill number", () => { expect(qrName(24)).toBe("BILL-0024"); });
 });

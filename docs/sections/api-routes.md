@@ -176,3 +176,10 @@ month"), `findings` (health-check cards), `doc` (a PDF's contents, drawn in the 
   gateway's / database's text. The CSP adds `form-action 'self'` (no form posts off-site). The nonce-based `script-src` came
   the same day — shell-and-nav.md (2026-11-29, the script policy). Middleware does not run on `/api`: those answers keep
   next.config.ts's policy (they are not pages).
+
+- 2026-12-17 (0238, part-paid bills — [billing-and-invoices.md](billing-and-invoices.md)): a bill's pay routes charge and check
+  the **balance**, not the total. `pay_link_gateway` adds `due` (the total less what the counter took); `dueOf(gw)`
+  (`lib/razorpay.ts` — `total` when `due` is absent, before 0238) is what `pay/[token]/order` asks Razorpay for, what `verify`
+  and the webhook's `payment.captured` require, and what `pay/[token]/qr` issues by default and never exceeds; `qrCredit`
+  (`lib/payqr.ts`) settles a `qr_code.credited` that covers the balance. A prepaid online order (0181) is unchanged — paid in
+  full. Assist's billing facts and the health check's *bills unpaid > 1 h* read `payments(amount)` and give what is still to pay.

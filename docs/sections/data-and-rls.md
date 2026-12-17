@@ -1827,3 +1827,53 @@ property, the browser writes nothing; Realtime policy `corner_match_listen` lets
   in the folder, and 0231 (B3b) waits for its code: from a tree where 0237 is the only one pending, or one transaction that runs
   the file and records it in `_dineflow_migrations` (as 0230 was). No code depends on it (`RefundSheet` does not read the
   result), so code and migration ship in either order.
+
+## 0238 — part-paid bills: a payment that leaves a balance (2026-12-17, task T2 — written and dry-run, NOT applied)
+
+The owner's T2 (decisions.md, Billing and money): a bill can be part-paid and shows its balance
+([billing-and-invoices.md](billing-and-invoices.md), same date). Number 0238 because 0231–0237 are held by other branches.
+Additive: one column, one new function, seven re-made from their live bodies (`pg_get_functiondef`, 2026-12-17) with the
+same signatures and marked `-- 0238` lines — `create or replace` keeps their grants, owner and `search_path`.
+
+- `day_closes.unpaid numeric not null default 0` — the balance still due, at the close, on unpaid bills raised up to that
+  day. It sits under `day_closes`' own RLS (`tenant_all`, no direct writes); no new table, so no new policy. A part payment
+  is an ordinary `payments` row (no direct writes since 0150; read by the property).
+- New `take_part_payment(p_bill_id uuid, p_payments jsonb) returns jsonb` — definer, `search_path = public`; no
+  `auth_restaurant_id()` → 42501; chef, store, housekeeping, employee **and waiter** → 42501; the bill `for update`; refuses
+  a paid or void bill, an empty list, a line of ₹0 or less; each line inserted `on conflict do nothing` (`payments_client_idx`:
+  a resent line is not taken twice); money that covers the balance → "that covers the balance (₹…) — use Mark paid". Revoked
+  from public and anon; granted to authenticated and service_role.
+- `settle_bill(uuid, jsonb, uuid)` starts its sum from the payments already on the bill. `void_bill(uuid, text)` refuses a
+  bill with any payment ("Part paid ₹X — take the balance, then use Refund / credit note"). `close_day(date, text)`: cash /
+  UPI / card / other are the payments by `created_at` in the IST day, and it writes `unpaid`; `total_sales`, `orders_count`
+  and `refunds` as before. `shift_expected()` adds `unpaid_due` and `part_paid` (it already summed every payment by
+  `created_at`, whatever the bill's status). `pay_link_settle(text, payment_method, text)` records `total − payments` (when
+  above 0), not the total. `pay_link_gateway(text)` adds `due`. `billing_board(timestamptz)` gives each open order its unpaid
+  `bill {id, bill_no, total, paid}`. `issue_credit_note` is not touched (0237 is another branch's).
+- **Dry run** `dry0238.mjs` **64/64** in ONE transaction, rolled back, with a throwaway property (logins, tables, a loyalty
+  guest, a gateway row with a fake key, a second property; bills written straight in) made inside it. Disk check before it:
+  `pg_timezone_names` 504 / 75 / 77 ms; 0238 ran in 91 ms in the transaction.
+  - Read-only first: the live bodies differ from the file only at the marked lines (lines taken out: settle 1, void 1,
+    close_day 4, shift_expected 0, pay_link_settle 2, pay_link_gateway 1, billing_board 1). Live data: 2 930 payments, none
+    on an unpaid or void bill and none on a day other than its bill's paid day — so the new `close_day` gives every closed day
+    the figures it had.
+  - The old functions first, in the same transaction: ₹500 on a ₹1,050 bill refused ("short by 550.00"); `close_day` sales
+    1 785, cash 2 000, UPI 400, card 335; the old pay link recorded the total (420).
+  - After 0238: bodies and ACLs as intended (`take_part_payment`: postgres, authenticated, service_role); bills paid in one go
+    give the same `close_day` as the old function.
+  - ₹300 cash + ₹200 UPI on ₹1,050 → paid 500, balance 550; who took it and when, recorded; the bill unpaid, the table
+    occupied, no points. The same lines again take 0. Money covering the balance refused. ₹250 card → 750 / 300.
+  - Refused: a waiter (42501), a chef, anon; ₹0; an empty list; another property's bill; void on the part-paid bill
+    ("Part paid ₹750.00 — …").
+  - `shift_expected`: cash 700, UPI 200, card 250; `unpaid_due` 2 975 against totals of 4 125; `part_paid` 2.
+    `billing_board`: paid 750 of 1 050.
+  - `settle_bill` short of the balance: "short by 200.00"; ₹300 UPI settles it — the table freed, points once (visit 1, spend
+    1 050, 50 points). A part payment on the paid bill refused.
+  - Offline-style settle (`p_client_id` + a line's client id): ₹350 UPI on ₹600 with ₹250 taken settles it; the replay
+    leaves 2 payments.
+  - Pay link: `due` 600 of 900, `pay_link_settle` records 600, a second call answers *already*; with nothing paid, `due` =
+    the total (420).
+  - `close_day`: 4 bills, sales 2 970; cash 1 250, UPI 1 450, card 670; unpaid 755 (against totals of 1 155).
+  - Self-test invariants 0. After ROLLBACK every function is as it was and no `dry0238-` property or login is left.
+- **To apply** (the owner's go): the disk check, then 0238 alone with `node scripts/migrate.mjs --live`; 0238 before the code
+  or with it (the code without it falls back to the total; *Take part payment* would answer that the function is missing).

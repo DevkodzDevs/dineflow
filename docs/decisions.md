@@ -42,6 +42,21 @@ detail.)
   who has already spent them gives back what they hold. Points **redeemed** on the bill are not given back — the guest had
   their value as a discount on that bill. billing-and-invoices.md, 0237.
 
+- 2026-12-17 — **A bill can be part-paid** (it replaces the rule since 0077 that one settlement covers the whole total). At
+  Take payment the cashier may take less than is due — its own button, *Take part payment*, and a confirm, never by accident;
+  the full payment stays the default. The money is recorded at once (method, who took it, when); the bill stays open showing
+  *Paid ₹X · Balance ₹Y*, with a *Part paid* chip wherever unpaid bills are listed, and its table stays occupied. More part
+  payments may follow; the one that covers the balance settles the bill exactly as before (paid, table freed, points,
+  receipt; change for cash as before). billing-and-invoices.md, 0238.
+- 2026-12-17 — Who takes a part payment: owner, manager, cashier, supervisors, front desk — not a waiter (a waiter can still
+  Mark paid). It needs the line; a full settle saved offline still lands on a part-paid bill and pays its balance.
+- 2026-12-17 — The cash-up and the day close count each part payment in the shift and on the day it was taken, by method;
+  the day's sales are as before (a bill's total, on the day it is paid); every "unpaid" figure is the balance.
+- 2026-12-17 — A part-paid bill cannot be voided: "Part paid ₹X — take the balance, then use Refund / credit note". A credit
+  note stays on a fully paid bill only.
+- 2026-12-17 — The bill page and the printed bill show the payments so far and the balance; the guest's pay link and Scan to
+  pay ask for the balance, not the total.
+
 ## Plans, add-ons and membership
 
 - 2026-11-09 — Every "unwanted" item is an add-on: a Master control switch per plan and per property, not a deletion.

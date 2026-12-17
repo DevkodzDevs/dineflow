@@ -13,7 +13,7 @@ import { floorWith, localOrders, orderFor, paidHere, whereOf, LOCAL, type FloorO
 /* ── the seam: Supabase as the jobs see it ── */
 type Call = { fn: string; args: Record<string, unknown> };
 const calls: Call[] = [];
-const server = { orders: new Map<string, string>(), bills: [] as { id: string; order_id: string; total: number; status: string }[], failPlace: null as string | null, total: 0 };
+const server = { orders: new Map<string, string>(), bills: [] as { id: string; order_id: string; total: number; status: string; payments?: { amount: number }[] }[], failPlace: null as string | null, total: 0 };
 const rpc = async (fn: string, args: Record<string, unknown>) => {
   calls.push({ fn, args });
   if (fn === "place_order") { if (server.failPlace) return { data: null, error: { message: server.failPlace } }; server.orders.set(args.p_client_id as string, "o-" + (args.p_client_id as string)); return { data: "o-" + args.p_client_id, error: null }; }
@@ -160,6 +160,19 @@ describe("the line comes back", () => {
     expect(calls.map((c) => c.fn)).toEqual(["settle_bill"]); expect(calls[0].args.p_bill_id).toBe("b-x");
     calls.length = 0; await putJob(paid({ order_id: "o-9" }, 100)); expect(await flush()).toBe(1);
     expect(calls).toEqual([]);                                             // already paid: nothing sent, the job is done
+  });
+  it("0238: a bill part-paid at the counter meanwhile is settled for its balance — cash over it is change", async () => {
+    server.total = 100; server.bills.push({ id: "b-p", order_id: "o-9", total: 100, status: "unpaid", payments: [{ amount: 40 }] });
+    await putJob(paid({ order_id: "o-9" }, 100, [{ method: "cash", amount: 100 }]));
+    expect(await flush()).toBe(1);
+    expect(calls.map((c) => c.fn)).toEqual(["settle_bill"]);
+    expect(calls[0].args.p_payments).toEqual([{ method: "cash", amount: 60 }]);
+  });
+  it("0238: short of the balance it is held (never dropped as done), and says what was paid at the counter", async () => {
+    server.total = 100; server.bills.push({ id: "b-p", order_id: "o-9", total: 100, status: "unpaid", payments: [{ amount: 40 }] });
+    await putJob(paid({ order_id: "o-9" }, 50, [{ method: "upi", amount: 50 }]));
+    expect(await flush()).toBe(0);
+    const [j] = await allJobs(); expect(j.held).toBe(true); expect(j.error).toMatch(/short by 10\.00 — the bill came to 100\.00 \(40\.00 of it paid at the counter\)/);
   });
   it("a payment for an order that never reached the server is held, not dropped", async () => {
     await putJob(paid({ order_client: "nowhere" }, 100));

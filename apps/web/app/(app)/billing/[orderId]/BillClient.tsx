@@ -4,12 +4,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { Printer, Plus, Trash2, QrCode, Smartphone, Timer, MessageCircle, Ticket as TicketIcon, UserRound, Coins, Copy, Check, ExternalLink, X, Package, Undo2, Percent, ChevronDown } from "lucide-react";
-import { Button, Field, Card, cn, Pill, PhoneInput } from "@/components/ui";
+import { Button, Field, Card, cn, Pill, PhoneInput, ask } from "@/components/ui";
 import { ReasonDialog } from "@/components/ui/ReasonDialog";
-import { computeBill, formatINR, PAYMENT_METHODS, billTitle, SAC, gstCollectable, lineExtras, type PaymentMethod, type TaxLine, type VatLine } from "@dineflow/shared";
+import { computeBill, formatINR, PAYMENT_METHODS, billTitle, SAC, gstCollectable, lineExtras, paidSoFar, balanceDue, payAgainst, type PaymentMethod, type TaxLine, type VatLine } from "@dineflow/shared";
 import { RefundSheet } from "./RefundSheet";
-import { generateBill, settleBill, voidBill, lookupCustomer, checkCoupon, type Customer, type Coupon } from "../actions";
-import { enqueue, sendOrQueue } from "@/lib/offline/sync";
+import { generateBill, settleBill, takePartPayment, voidBill, lookupCustomer, checkCoupon, type Customer, type Coupon } from "../actions";
+import { enqueue, lineOnly, sendOrQueue } from "@/lib/offline/sync";
 import { useOffline } from "@/lib/offline/OfflineProvider";
 import { usePrinters } from "@/lib/print/usePrinter";
 import { PrinterOutput } from "@/components/receipt/PrinterOutput";
@@ -27,7 +27,7 @@ type Order = { id: string; order_no: number; status: string; type: string; custo
   /* 0146: what an online order brought — its offer's money off, packing & delivery — and the channel it came through */
   discount_amount?: number | null; extra_charges?: number | null; offer_title?: string | null; channel_id?: string | null; order_channels?: { kind: string } | null };
 type CreditNote = { id: string; cn_no: number; amount: number; taxable: number; cgst: number; sgst: number; vat_base?: number | null; vat?: number | null; refund_method: string; reason: string; created_at: string };
-type Bill = { id: string; bill_no: number; promise_fee?: number; promise_waived?: number; promise_kept?: boolean | null; points_redeemed?: number; points_earned?: number; coupon_code?: string | null; subtotal: number; discount_pct: number; discount_amount: number; service_charge: number; cgst: number; sgst: number; round_off: number; total: number; status: string; created_at: string; paid_at: string | null; pay_token?: string | null; pay_claim_ref?: string | null; pay_claimed_at?: string | null; pay_qr_id?: string | null; pay_qr_url?: string | null; pay_qr_amount?: number | null; payments: { method: string; amount: number; ref: string | null }[];
+type Bill = { id: string; bill_no: number; promise_fee?: number; promise_waived?: number; promise_kept?: boolean | null; points_redeemed?: number; points_earned?: number; coupon_code?: string | null; subtotal: number; discount_pct: number; discount_amount: number; service_charge: number; cgst: number; sgst: number; round_off: number; total: number; status: string; created_at: string; paid_at: string | null; pay_token?: string | null; pay_claim_ref?: string | null; pay_claimed_at?: string | null; pay_qr_id?: string | null; pay_qr_url?: string | null; pay_qr_amount?: number | null; payments: { method: string; amount: number; ref: string | null; created_at?: string }[];
   charges?: number | null; service_charge_on?: boolean | null; tax_lines?: TaxLine[] | null; gst_by_operator?: boolean | null; credit_notes?: CreditNote[];
   /* 0221: the liquor's share of the base, its VAT and the VAT per rate — absent before the migration, 0 on a bill without liquor */
   vat_base?: number | null; vat?: number | null; vat_lines?: VatLine[] | null } | null;
@@ -35,7 +35,9 @@ type Rest = { name: string; gstin: string | null; address: string | null; phone:
 
 const OPERATOR_NOTE = "GST on this supply is paid by the e-commerce operator under section 9(5) of the CGST Act.";
 
-export function BillClient({ order, bill, restaurant, cashier, inHouse = [], billedBy = null }: { order: Order; bill: Bill; restaurant: Rest; cashier: string; inHouse?: { id: string; booking_no: number; rooms: { number: string } | null; guests: { full_name: string } | null }[] ; billedBy?: string | null }) {
+export function BillClient({ order, bill, restaurant, cashier, inHouse = [], billedBy = null, canPart = false }: { order: Order; bill: Bill; restaurant: Rest; cashier: string; inHouse?: { id: string; booking_no: number; rooms: { number: string } | null; guests: { full_name: string } | null }[] ; billedBy?: string | null;
+  /** 0238: this sign-in may take a part payment (take_part_payment refuses the waiter and the kitchen-side roles) */
+  canPart?: boolean }) {
   const [roomFor, setRoomFor] = useState("");
   const [inv, setInv] = useState({ name: "", gstin: "" });
   const { online } = useOffline();
@@ -83,13 +85,17 @@ export function BillClient({ order, bill, restaurant, cashier, inHouse = [], bil
     promiseWaived: Number(bill?.promise_waived ?? preview.promiseWaived ?? 0),
     promiseMinutes: order.promise_minutes ?? undefined,
     // a paid bill prints what was recorded (bill.payments); the form's state is only a guess on a bill settled elsewhere or reopened
-    payments: bill?.status === "paid" ? (bill.payments?.length ? bill.payments : pays).map((p) => ({ method: p.method, amount: Number(p.amount), ref: p.ref ?? undefined })) : undefined,
+    payments: bill?.status === "paid" ? (bill.payments?.length ? bill.payments : pays).map((p) => ({ method: p.method, amount: Number(p.amount), ref: p.ref ?? undefined }))
+      : partPaid ? earlier.map((p) => ({ method: p.method, amount: Number(p.amount), ref: p.ref ?? undefined })) : undefined,
+    balance: partPaid ? due : undefined,   // 0238: a part-paid bill shows what was taken so far and what is still to pay
     qr: payUrl,
     copyLabel: "Customer copy",
     loyalty: bill && Number(bill.points_earned ?? 0) > 0 ? `You earned ${Math.round(Number(bill.points_earned))} points on this visit` : undefined,
     offline: !online,
   });
-  const billData = () => ({ restaurant: printRest, title: billTitle(restaurant.gst_scheme, restaurant.gstin, bill?.status === "paid"), gstRate: printRate, sac: SAC.restaurant, charges: Number(bill?.charges ?? 0), taxLines: shownTax, operatorNote: eco ? OPERATOR_NOTE : undefined, billNo: bill ? `BILL-${String(bill.bill_no).padStart(4, "0")}` : "BILL", when: new Date(bill?.created_at ?? Date.now()).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }), tableOrType: order.dining_tables?.name ?? `${order.type === "takeaway" ? "Takeaway" : order.type === "room_service" ? "Room service" : order.type === "dine_in" ? "Eat here" : "Delivery"}${order.token_no ? ` · Token ${order.token_no}` : ""}${order.delivery_address ? ` · ${order.delivery_address}` : ""}`, cashier, items: order.order_items.filter((i) => i.status !== "cancelled").map((i) => ({ name: i.name_snapshot, qty: i.qty, price: Number(i.price_snapshot), note: i.notes ?? null, extras: lineExtras(i), liquor: i.vat_rate != null })), vatBase: Number(bill?.vat_base ?? 0), vat: Number(bill?.vat ?? 0), vatLines: bill?.vat_lines ?? [], vatTin: restaurant.bar_vat_tin ?? null, subtotal: Number(bill?.subtotal ?? 0), discount: Number(bill?.discount_amount ?? 0), service: Number(bill?.service_charge ?? 0), promiseFee: Number(bill?.promise_fee ?? 0), promiseWaived: Number(bill?.promise_waived ?? 0), cgst: Number(bill?.cgst ?? 0), sgst: Number(bill?.sgst ?? 0), roundOff: Number(bill?.round_off ?? 0), total: Number(bill?.total ?? 0), payments: pays.map((p) => ({ method: p.method, amount: Number(p.amount) })), offline: !online, upiQr: payUrl ?? undefined, qrPng, loyalty: bill && Number(bill.points_earned ?? 0) > 0 ? `You earned ${Math.round(Number(bill.points_earned))} points on this visit` : undefined });
+  /* 0238: the paper at Mark paid lists what was taken earlier and what is taken now; after a part payment (`part`) it lists
+     the payments so far and prints BALANCE DUE */
+  const billData = (part?: { rows: { method: string; amount: number }[]; balance: number }) => ({ restaurant: printRest, title: billTitle(restaurant.gst_scheme, restaurant.gstin, bill?.status === "paid"), gstRate: printRate, sac: SAC.restaurant, charges: Number(bill?.charges ?? 0), taxLines: shownTax, operatorNote: eco ? OPERATOR_NOTE : undefined, billNo: bill ? `BILL-${String(bill.bill_no).padStart(4, "0")}` : "BILL", when: new Date(bill?.created_at ?? Date.now()).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }), tableOrType: order.dining_tables?.name ?? `${order.type === "takeaway" ? "Takeaway" : order.type === "room_service" ? "Room service" : order.type === "dine_in" ? "Eat here" : "Delivery"}${order.token_no ? ` · Token ${order.token_no}` : ""}${order.delivery_address ? ` · ${order.delivery_address}` : ""}`, cashier, items: order.order_items.filter((i) => i.status !== "cancelled").map((i) => ({ name: i.name_snapshot, qty: i.qty, price: Number(i.price_snapshot), note: i.notes ?? null, extras: lineExtras(i), liquor: i.vat_rate != null })), vatBase: Number(bill?.vat_base ?? 0), vat: Number(bill?.vat ?? 0), vatLines: bill?.vat_lines ?? [], vatTin: restaurant.bar_vat_tin ?? null, subtotal: Number(bill?.subtotal ?? 0), discount: Number(bill?.discount_amount ?? 0), service: Number(bill?.service_charge ?? 0), promiseFee: Number(bill?.promise_fee ?? 0), promiseWaived: Number(bill?.promise_waived ?? 0), cgst: Number(bill?.cgst ?? 0), sgst: Number(bill?.sgst ?? 0), roundOff: Number(bill?.round_off ?? 0), total: Number(bill?.total ?? 0), payments: (bill?.status === "paid" && bill.payments?.length ? bill.payments : [...earlier, ...(part ? part.rows : pays)]).map((p) => ({ method: p.method, amount: Number(p.amount) })), balance: part?.balance, offline: !online, upiQr: payUrl ?? undefined, qrPng, loyalty: bill && Number(bill.points_earned ?? 0) > 0 ? `You earned ${Math.round(Number(bill.points_earned))} points on this visit` : undefined });
   const router = useRouter(); const [pending, start] = useTransition(); const [err, setErr] = useState<string | null>(null);
   /* A composition dealer or an unregistered business may not collect tax, so the preview must not
      show any — the bill the server raises will not have it either. */
@@ -161,15 +167,26 @@ export function BillClient({ order, bill, restaurant, cashier, inHouse = [], bil
     const [{ creditNoteHtml }, { printBrowser }] = await Promise.all([import("@/lib/print/html"), import("@/lib/print/transport")]);
     printBrowser(creditNoteHtml({ restaurant: printRest, cnNo: `CN-${String(n.cn_no).padStart(4, "0")}`, when: new Date(n.created_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }), billNo: `BILL-${String(bill!.bill_no).padStart(4, "0")}`, billWhen: new Date(bill!.created_at).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" }), reason: n.reason, amount: Number(n.amount), taxable: Number(n.taxable), cgst: Number(n.cgst), sgst: Number(n.sgst), vatBase: Number(n.vat_base ?? 0), vat: Number(n.vat ?? 0), vatTin: restaurant.bar_vat_tin ?? null, method: n.refund_method }), 80);
   };
-  const [pays, setPays] = useState<{ method: PaymentMethod; amount: number; ref: string }[]>([{ method: "upi", amount: totals.total, ref: "" }]);
+  /* 0238: a bill can be part-paid. On an unpaid bill what is already on it counts: every amount below — the rows, Full UPI,
+     Full cash, ÷ n, the cash keys, the UPI code, Mark paid — is the balance, not the total. A part payment landing (here, or
+     on another till and picked up by a refresh) starts the rows again from the new balance, so a stale total is never offered. */
+  const earlier = bill?.status === "unpaid" ? bill.payments ?? [] : [];
+  const paidBefore = paidSoFar(earlier);
+  const due = bill?.status === "unpaid" ? balanceDue(totals.total, earlier) : totals.total;
+  const partPaid = paidBefore > 0;
+  const [pays, setPays] = useState<{ method: PaymentMethod; amount: number; ref: string }[]>([{ method: "upi", amount: due, ref: "" }]);
+  const [rowsFor, setRowsFor] = useState(paidBefore);
+  if (Math.abs(rowsFor - paidBefore) > 0.005) { setRowsFor(paidBefore); setPays([{ method: "upi", amount: due, ref: "" }]); }
   const paid = pays.reduce((t, p) => t + Number(p.amount || 0), 0);
+  // a part payment's rows keep their ids until it is answered, so a retry after a lost answer is the same payment (take_part_payment)
+  const partIds = useRef<{ key: string; ids: string[] } | null>(null);
   /* The scan-to-pay QR: a UPI request for exactly what is being paid by UPI on this screen — the whole
      bill, or the UPI part of a split — so the guest's UPI app opens with the amount filled in. Drawn
      only when the property has a UPI ID (Settings → Payments) and UPI is one of the methods. */
   const upiTyped = pays.filter((p) => p.method === "upi").reduce((t, p) => t + Number(p.amount || 0), 0);
   // a UPI row left blank (as it is right after Generate bill) asks for what the other rows leave unpaid
   const upiAmount = Math.round((pays.some((p) => p.method === "upi") && upiTyped === 0
-    ? Math.max(0, totals.total - pays.filter((p) => p.method !== "upi").reduce((t, p) => t + Number(p.amount || 0), 0))
+    ? Math.max(0, due - pays.filter((p) => p.method !== "upi").reduce((t, p) => t + Number(p.amount || 0), 0))
     : upiTyped) * 100) / 100;
   const hasVpa = validVpa(restaurant.upi_vpa);
   const upiQr = bill ? upiUri({ vpa: restaurant.upi_vpa, payee: restaurant.upi_payee || restaurant.name, amount: upiAmount, note: `BILL-${String(bill.bill_no).padStart(4, "0")} ${restaurant.name}` }) : null;
@@ -193,6 +210,32 @@ export function BillClient({ order, bill, restaurant, cashier, inHouse = [], bil
     return () => clearTimeout(t);
   }, [qrToken, online, dynOff, upiWanted, upiAmount, dyn]);
   const liveQr = !!dyn && !dynOff && upiWanted && !!qrToken;
+  /* 0238: Take part payment — its own button, shown only while the rows are short of the balance (Mark paid stays the default
+     and still needs all of it). It asks first, needs the line (lineOnly: never kept on the device), and the bill stays open
+     with its table held. The rows keep their client ids until answered, so a retry after a lost answer is the same payment. */
+  const partRows = () => {
+    const rows = pays.filter((p) => Number(p.amount) > 0).map((p) => ({ method: p.method, amount: Math.round(Number(p.amount) * 100) / 100, ref: p.ref.trim() }));
+    const key = JSON.stringify([paidBefore, rows]);
+    if (partIds.current?.key !== key) partIds.current = { key, ids: rows.map(() => crypto.randomUUID()) };
+    const ids = partIds.current.ids;
+    return rows.map((r, i) => ({ ...r, client_id: ids[i] }));
+  };
+  const takePart = async () => {
+    if (!bill) return;
+    const rows = partRows(), now = paidSoFar(rows), left = Math.round((due - now) * 100) / 100;
+    const table = order.dining_tables?.name;
+    if (!(await ask({ title: `Take ${formatINR(now)} now?`, body: `The bill stays open with ${formatINR(left)} to pay${table ? `, and table ${table} stays occupied` : ""}. Mark paid takes the rest.`, ok: "Take part payment", tone: "go", icon: "check" }))) return;
+    start(async () => {
+      setErr(null);
+      const r = await lineOnly(() => takePartPayment(bill.id, rows));
+      if ("error" in r) { setErr(r.error!); return; }
+      partIds.current = null;
+      if (!(r.took > 0)) return;   // a retry of a payment already taken: the bill on screen already shows it
+      // a slip for the guest — what was paid so far and the balance — when a printer is set up; the screen copy shows it anyway
+      if (hasPrinter) { setJustPrinted(true); try { await printBill(billData({ rows, balance: r.balance })); } catch { /* the payment is in either way */ } }
+      if (rows.some((p) => p.method === "cash")) { try { await openDrawer(); } catch { /* a drawer that will not open is not a payment problem */ } }
+    });
+  };
 
   return (
     <div className="grid gap-6 lg:grid-cols-[420px_minmax(0,1fr)]">
@@ -331,19 +374,33 @@ export function BillClient({ order, bill, restaurant, cashier, inHouse = [], bil
           </Card>
         ) : bill.status === "unpaid" ? (<>
           <Card>
-            <div className="flex items-center justify-between"><h3 className="text-xl">Take payment</h3><Pill tone="pending">unpaid</Pill></div>
+            <div className="flex items-center justify-between"><h3 className="text-xl">Take payment</h3>{partPaid ? <Pill tone="preparing">part paid</Pill> : <Pill tone="pending">unpaid</Pill>}</div>
             {/* who (2026-10-24, the owner: "show who is billing, from the login"): who generated this bill, and who is taking the
                 money now — the payment is written with that person's id (0139) */}
             <div className="mt-2 flex flex-wrap gap-1.5 text-[12px]" data-bill-people>
               {billedBy && <span className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-[var(--color-fill)]"><span className="text-steel">Billed by</span><b>{billedBy}</b></span>}
               <span className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-[var(--color-green-2)] text-[var(--color-tint)]"><span className="opacity-80">At the counter</span><b>{cashier}</b></span>
             </div>
+            {/* 0238: money already on this bill — what, when, how much — and the balance the rows below are for */}
+            {partPaid && (
+              <div className="mt-3 rounded-2xl bg-[var(--color-orange-2)] px-3.5 py-3" data-part-paid>
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                  <span className="text-[13px] font-semibold">Paid <span className="num">{formatINR(paidBefore)}</span></span>
+                  <span className="text-[15px] font-bold text-[var(--color-orange)]" data-balance>Balance <span className="num">{formatINR(due)}</span></span>
+                </div>
+                <ul className="mt-1.5 space-y-0.5 text-xs text-steel">
+                  {earlier.map((p, i) => <li key={i} className="flex justify-between gap-2"><span className="min-w-0 truncate uppercase">{p.method}{p.ref ? ` · ${p.ref}` : ""}{p.created_at ? ` · ${hhmm(new Date(p.created_at))}` : ""}</span><span className="num shrink-0">{formatINR(Number(p.amount))}</span></li>)}
+                </ul>
+                <button type="button" className="mt-2 h-11 px-3 rounded-xl inline-flex items-center gap-1.5 text-[13px] font-semibold bg-[var(--color-fill)] hover:bg-[var(--color-fill-2)]" data-print-part
+                  onClick={() => { void printBill(billData({ rows: [], balance: due })).catch((e) => setErr((e as Error).message)); }}><Printer size={15} /> Print with balance</button>
+              </div>
+            )}
             {/* the scan-to-pay QR lives in its own card below — one QR on the screen, never two */}
             {bill.pay_claim_ref && (
               <div className="mt-3 flex items-center gap-2 rounded-xl bg-mint-2 px-3 py-2 text-sm">
                 <Smartphone size={15} className="shrink-0 text-mint" />
                 <span className="min-w-0">Guest paid by UPI?{bill.pay_claim_ref !== "UPI" && <> · ref <b className="num">{bill.pay_claim_ref}</b></>} Check app</span>
-                <Button size="sm" variant="outline" className="ml-auto shrink-0" onClick={() => setPays([{ method: "upi", amount: totals.total, ref: bill.pay_claim_ref === "UPI" ? "" : bill.pay_claim_ref! }])}>Use it</Button>
+                <Button size="sm" variant="outline" className="ml-auto shrink-0" onClick={() => setPays([{ method: "upi", amount: due, ref: bill.pay_claim_ref === "UPI" ? "" : bill.pay_claim_ref! }])}>Use it</Button>
               </div>
             )}
             <div className="mt-4 space-y-2">
@@ -356,43 +413,53 @@ export function BillClient({ order, bill, restaurant, cashier, inHouse = [], bil
                 </div>
               ))}
               <div className="flex gap-2">
-                <Button variant="outline" size="sm" onClick={() => setPays([...pays, { method: "cash", amount: Math.max(0, totals.total - paid), ref: "" }])}><Plus size={14} /> Split</Button>
-                <Button variant="outline" size="sm" onClick={() => setPays([{ method: "upi", amount: totals.total, ref: "" }])}>Full UPI</Button>
-                <Button variant="outline" size="sm" data-kbd-fullcash onClick={() => setPays([{ method: "cash", amount: totals.total, ref: "" }])}>Full cash</Button>
+                <Button variant="outline" size="sm" onClick={() => setPays([...pays, { method: "cash", amount: Math.max(0, Math.round((due - paid) * 100) / 100), ref: "" }])}><Plus size={14} /> Split</Button>
+                <Button variant="outline" size="sm" onClick={() => setPays([{ method: "upi", amount: due, ref: "" }])}>Full UPI</Button>
+                <Button variant="outline" size="sm" data-kbd-fullcash onClick={() => setPays([{ method: "cash", amount: due, ref: "" }])}>Full cash</Button>
               </div>
               {/* split evenly — the guests sharing a table pay the same; the last share takes the odd paise */}
               <div className="flex flex-wrap items-center gap-1.5" data-split-even>
                 <span className="text-[12px] font-semibold text-steel mr-1">Split evenly</span>
                 {[2, 3, 4].map((n) => <button key={n} type="button" className="h-9 min-w-11 px-3 rounded-full text-[13px] font-bold bg-[var(--color-fill)] hover:bg-[var(--color-fill-2)]" data-split-n={n}
-                  onClick={() => { const part = Math.floor((totals.total / n) * 100) / 100; setPays(Array.from({ length: n }, (_, k) => ({ method: "upi" as PaymentMethod, amount: k === n - 1 ? Math.round((totals.total - part * (n - 1)) * 100) / 100 : part, ref: "" }))); }}>÷ {n}</button>)}
+                  onClick={() => { const part = Math.floor((due / n) * 100) / 100; setPays(Array.from({ length: n }, (_, k) => ({ method: "upi" as PaymentMethod, amount: k === n - 1 ? Math.round((due - part * (n - 1)) * 100) / 100 : part, ref: "" }))); }}>÷ {n}</button>)}
               </div>
               {/* cash handed over: tap what the guest gave, see the change — big, so it is counted out right */}
               {pays.some((p) => p.method === "cash") && (
                 <div className="flex flex-wrap items-center gap-1.5" data-cash-keys>
                   <span className="text-[12px] font-semibold text-steel mr-1">Cash given</span>
-                  {[0, 100, 200, 500, 2000].filter((v) => v === 0 || v >= totals.total - (paid - (pays.find((p) => p.method === "cash")?.amount ?? 0))).map((v) => (
+                  {[0, 100, 200, 500, 2000].filter((v) => v === 0 || v >= due - (paid - (pays.find((p) => p.method === "cash")?.amount ?? 0))).map((v) => (
                     <button key={v} type="button" className="h-9 min-w-11 px-3 rounded-full text-[13px] font-bold bg-[var(--color-fill)] hover:bg-[var(--color-fill-2)] num" data-cash-key={v}
-                      onClick={() => { const ci = pays.findIndex((p) => p.method === "cash"); const others = paid - pays[ci].amount; const owed = Math.max(0, totals.total - others); setPays(pays.map((x, j) => j === ci ? { ...x, amount: v === 0 ? owed : v } : x)); }}>{v === 0 ? "Exact" : `₹${v}`}</button>))}
+                      onClick={() => { const ci = pays.findIndex((p) => p.method === "cash"); const others = paid - pays[ci].amount; const owed = Math.max(0, Math.round((due - others) * 100) / 100); setPays(pays.map((x, j) => j === ci ? { ...x, amount: v === 0 ? owed : v } : x)); }}>{v === 0 ? "Exact" : `₹${v}`}</button>))}
                 </div>
               )}
             </div>
-            <div className={cn("mt-4 flex justify-between text-sm", paid + 0.01 < totals.total ? "text-chili" : "text-ink")}><span>Received</span><span className="num font-semibold">{formatINR(paid)} / {formatINR(totals.total)}</span></div>
-            {paid > totals.total + 0.01 && <div className="mt-2 flex items-center justify-between rounded-2xl bg-[var(--color-green-2)] px-4 py-3" data-change><span className="text-[14px] font-bold text-[var(--color-tint)]">Change to return</span><span className="font-display num text-[28px] leading-none text-[var(--color-tint)]">{formatINR(paid - totals.total)}</span></div>}
+            <div className={cn("mt-4 flex justify-between text-sm", paid + 0.01 < due ? "text-chili" : "text-ink")}><span>{partPaid ? "Received now" : "Received"}</span><span className="num font-semibold">{formatINR(paid)} / {formatINR(due)}</span></div>
+            {paid > due + 0.01 && <div className="mt-2 flex items-center justify-between rounded-2xl bg-[var(--color-green-2)] px-4 py-3" data-change><span className="text-[14px] font-bold text-[var(--color-tint)]">Change to return</span><span className="font-display num text-[28px] leading-none text-[var(--color-tint)]">{formatINR(paid - due)}</span></div>}
             {err && <p className="text-sm text-chili mt-2">{err}</p>}
-            <Button data-kbd-primary data-kbd-pay size="lg" className="w-full mt-4" disabled={pending || paid + 0.01 < totals.total} onClick={() => start(async () => {
-              const settled = pays.map((p) => ({ ...p, amount: p.method === "cash" && paid > totals.total ? p.amount - (paid - totals.total) : p.amount }));
+            <Button data-kbd-primary data-kbd-pay size="lg" className="w-full mt-4" disabled={pending || paid + 0.01 < due} onClick={() => start(async () => {
+              // 0238: against the balance — cash over it is change (payAgainst), and what was taken earlier is already on the bill
+              const settled = payAgainst(pays, due).send;
               setJustPrinted(true);
               try { await printBill(billData()); } catch { /* printer trouble must not stop the payment */ }
               // cash changes hands: the drawer pops on any bill printer set up to kick it (0087 — the setting was saved but never fired)
               if (settled.some((p) => p.method === "cash" && p.amount > 0)) { try { await openDrawer(); } catch { /* a drawer that will not open is not a payment problem */ } }
               // offline, or no answer at all: kept on the device and sent later (settle_bill returns at once for a bill already paid)
-              const r = await sendOrQueue(() => settleBill(bill.id, settled), () => enqueue("settle_bill", { bill_id: bill.id, payments: settled, client_id: crypto.randomUUID() }, `Payment · ${bill.bill_no}`));
+              const r = await sendOrQueue(() => settleBill(bill.id, settled, paidBefore), () => enqueue("settle_bill", { bill_id: bill.id, payments: settled, client_id: crypto.randomUUID() }, `Payment · ${bill.bill_no}`));
               // 0178: settled here, so the dynamic UPI code must not stay payable as well
               if (dyn && bill.pay_token) void fetch(`/api/pay/${bill.pay_token}/qr`, { method: "DELETE" }).catch(() => {});
               if (!r) { router.push("/billing?queued=1"); return; }
               if ("error" in r) setErr(r.error!);   // the action's answer is the re-rendered bill — no second render
             })}>Mark paid{!online && " (offline)"}</Button>
-            <button type="button" className="mt-3 text-xs text-steel hover:text-chili w-full" disabled={pending} onClick={() => setVoiding(true)} data-void-bill>Void &amp; edit</button>
+            {/* 0238: less than the balance is a part payment — its own button, shown only when the rows are short, never the default */}
+            {canPart && paid > 0 && paid + 0.01 < due && (<>
+              <Button variant="outline" size="lg" className="w-full mt-2" data-part-pay disabled={pending || !online} onClick={() => void takePart()}>
+                {online ? <>Take part payment · <span className="num">{formatINR(paid)}</span></> : "Part payment needs the line"}
+              </Button>
+              {online && <p className="mt-1.5 text-xs text-steel text-center">The bill stays open with <span className="num">{formatINR(Math.round((due - paid) * 100) / 100)}</span> to pay</p>}
+            </>)}
+            {partPaid
+              ? <p className="mt-3 text-xs text-steel text-center" data-void-refused>Part paid {formatINR(paidBefore)} — take the balance, then use Refund / credit note</p>
+              : <button type="button" className="mt-3 text-xs text-steel hover:text-chili w-full" disabled={pending} onClick={() => setVoiding(true)} data-void-bill>Void &amp; edit</button>}
             <ReasonDialog open={voiding} onClose={() => setVoiding(false)} title={`Void bill ${bill.bill_no}?`} hint="Reopens order; reason logged"
               chips={["Wrong table", "Item missed", "Discount missed", "Guest changed order", "Billed twice"]} confirmLabel="Void the bill"
               onConfirm={async (reason) => { const r = await voidBill(bill.id, reason); if ("error" in r) return { error: r.error }; }} />
@@ -425,7 +492,8 @@ export function BillClient({ order, bill, restaurant, cashier, inHouse = [], bil
                   {mode === "upi" ? (<>
                     <div className="mt-5 text-[11px] font-semibold uppercase tracking-[.16em] text-steel">Any UPI app</div>
                     <div className="font-display num text-[44px] leading-none mt-1.5" data-upi-amount>{formatINR(upiAmount)}</div>
-                    {upiAmount + 0.01 < totals.total && <div className="text-xs text-steel mt-1.5 num">UPI part of {formatINR(totals.total)}</div>}
+                    {upiAmount + 0.01 < due ? <div className="text-xs text-steel mt-1.5 num">UPI part of {formatINR(due)}{partPaid ? " still to pay" : ""}</div>
+                      : partPaid && <div className="text-xs text-steel mt-1.5 num" data-qr-balance>Balance · bill {formatINR(totals.total)}</div>}
                     {liveQr ? (<>
                       <div className="mt-3 text-[13px] leading-snug max-w-full"><span className="text-steel">To </span><b className="break-words">{restaurant.name}</b><span className="text-steel"> · Razorpay</span></div>
                       <div className="text-xs text-[var(--color-tint)] font-semibold mt-1">Marks itself paid when the money lands</div>
@@ -437,7 +505,8 @@ export function BillClient({ order, bill, restaurant, cashier, inHouse = [], bil
                       {["Google Pay", "PhonePe", "Paytm", "BHIM"].map((a) => <span key={a} className="h-6 px-2.5 rounded-full bg-[var(--color-fill)] inline-flex items-center">{a}</span>)}
                     </div>
                   </>) : (<>
-                    <div className="font-display num text-[36px] leading-none mt-5">{formatINR(totals.total)}</div>
+                    <div className="font-display num text-[36px] leading-none mt-5">{formatINR(due)}</div>
+                    {partPaid && <div className="text-xs text-steel mt-1.5 num" data-qr-balance>Balance · bill {formatINR(totals.total)}</div>}
                     {upiChosen && !hasVpa && <p className="mt-3 text-xs rounded-xl bg-[var(--color-fill)] px-3 py-2.5 text-left" data-upi-missing><b>Exact-amount QR:</b> add <Link href="/settings" className="underline">UPI ID</Link></p>}
                   </>)}
                 </div>
@@ -450,7 +519,7 @@ export function BillClient({ order, bill, restaurant, cashier, inHouse = [], bil
                         className="h-12 !min-h-0 !rounded-none !bg-transparent inline-flex items-center justify-center gap-1.5 text-[13px] font-semibold text-[var(--color-label-2)] hover:text-[var(--color-label)] hover:!bg-[var(--color-fill)] transition-colors" data-copy-link>
                         {copied ? <><Check size={15} className="text-[var(--color-tint)]" /> Copied</> : <><Copy size={15} /> Copy link</>}
                       </button>
-                      {waPhone.length === 10 && <a href={waHref(`${restaurant.name}: your bill BILL-${bill.bill_no} is ${formatINR(totals.total)}. Pay here: ${payUrl}`)} target="_blank" rel="noreferrer" className="h-12 inline-flex items-center justify-center gap-1.5 text-[13px] font-semibold text-[var(--color-tint)] hover:bg-[var(--color-fill)] transition-colors"><MessageCircle size={15} /> WhatsApp</a>}
+                      {waPhone.length === 10 && <a href={waHref(partPaid ? `${restaurant.name}: your bill BILL-${bill.bill_no} has ${formatINR(due)} still to pay (of ${formatINR(totals.total)}). Pay here: ${payUrl}` : `${restaurant.name}: your bill BILL-${bill.bill_no} is ${formatINR(totals.total)}. Pay here: ${payUrl}`)} target="_blank" rel="noreferrer" className="h-12 inline-flex items-center justify-center gap-1.5 text-[13px] font-semibold text-[var(--color-tint)] hover:bg-[var(--color-fill)] transition-colors"><MessageCircle size={15} /> WhatsApp</a>}
                     </div>
                   </div>
                 )}

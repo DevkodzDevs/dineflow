@@ -17,7 +17,7 @@ export default async function TablesPage() {
   const today = todayIST(); const dayStart = `${today}T00:00:00+05:30`;
   const [{ data: tables }, { data: open }, { data: paid }, { data: booked }, { data: cleaning }, { data: people }, { data: mergedFrom }] = await Promise.all([
     s.from("dining_tables").select("id, name, capacity, zone, status, sort_order, qr_token").eq("restaurant_id", rid).order("sort_order"),
-    s.from("orders").select("id, order_no, table_id, customer_name, created_at, created_by, bills(status, total), order_items(id, name_snapshot, variant_name, qty, price_snapshot, status)")
+    s.from("orders").select("id, order_no, table_id, customer_name, created_at, created_by, bills(status, total, payments(amount)), order_items(id, name_snapshot, variant_name, qty, price_snapshot, status)")
       .eq("restaurant_id", rid).eq("status", "open").not("table_id", "is", null).order("created_at"),
     s.from("bills").select("id, bill_no, total, paid_at, orders!inner(table_id, created_at)").eq("restaurant_id", rid).eq("status", "paid").gte("paid_at", dayStart).order("paid_at", { ascending: false }),
     s.from("reservations").select("id, table_id, guest_name, guest_phone, party_size, at_time, status, occasion").eq("restaurant_id", rid).eq("on_date", today)

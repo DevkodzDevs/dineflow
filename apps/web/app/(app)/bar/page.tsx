@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireSession } from "@/lib/auth";
-import { modulesFor, landingFor, DEFAULT_BAR_MEASURES, asHappyHour, seesBarGap, seesBarMoney, type BarMeasure } from "@dineflow/shared";
+import { modulesFor, landingFor, DEFAULT_BAR_MEASURES, asHappyHour, seesBarGap, seesBarMoney, balanceDue, paidSoFar, type BarMeasure } from "@dineflow/shared";
 import { seesFresh, deptOf } from "@/components/shell/sections";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { BarClient, type Bottle } from "./BarClient";
@@ -42,17 +42,19 @@ export default async function BarPage({ searchParams }: { searchParams: Promise<
     // the TIN is the owner's alone (0221): asked for nobody else, or the whole query fails
     owner ? s.from("restaurants").select("bar_vat_tin").eq("id", rid).maybeSingle() : Promise.resolve(null),
     // bar tabs (T5): open dine-in orders with no table, newest first — with their lines (a cancelled line is not counted) and their bills
-    s.from("orders").select("id, order_no, customer_name, customer_phone, created_at, order_items(qty, price_snapshot, status), bills(status)")
+    s.from("orders").select("id, order_no, customer_name, customer_phone, created_at, order_items(qty, price_snapshot, status), bills(status, total, payments(amount))")
       .eq("restaurant_id", rid).eq("type", "dine_in").is("table_id", null).eq("status", "open").order("created_at", { ascending: false }).limit(200),
   ]);
-  type TabOrder = { id: string; order_no: number; customer_name: string | null; customer_phone: string | null; created_at: string; order_items: { qty: number; price_snapshot: number | string; status: string }[] | null; bills: { status: string }[] | null };
+  type TabOrder = { id: string; order_no: number; customer_name: string | null; customer_phone: string | null; created_at: string; order_items: { qty: number; price_snapshot: number | string; status: string }[] | null; bills: { status: string; total?: number; payments?: { amount: number }[] | null }[] | null };
   const tabs: TabRow[] = ((tabsRead.error ? [] : tabsRead.data ?? []) as unknown as TabOrder[]).map((o) => {
     const lines = (o.order_items ?? []).filter((i) => i.status !== "cancelled");
+    const out = (o.bills ?? []).find((b) => b.status === "unpaid");   // 0238: its bill may be part-paid
     return {
       id: o.id, order_no: o.order_no, name: o.customer_name?.trim() || "Guest", phone: seesMoney ? o.customer_phone : null, opened_at: o.created_at,
       drinks: lines.reduce((n, i) => n + Number(i.qty), 0),
       amount: Math.round(lines.reduce((n, i) => n + Number(i.qty) * Number(i.price_snapshot), 0) * 100) / 100,
-      billed: (o.bills ?? []).some((b) => b.status === "unpaid"),
+      billed: !!out,
+      paid: paidSoFar(out?.payments), left: out ? balanceDue(out.total ?? 0, out.payments) : 0,
     };
   });
   const needsDb = !!bottlesRead.error;

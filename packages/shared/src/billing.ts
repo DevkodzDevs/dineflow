@@ -133,3 +133,45 @@ export function computeBill(i: BillInput): BillResult {
  *  that does carry paise keeps them whatever the flag says; a bill total always keeps them. */
 export const formatINR = (n: number, opts?: { whole?: boolean }) =>
   new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2, ...(opts?.whole && Number.isInteger(n) ? { minimumFractionDigits: 0 } : {}) }).format(n);
+
+/* 2026-12-17 (0238): a bill can be part-paid. These are the database's own sums (take_part_payment, settle_bill,
+   pay_link_settle), so the bill page, the billing board, the guest's pay page and the print agree with it to the paisa.
+   A bill is short while what is on it plus a paisa is under its total — settle_bill's `paid + 0.01 < total`. */
+type Paid = { amount: number | string | null | undefined };
+const SHORT = 0.01;
+
+/** Money already taken on a bill: the sum of its payments. */
+export const paidSoFar = (payments: readonly Paid[] | null | undefined): number =>
+  r2((payments ?? []).reduce((t, p) => t + (Number(p.amount) || 0), 0));
+
+/** What is still to pay on a bill: its total less the payments so far, never below zero. */
+export const balanceDue = (total: number | string, payments: readonly Paid[] | null | undefined): number =>
+  Math.max(0, r2(Number(total) - paidSoFar(payments)));
+
+/** Money is on the bill and some of it is still due — "Part paid ₹X · Balance ₹Y". */
+export const isPartPaid = (total: number | string, payments: readonly Paid[] | null | undefined): boolean =>
+  paidSoFar(payments) > 0 && r2(Number(total) - paidSoFar(payments)) > SHORT;
+
+/**
+ * The rows the till sends against what is due (the whole bill, or its balance once part of it is paid).
+ * Cash given over what is due is change: it is taken off the cash rows, last first, and goes back to the guest — never
+ * recorded as takings. A card or UPI row typed over stays as typed (what the server is told was taken; the old rule).
+ * `short` > 0: the rows do not cover what is due — only a part payment may send that.
+ */
+export function payAgainst<P extends { method: string; amount: number }>(rows: readonly P[], due: number): { send: P[]; received: number; change: number; short: number } {
+  const send = rows.map((p) => ({ ...p, amount: r2(Number(p.amount) || 0) }));
+  const received = r2(send.reduce((t, p) => t + p.amount, 0));
+  const short = r2(due - received) > SHORT ? r2(due - received) : 0;
+  let over = short ? 0 : r2(received - due), change = 0;
+  for (let i = send.length - 1; i >= 0 && over > 0; i--) {
+    if (send[i].method !== "cash") continue;
+    const cut = r2(Math.min(over, send[i].amount));
+    send[i].amount = r2(send[i].amount - cut); over = r2(over - cut); change = r2(change + cut);
+  }
+  return { send: send.filter((p) => p.amount > 0), received, change, short };
+}
+
+/** Who may take a part payment: take_part_payment (0238) refuses settle_bill's list and the waiter too — a waiter can still
+ *  take the whole bill (Mark paid), but leaving a balance open on a table is a cashier's or a manager's call. */
+export const PART_PAY_REFUSED: readonly string[] = ["chef", "store", "housekeeping", "employee", "waiter"];
+export const partPayAllowed = (role: string | null | undefined): boolean => !!role && !PART_PAY_REFUSED.includes(role);

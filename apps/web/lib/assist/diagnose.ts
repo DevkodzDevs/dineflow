@@ -1,5 +1,5 @@
 import "server-only";
-import { formatINR } from "@dineflow/shared";
+import { formatINR, balanceDue } from "@dineflow/shared";
 import type { createClient } from "@/lib/supabase/server";
 import type { Session } from "@/lib/auth";
 import { todayIST } from "@/lib/format";
@@ -47,8 +47,8 @@ const CHECKS: Check[] = [
     return out;
   } },
   { area: "Billing", needs: ["billing"], run: async (s, rid) => {
-    const unpaid = (await rows(s.from("bills").select("bill_no, total, created_at").eq("restaurant_id", rid).eq("status", "unpaid").order("created_at").limit(100))).filter((b) => mins(b.created_at) > 60);
-    return unpaid.length ? [{ level: "problem", area: "Billing", what: `${unpaid.length} bill${unpaid.length > 1 ? "s were" : " was"} printed over an hour ago and still unpaid: ${list(unpaid.map((b) => `#${b.bill_no} ${formatINR(num(b.total))}`), 3)}.`,
+    const unpaid = (await rows(s.from("bills").select("bill_no, total, created_at, payments(amount)").eq("restaurant_id", rid).eq("status", "unpaid").order("created_at").limit(100))).filter((b) => mins(b.created_at) > 60);
+    return unpaid.length ? [{ level: "problem", area: "Billing", what: `${unpaid.length} bill${unpaid.length > 1 ? "s were" : " was"} printed over an hour ago and still unpaid: ${list(unpaid.map((b) => `#${b.bill_no} ${formatINR(balanceDue(num(b.total), b.payments as { amount: number }[] | null))}`), 3)}.`,
       cause: "The guest paid but no one pressed Settle, so the cash-up looks short.",
       fix: "In Billing, settle each with how it was paid, or void it with a reason.", go: "/billing" }] : [];
   } },

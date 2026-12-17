@@ -5,6 +5,7 @@ import { Check, ChevronDown, ChevronLeft, CreditCard, ShieldCheck, Smartphone, S
 import { Button, cn } from "@/components/ui";
 import { QR } from "@/components/QR";
 import { formatINR } from "@/lib/format";
+import { balanceDue, paidSoFar } from "@dineflow/shared";
 import { payInfo, claimPaid, sendReview } from "./actions";
 
 import type { PayInfo } from "./types";
@@ -17,11 +18,13 @@ declare global {
 const enc = encodeURIComponent;
 const billLabel = (i: PayInfo) => `BILL-${String(i.bill_no).padStart(4, "0")}`;
 const stamp = (iso: string) => new Date(iso).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" });
+/** 0238: what the guest pays — the balance once part of the bill is paid at the counter (pay_link_settle records the same) */
+const toPay = (i: PayInfo) => (i.status === "unpaid" ? balanceDue(i.total, i.payments) : Number(i.total));
 
 /** upi://pay parameters the way every Indian UPI app reads them. Built by hand: URLSearchParams turns a
  *  space into "+", and a few apps then show the payee as "Hotel+Name". */
 const upiQuery = (i: PayInfo) =>
-  `pa=${enc(i.upi!.vpa)}&pn=${enc(i.upi!.payee)}&am=${Number(i.total).toFixed(2)}&cu=INR&tn=${enc(`${billLabel(i)} ${i.restaurant.name}`.slice(0, 50))}`;
+  `pa=${enc(i.upi!.vpa)}&pn=${enc(i.upi!.payee)}&am=${toPay(i).toFixed(2)}&cu=INR&tn=${enc(`${billLabel(i)} ${i.restaurant.name}`.slice(0, 50))}`;
 const UPI_APPS = [
   { key: "gpay", name: "Google Pay", scheme: "tez://upi/pay" },
   { key: "phonepe", name: "PhonePe", scheme: "phonepe://pay" },
@@ -61,6 +64,7 @@ export function PayClient({ token, initial, gatewayReady, back = null }: { token
   }, [info.status, token]);
 
   const total = Number(info.total);
+  const due = toPay(info), paidPart = info.status === "unpaid" ? paidSoFar(info.payments) : 0;   // 0238: a part-paid bill
   const tint = info.restaurant.brand_colour ?? undefined;
 
   const payByCard = async () => {
@@ -113,7 +117,13 @@ export function PayClient({ token, initial, gatewayReady, back = null }: { token
       {/* the amount, with the items a tap away */}
       <div className="card p-5 mt-5">
         <div className="eyebrow">To pay</div>
-        <div className="num text-[44px] leading-none mt-1">{formatINR(total)}</div>
+        <div className="num text-[44px] leading-none mt-1" data-pay-due>{formatINR(due)}</div>
+        {paidPart > 0 && (
+          <div className="mt-2 text-sm text-[var(--color-label-2)]" data-pay-part>
+            <div>Bill <span className="num">{formatINR(total)}</span> · paid <span className="num">{formatINR(paidPart)}</span> at the counter</div>
+            <ul className="mt-1 space-y-0.5 text-xs">{info.payments.map((p, i) => <li key={i} className="flex justify-between gap-3"><span className="uppercase">{p.method}</span><span className="num">{formatINR(Number(p.amount))}</span></li>)}</ul>
+          </div>
+        )}
         <button type="button" className="mt-3 text-sm text-[var(--color-label-2)] inline-flex items-center gap-1" onClick={() => setItems(!items)} aria-expanded={items}>
           {info.lines.length} item{info.lines.length === 1 ? "" : "s"} <ChevronDown size={14} className={cn("transition", items && "rotate-180")} />
         </button>
@@ -180,7 +190,7 @@ export function PayClient({ token, initial, gatewayReady, back = null }: { token
           <h2 className="text-xl flex items-center gap-2"><CreditCard size={18} /> Pay by card</h2>
           {info.gateway && gatewayReady ? (<>
             <p className="text-sm text-[var(--color-label-2)] mt-1">Card, netbanking or wallet — in a secure Razorpay window.</p>
-            <Button size="lg" className="w-full mt-4" loading={busy} onClick={payByCard}>Pay {formatINR(total)} by card</Button>
+            <Button size="lg" className="w-full mt-4" loading={busy} onClick={payByCard}>Pay {formatINR(due)} by card</Button>
             <p className="footnote mt-2 flex items-center gap-1"><ShieldCheck size={12} /> Your card details go to Razorpay only. {info.restaurant.name} never sees them.</p>
           </>) : (
             <p className="text-sm text-[var(--color-label-2)] mt-1">{info.gateway ? "Card payment by phone isn't set up yet. " : ""}The counter has a card machine. Show them this bill.</p>

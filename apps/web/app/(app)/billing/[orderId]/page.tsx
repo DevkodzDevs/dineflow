@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireSession } from "@/lib/auth";
+import { partPayAllowed } from "@dineflow/shared";
 import { BillClient } from "./BillClient";
 export const dynamic = "force-dynamic";
 
@@ -23,5 +24,6 @@ export default async function BillPage({ params, searchParams }: { params: Promi
   // who generated the bill (bills.created_by) — shown on the bill beside who is at the counter now (2026-10-24)
   const creator = (bill as { created_by?: string | null } | null)?.created_by;
   const billedBy = creator ? ((await s.from("profiles").select("full_name").eq("id", creator).maybeSingle()).data?.full_name as string | undefined) ?? null : null;
-  return <BillClient order={order as never} bill={bill as never} restaurant={session.restaurant} cashier={session.profile.full_name} billedBy={billedBy} inHouse={(inHouse ?? []) as never} />;
+  return <BillClient order={order as never} bill={bill as never} restaurant={session.restaurant} cashier={session.profile.full_name} billedBy={billedBy} inHouse={(inHouse ?? []) as never}
+    canPart={partPayAllowed(session.profile.role)} />;   // 0238: take_part_payment refuses the waiter and the kitchen-side roles
 }

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { gatewayFor, signatureOk, methodOf, paise, settle, razorpay, serviceClient, prepayGatewayFor, prepaySettle } from "@/lib/razorpay";
+import { gatewayFor, signatureOk, methodOf, paise, settle, razorpay, serviceClient, prepayGatewayFor, prepaySettle, dueOf } from "@/lib/razorpay";
 import { qrCredit, type QrEntity, type PayEntity } from "@/lib/payqr";
 
 /**
@@ -59,7 +59,7 @@ export async function POST(req: Request) {
   }
 
   if (body.event !== "payment.captured") return NextResponse.json({ ok: true, ignored: body.event });
-  if (pay.amount < paise(g.gw.total)) return NextResponse.json({ error: "payment short of the bill total" }, { status: 400 });
+  if (pay.amount < paise(dueOf(g.gw))) return NextResponse.json({ error: "payment short of the bill total" }, { status: 400 });   // 0238: the balance
   // the payment's notes come from the guest's browser; the order's were written by the server for this
   // bill. Settle only when the order says so. Razorpay unreachable: answer 5xx and it retries later.
   if (!pay.order_id) return NextResponse.json({ ok: true, ignored: "payment has no order" });

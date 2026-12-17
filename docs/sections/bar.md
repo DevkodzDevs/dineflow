@@ -127,7 +127,8 @@ and the till then does what it always does after placing — opens `/orders/<id>
 **The Tabs tab (everyone who can open /bar).** One card per open tab, newest first (≤ 200): the guest's name, "#no · opened HH:MM" (`fmtTime`,
 IST), the phone **only for owner, manager, cashier or the bar manager** (`seesBarMoney`; `page.tsx` does not send it to anyone else), the number
 of drinks (sum of `qty`, cancelled lines left out) and the running amount **before tax** (`qty × price_snapshot`, paise kept). An unpaid bill shows
-*Bill made — unpaid*. Buttons: **Add drinks** → `/orders/new?add=<id>` (hidden once a bill exists — `order_add_items` refuses then) and, only for
+*Bill made — unpaid*; a part-paid one (0238, 2026-12-17 — billing-and-invoices.md) *Part paid ₹X · balance ₹Y* (`page.tsx` reads the bill's total
+and payments: `paidSoFar` / `balanceDue`), and the tab stays open until the balance is paid. Buttons: **Add drinks** → `/orders/new?add=<id>` (hidden once a bill exists — `order_add_items` refuses then) and, only for
 `seesBarMoney`, **Bill** → `/orders/<id>` (whose own Bill button goes to `/billing/<id>`). Empty: *No open tabs*. When adding to a tab the till's
 title reads `Bar tab · <name>` instead of "Pick a table" (`AddTo` now carries `customer_name`).
 

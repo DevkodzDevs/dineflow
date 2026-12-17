@@ -152,6 +152,12 @@ paused. The banner is a courtesy; `dine_order` enforces the pause itself. See
 - **The counter's dynamic UPI QR settles through the same webhook (0178, 2026-11-09):** `qr_code.credited` with the code issued for
   the bill, captured in full → `pay_link_settle`; a part payment → `pay_link_claim` (the guest's "I've paid" note). The webhook must
   be subscribed to both events. [billing-and-invoices.md](billing-and-invoices.md).
+- **A part-paid bill is paid by its balance (0238, 2026-12-17).** The counter can take part of a bill and leave it open
+  ([billing-and-invoices.md](billing-and-invoices.md)). `/pay/<token>` then reads *To pay* = the balance (`[data-pay-due]`,
+  `balanceDue` over `pay_link`'s payments), with "Bill ₹… · paid ₹… at the counter" and what was paid (`[data-pay-part]`); the
+  UPI link's `am=` and *Pay ₹… by card* are the balance. `pay_link_gateway` adds `due`, which the order, verify and QR routes and
+  the webhook charge and check (`dueOf`, `lib/razorpay.ts`: the total before 0238), and `pay_link_settle` records the balance,
+  not the whole total again. A bill with nothing paid is exactly as before.
 - **On a phone the address and phone are one contact card** (`sm:hidden`): a row with a map pin, the
   address on up to two lines and "Directions" (Google Maps search for the name and address), and a row
   with the number and a Call pill, each at least 60px tall. Side by side they both wrapped mid-line.

@@ -7,9 +7,12 @@ import { SvcHead } from "@/components/ui/Service";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { useLive } from "@/lib/useLive";
 import { formatINR, fmtSince } from "@/lib/format";
+import { balanceDue, paidSoFar } from "@dineflow/shared";
 
 export type TableRow = { id: string; name: string; capacity: number; zone: string | null; status: string; sort_order: number; qr_token: string | null };
-export type OpenOrder = { id: string; order_no: number; table_id: string; customer_name: string | null; created_at: string; created_by: string | null; bills: { status: string; total: number }[] | null;
+export type OpenOrder = { id: string; order_no: number; table_id: string; customer_name: string | null; created_at: string; created_by: string | null;
+  /** 0238: an unpaid bill's payments so far — a part-paid bill keeps its table, and the table shows what is still to pay */
+  bills: { status: string; total: number; payments?: { amount: number }[] | null }[] | null;
   order_items: { id: string; name_snapshot: string; variant_name: string | null; qty: number; price_snapshot: number; status: string }[] };
 export type PaidBill = { id: string; bill_no: number; total: number; paid_at: string; orders: { table_id: string; created_at: string } | null };
 export type Booking = { id: string; table_id: string; guest_name: string; guest_phone: string | null; party_size: number; at_time: string; status: string; occasion: string | null };
@@ -27,7 +30,9 @@ const ITEM_ST: Record<string, string> = { pending: "Ordered", sent: "Ordered", p
 const hm = (iso: string) => new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
 const clock = (t: string) => { const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`; };
 const minsOf = (t: string) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
-const amountOf = (o: OpenOrder) => { const unpaid = o.bills?.find((b) => b.status === "unpaid"); return unpaid ? Number(unpaid.total) : o.order_items.filter((i) => i.status !== "cancelled").reduce((s, i) => s + Number(i.qty) * Number(i.price_snapshot), 0); };
+const amountOf = (o: OpenOrder) => { const unpaid = o.bills?.find((b) => b.status === "unpaid"); return unpaid ? balanceDue(unpaid.total, unpaid.payments) : o.order_items.filter((i) => i.status !== "cancelled").reduce((s, i) => s + Number(i.qty) * Number(i.price_snapshot), 0); };
+/** 0238: what is already paid on the table's unpaid bill (0 when nothing is) */
+const paidOn = (o: OpenOrder) => paidSoFar(o.bills?.find((b) => b.status === "unpaid")?.payments);
 
 /**
  * Tables (2026-10-21, the owner: "one more menu — Tables — click one and show its details completely"). The floor in
@@ -139,7 +144,7 @@ export function TablesClient({ tables, open, paid, booked, cleaning, names, slug
                     <span className="ml-1 text-[11.5px] font-semibold text-steel num">{tb.capacity > 8 ? `+${tb.capacity - 8} · ` : ""}{tb.capacity} seats</span>
                   </div>
                   <div className="tcard-main min-w-0" suppressHydrationWarning>
-                    {o ? <><b className="font-display num text-[22px] leading-none">{formatINR(amountOf(o), { whole: true })}</b><span className="truncate" suppressHydrationWarning>{items} item{items === 1 ? "" : "s"} · {fmtSince(o.created_at)}</span></>
+                    {o ? <><b className="font-display num text-[22px] leading-none">{formatINR(amountOf(o), { whole: true })}</b><span className="truncate" suppressHydrationWarning>{paidOn(o) > 0 ? "part paid · " : ""}{items} item{items === 1 ? "" : "s"} · {fmtSince(o.created_at)}</span></>
                       : c ? <><b className="truncate">{c.taken_by ? `${(names[c.taken_by] ?? "Someone").split(" ")[0]} on it` : "Waiting"}</b><span className="shrink-0 num">{fmtSince(c.created_at)}</span></>
                       : nb ? <><b className="num shrink-0">{clock(nb.at_time)}</b><span className="truncate">{nb.guest_name} · {nb.party_size}</span></>
                       : <b>Ready to seat</b>}
@@ -202,7 +207,7 @@ function TableDetail({ t, st, o, pals = [], bookings, bills, clean, names, qrUrl
                 </li>))}
               {items.length === 0 && <li className="px-3.5 py-3 text-[13px] text-steel">No items yet</li>}
             </ul>
-            <div className="px-3.5 py-3 flex items-center justify-between border-t border-[var(--color-separator)]"><span className="text-[13px] font-semibold text-steel">{o.bills?.some((b) => b.status === "unpaid") ? "Bill out · unpaid" : "Running total"}</span><span className="font-display num text-[22px]">{formatINR(amountOf(o))}</span></div>
+            <div className="px-3.5 py-3 flex items-center justify-between border-t border-[var(--color-separator)]"><span className="text-[13px] font-semibold text-steel">{paidOn(o) > 0 ? `Part paid ${formatINR(paidOn(o))} · balance` : o.bills?.some((b) => b.status === "unpaid") ? "Bill out · unpaid" : "Running total"}</span><span className="font-display num text-[22px]">{formatINR(amountOf(o))}</span></div>
           </div>
         ) : <p className="rounded-2xl border border-dashed border-[var(--color-separator)] px-4 py-4 text-[13.5px] text-[var(--color-label-2)]">{clean ? "Waiting to be cleaned." : "Free — ready to seat."}</p>}
       </section>

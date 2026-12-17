@@ -330,3 +330,11 @@ node dialog-audit.mjs    # /proof opens two dialogs; both are audited
   waiting list; `WaitList fill` caps the list card at `100dvh − 7.5rem` (flex column): its head and *Call next* stay put and only
   the rows scroll (`[data-waitlist-scroll]`, `overscroll-contain`). Below lg one column, as before, and nothing scrolls inside.
   The waiting list under "Join by QR is off" does not take `fill`.
+
+## 2026-12-17 — part-paid bills and the figures here (0238 — billing-and-invoices.md; no code change in Reports)
+
+- *Day closes* reads `day_closes.cash / upi / card / other`: from 0238 they are the money **taken** that day, a part payment on
+  the day it was taken. Every day closed before 0238 keeps its figures (the dry run found no payment taken on another day than
+  its bill's paid day); `total_sales` is unchanged. The new `day_closes.unpaid` (the balance still due) is not shown yet.
+- `report_extra`'s payments, the dishes and the staff figures count **paid** bills (by `paid_at`), so a part payment reaches
+  them with its bill, on the day the bill is paid — the cash-up has it on the day it was taken. Left as built.

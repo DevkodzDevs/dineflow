@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { gatewayFor, razorpay, paise } from "@/lib/razorpay";
+import { gatewayFor, razorpay, paise, dueOf } from "@/lib/razorpay";
 import { allow } from "@/lib/ratelimit";
 
 /** Creates the Razorpay order for one bill, so the amount is fixed server-side before the checkout opens. */
@@ -16,7 +16,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ token:
   try {
     const o = await razorpay<{ id: string; amount: number }>(gw, "/orders", {
       method: "POST",
-      body: JSON.stringify({ amount: paise(gw.total), currency: "INR", receipt: billNo, notes: { pay_token: token, bill_no: billNo } }),
+      body: JSON.stringify({ amount: paise(dueOf(gw)), currency: "INR", receipt: billNo, notes: { pay_token: token, bill_no: billNo } }),
     });
     return NextResponse.json({ order_id: o.id, amount: o.amount, key_id: gw.key_id, name: gw.name, description: billNo });
   } catch (e) {

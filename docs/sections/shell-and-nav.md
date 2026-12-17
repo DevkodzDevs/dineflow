@@ -1051,6 +1051,11 @@ the pill, its table still read Free, it could not be added to and could not be b
   number from the sequence on sync** — the owner's rule) then `settle_bill`, replay-safe at each step (a bill already there is
   used; a paid one ends the job). `fitPayments`: cash over the server's total is change; **short is never settled** — the bill
   stays unpaid and the job is held with "short by …" (`permanent` now includes it). No migration: orders.client_id is 0004.
+  **Since 0238 (2026-12-17) the job fits to the bill's balance** (`balanceDue(total, payments)`): a bill part-paid at the
+  counter meanwhile still settles, and short of the balance the job is held with "short by X — the bill came to T (P of it paid
+  at the counter) when it synced; take the rest on the bill". **Never word a refusal "already paid"** — `alreadyDone` reads it
+  as landed and deletes the job (the first wording did; `local.test.ts` caught it). A part payment itself is line-only (`lineOnly`,
+  never queued). [billing-and-invoices.md](billing-and-invoices.md).
 - **Wi-Fi with no internet, from the first paint**: a page the worker answers from its copy carries `Server-Timing: df-copy`
   (sw.js `kept`, **v23**); `startSync` reads it from the navigation timing and starts offline, instead of believing
   `navigator.onLine` until the first write failed (the floor then linked to pages that are not on the device).

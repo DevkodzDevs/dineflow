@@ -7,9 +7,12 @@ import { formatINR, fmtTime } from "@/lib/format";
 import { useOffline } from "@/lib/offline/OfflineProvider";
 import { useJobs } from "@/lib/offline/useJobs";
 import { paidHere } from "@/lib/offline/local";
+import { balanceDue } from "@dineflow/shared";
 
 type Line = { qty: number; price_snapshot: number; status: string };
-export type OpenOrder = { id: string; order_no: number; type: string; token_no: number | null; customer_name: string | null; created_at: string; dining_tables: { name: string } | null; order_items: Line[] };
+export type OpenOrder = { id: string; order_no: number; type: string; token_no: number | null; customer_name: string | null; created_at: string; dining_tables: { name: string } | null; order_items: Line[];
+  /** 0238: the order's unpaid bill, if one is out — with what was already taken on it (a part-paid bill keeps its order open) */
+  bill?: { id: string; bill_no: number; total: number; paid: number } | null };
 type Pay = { method: string; amount: number; received_by: string | null };
 export type TodayBill = { id: string; bill_no: number; total: number; status: string; created_at: string; paid_at: string | null; created_by: string | null;
   orders: { order_no: number; type: string; token_no: number | null; customer_name: string | null; dining_tables: { name: string } | null } | null; payments: Pay[] };
@@ -25,6 +28,8 @@ const age = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m %
 const whereOf = (o: { type: string; token_no: number | null; customer_name: string | null; dining_tables: { name: string } | null } | null) =>
   o?.dining_tables?.name ?? (o?.token_no ? `Token ${o.token_no}` : o?.customer_name || (o ? KIND[o.type]?.label : "") || "—");
 const first = (n?: string | null) => (n ?? "").split(" ")[0] || "—";
+/** 0238: the chip a part-paid bill wears wherever unpaid bills are listed */
+const PART_CHIP = "shrink-0 h-5 px-2 rounded-full text-[10.5px] font-bold uppercase tracking-wide inline-flex items-center bg-[var(--color-orange-2)] text-[var(--color-orange)]";
 
 /**
  * The counter, at a glance and at a tap (2026-10-24). The person at the counter (from the login) heads it; the day in six
@@ -39,7 +44,11 @@ export function BillingBoard({ open, bills, names, cashier, me }: { open: OpenOr
   const paid = bills.filter((b) => b.status === "paid");
   const sales = paid.reduce((t, b) => t + Number(b.total), 0);
   const unpaid = bills.filter((b) => b.status === "unpaid");
-  const byMethod = (m: string) => paid.flatMap((b) => b.payments).filter((p) => p.method === m).reduce((t, p) => t + Number(p.amount), 0);
+  /* 0238: what the unpaid bills still owe is their balance — a part payment is money already in the till — and the payment mix
+     counts those part payments with the paid bills' (the cash-up counts every payment on the day it was taken) */
+  const owed = unpaid.reduce((t, b) => t + balanceDue(b.total, b.payments), 0);
+  const partPaid = unpaid.filter((b) => b.payments.length > 0).length;
+  const byMethod = (m: string) => [...paid, ...unpaid].flatMap((b) => b.payments).filter((p) => p.method === m).reduce((t, p) => t + Number(p.amount), 0);
   const mix = (["cash", "upi", "card"] as const).map((m) => ({ m, v: byMethod(m) }));
   const mixTotal = mix.reduce((t, x) => t + x.v, 0);
   const myBills = paid.filter((b) => b.payments.some((p) => p.received_by === me)).length;
@@ -72,7 +81,7 @@ export function BillingBoard({ open, bills, names, cashier, me }: { open: OpenOr
           {([
             ["Today's sales", formatINR(sales), `${paid.length} paid`, TrendingUp, "var(--color-tint)"],
             ["Average bill", formatINR(paid.length ? sales / paid.length : 0), "per paid bill", Wallet, "var(--color-blue)"],
-            ["Unpaid", formatINR(unpaid.reduce((t, b) => t + Number(b.total), 0)), `${unpaid.length} waiting`, AlertCircle, unpaid.length ? "var(--color-orange)" : "var(--color-label-3)"],
+            ["Unpaid", formatINR(owed), `${unpaid.length} waiting${partPaid ? ` · ${partPaid} part paid` : ""}`, AlertCircle, unpaid.length ? "var(--color-orange)" : "var(--color-label-3)"],
             ...mix.map(({ m, v }) => [METHOD[m].label, formatINR(v), mixTotal ? `${Math.round((v / mixTotal) * 100)}%` : "—", METHOD[m].Icon, METHOD[m].hue] as const),
           ] as const).map(([k, v, sub, I, hue]) => (
             <div key={k} className="min-w-0 rounded-[18px] bg-[var(--color-fill)] p-3" data-figure={k}>
@@ -105,16 +114,20 @@ export function BillingBoard({ open, bills, names, cashier, me }: { open: OpenOr
           </header>
           {ready.length === 0 ? <p className="p-6 text-sm text-steel text-center">Nothing to bill.</p> : (
             <ul className="divide-y divide-[var(--color-separator)]">
-              {ready.map((o) => { const m = mins(o.created_at); const t = totalOf(o); const K = KIND[o.type] ?? KIND.dine_in; const n = o.order_items.filter((i) => i.status !== "cancelled").reduce((a, i) => a + i.qty, 0); return (
+              {ready.map((o) => { const m = mins(o.created_at); const t = totalOf(o); const K = KIND[o.type] ?? KIND.dine_in; const n = o.order_items.filter((i) => i.status !== "cancelled").reduce((a, i) => a + i.qty, 0);
+                const pp = o.bill && Number(o.bill.paid) > 0 ? { paid: Number(o.bill.paid), left: balanceDue(o.bill.total, [{ amount: o.bill.paid }]) } : null; return (
                 <li key={o.id}>
                   <Link href={online ? `/billing/${o.id}` : `/billing/local?o=${o.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-[var(--color-fill)] transition-colors min-w-0" data-bill-order={o.order_no}>
                     <span className="h-12 min-w-12 px-2 shrink-0 rounded-[14px] grid place-items-center bg-[var(--color-fill)] font-display text-[18px] leading-none">{o.dining_tables?.name ?? (o.token_no ? `#${o.token_no}` : <K.Icon size={20} aria-hidden />)}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block font-semibold truncate">{whereOf(o)}{o.customer_name && o.dining_tables ? ` · ${o.customer_name}` : ""}</span>
                       <span className="mt-0.5 flex items-center gap-2 text-[12px] text-steel num"><span>#{o.order_no}</span><span>·</span><span>{n} item{n === 1 ? "" : "s"}</span><span>·</span>
-                        <span className={cn("inline-flex items-center gap-1 font-semibold", m >= 90 ? "text-[var(--color-red)]" : m >= 45 ? "text-[var(--color-orange)]" : "")} suppressHydrationWarning><Clock3 size={12} aria-hidden />{age(m)}</span></span>
+                        <span className={cn("inline-flex items-center gap-1 font-semibold", m >= 90 ? "text-[var(--color-red)]" : m >= 45 ? "text-[var(--color-orange)]" : "")} suppressHydrationWarning><Clock3 size={12} aria-hidden />{age(m)}</span>
+                        {pp && <span className={PART_CHIP} data-part-paid>Part paid</span>}</span>
                     </span>
-                    <span className="font-display num text-[19px] shrink-0">{formatINR(t)}</span>
+                    {pp
+                      ? <span className="text-right shrink-0" data-balance><span className="block font-display num text-[19px]">{formatINR(pp.left)}</span><span className="block text-[11.5px] text-steel num">paid {formatINR(pp.paid)}</span></span>
+                      : <span className="font-display num text-[19px] shrink-0">{formatINR(t)}</span>}
                     <ChevronRight size={18} className="shrink-0 text-[var(--color-label-3)]" aria-hidden />
                   </Link>
                 </li>); })}
@@ -134,14 +147,16 @@ export function BillingBoard({ open, bills, names, cashier, me }: { open: OpenOr
           </header>
           {shown.length === 0 ? <p className="p-6 text-sm text-steel text-center">{bills.length ? "No bill matches." : "No bills yet today."}</p> : (
             <ul className="divide-y divide-[var(--color-separator)]">
-              {shown.map((b) => { const took = [...new Set(b.payments.map((p) => p.received_by).filter(Boolean) as string[])].map((id) => first(names[id])); return (
+              {shown.map((b) => { const took = [...new Set(b.payments.map((p) => p.received_by).filter(Boolean) as string[])].map((id) => first(names[id]));
+                const pp = b.status === "unpaid" && b.payments.length > 0; return (
                 <li key={b.id}>
                   <Link href={`/billing/${b.id}?bill=1`} className="flex items-center gap-3 px-4 py-3 hover:bg-[var(--color-fill)] transition-colors min-w-0" data-bill-row={b.bill_no}>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-2 min-w-0"><span className="num text-[12px] font-bold text-steel shrink-0">#{b.bill_no}</span><span className="font-semibold truncate">{whereOf(b.orders)}</span>
-                        <span className={cn("shrink-0 h-5 px-2 rounded-full text-[10.5px] font-bold uppercase tracking-wide inline-flex items-center", b.status === "paid" ? "bg-[var(--color-green-2)] text-[var(--color-green)]" : b.status === "void" ? "bg-[var(--color-red-2)] text-[var(--color-red)]" : "bg-[var(--color-orange-2)] text-[var(--color-orange)]")}>{b.status}</span></span>
+                        <span className={cn("shrink-0 h-5 px-2 rounded-full text-[10.5px] font-bold uppercase tracking-wide inline-flex items-center", b.status === "paid" ? "bg-[var(--color-green-2)] text-[var(--color-green)]" : b.status === "void" ? "bg-[var(--color-red-2)] text-[var(--color-red)]" : "bg-[var(--color-orange-2)] text-[var(--color-orange)]")} data-part-paid={pp || undefined}>{pp ? "part paid" : b.status}</span></span>
                       <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-steel">
                         {b.payments.map((p, i) => { const M = METHOD[p.method]; return <span key={i} className="inline-flex items-center gap-1 num">{M ? <M.Icon size={12} aria-hidden style={{ color: M.hue }} /> : null}{M?.label ?? p.method} {formatINR(Number(p.amount))}</span>; })}
+                        {pp && <span className="font-semibold text-[var(--color-orange)] num" data-balance>Balance {formatINR(balanceDue(b.total, b.payments))}</span>}
                         <span className="inline-flex items-center gap-1" data-billed-by><UserRound size={12} aria-hidden />Billed by {first(names[b.created_by ?? ""])}{took.length ? ` · paid to ${took.join(", ")}` : ""}</span>
                       </span>
                     </span>

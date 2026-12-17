@@ -6,7 +6,9 @@ import { formatINR } from "@dineflow/shared";
 import { fmtTime } from "@/lib/format";
 
 /** One open bar tab (page.tsx works out the numbers): `phone` is null for anyone who may not see it. */
-export type TabRow = { id: string; order_no: number; name: string; phone: string | null; opened_at: string; drinks: number; amount: number; billed: boolean };
+export type TabRow = { id: string; order_no: number; name: string; phone: string | null; opened_at: string; drinks: number; amount: number; billed: boolean;
+  /** 0238: what was already taken on the tab's bill, and what is still to pay */
+  paid?: number; left?: number };
 
 /**
  * Tabs: the guests who sit at the bar with no table. A tab is an open dine-in order with no table and the guest's name (nothing new in
@@ -40,7 +42,7 @@ export function BarTabs({ tabs, canBill, failed }: { tabs: TabRow[]; canBill: bo
                   <span className="text-[13px] font-semibold text-[var(--color-label-2)] num">{t.drinks} {t.drinks === 1 ? "drink" : "drinks"}</span>
                   <span className="font-display num text-[22px] leading-none truncate" title="Before tax">{formatINR(t.amount)}</span>
                 </div>
-                {t.billed && <div className="rounded-xl px-3 py-2 text-[13px] font-semibold bg-[var(--color-orange-2)] text-[var(--color-orange)]" data-tab-billed>Bill made — unpaid</div>}
+                {t.billed && <div className="rounded-xl px-3 py-2 text-[13px] font-semibold bg-[var(--color-orange-2)] text-[var(--color-orange)]" data-tab-billed>{Number(t.paid ?? 0) > 0 ? <>Part paid <span className="num">{formatINR(Number(t.paid))}</span> · balance <span className="num">{formatINR(Number(t.left ?? 0))}</span></> : "Bill made — unpaid"}</div>}
                 <div className="mt-auto flex flex-wrap gap-2 min-w-0">
                   {!t.billed && <Link href={`/orders/new?add=${t.id}`} className="btn btn-gray min-h-11 inline-flex items-center gap-1.5 flex-1 justify-center" data-tab-add><Plus size={15} aria-hidden /> Add drinks</Link>}
                   {canBill && <Link href={`/orders/${t.id}`} className="btn btn-filled min-h-11 inline-flex items-center gap-1.5 flex-1 justify-center" data-tab-bill><Receipt size={15} aria-hidden /> Bill</Link>}

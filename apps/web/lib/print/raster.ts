@@ -145,6 +145,7 @@ export async function renderBillRaster(d: BillData, width: 58 | 80 = 80): Promis
   if (d.roundOff) s.row("Round off", money(d.roundOff));
   s.rule().row("TOTAL", money(d.total), { size: Math.round(b * 1.4), bold: true });
   d.payments?.forEach((x) => s.row(x.method.toUpperCase(), money(x.amount)));
+  if ((d.balance ?? 0) > 0.01) s.row("BALANCE DUE", money(d.balance!), { bold: true });   // 0238: a part-paid bill — what is still to pay
   s.gap(4).text((d.sac ? "SAC " + d.sac + " | " : "") + (lab.stateName ? "Place of supply: " + lab.stateName + " (" + d.restaurant.stateCode + ") | " : "") + "Reverse charge: No", { size: Math.round(b * 0.85) });
   if (comp) s.text(COMPOSITION_NOTE, { size: Math.round(b * 0.85), bold: true });
   if ((d.taxLines?.length ?? 0) > 1) d.taxLines!.forEach((t) => s.row(`GST ${t.rate}% on ${money(t.base)}`, money(t.cgst + t.sgst), { size: Math.round(b * 0.85) }));

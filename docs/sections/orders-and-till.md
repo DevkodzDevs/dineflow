@@ -625,3 +625,11 @@ cart bar and the offline payload's `lines[].price` (what `/billing/local` draws)
 stores. A typed (manual) line is never touched; neither is any non-liquor dish. An order taken offline is priced by the server at the time it was
 taken (`placed_at`); an *Add items* synced later is priced at sync time (billing-and-invoices.md). The goes-well-with chips still show the menu price.
 Add-ons on a liquor dish are discounted with the dish (the till discounts its whole unit price; the trigger discounts `price_snapshot`).
+
+## 2026-12-17 — a part-paid bill on Tables (0238, task T2)
+
+A bill can be part-paid now ([billing-and-invoices.md](billing-and-invoices.md), same date), and its table stays *Bill out* until
+the balance is paid. `/tables` reads each open order's bill with its payments (`bills(status, total, payments(amount))`): the
+tile's amount is the **balance** and its line starts *part paid ·*; the Sheet's footer reads *Part paid ₹X · balance* beside the
+balance (`balanceDue` / `paidSoFar`, `@dineflow/shared`). A bill with nothing paid on it shows exactly as before. The Orders
+floor and the till are unchanged: a part-paid bill is still an unpaid bill (*Bill*, Add items locked).

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
-import { ROLE_LABEL, MODULES_BY_TYPE } from "@dineflow/shared";
+import { ROLE_LABEL, MODULES_BY_TYPE, balanceDue } from "@dineflow/shared";
 import { allow } from "@/lib/ratelimit";
 import { createClient } from "@/lib/supabase/server";
 import { requireSession, assistAllowed, featureOn, type Session } from "@/lib/auth";
@@ -42,7 +42,7 @@ async function facts(section: string, s: Awaited<ReturnType<typeof createClient>
     }
     case "inventory": { const [low, leak] = await Promise.all([j(s.from("v_low_stock").select("name, unit, current_stock, reorder_level")), j(s.rpc("leak_report", { p_days: 30 }))]); return { low_stock: low, leaks: leak }; }
     case "pulse": { const [p, q] = await Promise.all([j(s.rpc("table_pulse")), j(s.from("walkins").select("name, party, quoted_min, status, joined_at").in("status", ["waiting", "called"]).order("joined_at"))]); return { tables: p, queue: q }; }
-    case "billing": { const [e, open] = await Promise.all([j(s.rpc("shift_expected")), j(s.from("bills").select("bill_no, total, status, created_at").eq("status", "unpaid"))]); return { till: e, unpaid_bills: open }; }
+    case "billing": { const [e, open] = await Promise.all([j(s.rpc("shift_expected")), j(s.from("bills").select("bill_no, total, status, created_at, payments(amount)").eq("status", "unpaid"))]); return { till: e, unpaid_bills: open }; }
     case "tomorrow": return { brief: await j(s.rpc("forecast_day")) };
     case "neighbours": { const [st, pr] = await Promise.all([j(s.rpc("network_status")), j(s.rpc("network_prices", { p_days: 21 }))]); return { status: st, price_index: pr }; }
     case "proof": return { chain: await j(s.rpc("verify_chain")), record: await j(s.rpc("business_record")) };
@@ -74,7 +74,7 @@ async function house(s: Awaited<ReturnType<typeof createClient>>, mods: string[]
     j(r.stock ? s.from("v_low_stock").select("name, current_stock, unit, reorder_level") : skip),
     j(r.floor ? s.from("dining_tables").select("name, status") : skip),
     j(r.queue ? s.from("walkins").select("name, party, joined_at, status").in("status", ["waiting", "called"]) : skip),
-    j(r.money ? s.from("bills").select("bill_no, total, created_at").eq("status", "unpaid") : skip),
+    j(r.money ? s.from("bills").select("bill_no, total, created_at, payments(amount)").eq("status", "unpaid") : skip),
     j(r.rooms ? s.from("housekeeping_tasks").select("status, rooms(number)").neq("status", "done") : skip),
     j(r.rooms ? s.from("bookings").select("check_in, status, guests(full_name), rooms(number, status)").eq("status", "reserved").lte("check_in", since.slice(0, 10)) : skip),
   ]);
@@ -85,7 +85,7 @@ async function house(s: Awaited<ReturnType<typeof createClient>>, mods: string[]
     ready_to_serve: (kots ?? []).filter((k: { status: string }) => k.status === "ready").length,
     low_stock: low ?? [], tables_occupied: (tables ?? []).filter((t: { status: string }) => t.status === "occupied").length, tables: tables?.length ?? 0,
     queue: (queue ?? []).map((w: { name: string; party: number; joined_at: string; status: string }) => ({ ...w, minutes: Math.round((Date.now() - new Date(w.joined_at).getTime()) / 60000) })),
-    unpaid_bills: (unpaid ?? []).map((b: { bill_no: number; total: number; created_at: string }) => ({ ...b, minutes: Math.round((Date.now() - new Date(b.created_at).getTime()) / 60000) })),
+    unpaid_bills: (unpaid ?? []).map(({ payments, ...b }: { bill_no: number; total: number; created_at: string; payments?: { amount: number }[] | null }) => ({ ...b, due: balanceDue(b.total, payments), minutes: Math.round((Date.now() - new Date(b.created_at).getTime()) / 60000) })),
     rooms_to_turn: (hk ?? []).length, arrivals_waiting_on_rooms: ((arr ?? []) as unknown as { rooms?: { status?: string } | { status?: string }[] }[]).filter((b) => { const r = Array.isArray(b.rooms) ? b.rooms[0] : b.rooms; return !!r?.status && r.status !== "available"; }).length,
   };
 }
@@ -101,7 +101,7 @@ function insights(h: House, section: string): Insight[] {
   const q = h.queue.filter((w) => w.status === "waiting"); const oldest = q.sort((a, b) => b.minutes - a.minutes)[0];
   if (oldest && oldest.minutes >= 15) out.push({ tone: "warn", text: `${oldest.name} (party of ${oldest.party}) has waited ${oldest.minutes} minutes — call them before they walk.`, go: "/pulse" });
   if (h.tables && h.tables_occupied / h.tables >= 0.9 && q.length === 0 && section !== "pulse") out.push({ tone: "info", text: `Floor is ${Math.round(h.tables_occupied / h.tables * 100)}% full. Open Pulse if a queue starts.`, go: "/pulse" });
-  for (const b of h.unpaid_bills.filter((b) => b.minutes > 20).slice(0, 1)) out.push({ tone: "warn", text: `Bill #${b.bill_no} (₹${Number(b.total).toLocaleString("en-IN")}) was printed ${b.minutes} minutes ago and is still unpaid.`, go: "/billing" });
+  for (const b of h.unpaid_bills.filter((b) => b.minutes > 20).slice(0, 1)) out.push({ tone: "warn", text: `Bill #${b.bill_no} (₹${Number(b.due).toLocaleString("en-IN")}${b.due + 0.01 < Number(b.total) ? " still to pay" : ""}) was printed ${b.minutes} minutes ago and is still unpaid.`, go: "/billing" });
   if (h.low_stock.length) { const names = h.low_stock.slice(0, 3).map((i: { name: string }) => i.name).join(", "); out.push({ tone: h.low_stock.length >= 3 ? "alert" : "warn", text: `${h.low_stock.length} ingredient${h.low_stock.length > 1 ? "s" : ""} below reorder: ${names}${h.low_stock.length > 3 ? "…" : ""}.`, go: "/inventory", action: { kind: "reorder_message", label: "Draft the supplier message", args: {} } }); }
   if (h.arrivals_waiting_on_rooms) out.push({ tone: "alert", text: `${h.arrivals_waiting_on_rooms} arrival${h.arrivals_waiting_on_rooms > 1 ? "s" : ""} today whose room isn't ready yet.`, go: "/housekeeping" });
   else if (h.rooms_to_turn >= 4) out.push({ tone: "info", text: `${h.rooms_to_turn} rooms still to turn.`, go: "/housekeeping" });

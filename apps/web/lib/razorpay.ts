@@ -16,7 +16,12 @@ export const serviceClient = () => {
 
 export type Gateway = { key_id: string; key_secret: string; webhook_secret: string | null; provider: string; total: number; bill_no: number; status: "unpaid" | "paid" | "void"; bill_id: string; name: string;
   /** 0178: the dynamic UPI code issued for this bill, if any */
-  qr_id?: string | null; qr_url?: string | null; qr_amount?: number | null };
+  qr_id?: string | null; qr_url?: string | null; qr_amount?: number | null;
+  /** 0238: what is still to pay — the total less any part payments taken at the counter (absent before the migration) */
+  due?: number | null };
+
+/** What the guest pays and the gateway checks against: the balance of a part-paid bill, else the whole bill (0238). */
+export const dueOf = (gw: Pick<Gateway, "total" | "due">) => Number(gw.due ?? gw.total);
 
 export async function gatewayFor(token: string): Promise<{ gw: Gateway } | { error: string; status: number }> {
   const s = serviceClient();

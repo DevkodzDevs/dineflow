@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { paymentSchema } from "@dineflow/shared";
+import { paymentSchema, paidSoFar, balanceDue } from "@dineflow/shared";
 import { z } from "zod";
 import { requireSession, featureOn } from "@/lib/auth";
 import { queueWhatsApp, publicBase } from "@/lib/whatsapp";
@@ -76,14 +76,40 @@ export async function issueCreditNote(billId: string, amount: number, reason: st
   bump(); revalidatePath("/controls"); revalidatePath("/audit"); revalidatePath("/tax"); revalidatePath("/invoices");
   return { ok: true as const, note: data as { id: string; cn_no: number; amount: number; cgst: number; sgst: number } };
 }
-export async function settleBill(billId: string, payments: unknown) {
+/** `seen` (0238) is what the screen showed as already paid on this bill. A part payment taken on another till since then
+ *  moves the balance: the rows on this screen were made for the old one, so nothing is sent and the bill comes back fresh
+ *  (bump) to take payment again. A bill already paid goes straight through — settle_bill answers at once for it. */
+export async function settleBill(billId: string, payments: unknown, seen?: number) {
   const parsed = z.array(paymentSchema).min(1).safeParse(payments);
   if (!parsed.success) return { error: "Enter at least one payment" };
   const s = await createClient();
+  if (typeof seen === "number") {
+    const { data: b } = await s.from("bills").select("status, total, payments(amount)").eq("id", billId).maybeSingle();
+    const now = b?.status === "unpaid" ? paidSoFar((b.payments ?? []) as { amount: number }[]) : seen;
+    if (Math.abs(now - seen) > 0.01) {
+      bump();
+      return { error: `₹${inr(now - seen)} was taken on this bill on another till — the balance is now ₹${inr(balanceDue(b!.total, (b!.payments ?? []) as { amount: number }[]))}. Take payment again.` };
+    }
+  }
   const { error } = await s.rpc("settle_bill", { p_bill_id: billId, p_payments: parsed.data });
   if (error) return { error: error.message };
   await tellCustomerPaid(s, billId);   // 0177: the e-bill link, when the bill has a customer with a number
   bump(); return { ok: true };
+}
+/** 0238: part of the bill now, the rest later. take_part_payment writes the payments at once (method, who took them, the real
+ *  time) and leaves the bill unpaid with its table held; it refuses a payment that would cover the balance (that is Mark paid,
+ *  which settles the bill as before). A `client_id` per payment makes a retry after a lost answer the same payment. It needs the
+ *  line — it is never queued offline. */
+const partPayments = z.array(paymentSchema.extend({ client_id: z.guid().optional() })).min(1).max(8);
+export async function takePartPayment(billId: string, payments: unknown) {
+  const parsed = partPayments.safeParse(payments);
+  if (!parsed.success) return { error: "Enter at least one payment" };
+  const s = await createClient();
+  const { data, error } = await s.rpc("take_part_payment", { p_bill_id: billId, p_payments: parsed.data });
+  if (error) return { error: error.message };
+  bump();
+  const r = (data ?? {}) as { paid?: number; balance?: number; took?: number };
+  return { ok: true as const, paid: Number(r.paid ?? 0), balance: Number(r.balance ?? 0), took: Number(r.took ?? 0) };
 }
 /** `shift` rides along from shiftClose so the owner's day-close message can say what the till was expected to hold and what was counted. */
 export async function closeDay(date: string, notes: string, shift?: { counted: number; expected: number }) {
@@ -168,4 +194,6 @@ export type ShiftExpected = { since: string; cash: number; upi: number; card: nu
   cash_drawer?: number; cash_in?: number; cash_out?: number;
   /** money taken at the front desk at check-out since the last close (0208) */
   desk_cash?: number; desk_upi?: number; desk_card?: number; desk_other?: number; desk_total?: number;
-  bills: number; unpaid: number; open_orders: number; room_charges: number; top: { name: string; qty: number }[] };
+  bills: number; unpaid: number; open_orders: number; room_charges: number; top: { name: string; qty: number }[];
+  /** 0238: what the unpaid bills still owe (their totals less any part payments), and how many of them are part-paid */
+  unpaid_due?: number; part_paid?: number };

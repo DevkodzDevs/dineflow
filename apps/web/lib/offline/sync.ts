@@ -1,6 +1,7 @@
 "use client";
 import { getClient } from "@/lib/supabase/lazy";
 import { allJobs, delJob, putJob, metaSet, type Job, type JobKind } from "./db";
+import { balanceDue } from "@dineflow/shared";
 
 type State = { online: boolean; pending: number; held: number; syncing: boolean; lastError: string | null; lastSyncAt: number | null; justSynced: number };
 type Listener = (s: State) => void;
@@ -141,7 +142,7 @@ async function run(job: Job) {
     case "bill_settle": {
       const a = job.args as { order_id?: string; order_client?: string; disc_pct?: number; disc_amt?: number; service_on?: boolean; payments: { method: string; amount: number; ref?: string | null }[]; client_id: string };
       const oid = await orderOf(s, a);
-      const last = async () => { const r = await s.from("bills").select("id, total, status").eq("order_id", oid).neq("status", "void").order("created_at", { ascending: false }).limit(1).maybeSingle(); fail(r.error); return r.data as { id: string; total: number; status: string } | null; };
+      const last = async () => { const r = await s.from("bills").select("id, total, status, payments(amount)").eq("order_id", oid).neq("status", "void").order("created_at", { ascending: false }).limit(1).maybeSingle(); fail(r.error); return r.data as { id: string; total: number; status: string; payments?: { amount: number }[] | null } | null; };
       let bill = await last();
       if (!bill) {
         const g = await s.rpc("generate_bill", { p_order_id: oid, p_discount_pct: a.disc_pct ?? 0, p_discount_amount: a.disc_amt ?? 0, ...(a.service_on === undefined ? {} : { p_service_charge: a.service_on }) });
@@ -151,8 +152,10 @@ async function run(job: Job) {
         if (!bill) throw new Error("bill not found after it was raised");
       }
       if (bill.status === "paid") break;
-      const fit = fitPayments(a.payments, Number(bill.total));
-      if (fit.short > 0) throw new Error(`short by ${fit.short.toFixed(2)} — the bill came to ${Number(bill.total).toFixed(2)} when it synced; take the rest on the bill`);
+      // 0238: a bill part-paid at the counter meanwhile is settled for its balance — what was taken there is already on it
+      const owed = balanceDue(bill.total, bill.payments), before = Math.round((Number(bill.total) - owed) * 100) / 100;
+      const fit = fitPayments(a.payments, owed);
+      if (fit.short > 0) throw new Error(`short by ${fit.short.toFixed(2)} — the bill came to ${Number(bill.total).toFixed(2)}${before > 0 ? ` (${before.toFixed(2)} of it paid at the counter)` : ""} when it synced; take the rest on the bill`);
       fail((await s.rpc("settle_bill", { p_bill_id: bill.id, p_payments: fit.pays, p_client_id: a.client_id })).error);
       break;
     }
