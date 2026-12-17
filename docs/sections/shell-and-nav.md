@@ -1450,3 +1450,10 @@ compute is on.
 - **Now** the layout points at `Oswald.woff2`, `Manrope.woff2`, `JetBrainsMono.woff2` (made losslessly from the same .ttf with
   `wawoff2`; 72 + 54 + 72 KB = 197 KB, ~55 KB less, ~1.8 s on 2G). The .ttf files stay in `public/fonts` (the mobile app keeps
   its own copies in `apps/mobile/assets`). `DMSerifDisplay` (the website) was already woff2; `Fraunces.ttf` is loaded by nothing.
+
+## 2026-12-17 — icon-512 is in the manifest only
+
+`<link rel="icon" sizes="512x512">` (layout.tsx metadata) made Chrome fetch the 83 KB icon beside the first click
+inside the app — on a 2G line (250 kbps) about 2.7 s of the /orders move went to it (measured: 185 KB for that click, 83 KB
+of it the icon). The tab icon is favicon.png (32) and icon-192; the manifest keeps 192 and 512 for installing. The route
+→ module map the layout gates by is `lib/routeModule.ts` now (the dashboard asks it before it offers a link).

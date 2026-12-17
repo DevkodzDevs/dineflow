@@ -48,12 +48,12 @@ export const metadata: Metadata = {
   // installability check said "no-manifest" on /get itself, so no browser offered to install.
   applicationName: "DineFlow",
   // the manifest listed icon-192 and icon-512 for months while neither file existed, so an installed
-  // app fell back to a screenshot of the page; these are the real mark
+  // app fell back to a screenshot of the page; these are the real mark. 2026-12-17: icon-512 (83 KB) is in the
+  // manifest only — as a <link rel=icon> Chrome fetched it beside the first in-app click, ~2.7 s of a 2G line
   icons: {
     icon: [
       { url: "/favicon.png", sizes: "32x32", type: "image/png" },
       { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
-      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
     ],
   },
   openGraph: { title: "DineFlow", description: "One live control room for your restaurant.", images: ["/icon-512.png"], type: "website" },
