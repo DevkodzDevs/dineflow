@@ -769,3 +769,5 @@ No migration: the backup is a `manual` one with a fixed label.
   with sample states, no sign-in or database) 19/19 — the three cards, Update asks then a non-master is refused on the page,
   Revert asks and Cancel does nothing, off / none / error / job, 1194 / 834 / 412 in ember, royal, paper, dark with every
   button 44 · `release.mjs --dry-run` refuses an uncommitted tree and an unpushed commit.
+
+- 2026-12-17 — The Try Demo dialog says "The main screens, ready to try for 8 hours. No sign-up." (it said "The full app"; the demo's module list is the slim one of 0052 — decisions.md).
