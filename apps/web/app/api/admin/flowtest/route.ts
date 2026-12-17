@@ -3,6 +3,7 @@ import { createClient as createSb, type SupabaseClient, type Session } from "@su
 import { createClient } from "@/lib/supabase/server";
 import { loginCandidates, modulesFor, type PropertyType, type Role } from "@dineflow/shared";
 import { todayIST } from "@/lib/format";
+import { adminClient, serviceRoleConfigured } from "@/lib/supabase/admin";
 import { FLOWS, type Kind } from "@/lib/flowtest/catalog";
 
 /**
@@ -99,7 +100,9 @@ const staffOf = (e: Env, k: Kind, key: string) => must(e.p(k).staff[key], `${key
 type Run = (e: Env) => Promise<Check[]>;
 const setup = (k: Kind): Run => async (e) => {
   const t0 = Date.now(); const what = k === "r" ? "restaurant" : "hotel";
-  const { data, error } = await e.anon.rpc("create_demo_sandbox", { p_type: what });
+  // 0231: the service role only. A master run is not a visitor, so no visitor_gate; the ten an hour in all still holds.
+  if (!serviceRoleConfigured()) return [fail(`A throwaway ${what} is made`, "SUPABASE_SERVICE_ROLE_KEY is not set", "Since 0231 a demo property is made by the server only.")];
+  const { data, error } = await adminClient().rpc("create_demo_sandbox", { p_type: what });
   if (error) return [fail(`A throwaway ${what} is made`, error.message, /Too many/.test(error.message) ? "Ten demo properties an hour is the limit — wait a few minutes." : undefined)];
   const d = data as { login_email: string; password: string };
   const owner = await signIn(d.login_email, d.password, "owner");

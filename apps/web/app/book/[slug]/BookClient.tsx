@@ -9,12 +9,12 @@ import { formatINR } from "@/lib/format";
 import { GuestNotice } from "@/components/legal/GuestNotice";
 import { PublicBack } from "@/components/PublicBack";
 import { StoreCover, coverKind } from "@/app/dine/[slug]/StoreCover";
-import { bookingMade } from "./actions";
+import { bookRoom } from "./actions";
 
 type RT = { id: string; name: string; base_rate: number; capacity: number; amenities: string[] };
 type P = { id: string; name: string; tagline: string | null; address: string | null; phone: string | null; cover_url: string | null; policies: string | null; check_in_time: string; check_out_time: string; room_gst_rate: number; room_gst_rate_high?: number; room_gst_threshold?: number; advance_pct: number; room_types: RT[] };
-/* The Supabase client is fetched when first asked for, not with the page: both calls below run after
-   the page has painted (availability in an effect, booking on submit), and imported at the top it put
+/* The Supabase client is fetched when first asked for, not with the page: the availability read runs after
+   the page has painted (the booking itself goes through the server since 0231 — ./actions.ts), and imported at the top it put
    ~63 kB of auth and realtime code in front of the first paint of a page guests open on their phones. */
 let client: Promise<import("@supabase/supabase-js").SupabaseClient> | null = null;
 const sb = () => (client ??= import("@supabase/supabase-js").then((m) => m.createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, { auth: { persistSession: false } })).catch((e) => { client = null; throw e; }));
@@ -34,11 +34,10 @@ export function BookClient({ slug, property, cover = null, kind = null, siteHref
 
   const book = async () => {
     if (!pick) return; setBusy(true); setErr(null);
-    const { data, error } = await (await sb()).rpc("public_book", { p_slug: slug, p_room_type_id: pick.id, p_check_in: f.from, p_check_out: f.to, p_guest: g, p_adults: f.adults, p_children: f.children });
+    const res = await bookRoom(slug, pick.id, f.from, f.to, g, f.adults, f.children).catch(() => ({ error: "Could not reach DineFlow just now — check the internet and try again." }));
     setBusy(false);
-    if (error) return setErr(error.message);
-    setDone(data as never);
-    const made = (data as { booking_id?: string } | null)?.booking_id; if (made) void bookingMade(made).catch(() => {});   // the front desk hears it in a closed app too
+    if ("error" in res) return setErr(res.error);
+    setDone(res.booking);
   };
 
   if (done) return (

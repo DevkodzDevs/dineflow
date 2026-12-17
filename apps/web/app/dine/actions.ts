@@ -2,6 +2,7 @@
 import { guestError } from "@/lib/guestError";
 import { createClient } from "@supabase/supabase-js";
 import { later, pushOnlineOrder, pushReservation } from "@/lib/pushEvents";
+import { publicWrite } from "@/lib/visitor";
 const anon = () => createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, { auth: { persistSession: false } });
 
 export async function discover(q: string, city: string, mode: string) {
@@ -13,7 +14,8 @@ export async function slots(slug: string, date: string, party: number) {
   if (error) return guestError(error, "dine"); return { ok: true, slots: data as never[] };
 }
 export async function reserve(slug: string, guest: { full_name: string; phone: string; email?: string }, date: string, time: string, party: number, occasion: string, note: string, offer: string | null) {
-  const { data, error } = await anon().rpc("dine_reserve", { p_slug: slug, p_guest: guest, p_date: date, p_time: time, p_party: party, p_occasion: occasion || null, p_note: note || null, p_offer: offer });
+  const g = await publicWrite("reserve"); if ("error" in g) return g;
+  const { data, error } = await g.db.rpc("dine_reserve", { p_slug: slug, p_guest: guest, p_date: date, p_time: time, p_party: party, p_occasion: occasion || null, p_note: note || null, p_offer: offer });
   if (error) return guestError(error, "dine");
   const rid = (data as { id?: string } | null)?.id; if (rid) later(() => pushReservation(rid));   // a closed app hears it too (Web Push, 2026-12-17)
   return { ok: true, booking: data as never };
@@ -22,7 +24,8 @@ export async function reserve(slug: string, guest: { full_name: string; phone: s
  *  (0170): room service on the guest's stay — `pass` is the stay's pass this phone was given, or the last four digits of
  *  the phone on the booking. A wrong try comes back as `{ error, verify: true }` (answered, not raised, so it is counted). */
 export async function placeOrder(slug: string, guest: { full_name: string; phone: string; address?: string }, items: { id: string; qty: number; note?: string; variant_id?: string | null; addon_ids?: string[] }[], mode: string, note: string, offer: string | null, table: string | null = null, room: { token: string; pass: string } | null = null) {
-  const { data, error } = await anon().rpc("dine_order", { p_slug: slug, p_guest: guest, p_items: items, p_mode: mode, p_note: note || null, p_offer: offer, p_table: table, p_room: room?.token ?? null, p_pass: room?.pass ?? null });
+  const g = await publicWrite("order"); if ("error" in g) return g;
+  const { data, error } = await g.db.rpc("dine_order", { p_slug: slug, p_guest: guest, p_items: items, p_mode: mode, p_note: note || null, p_offer: offer, p_table: table, p_room: room?.token ?? null, p_pass: room?.pass ?? null });
   if (error) return guestError(error, "dine");
   const d = data as { ok?: boolean; error?: string; verify?: boolean } | null;
   if (d && d.ok === false) return { error: d.error ?? "could not place the order", verify: !!d.verify };
@@ -35,14 +38,16 @@ export async function trackToken(id: string, phone: string) {
   if (error) return guestError(error, "dine"); return { ok: true as const, token: (data as string | null) ?? null };
 }
 export async function track(ref: string, phone: string) {
-  const { data, error } = await anon().rpc("dine_track", { p_ref: ref, p_phone: phone });
+  const g = await publicWrite("track"); if ("error" in g) return g;
+  const { data, error } = await g.db.rpc("dine_track", { p_ref: ref, p_phone: phone });
   if (error) return guestError(error, "dine"); return { ok: true, result: data as never };
 }
 // No review action here: dine_review took unlimited unverified reviews for any listed place and is
 // closed to the API since 0098. A guest reviews after paying, by the bill's own link (pay_link_review).
 /** The table's QR asks for a waiter, the bill or water (0103 `dine_call`); a second tap answers with the open call. */
 export async function callTable(slug: string, table: string, kind: "waiter" | "bill" | "water") {
-  const { data, error } = await anon().rpc("dine_call", { p_slug: slug, p_table: table, p_kind: kind });
+  const g = await publicWrite("call"); if ("error" in g) return g;
+  const { data, error } = await g.db.rpc("dine_call", { p_slug: slug, p_table: table, p_kind: kind });
   if (error) return guestError(error, "dine"); return { ok: true, call: data as { kind: string; status: string; again?: boolean } };
 }
 export type TableOrder = { id: string; ref: string; at: string; total: number; order_no: number | null; items: { name: string; qty: number }[]; n: number; ready: number; served: number; bill?: number | null; pay?: string | null; stage: "sent" | "accepted" | "cooking" | "ready" | "served" | "bill" | "paid" | "rejected" };
@@ -61,7 +66,8 @@ export async function tableCalls(slug: string, table: string) {
 /** 0183: resolve a coupon CODE the guest typed, for an online order. Returns the offer to apply, or a friendly reason.
  *  dine_order validates the id again at order time, so this is only for the basket's running total. */
 export async function applyCoupon(slug: string, code: string, subtotal: number, mode: string) {
-  const { data, error } = await anon().rpc("dine_coupon", { p_slug: slug, p_code: code, p_subtotal: subtotal, p_mode: mode });
+  const g = await publicWrite("coupon"); if ("error" in g) return { ok: false as const, error: g.error };
+  const { data, error } = await g.db.rpc("dine_coupon", { p_slug: slug, p_code: code, p_subtotal: subtotal, p_mode: mode });
   if (error) return { ok: false as const, error: "Could not check that code." };
   const d = data as { ok: boolean; error?: string; id?: string; title?: string; code?: string; kind?: string; value?: number; discount?: number } | null;
   if (!d?.ok) return { ok: false as const, error: d?.error ?? "That code is not valid." };

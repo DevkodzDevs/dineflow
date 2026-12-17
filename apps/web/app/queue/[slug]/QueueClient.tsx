@@ -8,6 +8,7 @@ import { playTone, unlockAudio } from "@/lib/notify";
 import { getClient } from "@/lib/supabase/lazy";
 import { Flip, Countdown, PhoneInput } from "@/components/ui";
 import { GuestNotice } from "@/components/legal/GuestNotice";
+import { joinQueue, leaveQueue } from "./actions";
 
 type S = { token: string; token_no?: number | null; name: string; party: number; status: "waiting" | "called" | "seated" | "left"; place: number; waiting: number; minutes: number | null; table: string | null; restaurant: string; note?: string | null };
 
@@ -74,8 +75,8 @@ export function QueueClient({ slug, name, initial }: { slug: string; name: strin
     (async () => { const { data } = await (await getClient()).rpc("queue_status", { p_token: t }); const st = data as S | null; if (st && (st.status === "waiting" || st.status === "called")) setS(st); else keep(slug, null); })();
   }, [initial, slug]);
   useEffect(() => { if (!s) return; keep(slug, s.status === "waiting" || s.status === "called" ? s.token : null); }, [s, slug]);
-  const join = async () => { setBusy(true); setErr(null); const { data, error } = await (await getClient()).rpc("queue_join", { p_slug: slug, p_name: form.name, p_phone: form.phone, p_party: form.party, p_note: form.note.trim() || null, p_wa_ok: form.wa && !!form.phone }); setBusy(false); if (error) setErr(error.message); else setS(data as S); };
-  const leave = async () => { if (!s) return; await (await getClient()).rpc("queue_leave", { p_token: s.token }); setS({ ...s, status: "left" }); };
+  const join = async () => { setBusy(true); setErr(null); const res = await joinQueue(slug, form.name, form.phone, form.party, form.note.trim() || null, form.wa && !!form.phone).catch(() => ({ error: "Could not reach DineFlow just now — check the internet and try again." })); setBusy(false); if ("error" in res) setErr(res.error); else setS(res.place as S); };
+  const leave = async () => { if (!s) return; await leaveQueue(s.token).catch(() => null); setS({ ...s, status: "left" }); };
   /** Back to where they came from on this site; straight from the door code there is nowhere behind them, so the
    *  property's own page (the storefront the queue belongs to). Never leaves the queue. */
   const back = () => {

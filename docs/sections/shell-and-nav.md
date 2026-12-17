@@ -755,7 +755,7 @@ board counts as pinned in Edit bar (it was filtered by modules and dropped).
 - **Which events** (decisions.md, 2026-12-17) are sent from the server code that creates them, after the write, in `after()`,
   never failing it: chat → `POST /api/push/event` (the browser writes chat by RPC; the server re-checks under the caller's RLS:
   theirs, under 5 min); storefront order and table booking → `app/dine/actions.ts`; partner order → the aggregator webhook; prepaid
-  order → `prepaySettle`; room booking → `app/book/[slug]/actions.ts` `bookingMade` and `/api/ota/sync`; **security alerts** are raised by
+  order → `prepaySettle`; room booking → `app/book/[slug]/actions.ts` `bookRoom` (the server makes the booking since 0231) and `/api/ota/sync`; **security alerts** are raised by
   database triggers (0203) with no server step, so `sweepSecurity()` reads the newest and pushes them — after a failed sign-in and
   from `/api/version` (every open screen asks every 5 min), at most once a minute per instance. **Known limit:** with every device of a
   property closed *and* no one signing in, a security alert waits for the next open screen.

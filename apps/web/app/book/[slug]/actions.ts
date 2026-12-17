@@ -1,13 +1,17 @@
 "use server";
+import { guestError } from "@/lib/guestError";
 import { later, pushRoomBooking } from "@/lib/pushEvents";
+import { publicWrite } from "@/lib/visitor";
 
-/**
- * A guest just booked a room on the property's own page (`public_book` runs from the browser, so there is no server step to hang
- * the push on). The browser says "this booking was made"; the server checks it for itself — the booking exists, is not a block,
- * is under 15 minutes old, and nobody has been told of it yet — and then tells the front desk, closed app or not (Web Push,
- * 2026-12-17). Anything else — a made-up id, an old booking, a second call — pushes nothing. Never an error to the guest.
- */
-export async function bookingMade(bookingId: string): Promise<void> {
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(bookingId ?? ""))) return;
-  later(() => pushRoomBooking(bookingId));
+/** A room booked from the property's page (0098 `public_book`). Since 0231 the service role only: this server counts the
+ *  visitor first (lib/visitor.ts), then the function's own per-phone and per-property limits apply. A booking made here also
+ *  tells the front desk, closed app or not (Web Push, 2026-12-17) — after the answer, never an error to the guest; the push
+ *  itself checks the booking is new and not told yet, so nothing is sent twice. */
+export async function bookRoom(slug: string, roomTypeId: string, checkIn: string, checkOut: string, guest: { full_name: string; phone: string; email: string; note: string }, adults: number, children: number) {
+  const g = await publicWrite("book"); if ("error" in g) return g;
+  const { data, error } = await g.db.rpc("public_book", { p_slug: slug, p_room_type_id: roomTypeId, p_check_in: checkIn, p_check_out: checkOut, p_guest: guest, p_adults: adults, p_children: children });
+  if (error) return guestError(error, "book");
+  const booking = data as { booking_id: string; nights: number; rate: number; total: number };
+  if (booking?.booking_id) later(() => pushRoomBooking(booking.booking_id));
+  return { ok: true as const, booking };
 }

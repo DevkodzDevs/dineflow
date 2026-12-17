@@ -81,6 +81,10 @@ detail.)
   manager (Security page + bell) and to Master control.
 - 2026-11-29 — A first GSTIN or first UPI ID is set-up, not an attack: no GSTIN alert; the first UPI ID is a medium alert.
 - Error reporting is the in-app crash log (Master control → Testing), not Sentry.
+- 2026-12-17 — Per-visitor limits on the public writes go **through the app** (B3b, 0231): the app's server sends the
+  database a daily fingerprint of the visitor's address (never the address), and the database takes those writes from
+  the service role only. Chosen over the database reading addresses itself (a privacy change) and over app-only limits
+  (direct calls would skip them).
 
 ## How work is done
 

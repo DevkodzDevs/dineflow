@@ -92,10 +92,11 @@ paused. The banner is a courtesy; `dine_order` enforces the pause itself. See
   `n.0 / 5` under them; the taps are the same five radios over the sky, ≥ 44px each — one tap is an answer — then tags that follow the score
   (good ones from 4★, problems below), a note, name and phone (optional) and `GuestNotice`. Only the property reads
   it; 3★ or less raises the floor alert. **One visitor, five notes an hour (0109):** the server action
-  (`app/feedback/actions.ts`) sends an HMAC-SHA256 of the visitor's address and today's IST date, keyed with
-  `RATE_LIMIT_SECRET` (else `SUPABASE_SERVICE_ROLE_KEY`) — the database never holds the address and the hash changes
-  daily; `feedback_ip_hits` keeps two days. With neither secret set there is no hash and only the per-place,
-  per-table and per-phone limits apply. A script calling the API directly skips the action, so those limits stay. Title is a `div role=heading` (an `h1` takes the display font).
+  (`app/feedback/actions.ts`) sends the visitor's fingerprint (`lib/visitorHash.ts`: HMAC-SHA256 of the address and
+  today's IST date, keyed with `RATE_LIMIT_SECRET`, else `SUPABASE_SERVICE_ROLE_KEY`) — the database never holds the
+  address and the hash changes daily; `feedback_ip_hits` keeps two days. Since 0231 `feedback_submit` is the service
+  role's only, so a script can no longer skip the action; it makes no `visitor_gate` call — its own five an hour is the
+  per-visitor limit. Title is a `div role=heading` (an `h1` takes the display font).
 - **A TV reads its feed from the database's API, not from this app (2026-11-10, `lib/screenFeed.ts`, `app/screen/useScreenFeed.ts`).**
   A screen left on asked `/api/screen/…` every 8 s (counter) or 4 s (door board), all day and all night: about 324,000 and
   648,000 function calls a month per TV, most of them for an empty list. Now the browser posts to
@@ -141,6 +142,15 @@ paused. The banner is a courtesy; `dine_order` enforces the pause itself. See
   years, and never on dates the page shows as stop-sell or sold out. Track: ten misses an hour for a
   number and it stops answering (reservation numbers count up from 1). Each refusal says what to do —
   usually "please call". Text is cut to length (name 80, phone 20, note 500, address 300).
+- **Per visitor too, and only through this app (0231, launch list B3b, 2026-12-17).** Every public write — order, table
+  and room booking, queue join and leave, online check-in, waiter call, coupon and tracking look-ups, pay-link review and
+  "I've paid", feedback, Try demo — is a server action that goes through `publicWrite(kind)` (`lib/visitor.ts`): it calls
+  `visitor_gate` with the visitor's daily fingerprint, then the write, both as the service role. The database refuses
+  these functions to the public key, so a script cannot go around the count. `/book`, `/queue` and `/checkin` called the
+  database from the browser; they now call `app/book/[slug]/actions.ts`, `app/queue/[slug]/actions.ts` and
+  `app/checkin/[token]/actions.ts` (their reads — availability, queue status — stay in the browser). Limits per hour per
+  visitor (data-and-rls.md, 0231) are sized for one property's guest Wi-Fi, where every table shares an address. Without
+  `SUPABASE_SERVICE_ROLE_KEY` on the server the public writes are off with a plain message — a local `.env.local` needs it.
 - **`/book/[slug]` takes bookings again** (0098): `public_book` raised "no restaurant context for
   next_number" for every guest since the counter needed a signed-in property.
 - **There is no review form on the storefront**, and `dine_review` is closed to the API (0098): it took
@@ -257,8 +267,9 @@ Confirm by hand: `/legal/terms` and `/get` return 200 with **no** auth round tri
 [api-routes.md](api-routes.md)
 
 - **`/book/[slug]` loads the Supabase client on demand** (a dynamic import inside `sb()`), not at the
-  top of `BookClient` — both calls run after paint, and the static import put ~63 kB of auth and
-  realtime code in front of the first paint of a page guests open on their phones (217 → ~150 kB).
+  top of `BookClient` — the availability read runs after paint (the booking itself is a server action since 0231), and
+  the static import put ~63 kB of auth and realtime code in front of the first paint of a page guests open on their phones
+  (217 → ~150 kB).
 
 - **Dish photos on the storefront (0088).** `dine_storefront` sends `image_url` per dish. A dish with a
   photo shows it on the right (112px, 128 from `sm`, rounded) with *Add* / the − n + stepper riding its

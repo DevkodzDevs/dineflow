@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { getClient } from "@/lib/supabase/lazy";
+import { submitCheckin } from "./actions";
 import { waDate } from "@/lib/wa";
 import { GuestNotice } from "@/components/legal/GuestNotice";
 
@@ -34,9 +34,9 @@ export function CheckinClient({ token, initial, kiosk }: { token: string; initia
 
   const submit = async () => {
     setBusy(true); setErr(null);
-    const { error } = await (await getClient()).rpc("checkin_submit", { p_token: token, p_data: f });
+    const res = await submitCheckin(token, f).catch(() => ({ error: "Could not reach DineFlow just now — check the internet and try again." }));
     setBusy(false);
-    if (error) { setErr(error.message.replace(/^.*?:\s*/, "")); return; }
+    if ("error" in res) { setErr(res.error); return; }
     setV({ ...v, done_at: new Date().toISOString(), guest: { ...v.guest, full_name: f.full_name, email: f.email, address: f.address, id_type: f.id_type, id_last4: f.id_last4.toUpperCase() }, precheckin: { nationality: f.nationality, arrival_time: f.arrival_time || null, requests: f.requests || null, id_type: f.id_type, id_last4: f.id_last4.toUpperCase() } });
     setEditing(false);
     if (kiosk) window.scrollTo({ top: 0 });

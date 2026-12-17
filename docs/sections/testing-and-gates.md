@@ -898,6 +898,19 @@ and left with `execute 'reset role'`); `set local lock_timeout = '2s'` so a busy
 - Not run: a browser walk — 0240 is not applied; on screen nothing changes for anyone who can open the screen (the check is the
   screen's own rule).
 
+## 2026-12-17 — Per-visitor limits (0231, B3b): `dry0231.mjs` (81) and `b3b-actions.mjs` (17), scratchpad
+
+| Probe | Checks | What |
+| --- | --- | --- |
+| `dry0231.mjs` | 81 | 0231 in one rolled-back transaction (data-and-rls.md): the 14 public writes anon's before, the service role's only after; `visitor_gate` service role only; as anon 42501; the gate's counts, separations, plain refusals, null/junk fingerprints, unknown kind; ten anon functions kept; nothing left after. |
+| `lib/visitorHash.test.ts` (committed) | 4 | the fingerprint: 64 hex, never the address, one per address per day per key, null with no address or key, and the kinds equal the migration's list (read from the SQL file). |
+| `b3b-actions.mjs` | 17 | each public server action posted the way a browser does (`Next-Action`, the id read from `server-reference-manifest.json` — in Next 15.5 the export names sit inside each worker's `moduleId`, `actions=[[file,[{id,exportedName}]]]`; in `next dev` open each page first or its actions are not there), with a slug / token that does not exist, so nothing is written (track adds one miss for 0000000000): a plain refusal, never 42501, the generic message, or *cannot take that just now* (= no service-role key on that server). Then the public key straight at the API: before 0231 the writes answer, after it they are refused; `dine_storefront` answers either way. `--after` for the second run. |
+
+**This machine has no service-role key** (`.dineflow.env` has it blank; it lives on Vercel), so a local server answers every
+public write with *cannot take that just now* — the first local run's 17/17 counted that as a pass, which was the probe's
+mistake (fixed: it fails now). The service-role path is proved by the dry run (database side) and by `b3b-actions.mjs`
+against the live site after the deploy. Put the key in `apps/web/.env.local` (never in a chat) to test guest writes locally.
+
 ## 2026-12-03 — `bg-load.mjs`: server renders per open device, and a change still arriving
 
 - `node bg-load.mjs <base-url> <minutes>`. A demo owner (`create_demo_sandbox`, deleted by id); four Chrome contexts — Kitchen

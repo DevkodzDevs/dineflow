@@ -638,8 +638,8 @@ A full audit of the live database and the app. Each item was shown open on the l
   5/day per phone, 60/h per place; `queue_join` 3/h per phone, 150/h per place; `public_book` 3/day per
   phone, 20/h per property, stays ≤ 30 nights starting ≤ 2 years out, and it refuses stop-sell or a
   sold-out allotment the page itself shows; `dine_track` stops after 10 misses an hour for a phone.
-  Names, phones, emails, notes and addresses are cut to length. Not per-IP: the guest's address never
-  reaches the database (the storefront calls from the Next server).
+  Names, phones, emails, notes and addresses are cut to length. The guest's address never reaches the
+  database; per visitor since 0231 (below): the app's server sends a keyed daily fingerprint to `visitor_gate`.
 - **`public_book` works.** It called `next_number('booking')` with no property in the session and
   raised for every guest ("no restaurant context for next_number"). Now `next_number('booking', rid)`.
 - **Module walls** (restrictive policies, `(select has_module(…))`): `categories`, `menu_variants`,
@@ -2020,3 +2020,36 @@ Number 0241 because 0240 is held by another branch. One function re-made; no tab
 - **To apply** (the owner's go): the disk check, then alone. 0241 does not depend on 0237–0239 — from a tree where it is the
   only pending file, or one transaction that runs it and records it in `_dineflow_migrations`, or after them in order. No code
   depends on it.
+
+## 0231 — Per-visitor limits on the public writes (2026-12-17, launch list B3b)
+
+The public writes had per-phone, per-place and per-property limits (0098, 0109) but none per sender: anyone with the
+public key could call them straight at the API, cycling phone numbers or spreading across every listed property. The
+owner's choice (decisions.md, 2026-12-17): **through the app** — the database takes them from the service role only, and
+the app's server counts the visitor first.
+
+- `visitor_gate(p_visitor text, p_kind text) returns void` — service role only. `p_visitor` is the app's fingerprint
+  (`lib/visitorHash.ts`: HMAC-SHA256 of the address and the IST date, keyed with `RATE_LIMIT_SECRET`, else the
+  service-role key); the address itself never reaches the database. One `_hit('ip:<kind>:<fingerprint>', n, 1 hour)`;
+  a full window raises the kind's plain message (P0001, shown to the guest by `guestError`); an unknown kind 22023 (hidden);
+  no fingerprint or a junk one passes uncounted. Per hour, per visitor, across all of DineFlow — sized for one property's
+  guest Wi-Fi, where every guest shares one address: order 200, call 200, unqueue 120, checkin 100, coupon / track /
+  review / claim / queue 60, reserve 30, book 10, demo 5. **A hit counts when the gate lets it through, whether the write
+  after it succeeds or not** (two calls, two transactions) — unlike the 0098 limits, which count successes only.
+- EXECUTE revoked from public, anon and authenticated, granted to service_role, on: `dine_order`, `dine_reserve`,
+  `dine_call`, `dine_coupon`, `dine_track`, both `feedback_submit`s, `pay_link_review`, `pay_link_claim`, `public_book`,
+  `queue_join`, `queue_leave`, `checkin_submit`, `create_demo_sandbox`. Bodies unchanged; all are `security definer`
+  and none reads the caller's role (`create_demo_sandbox` sets its own claims), checked on live before writing.
+- Kept with anon on purpose: `report_client_error` (the crash log must work when the app does not), `website_hit` (a tally
+  that keeps nothing about the visitor), the reads (`dine_storefront`, `dine_slots`, `queue_status`, `pay_link`,
+  `public_availability`, …), and the machine writes with their own token (`box_push`, `box_sync`, `data_node_call`,
+  `ingest_online_order`, `delivery_rider_set`, `proof_open`, `signage_feed`, `signage_now`).
+- **Apply order: the code first, then 0231.** The code works on the old database (the service role could always run these;
+  `lib/visitor.ts` goes on without the count when `visitor_gate` is missing — PGRST202 / 42883 — and logs it). 0231 first
+  would turn every guest away until the code arrived, because the live code still called with the public key.
+- Dry run `dry0231.mjs` **81/81** in one rolled-back transaction (migration 42–124 ms; disk check 263–807 ms that day):
+  anon may run all 14 before; after, anon and authenticated may not and the service role may; `visitor_gate` service role
+  only; as anon `dine_track` and `visitor_gate` answer 42501; five demos from one visitor pass and the sixth is refused in
+  words; another visitor and another kind are separate; null / empty / junk fingerprints pass uncounted; an unknown kind
+  22023; book ten then refused; as the service role `dine_track` runs; six hits recorded; no `visitor_gate` after rollback;
+  the ten functions kept with anon still are.
