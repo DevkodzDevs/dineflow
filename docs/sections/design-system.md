@@ -1029,3 +1029,9 @@ wrapping on a phone (two inline boxes, not an overlap).
   #0a0a0d (needs 4.5). Every theme's sidebar is dark (#0a0a0d, royal #14213d, ember #17181d–#25262d), so /55 only gains.
 - **`PasswordInput.fieldControl = true`** (like PhoneInput): `Field` hands it its id, so the label names the box — the
   sign-in Password box had no accessible name.
+
+- **`useToast()` keeps one function for the provider's life (2026-12-17, `useCallback`).** It was made anew on
+  every render of ToastProvider, which renders again after every action that revalidates the layout — so any effect that
+  listed `toast` ran again. **Close shift** reopened on the next, empty shift and the summary it had just shown (with
+  Copy / WhatsApp) was gone, the counted cash still in the box ("₹878 over vs ₹0 expected"); **Chat** dropped and re-made
+  its live channel. Do not make it unstable again.

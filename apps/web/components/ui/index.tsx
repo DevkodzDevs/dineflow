@@ -2,7 +2,7 @@
 import { clsx } from "clsx";
 import { motion, AnimatePresence, useDragControls, useMotionValue, animate as animateValue } from "framer-motion";
 import { X, Check, ChevronDown, Search, UtensilsCrossed, Package, Truck, Trash2, FileText, Wallet, HardHat, Users, MessageSquareHeart, Star, ClipboardList, Store, CalendarDays, Printer, Globe, LayoutGrid, ListChecks, BarChart3, Lock, Link2, Inbox, QrCode, ShoppingCart, Bike, ShieldCheck, ScrollText, type LucideIcon } from "lucide-react";
-import { cloneElement, createContext, isValidElement, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { cloneElement, createContext, isValidElement, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 
 export const cn = clsx;
 export { snap, glide, settle, flipT, fast, enter, listV, itemV, pageV, sheetV, flipV, press, pressCard } from "@/lib/motion";
@@ -509,7 +509,10 @@ const ToastCtx = createContext<(t: string, tone?: Toast["tone"]) => void>(() => 
 export const useToast = () => useContext(ToastCtx);
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [list, setList] = useState<Toast[]>([]);
-  const push = (text: string, tone: Toast["tone"] = "ok") => { const id = Date.now() + Math.random(); setList((l) => [...l, { id, text, tone }]); setTimeout(() => setList((l) => l.filter((t) => t.id !== id)), 3200); };
+  /* one function for the provider's whole life (2026-12-17): it was made anew on every render, and the layout renders again after
+     every action that revalidates — so an effect that lists `toast` ran again. Close shift reopened on the new, empty shift and
+     lost the summary it had just shown; Chat dropped and re-made its live channel. */
+  const push = useCallback((text: string, tone: Toast["tone"] = "ok") => { const id = Date.now() + Math.random(); setList((l) => [...l, { id, text, tone }]); setTimeout(() => setList((l) => l.filter((t) => t.id !== id)), 3200); }, []);
   return (
     <ToastCtx.Provider value={push}>
       {children}
