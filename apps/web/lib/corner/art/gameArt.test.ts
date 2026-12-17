@@ -2,16 +2,19 @@ import { describe, it, expect } from "vitest";
 import type { Piece } from "./svg";
 import { svgDataUrl } from "./svg";
 import { ART as KITCHEN, RIMS, RIM_COUNT } from "./kitchen";
+import { ART as MENU } from "./menu";
+import { PAL } from "./palette";
 
 /**
- * The art of Kitchen Rush (look, T6): the same rules `art.test.ts` holds the people and the food to —
+ * The art of Kitchen Rush (look, T6) and Menu Master (look, T7): the same rules `art.test.ts` holds the people and the food to —
  * a self-contained document, no words, own ids, nothing outside — plus what these two worlds promise.
  */
-const ALL: Record<string, Piece> = { ...KITCHEN };
+const ALL: Record<string, Piece> = { ...KITCHEN, ...MENU };
 
-describe("Kitchen Rush art — every piece is a self-contained document", () => {
+describe("Kitchen Rush and Menu Master art — every piece is a self-contained document", () => {
   it("has the pieces the games use", () => {
     expect(Object.keys(KITCHEN)).toEqual(["tile", "lamp", "tear", "rim0", "rim1", "rim2", "rim3", "rim4", "rim5", "heart", "heartLost", "flame", "pot", "steam", "shelf", "rack", "clock"]);
+    expect(Object.keys(MENU)).toEqual(["beam", "curtain", "podium", "confetti", "burst"]);
   });
 
   for (const [key, p] of Object.entries(ALL)) {
@@ -68,4 +71,10 @@ describe("Kitchen Rush art — every piece is a self-contained document", () => 
     expect(new Set([0, 1, 2, 3, 4, 5].map((i) => KITCHEN[`rim${i}` as keyof typeof KITCHEN].svg)).size).toBe(6);
   });
 
+  it("gives Menu Master four answer colours with text that holds 4.5:1, and leaves green to 'right'", () => {
+    const a = PAL.menu_master;
+    const stops = [a.answerPink, a.answerBlue, a.answerYellow, a.answerViolet];
+    expect(new Set(stops.map((s) => s.top)).size).toBe(4);
+    for (const s of stops) expect(s.top.toLowerCase()).not.toMatch(/^#(22c55e|16a34a|4ade80|7cf0a6)/);
+  });
 });

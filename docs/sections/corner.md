@@ -149,6 +149,14 @@ The kit (`play/hud.tsx`): `GameButton` (gold / white / soft / dark, `loading` �
   path), `bat`, `bowler`, `fielder`. **The bat's pivot:** the mock's group was `rotate(-28 196 100)` in the batter's 260×440 box, so
   `BATTER_BAT_PIVOT` = (196, 100) there and `BAT_PIVOT` = (24, 244) in the bat's own 48×250 box; `BAT_REST_DEG` = -28; positive swings clockwise.
 - `food.ts` — `plate` and seven dishes (`biryani dosa jamun soda parotta paneer c65`); `plateFor(name, category)` is pure: a keyword table (name first, then category), then a stable hash of the name.
+- `kitchen.ts` / `menu.ts` — Kitchen Rush's world (`tile` subway wall, `lamp` heat lamp with a light cone, `tear` ticket edge, `rim0…rim5` six plate rims, hearts, flame, pot, steam, shelf, rack, clock) and Menu Master's
+  (`beam`, `curtain` — deep teal on purpose so Ravi's maroon vest stands off it — `podium`, `confetti`, `burst`). `gameArt.test.ts` walks both records (same checks as `art.test.ts`, plus six distinct rim colours).
+  `lib/corner/kitchenRushPicture.ts` is the one place a dish picture is chosen for both games: `useDishPicture(photo)` → the cached photo through `cornerPhoto()`, else `drawnDishUrl(name, category)` (the drawn plate) on a missing or failed photo or offline.
+- **Kitchen Rush and Menu Master are in `NEW_LOOK`** (T6, T7; 2026-12-18). Engines, hints, `data-*` hooks and scores untouched (`kitchenRush*.test.ts`, `menuMaster*.test.ts` pass unchanged). Layout is by **shape**, not width:
+  landscape `(min-aspect-ratio: 20/21)`, portrait `(max-aspect-ratio: 20/21)`, short landscape `(max-height: 520px)` (Kitchen's hint becomes a bubble in the status row), short portrait `(max-height: 700px)`; sizes clamp on `vh`. Kitchen: Selvi on the left
+  (cheers on a served ticket, *oops* on a wrong dish or an expired ticket, 900 ms), tickets on a steel rail with a draining bar (`scaleX`), a pass of plates below; hearts and the multiplier pill in the status row. Menu Master: Ravi on a podium
+  (landscape only: curtains), the dish card with a veg / non-veg mark, a timer bar, four answer tiles (tick / cross + burst on feedback), the learn list as a paper card. Headings use the triple class (`.name.name.name`) for the royal trap above.
+  Moving parts are CSS transforms / opacity only; `prefers-reduced-motion` stops them.
 - Each module exports `ART`, a flat record of every finished piece; `art.test.ts` walks them: own xmlns/viewBox/numeric size, ids start with the prefix, every
   `url(#…)` resolves, none of `<text> <filter> <image> <foreignObject> <style> <script>`, no outside link. New world modules (`stadium`, `kitchen`, `stage`, `carrom`, `lobby`) are added to that test's `ALL`.
 - Shown with `play/Art.tsx` (`<img src="data:…">`, no alt, `aria-hidden`; the only `no-img-element` disable) or rasterised with `loadSprite`. **The page chunk
