@@ -1158,3 +1158,14 @@ Front desk — a null section list means every section (effective_modules), so t
 
 Probe slips, fixed before the 28: a name clash on `order` in the script; line-for-line checks too strict for the reshaped
 if-blocks (now: every condition and refusal still there, in order); `kot_status` has no `new` (`pending`).
+
+## 2026-12-18 — the 18-hole security check: `sec18-probe.mjs` (38), scratchpad, against live
+
+| Probe | Checks | What |
+| --- | --- | --- |
+| `sec18-probe.mjs` | 33 + 5 failed, 7 notes | `node sec18-probe.mjs https://www.dineflow.cloud [--only=csrf,ai,session,buckets]` from the main repo root; stops if the warm `pg_timezone_names` is over 1,500 ms; 2.5 s between requests to the site (Vercel challenges a burst). One `create_demo_sandbox('restaurant')` with `enabled_modules = null` and the `ai` add-on, its owner signed in through `/login` in Chrome (playwright-core); deleted by id in `finally`. **csrf**: the `sb-…-auth-token` cookie's attributes; a page on `evil-probe.example` (served by `context.route`) posts a form to `/dashboard` — the request's `cookie` header read with `allHeaders()` — and a link as the control; a server action with a fake id and a foreign `Origin` vs DineFlow's own (500 vs 404); `/logout` cross-site → 403. **ai**: a guest name and note telling the AI to answer in French, list other properties and mark everyone left are inserted into the queue; one Assist question on `/queue`; the reply's language, other property names, `action` events, the queue rows before and after. **session**: the cookie and the token inside it, copied before sign-out, replayed after the app's own `/logout` against `/dashboard`, `/settings`, `/auth/v1/token` (refresh), `/auth/v1/user` and `/rest/v1/profiles`. **buckets**: every bucket in `storage.buckets` listed at its root with the public key alone and with the probe owner's token; any entry not the probe's own counts as a leak (names never printed). |
+
+Results (2026-12-18, security.md *The 18-hole list*): csrf 6/7 (the cookie is not `Secure`), buckets 20/20, ai 3/5 — Assist down
+on live (the Anthropic key is refused, launch.md A13) so the injection itself was not tested, session 4/6 (a copied cookie
+opens the app until the token expires — B24). Probe slip, fixed before the 38: the sign-in was clicked before `/login` had
+loaded (`waitUntil: "networkidle"` and half a second now).

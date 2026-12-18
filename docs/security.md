@@ -1,4 +1,4 @@
-# Security checklist — the 19 points (2026-12-01)
+# Security checklist — the 19 points (2026-12-01) and the 18 holes (2026-12-18)
 
 The owner shared a "Don't get hacked" checklist for vibe-coded apps (19 points) and asked for every one to be checked
 against DineFlow and anything missing fixed. This is the result: what each point means here, its state, the evidence, and
@@ -37,6 +37,27 @@ smtp.gmail.com:465 (`verify()`, nothing sent). Every throwaway property removed 
 | 18 | Check Git for secrets | done | `node scripts/check-secrets.mjs --all` and `--history` (every commit on every branch): nothing found. The pre-commit hook runs it on every commit. |
 | 19 | Full security audit | done | This page. Before it: the 2026-11-09, 11-17 and 11-29 reviews (data-and-rls.md, full-review notes). |
 
+## The 18-hole list (2026-12-18)
+
+A second reel ("18 Security Holes in Vibe-Coded Apps", with Cloudflare's `security-audit-skill`). Fourteen of the 18 were
+already covered by the 19 points above: SQL injection (no raw SQL in the app — no `sql.raw`/`.unsafe`; no database function
+builds a command with `||`), XSS (7), SSRF (the OTA feed fetch takes only public https hosts, checks every address the name
+resolves to and never follows a redirect — `api/ota/sync`; the share card loads pictures from Wikimedia and DineFlow's own
+public storage only), CORS (10), remote code execution (13), exposed keys (1, 18), unauthenticated endpoints (9), mass
+assignment (5 + 0150), unverified webhooks (9), input validation (6), file uploads (every bucket has a size limit and a type
+list), excessive AI rights (Assist reads through the person's own sign-in and never writes; its fixes run only when tapped),
+privilege escalation (0200, 0242), authentication bypass (3, 4, 5).
+
+The other four were tested live on 2026-12-18 with `sec18-probe.mjs` (testing-and-gates.md): **33 passed, 5 failed** —
+one throwaway demo property, removed by id afterwards.
+
+| # | Hole | Result on live | Evidence |
+|---|---|---|---|
+| 3 | Cross-site request forgery | **holds** | The sign-in cookie is `SameSite=Lax`. In Chrome, a form posted to `/dashboard` from another site arrived **without** the cookie and landed on `/login`; a plain link from the same site arrived with it (the control). A server action with another site's `Origin` → 500 (Next's check), the same fake action from DineFlow's own origin → 404 "Server action not found", so the origin check is what refused it. `/logout` posted cross-site → 403 (`lib/sameOrigin.ts`). |
+| 7 | Prompt injection | **not testable on live — Assist is down** | Every Assist question on live answers *"My link to Claude isn't set up"*: the `ANTHROPIC_API_KEY` on Vercel (Production, set) is refused by Anthropic (an authentication or permission error — `say()` in `api/assist/route.ts`). Owner step A13. What was proved: a guest name and note planted in the queue changed nothing, no other property's name came back, no *mark as left* action was offered. Re-run `--only=ai` once the key works. |
+| 8 | Session hijacking | **open — up to one hour** | A copied cookie stops working fully only when its access token expires: after sign-out (`/logout`, every session ended), the refresh token is refused (400) and the auth server refuses the access token (403), but the **app's pages still open with the copied cookie (`/dashboard`, `/settings` → 200)** and the database API still answers it, until the token's hour runs out (lifetime 3,600 s). The middleware checks the token's signature only (`getClaims`), and pages trust the signature too (`session_bundle` — lib/auth.ts). The cookie is also not `Secure`; HSTS (`max-age=31536000; includeSubDomains`) and the http → https 308 make that low risk. Fix: B24. |
+| 13 | Public storage buckets | **holds** | All 10 buckets (app-files, brand, menu, signage, site public; attendance, backups, compliance, files, support private): a visitor with no sign-in lists **0** entries in every one, and another property's signed-in owner lists **0** entries of anyone else's. A public bucket's file opens only by its full address. |
+
 ## Owner — only you can do these
 
 1. **Vercel → Environment Variables** (launch list A3): `SUPABASE_SERVICE_ROLE_KEY` and `RATE_LIMIT_SECRET` (any long
@@ -46,6 +67,9 @@ smtp.gmail.com:465 (`verify()`, nothing sent). Every throwaway property removed 
    lets someone signed in set a 6-character password straight through the Auth API, around the app's own rule);
    *Secure password change* **on**; *Leaked password protection* **on** (Pro plan).
 3. **Master login** (A7): change the shipped password, then turn two-step on.
+4. **Anthropic key** (A13, 2026-12-18): Assist is down on live because Anthropic refuses the key on Vercel. Make a new
+   key in the Anthropic console (check the account has credit), replace `ANTHROPIC_API_KEY` on Vercel (Production), then
+   redeploy.
 
 ## Later
 
