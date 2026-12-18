@@ -167,7 +167,10 @@ The kit (`play/hud.tsx`): `GameButton` (gold / white / soft / dark, `loading` �
 - `svg.ts` — `Piece = { svg, w, h, prefix }`, `piece()` (builds the `<svg xmlns viewBox width height>` document), `svgDataUrl()` (memoised `data:` URL). Safe in the page chunk.
 - `sprite.ts` — browser only, no DOM at import: `loadSprite(piece, cssW, cssH, dpr)` → an off-screen canvas, cached by size, side ≤ 1024 device px;
   `spriteSize`, `coverRect`, `drawCover`, `clearSprites`. Draw plain shapes until it resolves; re-make only on resize.
-- `people.ts` — Ravi and Selvi (moods `idle` / `cheer` / `oops`: mouth and brows only; full length and `*_bust_*` viewBox crops); the batter, bat, bowler and fielder went with Super Over.
+- `people.ts` — Ravi and Selvi, redrawn 2026-12-18 after the owner found the first pair poor: big-head proportions, one outline colour
+  (`OL`), a shade tone per material, gradient irises, real fists and palm. Moods `idle` / `cheer` / `oops` change the face only — each
+  mood part is one line `<g data-mood="brows|eyes|mouth|extra">` (cheer: closed happy eyes + sparkles; oops: worried brows + sweat
+  drop), and `art.test.ts` holds every changed line to that. Full length and `*_bust_*` viewBox crops; the batter, bat, bowler and fielder went with Super Over.
 - `food.ts` — `plate` and seven dishes (`biryani dosa jamun soda parotta paneer c65`); `plateFor(name, category)` is pure: a keyword table (name first, then category), then a stable hash of the name.
 - `kitchen.ts` / `menu.ts` — Kitchen Rush's world (`tile` subway wall, `lamp` heat lamp with a light cone, `tear` ticket edge, `rim0…rim5` six plate rims, hearts, flame, pot, steam, shelf, rack, clock) and Menu Master's
   (`beam`, `curtain` — deep teal on purpose so Ravi's maroon vest stands off it — `podium`, `confetti`, `burst`). `gameArt.test.ts` walks both records (same checks as `art.test.ts`, plus six distinct rim colours).

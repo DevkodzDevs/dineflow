@@ -5,7 +5,7 @@ import { raviBust, selviBust, type Mood } from "@/lib/corner/art/people";
 
 /**
  * The corner's mascot on the Ready and result cards (look, T3). Its own chunk: `GameFrame` loads it with `next/dynamic`, because the
- * art must never ride in the Corner page's chunk (lib/corner/look.test.ts). Ravi hosts the quiz and Double Up, Selvi the kitchen; a mood is mouth and brows only. Decorative: the card's words say everything.
+ * art must never ride in the Corner page's chunk (lib/corner/look.test.ts). Ravi hosts the quiz and Double Up, Selvi the kitchen; a mood changes the face only. Decorative: the card's words say everything.
  */
 export type { Mood };
 export default function PanelArt({ game, mood = "idle" }: { game: GameKey; mood?: Mood }) {

@@ -86,16 +86,16 @@ describe("art rules (look, T2) — every piece is a self-contained document", ()
       expect(bust.svg).not.toBe(full.svg);
     }
   });
-  it("changes only mouth and brows between moods", () => {
+  it("changes only the face between moods: brows, eyes, mouth and the extra (sparkles, sweat)", () => {
     for (const who of ["ravi", "selvi"] as const) {
       const lines = (m: string) => PEOPLE[`${who}_${m}` as keyof typeof PEOPLE].svg.split("\n");
       const idle = lines("idle");
       for (const m of ["cheer", "oops"]) {
         const other = lines(m);
         const diff = other.filter((l) => !idle.includes(l)).concat(idle.filter((l) => !other.includes(l)));
-        // every changed line is a brow line or a mouth line: dark-brown strokes / the mouth's reds
+        // every changed line is one mood part of the face (people.ts → moodPart)
         expect(diff.length, `${who} ${m}`).toBeGreaterThan(0);
-        for (const l of diff) expect(l, l).toMatch(/stroke="#1d1411"|#5a2414|#7a1f2b|#e8667a|#ff7a8a/);
+        for (const l of diff) expect(l, l).toMatch(/^<g data-mood="(brows|eyes|mouth|extra)">.*<\/g>(<\/svg>)?$/);
       }
     }
   });
