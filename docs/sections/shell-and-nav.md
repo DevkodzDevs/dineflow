@@ -1633,3 +1633,17 @@ minute, and every job was held for a person. sw.js turned every 502/503/504 into
   35/35. Gates: lint 0/0, typecheck, 1110 tests in 109 files, build.
 - Seen, not changed: on a phone the pill covers part of the round button in the bottom-right corner while it shows (it did so
   before as "Working offline").
+
+## 2026-12-21 — The idle screen (`components/shell/IdleScreen.tsx`, `lib/idleScreen.ts`, `lib/idleScenes.ts`)
+- Mounted once in the `(app)` layout before `Gestures`, **not on a view-locked device** (`lock?.mode !== "view"`). Off unless this
+  device chose a time on My profile → This device (`IdlePicker`, my-profile.md); the choice is `localStorage` `df-idle` and the
+  `df-idle` window event.
+- A 1 s check: shows once nothing was touched, typed, scrolled or wheeled for the chosen time (capture listeners) while the tab is
+  visible, no dialog is open (`[aria-modal="true"]`, `dialog[open]`) and the path is allowed — never `/kitchen`, `/pulse/qr`,
+  `/scan`, `/voice`, `/corner/play`, `/lock` or an open bill (`/billing/<id>`) (`idleAllowedOn`).
+- The picture is live letters drawn on a canvas (~24 fps, about 5,200 letters a screen whatever its size, a still frame under
+  reduced motion); phones get their own tall layout. Its colours are the pictures' own (`PALETTES` in idleScenes.ts), not theme
+  tokens — it is art, the same in every theme. Overlay `fixed inset-0`, `100dvh`, z-index 9995, `data-idle-screen`.
+- **Waking never presses anything underneath:** the tap is caught on the overlay itself, a key is swallowed in capture (an
+  F-key shortcut does not fire), a mouse must move more than 2 px. `announce()` in `NotifierProvider` calls `wakeIdle()`, so any
+  alert this person gets takes the screen away.

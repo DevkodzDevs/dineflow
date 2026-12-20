@@ -11,6 +11,7 @@ import { NotificationSettings } from "@/components/shell/Notifier";
 import { DeptIcon, deptHue } from "../staff/StaffPositions";
 import { saveMyProfile, sendMyCode, verifyMyCode, signOutOthers, type MyDetails } from "./actions";
 import { SidebarPicker } from "@/components/shell/SidebarPicker";
+import { IdlePicker } from "@/components/shell/IdlePicker";
 import { TwoStep } from "@/components/security/TwoStep";
 
 export type Me = {
@@ -75,6 +76,7 @@ export function MeClient({ me, day, assist = false }: { me: Me | null; day: Day 
         <div className="mt-6 mb-2 text-[13px] font-semibold text-[var(--color-label-2)]">Language</div>
         <LangPicker />
         <SidebarPicker />
+        <IdlePicker />
         {assist && <AssistSwitch />}
       </Card>
       <Card data-me-alerts>

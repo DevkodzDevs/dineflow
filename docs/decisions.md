@@ -20,6 +20,9 @@ detail.)
 - 2026-10-30 — The drawer's hamburger turns into a cross while open.
 - 2026-11-29 — **Reverses 2026-10-30 (fold only):** the collapse / open key is back, in the menu's head (not a row);
   Ctrl/⌘ B; Master control stays on the folded rail as a shield. The Menu style picker stays in Settings.
+- 2026-12-21 — An idle screen, chosen per device on My profile → This device: Off (the default) / 10 sec / 5 / 10 / 20 min;
+  two own pictures (Calm night, Restaurant). The video it started from (a creator's ASCII samurai) is left out until its
+  creator gives permission. Never on the kitchen, a bill, Pulse QR, scan, voice, games, the lock screen or a view-locked device.
 
 ## Look and themes
 

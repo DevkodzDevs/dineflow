@@ -90,3 +90,9 @@ Notifications) · [auth-and-session.md](auth-and-session.md) (`/account/password
 ## 2026-11-25 — a phone or email another account has is refused (0196)
 - `my_profile_save` is held by the unique indexes on profiles; `saveMyProfile` turns the raw "duplicate key … profiles_phone_uniq"
   into "This phone number is already used by another DineFlow account…" (`friendlyContactError`, lib/contactErrors.ts — 2 tests).
+
+## 2026-12-21 — This device → Idle screen (`IdlePicker`)
+- Under the menu look on This device: **Idle screen** (`[data-idle-picker]`) — *Off / 10 sec / 5 min / 10 min / 20 min*
+  (`[data-idle-after]`, a radiogroup) and two pictures (`[data-idle-picture]`: **Calm night**, a moonlit lake; **Restaurant**, a
+  handi on the flame), each tile a still of the real picture. **Show now** (`[data-idle-show]`) opens it at once. Kept on this
+  device only (`localStorage` `df-idle`, lib/idleScreen.ts); Off by default. The screen itself is in shell-and-nav.md, same date.

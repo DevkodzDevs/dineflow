@@ -11,6 +11,7 @@ import { DisplayLock, StaleLock, type ShownLock } from "@/components/shell/Displ
 import { parseLock, allowedFor, lockHref, LOCK_COOKIE } from "@/lib/displayLock";
 import { TopBar } from "@/components/shell/TopBar";
 import { Gestures } from "@/components/shell/Gestures";
+import { IdleScreen } from "@/components/shell/IdleScreen";
 import { DeckScroll } from "@/components/shell/DeckScroll";
 import { KeyboardFit } from "@/components/shell/KeyboardFit";
 import { IntentPrefetch } from "@/components/shell/IntentPrefetch";
@@ -150,6 +151,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {lock && <DisplayLock lock={lock} />}
       {staleLock && <StaleLock />}
       {/* pull to refresh everywhere on touch; edge swipe back/forward in the installed app */}
+      {/* the idle screen (2026-12-21, lib/idleScreen.ts): per device, off until chosen; never on a view-locked display */}
+      {lock?.mode !== "view" && <IdleScreen />}
       <Gestures />
       {/* on an iPad-size touch screen the frame scrolls, not the page: back/forward land where you were */}
       <DeckScroll />

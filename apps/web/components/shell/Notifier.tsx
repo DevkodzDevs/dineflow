@@ -10,6 +10,7 @@ import { getClient } from "@/lib/supabase/lazy";
 import { formatINR, todayIST } from "@/lib/format";
 import { waDate } from "@/lib/wa";
 import { cn, Sheet, Switch, useToast } from "@/components/ui";
+import { wakeIdle } from "@/lib/idleScreen";
 import { KINDS, STATIONS, TONES, kindsFor, deptSees, loadPrefs, savePrefs, playTone, unlockAudio, armAudioUnlock, stationPrefs, type NotifyKind, type NotifyPrefs, type StationId, type ToneId } from "@/lib/notify";
 import { buzz } from "@/lib/buzz";
 import { bumpChat, isChatOpen, preview } from "@/lib/chat";
@@ -172,6 +173,7 @@ export function NotifierProvider({ modules, propertyType, me, role = "", dept = 
     if (kind === "kot" || kind === "ready" || kind === "call" || kind === "online") emitWork(kind);   // Staff corner: new work locks a game round, muted or not
     const p = live.current.prefs; if (!p || !p.kinds[kind]) return;
     const key = `${kind}:${str(row.id)}`; if (seen.current.has(key)) return; seen.current.add(key);
+    wakeIdle();   // the idle screen steps aside for any alert this person gets (lib/idleScreen.ts)
     const { title, sub } = describe(kind, row);
     // a Work job given to you opens Work; a table or a room, the Cleaning board; a chat message its conversation (0213)
     const href = kind === "assigned" && row.title ? "/work" : kind === "chat" ? `/chat?with=${str(row.from_id)}` : kind === "announce" ? "/chat?with=news" : KINDS.find((k) => k.kind === kind)!.href;
