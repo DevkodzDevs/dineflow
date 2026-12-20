@@ -170,3 +170,15 @@ detail.)
   used twice, so *Final tax invoice* waits for the line, and an offline *Check out & invoice* makes it the moment the line is
   back (0228). Posting the dinner to the room is kept on the device like a folio line, and the check-out waits for it.
   [front-desk.md](sections/front-desk.md)
+- 2026-12-18 — **The A-to-Z role test runs on live with three throwaway properties; the 400–500-person load waits for staging.**
+  The owner asked for every position, owner to the lowest staff, to sign in and do its own work, several people per position
+  at once, and a property of 400–500 people. A staging project could not be made (the Free plan's two-project limit; the second
+  project could not be paused or deleted from here), so the owner chose to run the light parts on live: FullTest Restaurant,
+  FullTest Hotel and FullTest Resort (unlisted, made with seed_demo_full, created_at set two hours back so Try Demo's hourly
+  limit is untouched, expiring in 7 days) with one login per position — 245 — fake 98000 phones and demo.dineflow.cloud
+  emails; a guard snapshot proved nothing else changed. The load test (B15) runs only on staging (A5), as before.
+  **Changed the same night:** even two browsers at a time slowed the live Micro database to 3–16 s and the 2026-12-18 nightly
+  backup failed on a statement timeout while the hotel run was going, so the owner stopped live testing: the rest of the
+  A-to-Z test (resort access, the workflow suites, the design pass) and the load test wait for staging. Done on live before the
+  stop: restaurant access (47 positions), hotel access (23 of 96), the API read check.
+  [testing-and-gates.md](sections/testing-and-gates.md)
