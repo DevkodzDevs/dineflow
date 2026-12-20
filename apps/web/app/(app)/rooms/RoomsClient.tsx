@@ -1,4 +1,5 @@
 "use client";
+import { needsLine } from "@/lib/offline/sync";
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
@@ -68,7 +69,7 @@ export function RoomsClient({ rooms, types, bookings }: { rooms: Room[]; types: 
                   </div>
                 ) : (
                 <div className="grid gap-1 px-1.5 pb-1.5" style={{ gridTemplateColumns: `repeat(${acts.length + 1}, minmax(0, 1fr))` }}>
-                  {acts.map((a) => <button key={a.k} type="button" title={a.label} aria-label={`${a.label} · room ${r.number}`} disabled={pending} onClick={() => start(async () => { const r = await a.run(); if ("error" in r) setErr(r.error!); })}
+                  {acts.map((a) => <button key={a.k} type="button" title={a.label} aria-label={`${a.label} · room ${r.number}`} disabled={pending} onClick={() => start(async () => { const r = await needsLine(() => a.run()); if ("error" in r) setErr(r.error!); })}
                     className={cn("room-act", a.k === "fix" && "hover:!text-[var(--color-red)]")}>{a.icon}</button>)}
                   <button type="button" title="Edit room" aria-label={`Edit room ${r.number}`} onClick={() => setEdit(r)} className="room-act"><Pencil size={15} /></button>
                 </div>
@@ -87,7 +88,7 @@ export function RoomsClient({ rooms, types, bookings }: { rooms: Room[]; types: 
       )}
 
       <Sheet open={!!edit} onClose={() => setEdit(null)} title={edit?.id ? `Room ${edit.number}` : "New room"}>
-        <form className="space-y-4" action={(fd) => start(async () => { setErr(null); const r = await saveRoom(fd); if ("error" in r) setErr(r.error!); else setEdit(null); })}>
+        <form className="space-y-4" action={(fd) => start(async () => { setErr(null); const r = await needsLine(() => saveRoom(fd)); if ("error" in r) setErr(r.error!); else setEdit(null); })}>
           {edit?.id && <input type="hidden" name="id" value={edit.id} />}
           <div className="grid grid-cols-2 gap-3"><Field label="Room number"><input name="number" defaultValue={edit?.number} required className="num" placeholder="101" /></Field><Field label="Floor"><input name="floor" type="number" defaultValue={edit?.floor ?? 1} className="num" /></Field></div>
           <Field label="Type" hint={types.length === 0 ? "Add a type first" : undefined}>
@@ -99,14 +100,14 @@ export function RoomsClient({ rooms, types, bookings }: { rooms: Room[]; types: 
           {types.length === 0 && <Button type="button" variant="outline" onClick={() => { setEdit(null); setErr(null); setTypeSheet(true); }}><Plus size={14} /> Add a room type</Button>}
           <Field label="Notes"><input name="notes" defaultValue={edit?.notes ?? ""} placeholder="Sea view, connecting door…" /></Field>
           {err && <p className="text-sm text-chili">{err}</p>}
-          <div className="flex gap-2"><Button className="flex-1" disabled={pending}>Save</Button>{edit?.id && edit.status === "available" && <Button type="button" variant="danger" onClick={() => start(async () => { const r = await deleteRoom(edit.id!); if ("error" in r) return void setErr(r.error!); setEdit(null); })}><Trash2 size={16} /></Button>}</div>
+          <div className="flex gap-2"><Button className="flex-1" disabled={pending}>Save</Button>{edit?.id && edit.status === "available" && <Button type="button" variant="danger" onClick={() => start(async () => { const r = await needsLine(() => deleteRoom(edit.id!)); if ("error" in r) return void setErr(r.error!); setEdit(null); })}><Trash2 size={16} /></Button>}</div>
         </form>
       </Sheet>
       <Sheet open={typeSheet} onClose={() => { setTypeSheet(false); setErr(null); }} title="Room types & rates">
         {err && <p className="text-sm text-chili mb-3">{err}</p>}
         {types.length === 0 && <p className="text-sm text-steel mb-3">None yet</p>}
-        <ul className="space-y-2 mb-5">{types.map((t) => <li key={t.id} className="feather p-3"><form className="grid grid-cols-[minmax(0,1fr)_100px_60px_auto] gap-2 items-center" action={(fd) => start(async () => { setErr(null); const r = await saveRoomType(fd); if (r && "error" in r) setErr(r.error!); })}><input type="hidden" name="id" value={t.id} /><input name="name" defaultValue={t.name} /><input name="base_rate" type="number" defaultValue={t.base_rate} className="num" /><input name="capacity" type="number" defaultValue={t.capacity} className="num" /><Button size="sm" variant="outline">Save</Button></form></li>)}</ul>
-        <form className="grid grid-cols-[minmax(0,1fr)_100px_60px_auto] gap-2 items-end" action={(fd) => start(async () => { setErr(null); const r = await saveRoomType(fd); if (r && "error" in r) setErr(r.error!); })}><Field label="Name"><input name="name" placeholder="Sea-view suite" required /></Field><Field label="Rate/night"><input name="base_rate" type="number" className="num" /></Field><Field label="Sleeps"><input name="capacity" type="number" defaultValue={2} className="num" /></Field><Button size="sm"><Plus size={14} /></Button></form>
+        <ul className="space-y-2 mb-5">{types.map((t) => <li key={t.id} className="feather p-3"><form className="grid grid-cols-[minmax(0,1fr)_100px_60px_auto] gap-2 items-center" action={(fd) => start(async () => { setErr(null); const r = await needsLine(() => saveRoomType(fd)); if (r && "error" in r) setErr(r.error!); })}><input type="hidden" name="id" value={t.id} /><input name="name" defaultValue={t.name} /><input name="base_rate" type="number" defaultValue={t.base_rate} className="num" /><input name="capacity" type="number" defaultValue={t.capacity} className="num" /><Button size="sm" variant="outline">Save</Button></form></li>)}</ul>
+        <form className="grid grid-cols-[minmax(0,1fr)_100px_60px_auto] gap-2 items-end" action={(fd) => start(async () => { setErr(null); const r = await needsLine(() => saveRoomType(fd)); if (r && "error" in r) setErr(r.error!); })}><Field label="Name"><input name="name" placeholder="Sea-view suite" required /></Field><Field label="Rate/night"><input name="base_rate" type="number" className="num" /></Field><Field label="Sleeps"><input name="capacity" type="number" defaultValue={2} className="num" /></Field><Button size="sm"><Plus size={14} /></Button></form>
       </Sheet>
     </div>
   );

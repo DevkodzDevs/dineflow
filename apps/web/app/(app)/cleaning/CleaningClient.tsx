@@ -8,6 +8,7 @@ import { saveCleanSettings } from "./actions";
 import { inspectRoom } from "../housekeeping/actions";
 import { JobCard, DoneRow, Column, Badge, COL_CARDS, ms, span, brief, ago, clock, avg, placeOf, PILL, type Job, type Person, type Act, type Me } from "./JobCard";
 import { saveAutoAssign } from "./actions";
+import { answered, needsLine } from "@/lib/offline/sync";
 
 export type { Job, Person, Me } from "./JobCard";
 /** A room cleaned and not yet signed off (only for whoever may sign off, where the property inspects). */
@@ -43,14 +44,14 @@ export function CleaningClient({ board, error, me, role, my, canSet, hasRooms, a
   const took = avg(finished.filter((j) => j.status === "done" && j.taken_at && j.done_at).map((j) => ms(j.taken_at!, j.done_at)));
   const waited = avg(jobs.filter((j) => j.taken_at).map((j) => ms(j.created_at, j.taken_at)));
 
-  const act = (p: Promise<object>, said: string) => start(async () => { const r = (await p) as { error?: string }; if (r.error) toast(r.error, "err"); else toast(said); });
+  const act = (p: Promise<object>, said: string) => start(async () => { const r = (await answered(p)) as { error?: string }; if (r.error) toast(r.error, "err"); else toast(said); });
   /* Each card waits on its own answer only (2026-10-18): the board's one `pending` used to grey every card while any
      one card's tap was answering, so taking a table froze the rest of the queue for the server's round trip. */
   const [busy, setBusy] = useState<Record<string, true>>({});
   const actOn = (id: string): Act => (p, said) => {
     setBusy((b) => ({ ...b, [id]: true }));
     start(async () => {
-      try { const r = (await p) as { error?: string }; if (r.error) toast(r.error, "err"); else toast(said); }
+      try { const r = (await answered(p)) as { error?: string }; if (r.error) toast(r.error, "err"); else toast(said); }
       finally { setBusy((b) => { const n = { ...b }; delete n[id]; return n; }); }
     });
   };
@@ -143,14 +144,14 @@ export function CleaningClient({ board, error, me, role, my, canSet, hasRooms, a
         <Card className="!p-4" data-clean-settings>
           <label className="flex items-start gap-3 !min-h-11 cursor-pointer">
             <input type="checkbox" className="h-5 w-5 mt-0.5" checked={tablesOn} disabled={pending} data-switch="tables"
-              onChange={(e) => { const v = e.target.checked; setTablesOn(v); start(async () => { const r = await saveCleanSettings(v); if ("error" in r) { setTablesOn(!v); toast(r.error!, "err"); } else toast(v ? "Table cleaning on" : "Table cleaning off"); }); }} />
+              onChange={(e) => { const v = e.target.checked; setTablesOn(v); start(async () => { const r = await needsLine(() => saveCleanSettings(v)); if ("error" in r) { setTablesOn(!v); toast(r.error!, "err"); } else toast(v ? "Table cleaning on" : "Table cleaning off"); }); }} />
             <span><span className="block text-[15px] font-bold">Clean tables after payment</span>
               <span className="block text-[12.5px] text-steel">Off for counters</span></span>
           </label>
           {/* nobody took it in time → a free cleaner gets it (0158, the owner: "after 5 minutes, to a free cleaner at random") */}
           <label className="mt-3 pt-3 border-t border-[var(--color-separator)] flex items-start gap-3 !min-h-11 cursor-pointer">
             <input type="checkbox" className="h-5 w-5 mt-0.5" checked={auto > 0} disabled={pending} data-switch="auto"
-              onChange={(e) => { const v = e.target.checked ? 5 : 0; const was = auto; setAuto(v); start(async () => { const r = await saveAutoAssign(v); if ("error" in r) { setAuto(was); toast(r.error!, "err"); } else toast(v ? "Auto-assign on" : "Auto-assign off"); }); }} />
+              onChange={(e) => { const v = e.target.checked ? 5 : 0; const was = auto; setAuto(v); start(async () => { const r = await needsLine(() => saveAutoAssign(v)); if ("error" in r) { setAuto(was); toast(r.error!, "err"); } else toast(v ? "Auto-assign on" : "Auto-assign off"); }); }} />
             <span><span className="block text-[15px] font-bold">Auto-assign after {auto > 0 ? auto : 5} min</span>
               <span className="block text-[12.5px] text-steel">To a free cleaner</span></span>
           </label>

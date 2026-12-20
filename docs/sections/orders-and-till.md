@@ -633,3 +633,10 @@ the balance is paid. `/tables` reads each open order's bill with its payments (`
 tile's amount is the **balance** and its line starts *part paid ·*; the Sheet's footer reads *Part paid ₹X · balance* beside the
 balance (`balanceDue` / `paidSoFar`, `@dineflow/shared`). A bill with nothing paid on it shows exactly as before. The Orders
 floor and the till are unchanged: a part-paid bill is still an unpaid bill (*Bill*, Add items locked).
+
+## 2026-12-20 — offline: serving, firing and the bill's Generate; no tap throws the screen
+*Served* on the Ready dock and *Mark served* / *Fire* on Order detail are kept on the device with no line (they were line-only);
+the dock hides a ticket whose *served* is waiting to send. Generate on a bill with no line opens the provisional bill
+(`/billing/local?o=`). Move / merge / split / cancel, accepting an online order, answering a call, Reserve, assign, coupon,
+void and the tax invoice need the line and say so (`needsLine`) instead of throwing "Connection lost". A bill paid offline now
+waits for dishes added to that order before it. Why and numbers: shell-and-nav.md, same date.

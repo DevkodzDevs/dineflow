@@ -11,6 +11,7 @@ import { addTask, inspectRoom, buildSheet } from "./actions";
 import { setConditionAnywhere as setCondition, takeJobAnywhere as takeJob, finishJobAnywhere as finishJob } from "@/lib/offline/daily";
 import { setRoomStatus } from "../rooms/actions";
 import { assignJob } from "../cleaning/actions";
+import { answered, needsLine } from "@/lib/offline/sync";
 import { CLEAN_BOSSES } from "@/lib/notify";
 
 type Task = { id: string; kind: string; status: string; notes: string | null; created_at: string; rooms: { number: string; floor: number } | null;
@@ -107,7 +108,7 @@ export function HousekeepingClient({ today, tasks, rooms, stays, done, canInspec
   const act = (fn: () => Promise<unknown>, key?: string) => {
     if (key) setBusy((b) => ({ ...b, [key]: true }));
     start(async () => {
-      try { const r = (await fn()) as { error?: string } | null; if (r && r.error) toast(r.error, "err"); }
+      try { const r = (await answered(fn)) as { error?: string } | null; if (r && r.error) toast(r.error, "err"); }
       finally { if (key) setBusy((b) => { const n = { ...b }; delete n[key]; return n; }); }
     });
   };
@@ -117,7 +118,7 @@ export function HousekeepingClient({ today, tasks, rooms, stays, done, canInspec
     const note = await askText({ title: `Room ${r.number} — what failed?`, placeholder: "What needs redoing", chips: ["Bathroom", "Linen", "Dust", "Smell", "Minibar"], ok: "Fail room", tone: "danger", icon: "alert", min: 0 });
     if (note === null) return; act(() => inspectRoom(r.id, false, note), r.id);
   };
-  const sheet = () => start(async () => { const r = await buildSheet(); if (r.error) toast(r.error, "err"); else toast(r.added ? `${r.added} task${r.added === 1 ? "" : "s"} added` : "Sheet already complete"); });
+  const sheet = () => start(async () => { const r = await needsLine(() => buildSheet()); if (r.error || !("added" in r)) toast(r.error ?? "Could not build the sheet", "err"); else toast(r.added ? `${r.added} task${r.added === 1 ? "" : "s"} added` : "Sheet already complete"); });
 
   const [tab, setTab] = useState<"todo" | "doing" | "new">("todo");
   const tabs = [
@@ -376,7 +377,7 @@ export function HousekeepingClient({ today, tasks, rooms, stays, done, canInspec
                   <Field label="Type"><select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>{Object.entries(KIND).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
                 </div>
                 <Field label="Notes"><input value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} placeholder="AC not cooling, extra towels…" /></Field>
-                <button type="button" className="svc-btn go w-full" disabled={pending || !f.room} data-add-task onClick={() => start(async () => { const r = await addTask(f.room, f.kind, f.notes); if ("error" in r) return void toast(r.error!, "err"); setF({ room: "", kind: "clean", notes: "" }); setTab("todo"); toast("Task added"); })}><Plus size={18} strokeWidth={2.4} aria-hidden /> {f.room ? "Add task" : "Choose a room first"}</button>
+                <button type="button" className="svc-btn go w-full" disabled={pending || !f.room} data-add-task onClick={() => start(async () => { const r = await needsLine(() => addTask(f.room, f.kind, f.notes)); if ("error" in r) return void toast(r.error!, "err"); setF({ room: "", kind: "clean", notes: "" }); setTab("todo"); toast("Task added"); })}><Plus size={18} strokeWidth={2.4} aria-hidden /> {f.room ? "Add task" : "Choose a room first"}</button>
               </div>
             ) : (() => { const key = tab === "todo" ? "pending" : "in_progress"; const list = tasks.filter((t) => t.status === key); return (
               list.length === 0

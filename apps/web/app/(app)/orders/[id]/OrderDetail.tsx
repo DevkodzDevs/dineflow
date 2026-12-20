@@ -12,6 +12,8 @@ import { ReasonDialog } from "@/components/ui/ReasonDialog";
 import { formatINR, fmtTime, fmtSince } from "@/lib/format";
 import { lineExtras } from "@dineflow/shared";
 import { setItemStatus, cancelOrder, cancelLine, moveOrder, mergeOrders, splitOrder, fireKot } from "../actions";
+import { sendOrQueue, enqueue, needsLine } from "@/lib/offline/sync";
+import { reach } from "@/lib/reach";
 
 type Item = { id: string; kot_id: string | null; name_snapshot: string; qty: number; price_snapshot: number; list_price?: number | null; status: string; notes: string | null; course?: number; addons?: { name: string; price: number }[] | null; components?: { name: string; qty: number }[] | null };
 type Kot = { id: string; kot_no: number; status: string; held?: boolean; created_at: string };
@@ -63,6 +65,11 @@ export function OrderDetail({ order, tables = [], open = [] }: { order: Order; t
   const allPicked = picked.length > 0 && live.every((i) => (pick[i.id] ?? 0) >= i.qty);
   const isOpen = order.status === "open";
   const fail = (m: string) => toast(m, "err");
+  /* 2026-12-20: a ticket's ready dishes served — with no line kept on this device and sent when it is back (item_status, its
+     ticket named so it lands after any earlier move of that ticket); a refusal of any one line is said, it was dropped */
+  const markServed = (kot: string) => { const ids = order.order_items.filter((x) => x.kot_id === kot && x.status === "ready").map((x) => x.id);
+    return reach(() => sendOrQueue(async () => { for (const id of ids) { const r = await setItemStatus(id, "served"); if ("error" in r) return r; } return { ok: true as const }; },
+      () => enqueue("item_status", { ids, status: "served", kot }, `#${order.order_no} · served`))); };
   /* a cancel asks why first — the reason goes on the line or the order and into the audit trail (0087) */
   const [cancelling, setCancelling] = useState<{ kind: "order" } | { kind: "line"; item: Item } | null>(null);
 
@@ -98,8 +105,8 @@ export function OrderDetail({ order, tables = [], open = [] }: { order: Order; t
             <PrintedTicket key={k.id} status={k.held ? "HELD" : k.status.toUpperCase()}><Ticket top="slot" no={k.kot_no} title={k.held ? `Course ${course} · held` : `${fmtTime(k.created_at)} · ${fmtSince(k.created_at)} ago`} tone={k.held ? "warn" : tone(k.status)}
               footer={<div className="flex justify-between items-center">
                 {k.held ? <Pill tone="gold"><PauseCircle size={11} /> held</Pill> : <Pill tone={tone(k.status)}>{k.status}</Pill>}
-                {k.held && isOpen && <Button size="sm" disabled={pending} onClick={() => start(async () => { const r = await fireKot(k.id); if ("error" in r) fail(r.error!); })}><Flame size={14} /> Fire to kitchen</Button>}
-                {k.status === "ready" && isOpen && <Button size="sm" variant="ink" disabled={pending} onClick={() => start(async () => { for (const i of order.order_items.filter((x) => x.kot_id === k.id && x.status === "ready")) await setItemStatus(i.id, "served"); })}>Mark served</Button>}</div>}>
+                {k.held && isOpen && <Button size="sm" disabled={pending} onClick={() => start(async () => { const r = await reach(() => sendOrQueue(() => fireKot(k.id), () => enqueue("kot_fire", { id: k.id }, `#${order.order_no} · fire course`))); if (!r) toast("Fire saved on this device · sent when the line is back"); else if ("error" in r) fail(r.error!); })}><Flame size={14} /> Fire to kitchen</Button>}
+                {k.status === "ready" && isOpen && <Button size="sm" variant="ink" disabled={pending} onClick={() => start(async () => { const r = await markServed(k.id); if (!r) toast("Served · saved on this device, sent when the line is back"); else if ("error" in r) fail(r.error!); })}>Mark served</Button>}</div>}>
               {order.order_items.filter((i) => i.kot_id === k.id).map((i) => <Line key={i.id} i={i} />)}
             </Ticket></PrintedTicket>
           );
@@ -143,7 +150,7 @@ export function OrderDetail({ order, tables = [], open = [] }: { order: Order; t
                     const why = t.status === "cleaning" ? "being cleaned" : open.some((o) => o.table_id === t.id) ? "has an order — use Merge" : null;
                     return <option key={t.id} value={t.id} disabled={!!why}>{t.name}{why ? ` · ${why}` : t.status !== "free" ? ` · ${t.status}` : ""}</option>;
                   })}</select>
-                  <Button disabled={pending || !toTable} onClick={() => start(async () => { const r = await moveOrder(order.id, toTable); if ("error" in r) fail(r.error!); else { toast("Moved"); setMode(null); } })}>Move</Button>
+                  <Button disabled={pending || !toTable} onClick={() => start(async () => { const r = await needsLine(() => moveOrder(order.id, toTable)); if ("error" in r) fail(r.error!); else { toast("Moved"); setMode(null); } })}>Move</Button>
                 </div>
               </div>
             )}
@@ -153,7 +160,7 @@ export function OrderDetail({ order, tables = [], open = [] }: { order: Order; t
                 {open.length === 0 ? <p className="text-xs text-steel">No open orders</p> : (
                   <div className="flex gap-2">
                     <select value={intoOrder} onChange={(e) => setIntoOrder(e.target.value)} className="flex-1"><option value="">Choose an order</option>{open.map((o) => <option key={o.id} value={o.id}>#{o.order_no} · {o.dining_tables?.name ?? "no table"}</option>)}</select>
-                    <Button disabled={pending || !intoOrder} onClick={async () => { if (!(await ask({ title: "Merge orders?", body: `Order #${order.order_no} moves into #${open.find((o) => o.id === intoOrder)?.order_no}.`, ok: "Merge", tone: "go", icon: "check" }))) return; start(async () => { const r = await mergeOrders(order.id, intoOrder); if ("error" in r) fail(r.error!); else { toast("Merged"); router.push(`/orders/${intoOrder}`); } }); }}>Merge</Button>
+                    <Button disabled={pending || !intoOrder} onClick={async () => { if (!(await ask({ title: "Merge orders?", body: `Order #${order.order_no} moves into #${open.find((o) => o.id === intoOrder)?.order_no}.`, ok: "Merge", tone: "go", icon: "check" }))) return; start(async () => { const r = await needsLine(() => mergeOrders(order.id, intoOrder)); if ("error" in r) fail(r.error!); else { toast("Merged"); router.push(`/orders/${intoOrder}`); } }); }}>Merge</Button>
                   </div>
                 )}
               </div>
@@ -164,7 +171,7 @@ export function OrderDetail({ order, tables = [], open = [] }: { order: Order; t
                 <div className="flex items-center justify-between text-sm"><span className="text-steel">{picked.length} line{picked.length === 1 ? "" : "s"} chosen</span><span className="num font-semibold">{formatINR(pickedTotal)}</span></div>
                 {allPicked && <p className="text-xs text-chili">Leave at least one item on this bill.</p>}
                 <Button className="w-full" disabled={pending || picked.length === 0 || allPicked} onClick={() => start(async () => {
-                  const r = await splitOrder(order.id, picked.map(([id, qty]) => ({ id, qty })));
+                  const r = await needsLine(() => splitOrder(order.id, picked.map(([id, qty]) => ({ id, qty }))));
                   if ("error" in r) fail(r.error!); else { toast(`Order #${r.orderNo} split off`); router.push(`/orders/${r.orderId}`); }
                 })}><Scissors size={14} /> Split bill</Button>
               </div>
@@ -178,11 +185,11 @@ export function OrderDetail({ order, tables = [], open = [] }: { order: Order; t
       <ReasonDialog open={cancelling?.kind === "order"} onClose={() => setCancelling(null)} title={`Cancel order #${order.order_no}?`}
         hint="Used stock not returned"
         chips={["Guest left without eating", "Wrong table", "Duplicate order", "Kitchen could not make it", "Guest complaint"]} confirmLabel="Cancel the order"
-        onConfirm={async (reason) => { const r = await cancelOrder(order.id, reason); if ("error" in r) return { error: r.error }; router.push("/orders"); }} />
+        onConfirm={async (reason) => { const r = await needsLine(() => cancelOrder(order.id, reason)); if ("error" in r) return { error: r.error }; router.push("/orders"); }} />
       <ReasonDialog open={cancelling?.kind === "line"} onClose={() => setCancelling(null)} title={cancelling?.kind === "line" ? `Cancel ${cancelling.item.qty}× ${cancelling.item.name_snapshot}?` : ""}
         hint={cancelling?.kind === "line" && cancelling.item.status !== "pending" ? "Cooking · manager only" : "Removes from bill"}
         chips={["Guest changed mind", "Wrong item punched", "Out of stock", "Duplicate", "Took too long"]} confirmLabel="Cancel the dish"
-        onConfirm={async (reason) => { if (cancelling?.kind !== "line") return; const r = await cancelLine(cancelling.item.id, reason); if ("error" in r) return { error: r.error }; }} />
+        onConfirm={async (reason) => { if (cancelling?.kind !== "line") return; const r = await needsLine(() => cancelLine(cancelling.item.id, reason)); if ("error" in r) return { error: r.error }; }} />
     </div>
   );
 }

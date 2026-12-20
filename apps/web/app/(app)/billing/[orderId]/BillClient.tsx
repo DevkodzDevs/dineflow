@@ -9,7 +9,7 @@ import { ReasonDialog } from "@/components/ui/ReasonDialog";
 import { computeBill, formatINR, PAYMENT_METHODS, billTitle, SAC, gstCollectable, lineExtras, paidSoFar, balanceDue, payAgainst, type PaymentMethod, type TaxLine, type VatLine } from "@dineflow/shared";
 import { RefundSheet } from "./RefundSheet";
 import { generateBill, settleBill, takePartPayment, voidBill, lookupCustomer, checkCoupon, type Customer, type Coupon } from "../actions";
-import { enqueue, lineOnly, sendOrQueue } from "@/lib/offline/sync";
+import { enqueue, lineOnly, sendOrQueue, needsLine, NO_LINE } from "@/lib/offline/sync";
 import { useOffline } from "@/lib/offline/OfflineProvider";
 import { usePrinters } from "@/lib/print/usePrinter";
 import { PrinterOutput } from "@/components/receipt/PrinterOutput";
@@ -120,7 +120,7 @@ export function BillClient({ order, bill, restaurant, cashier, inHouse = [], bil
   useEffect(() => {
     if (guest.phone.replace(/\D/g, "").length < 10) { setKnown(null); setRedeem(0); return; }
     let on = true;
-    lookupCustomer(guest.phone).then((r) => { if (!on || "error" in r) return; setKnown(r.customer); if (r.customer?.name) setGuest((g) => (g.name ? g : { ...g, name: r.customer!.name! })); });
+    lookupCustomer(guest.phone).then((r) => { if (!on || "error" in r) return; setKnown(r.customer); if (r.customer?.name) setGuest((g) => (g.name ? g : { ...g, name: r.customer!.name! })); }, () => {});
     return () => { on = false; };
   }, [guest.phone]);
   const pointValue = Number(known?.point_value ?? restaurant.loyalty_point_value ?? 1);
@@ -131,7 +131,7 @@ export function BillClient({ order, bill, restaurant, cashier, inHouse = [], bil
   const [panel, setPanel] = useState({ discount: false, guest: !!(order.customer_phone || order.customer_name) });
   const discSummary = [discPct > 0 ? `${discPct}%` : null, discAmt > 0 ? formatINR(discAmt) : null, coupon?.code ?? null].filter(Boolean).join(" · ");
   const guestSummary = guest.name.trim() || guest.phone.trim();
-  const applyCoupon = () => start(async () => { setCouponErr(null); const r = await checkCoupon(code, preview.subtotal); if ("error" in r) setCouponErr(r.error!); else setCoupon(r.coupon); });
+  const applyCoupon = () => start(async () => { setCouponErr(null); const r = await needsLine(() => checkCoupon(code, preview.subtotal)); if ("error" in r) setCouponErr(r.error!); else setCoupon(r.coupon); });
   // a WhatsApp link to the guest with the message typed: the pay link before, the receipt after
   const waPhone = (guest.phone || order.customer_phone || "").replace(/\D/g, "").slice(-10);
   const waHref = (text: string) => `https://wa.me/${waPhone.length === 10 ? "91" + waPhone : waPhone}?text=${encodeURIComponent(text)}`;
@@ -363,7 +363,9 @@ export function BillClient({ order, bill, restaurant, cashier, inHouse = [], bil
             {live.some((i) => i.status === "pending" || i.status === "preparing") && <p className="text-xs text-chili mt-2">Items still in kitchen</p>}
             {happySaved > 0 && <p className="text-xs text-steel mt-2" data-happy-bill><span className="inline-flex items-center rounded-full bg-[var(--color-orange)]/15 text-[var(--color-orange)] px-2 py-0.5 font-semibold mr-1.5">Happy hour</span>Liquor is charged {formatINR(happySaved)} under its menu price; VAT is on the lower price.</p>}
             {err && <p className="text-sm text-chili mt-2">{err}</p>}
-            <Button size="lg" className="w-full mt-5" data-kbd-primary disabled={pending || order.status !== "open"} onClick={() => start(async () => { const r = await generateBill(order.id, discPct, discAmt, kept, { phone: guest.phone, name: guest.name, redeem, coupon: coupon?.code }, scPct > 0 && !eco ? scOn : undefined); if ("error" in r) setErr(r.error!); else setPays([{ method: "upi", amount: 0, ref: "" }]); })}>Generate bill</Button>
+            <Button size="lg" className="w-full mt-5" data-kbd-primary disabled={pending || order.status !== "open"} onClick={() => start(async () => {
+              /* 2026-12-20: the line gone while on this page — the bill is raised on the device instead (/billing/local), as the floor sends it offline */
+              const r = await needsLine(() => generateBill(order.id, discPct, discAmt, kept, { phone: guest.phone, name: guest.name, redeem, coupon: coupon?.code }, scPct > 0 && !eco ? scOn : undefined)); if ("error" in r && r.error === NO_LINE) { router.push(`/billing/local?o=${order.id}`); return; } if ("error" in r) setErr(r.error!); else setPays([{ method: "upi", amount: 0, ref: "" }]); })}>Generate bill</Button>
             {inHouse.length > 0 && order.status === "open" && (
               <div className="mt-4 pt-4 border-t border-dashed border-line"><div className="text-xs font-semibold uppercase tracking-wide text-steel mb-2 flex items-center gap-1"><BedDouble size={12} /> Or charge to a room</div>
                 {/* 0225: post_order_to_room posts liquor too — as its own restaurant charge plus a tax charge for its VAT (0221 refused it) */}
@@ -471,7 +473,7 @@ export function BillClient({ order, bill, restaurant, cashier, inHouse = [], bil
               : <button type="button" className="mt-3 text-xs text-steel hover:text-chili w-full" disabled={pending} onClick={() => setVoiding(true)} data-void-bill>Void &amp; edit</button>}
             <ReasonDialog open={voiding} onClose={() => setVoiding(false)} title={`Void bill ${bill.bill_no}?`} hint="Reopens order; reason logged"
               chips={["Wrong table", "Item missed", "Discount missed", "Guest changed order", "Billed twice"]} confirmLabel="Void the bill"
-              onConfirm={async (reason) => { const r = await voidBill(bill.id, reason); if ("error" in r) return { error: r.error }; }} />
+              onConfirm={async (reason) => { const r = await needsLine(() => voidBill(bill.id, reason)); if ("error" in r) return { error: r.error }; }} />
           </Card>
           {/* Scan to pay — the QR is the card. With UPI among the methods (and a UPI ID in Settings →
               Payments) it is a UPI request for exactly the UPI amount: the whole bill, or the UPI part of
@@ -560,7 +562,7 @@ export function BillClient({ order, bill, restaurant, cashier, inHouse = [], bil
                 its GST and VAT sections, is that sale's record */}
             {vatBill ? <p className="mt-4 text-xs text-steel rounded-xl bg-[var(--color-fill)] px-3 py-2.5" data-no-invoice-liquor>Bill with liquor: the printed bill is the invoice</p> : (<>
             <div className="mt-4 grid grid-cols-2 gap-2"><input placeholder="Customer name (optional)" value={inv.name} onChange={(e) => setInv({ ...inv, name: e.target.value })} /><input placeholder="GSTIN (optional)" className="num uppercase" value={inv.gstin} onChange={(e) => setInv({ ...inv, gstin: e.target.value })} /></div>
-            <Button className="w-full mt-2" disabled={pending} onClick={() => start(async () => { const r = await diningInvoice(bill.id, { name: inv.name || order.customer_name || undefined, gstin: inv.gstin }); if ("id" in r) router.push(`/invoices/${r.id}`); else setErr(r.error!); })}><FileText size={16} /> Tax invoice</Button></>)}
+            <Button className="w-full mt-2" disabled={pending} onClick={() => start(async () => { const r = await needsLine(() => diningInvoice(bill.id, { name: inv.name || order.customer_name || undefined, gstin: inv.gstin })); if ("id" in r) router.push(`/invoices/${r.id}`); else setErr(r.error!); })}><FileText size={16} /> Tax invoice</Button></>)}
             <div className="flex gap-2 mt-2">{waPhone.length === 10 && payUrl && <a href={waHref(`Thank you for dining at ${restaurant.name}! Your receipt for ${formatINR(Number(bill.total))}: ${payUrl}`)} target="_blank" rel="noreferrer" className="btn btn-outline" aria-label="Send the receipt on WhatsApp" title="Send the receipt on WhatsApp"><MessageCircle size={16} /></a>}<Button variant="outline" className="flex-1" data-kbd-print onClick={() => { void printBill(billData()).catch((e) => setErr((e as Error).message)); }}><Printer size={16} /> {hasPrinter ? "Print receipt" : "Print"}</Button><Link href="/orders" className="flex-1"><Button variant="ink" className="w-full">Next order</Button></Link></div>
             {/* 0226: a credit note on a bill with liquor takes back its share of the liquor and VAT too (issue_credit_note) */}
             {refundLeft > 0 && <button type="button" className="mt-3 text-xs text-steel hover:text-chili w-full min-h-10" disabled={pending} onClick={() => setRefunding(true)} data-refund>Refund / credit note</button>}

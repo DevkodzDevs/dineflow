@@ -1,4 +1,5 @@
 "use client";
+import { needsLine } from "@/lib/offline/sync";
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { CheckCircle2, AlertTriangle, LogIn, LogOut, Sparkles, Star, ChevronRight } from "lucide-react";
@@ -47,7 +48,7 @@ export function NightAuditClient({ today, date, audit, history, canClose }: { to
   if (!audit) return <Card><p className="text-sm text-steel">Could not load the audit. Refresh the page.</p></Card>;
   const a = audit;
   const ready = a.not_arrived.length === 0 && a.due_out.length === 0 && a.discrepancies.length === 0;
-  const close = () => start(async () => { const r = await runNightAudit(date, noShows, notes); if ("error" in r && r.error) toast(r.error, "err"); else { toast(`${date} closed`); setNotes(""); } });
+  const close = () => start(async () => { const r = await needsLine(() => runNightAudit(date, noShows, notes)); if ("error" in r && r.error) toast(r.error, "err"); else { toast(`${date} closed`); setNotes(""); } });
 
   return (
     <div className="space-y-6">

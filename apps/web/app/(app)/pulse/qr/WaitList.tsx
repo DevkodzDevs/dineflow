@@ -6,7 +6,8 @@ import { Card, useToast, cn, ask, useNow } from "@/components/ui";
 import { useLang } from "@/components/ui/Say";
 import { scriptOf } from "@/lib/say";
 import { useLive } from "@/lib/useLive";
-import { enqueue } from "@/lib/offline/sync";
+import { enqueue, sendOrQueue } from "@/lib/offline/sync";
+import { reach } from "@/lib/reach";
 import { useOffline } from "@/lib/offline/OfflineProvider";
 import { setWalkin } from "../actions";
 
@@ -73,7 +74,8 @@ export function WaitList({ queue, listed, onShare, fill = false }: { queue: W[];
     if (status === "called") mark("called", w.id); else mark("gone", w.id);
     if (!online) { void enqueue("walkin_set", { id: w.id, status }, `Queue · ${w.name} ${status}`); return; }
     start(async () => {
-      const r = await setWalkin(w.id, status);
+      const r = await reach(() => sendOrQueue(() => setWalkin(w.id, status), () => enqueue("walkin_set", { id: w.id, status }, `Queue · ${w.name} ${status}`)));
+      if (!r) return;
       if ("error" in r && r.error) { toast(r.error, "err"); mark(status === "called" ? "called" : "gone", w.id, false); }
     });
   };

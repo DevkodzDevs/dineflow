@@ -5,9 +5,10 @@ import { requireSession, featureOn } from "@/lib/auth";
 import { queueWhatsApp, publicBase } from "@/lib/whatsapp";
 import { firstName } from "@/lib/wa";
 
-export async function addWalkin(name: string, phone: string, party: number, note = "") {
+/** `clientId` (2026-12-20): the id a queued copy carries too, so a send whose answer was lost and then queued lands once (0168) */
+export async function addWalkin(name: string, phone: string, party: number, note = "", clientId?: string) {
   const s = await createClient();
-  const { data, error } = await s.rpc("walkin_add", { p_name: name, p_phone: phone, p_party: party, p_note: note.trim() || null });
+  const { data, error } = await s.rpc("walkin_add", { p_name: name, p_phone: phone, p_party: party, p_note: note.trim() || null, p_client_id: clientId ?? null });
   if (error) return { error: error.message };
   revalidatePath("/pulse"); return { ok: true as const, ...(data as { id: string; token: string; token_no: number | null; quoted_min: number | null; position: number; table: string | null; table_id: string | null }) };
 }

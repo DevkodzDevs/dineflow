@@ -3,6 +3,7 @@ import { useEffect, useState, useTransition } from "react";
 import { Lock, Copy, Check, MessageCircle } from "lucide-react";
 import { Button, Sheet, Field, Flip, useToast } from "@/components/ui";
 import { shiftExpected, shiftClose, type ShiftExpected } from "./actions";
+import { needsLine } from "@/lib/offline/sync";
 import { formatINR } from "@/lib/format";
 import { copyText } from "@/lib/clipboard";
 
@@ -14,7 +15,7 @@ export function DayClose({ today, lastClosed }: { today: string; lastClosed: str
   const [open, setOpen] = useState(false); const [e, setE] = useState<ShiftExpected | null>(null); const [counted, setCounted] = useState(""); const [float, setFloat] = useState("2000"); const [note, setNote] = useState("");
   const [done, setDone] = useState<{ summary: string; variance: number } | null>(null); const [copied, setCopied] = useState(false);
   const [pending, start] = useTransition(); const toast = useToast();
-  useEffect(() => { if (!open) return; setDone(null); shiftExpected().then((r) => { if ("expected" in r && r.expected) setE(r.expected); else toast(r.error ?? "Could not read the till", "err"); }); }, [open, toast]);
+  useEffect(() => { if (!open) return; setDone(null); needsLine(() => shiftExpected()).then((r) => { if ("expected" in r && r.expected) setE(r.expected); else toast(("error" in r && r.error) || "Could not read the till", "err"); }); }, [open, toast]);
   /* 0208: measured against what the drawer should hold — the server's own figure (cash sales + the front desk's cash + cash in
      − cash out). It used cash sales alone, so with a float top-up or a guest's cash at check-out the preview said "over"
      while the close the server recorded said exact. */
@@ -31,7 +32,7 @@ export function DayClose({ today, lastClosed }: { today: string; lastClosed: str
             <div className="flex gap-2"><Button className="flex-1" onClick={() => { copyText(done.summary); setCopied(true); }}>{copied ? <Check size={16} /> : <Copy size={16} />} {copied ? "Copied" : "Copy"}</Button><a href={`https://wa.me/?text=${encodeURIComponent(done.summary)}`} target="_blank" rel="noreferrer" className="btn btn-outline flex-1 justify-center"><MessageCircle size={16} /> WhatsApp</a><Button variant="gray" onClick={() => setOpen(false)}>Done</Button></div>
           </div>
         ) : (
-          <form className="space-y-5" onSubmit={(ev) => { ev.preventDefault(); start(async () => { const r = await shiftClose(Number(counted), Number(float || 0), note, today); if ("error" in r) toast(r.error ?? "Could not close", "err"); else setDone({ summary: r.summary, variance: r.variance }); }); }}>
+          <form className="space-y-5" onSubmit={(ev) => { ev.preventDefault(); start(async () => { const r = await needsLine(() => shiftClose(Number(counted), Number(float || 0), note, today)); if ("error" in r) toast(r.error ?? "Could not close", "err"); else setDone({ summary: r.summary, variance: r.variance }); }); }}>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {[["Cash", e.cash], ["UPI", e.upi], ["Card", e.card], ["Total", e.total]].map(([k, v]) => <div key={String(k)} className="feather p-4"><div className="text-xs text-steel">{k}</div><div className="num text-2xl mt-1">{formatINR(Number(v))}</div></div>)}
             </div>

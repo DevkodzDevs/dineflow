@@ -192,3 +192,9 @@ stale and the recall strip equal to the old reads through the API, restaurant an
 ## 2026-12-17 — a failed `kitchen_board` read is an error, not an empty kitchen
 `page.tsx` reads the board through `readBoard` (`lib/board.ts`): one retry, then `app/(app)/error.tsx` (Try again). It read only
 `data`, so a timed-out call drew "Nothing cooking" in the middle of service. Why and numbers: dashboard.md, same date.
+
+## 2026-12-20 — offline: bumps land in order; Recall says it needs the line
+A line bump queued offline (`item_status`) now carries its ticket (`kot`), so the outbox keeps every bump on one ticket in the
+order it was made, even when one fails and backs off (before, *Ready* could land before *Start* and the ticket jumped back).
+Recall needs the line: offline it says so instead of throwing the board to the error card. Why and numbers: shell-and-nav.md,
+same date.

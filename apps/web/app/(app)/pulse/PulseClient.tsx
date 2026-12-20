@@ -12,7 +12,8 @@ import { listV, itemV } from "@/lib/motion";
 import { useLive } from "@/lib/useLive";
 import { fmtSince } from "@/lib/format";
 import { addWalkin, setWalkin, holdWalkin, quote } from "./actions";
-import { enqueue } from "@/lib/offline/sync";
+import { enqueue, sendOrQueue } from "@/lib/offline/sync";
+import { reach } from "@/lib/reach";
 import { pickTables, tablesLabel, seatsOf } from "@/lib/tables";
 import { useOffline } from "@/lib/offline/OfflineProvider";
 
@@ -92,7 +93,9 @@ export function PulseClient({ pulse, queue, booked = [], slug, base, listed, res
     const was = tablesOf(w); const label = tablesLabel(ts.map((t) => t.name)); markHeld(w.id, ts.map((t) => t.id)); setSeat(null);
     if (!online) { void enqueue("walkin_hold", { id: w.id, table: ts[0].id, more: ts.slice(1).map((t) => t.id) }, `Queue · ${w.name} ${label}`); toast(`${label} set for ${w.name}`); return; }
     start(async () => {
-      const r = await holdWalkin(w.id, ts[0].id, ts.slice(1).map((t) => t.id));
+      // no answer at all (Wi-Fi with no internet): kept on the device, as with no line (2026-12-20)
+      const r = await reach(() => sendOrQueue(() => holdWalkin(w.id, ts[0].id, ts.slice(1).map((t) => t.id)), () => enqueue("walkin_hold", { id: w.id, table: ts[0].id, more: ts.slice(1).map((t) => t.id) }, `Queue · ${w.name} ${label}`)));
+      if (!r) { toast(`${label} set for ${w.name}`); return; }
       if ("error" in r && r.error) { toast(r.error, "err"); markHeld(w.id, was.length ? was : null); } else toast(`${label} set for ${w.name}`);
     });
   };
@@ -101,11 +104,12 @@ export function PulseClient({ pulse, queue, booked = [], slug, base, listed, res
     tables?.forEach((t) => mark("sat", t.id));
     if (!online) { void enqueue("walkin_set", { id: w.id, status, ...(tables?.length ? { table: tables[0].id, more: tables.slice(1).map((t) => t.id) } : {}) }, `Queue · ${w.name} ${status}`); return; }
     start(async () => {
-      const r = await setWalkin(w.id, status, tables?.[0]?.id, tables?.slice(1).map((t) => t.id) ?? []);
+      const r = await reach(() => sendOrQueue(() => setWalkin(w.id, status, tables?.[0]?.id, tables?.slice(1).map((t) => t.id) ?? []), () => enqueue("walkin_set", { id: w.id, status, ...(tables?.length ? { table: tables[0].id, more: tables.slice(1).map((t) => t.id) } : {}) }, `Queue · ${w.name} ${status}`)));
+      if (!r) return;
       if ("error" in r && r.error) { toast(r.error, "err"); if (status === "called") mark("called", w.id, false); else mark("gone", w.id, false); tables?.forEach((t) => mark("sat", t.id, false)); }
     });
   };
-  useEffect(() => { let on = true; quote(party).then((m) => { if (on) setQ(m); }); return () => { on = false; }; }, [party, pulse]);
+  useEffect(() => { let on = true; quote(party).then((m) => { if (on) setQ(m); }, () => { /* no line: no figure, never an error screen */ }); return () => { on = false; }; }, [party, pulse]);
   const busy = tables.filter((t) => t.stage !== "free");
   /* The floor in three kinds. A free table with a booking still to come today is Reserved, not Free —
      seating a walk-in there is how a booked party ends up waiting. A table in use keeps its booking as
@@ -133,7 +137,7 @@ export function PulseClient({ pulse, queue, booked = [], slug, base, listed, res
     : q === 0 ? { tone: "st-ready", big: "Seat now", small: fitTs.length ? `${tablesLabel(fitTs.map((t) => t.name))} free · seats ${seatsOf(fitTs)}` : "A table is free" }
       : q === null ? { tone: "st-cook", big: bigEnough ? "Long wait" : "No table fits", small: bigEnough ? "Many parties this size" : "Not even three joined" }
         : { tone: "st-new", big: `About ${dur(q)}`, small: fitTs.length > 1 || party > Math.max(0, ...tables.map((t) => t.capacity)) ? `for ${party} across joined tables` : `for a table of ${party}` };
-  const add = () => { if (!online) { void enqueue("walkin_add", { name: form.name, phone: form.phone, party, client_id: crypto.randomUUID(), note: form.note.trim() || null }, `Queue · ${form.name}`); toast(`${form.name} added · syncs later`); setForm({ name: "", phone: "", note: "" }); return; } start(async () => { const r = await addWalkin(form.name, form.phone, party, form.note); if ("error" in r) toast(r.error ?? "Could not add", "err"); else { const no = r.token_no != null ? ` · No. ${r.token_no}` : ""; toast(r.table ? `${form.name} added${no} · ${r.table} held` : `${form.name} added${no} · ~${r.quoted_min ?? "?"} min`); setForm({ name: "", phone: "", note: "" }); } }); };
+  const add = () => { if (!online) { void enqueue("walkin_add", { name: form.name, phone: form.phone, party, client_id: crypto.randomUUID(), note: form.note.trim() || null }, `Queue · ${form.name}`); toast(`${form.name} added · syncs later`); setForm({ name: "", phone: "", note: "" }); return; } start(async () => { const cid = crypto.randomUUID(); const r = await reach(() => sendOrQueue(() => addWalkin(form.name, form.phone, party, form.note, cid), () => enqueue("walkin_add", { name: form.name, phone: form.phone, party, client_id: cid, note: form.note.trim() || null }, `Queue · ${form.name}`))); if (!r) { toast(`${form.name} added · syncs later`); setForm({ name: "", phone: "", note: "" }); return; } if ("error" in r) toast(r.error ?? "Could not add", "err"); else { const no = r.token_no != null ? ` · No. ${r.token_no}` : ""; toast(r.table ? `${form.name} added${no} · ${r.table} held` : `${form.name} added${no} · ~${r.quoted_min ?? "?"} min`); setForm({ name: "", phone: "", note: "" }); } }); };
   const callNow = (w: W) => act(w, "called");
   const glance = [
     { k: "free", Icon: Armchair, n: String(counts.free), of: `of ${tables.length}`, label: "Tables free to seat", tone: "var(--color-green)" },

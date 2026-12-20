@@ -7,6 +7,8 @@ import { getClient } from "@/lib/supabase/lazy";
 import { whenSettled } from "@/lib/idle";
 import { setKotStatus } from "@/app/(app)/orders/actions";
 import { reach } from "@/lib/reach";
+import { sendOrQueue, enqueue } from "@/lib/offline/sync";
+import { useJobs } from "@/lib/offline/useJobs";
 import { liveFilter } from "@/lib/liveScope";
 import { useLiveScope } from "./LiveScope";
 
@@ -32,6 +34,8 @@ const ago = (iso: string | null) => { if (!iso) return ""; const m = Math.max(0,
 export function ReadyDock({ me, all, parcels }: { me: string; all: boolean; parcels: boolean }) {
   const path = usePathname();
   const [rows, setRows] = useState<Row[]>([]);
+  /* a ticket served on this device and not sent yet is not drawn again by the next read (2026-12-20) */
+  const servedHere = new Set(useJobs().filter((j) => j.kind === "kot_status" && (j.args as { status?: string }).status === "served").map((j) => (j.args as { id?: string }).id));
   const [open, setOpen] = useState<"parcel" | "mine" | null>(null);
   const [pending, start] = useTransition(); const toast = useToast();
   const alive = useRef(true);
@@ -59,15 +63,19 @@ export function ReadyDock({ me, all, parcels }: { me: string; all: boolean; parc
 
   if (path.startsWith("/kitchen")) return null;
   const isParcel = (r: Row) => !!r.orders && (r.orders.type === "takeaway" || r.orders.type === "delivery" || !!r.orders.channel_id);
-  const parcelRows = parcels ? rows.filter(isParcel) : [];
-  const mineRows = rows.filter((r) => !isParcel(r) && r.orders?.type === "dine_in" && (all || r.orders.created_by === me));
+  const shown = rows.filter((r) => !servedHere.has(r.id));
+  const parcelRows = parcels ? shown.filter(isParcel) : [];
+  const mineRows = shown.filter((r) => !isParcel(r) && r.orders?.type === "dine_in" && (all || r.orders.created_by === me));
   const list = open === "parcel" ? parcelRows : open === "mine" ? mineRows : [];
   const label = (r: Row) => r.orders?.dining_tables?.name ? r.orders.dining_tables.name
     : r.orders?.token_no ? `Token ${r.orders.token_no}` : r.orders?.customer_name || `#${r.orders?.order_no ?? r.kot_no}`;
   const kind = (r: Row) => r.orders?.channel_id ? "Online" : r.orders?.type === "delivery" ? "Delivery" : r.orders?.type === "takeaway" ? "Takeaway" : "Dine in";
+  /* 2026-12-20: with no line, Served is kept on this device and sent when it is back — as the kitchen's own Served is
+     (kot_status); it said "No connection" and the dish stayed at the pass on the waiter's phone */
   const served = (r: Row) => start(async () => {
-    const x = await reach(() => setKotStatus(r.id, "served"));
-    if ("error" in x && x.error) { toast(x.error, "err"); return; }
+    const x = await reach(() => sendOrQueue(() => setKotStatus(r.id, "served"), () => enqueue("kot_status", { id: r.id, status: "served" }, `${label(r)} · served`)));
+    if (x && "error" in x && x.error) { toast(x.error, "err"); return; }
+    if (!x) toast(`${label(r)} · served — saved on this device, sent when the line is back`);
     setRows((rs) => rs.filter((y) => y.id !== r.id));
     if (list.length <= 1) setOpen(null);
   });

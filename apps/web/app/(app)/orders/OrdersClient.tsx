@@ -19,6 +19,7 @@ import { takeJobAnywhere as takeJob, finishJobAnywhere as finishJob } from "@/li
 import { useOffline } from "@/lib/offline/OfflineProvider";
 import { useJobs } from "@/lib/offline/useJobs";
 import { cacheSet } from "@/lib/offline/db";
+import { needsLine } from "@/lib/offline/sync";
 import { floorWith, isLocal, cidOf, FLOOR_SNAP, type FloorSnap } from "@/lib/offline/local";
 
 type Table = { id: string; name: string; capacity: number; zone: string; status: "free" | "occupied" | "reserved" };
@@ -119,7 +120,7 @@ export function OrdersClient({ tables, orders: fromServer, calls = [], qrOrders 
       const o = qs[0]; const sum = qs.reduce((x, q) => x + Number(q.gross), 0);
       rows.push(
         <button key="qr" type="button" disabled={pending} data-qr-order={t.name} aria-label={`${t.name}: new order from the QR, ${formatINR(sum, { whole: true })} — accept and send to the kitchen`}
-          onClick={() => { const ids = qs.map((q) => q.id); settle(ids, true); start(async () => { for (const q of qs) { const r = await acceptOnline(q.id); if ("error" in r) { toast(r.error!, "err"); settle(ids, false); return; } } toast(`${t.name} · sent to kitchen`); }); }}
+          onClick={() => { const ids = qs.map((q) => q.id); settle(ids, true); start(async () => { for (const q of qs) { const r = await needsLine(() => acceptOnline(q.id)); if ("error" in r) { toast(r.error!, "err"); settle(ids, false); return; } } toast(`${t.name} · sent to kitchen`); }); }}
           className="relative w-full h-11 min-h-11 rounded-[14px] px-1.5 flex items-center gap-2 bg-[var(--color-violet)] text-[var(--color-bezel)] text-[13px] font-extrabold shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-violet)_28%,transparent)] active:scale-[.97] transition">
           <span className="h-7 w-7 shrink-0 rounded-[10px] grid place-items-center bg-[color-mix(in_srgb,var(--color-bezel)_14%,transparent)]" aria-hidden><QrCode size={15} className="animate-pulse" /></span>
           <span className="min-w-0 flex-1 truncate text-left num"><span className="max-md:hidden">New order · </span>{formatINR(sum, { whole: true })}</span>
@@ -131,7 +132,7 @@ export function OrdersClient({ tables, orders: fromServer, calls = [], qrOrders 
       const kinds = [...new Set(cs.map((c) => c.kind))]; const lead = kinds.includes("bill") ? "bill" : kinds.includes("waiter") ? "waiter" : "water"; const KI = CALL_ICON[lead];
       rows.push(
         <button key="call" type="button" disabled={pending} data-call={t.name} title={`${t.name}: ${kinds.map((k) => CALL_WORD[k]).join(", ")} — tap when you are on your way`} aria-label={`${t.name} ${kinds.map((k) => CALL_WORD[k]).join(", ")} — on my way`}
-          onClick={() => { const ids = cs.map((c) => c.id); settle(ids, true); start(async () => { const r = await answerCall(t.id); if ("error" in r) { toast(r.error!, "err"); settle(ids, false); } else toast(`${t.name} — on your way`); }); }}
+          onClick={() => { const ids = cs.map((c) => c.id); settle(ids, true); start(async () => { const r = await needsLine(() => answerCall(t.id)); if ("error" in r) { toast(r.error!, "err"); settle(ids, false); } else toast(`${t.name} — on your way`); }); }}
           className="relative w-full h-11 min-h-11 rounded-[14px] px-1.5 flex items-center gap-2 bg-[var(--color-orange)] text-[var(--color-bezel)] text-[13px] font-extrabold shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-orange)_28%,transparent)] active:scale-[.97] transition">
           <span className="h-7 w-7 shrink-0 rounded-[10px] grid place-items-center bg-[color-mix(in_srgb,var(--color-bezel)_14%,transparent)]" aria-hidden><KI size={15} className="animate-pulse" /></span>
           <span className="min-w-0 flex-1 truncate text-left">{CALL_WORD[lead]}{kinds.length > 1 ? ` +${kinds.length - 1}` : ""}</span>
@@ -144,7 +145,7 @@ export function OrdersClient({ tables, orders: fromServer, calls = [], qrOrders 
        content starts 12px under the last one; LATE moves up off the bar (alertCls) */
     return { pad: { paddingTop: 10 + rows.length * 44 + (rows.length - 1) * 6 + 12 }, cls: "[&>.late-tag]:!-top-[20px]", el: <div className={cn("absolute z-[2] flex flex-col gap-1.5", outside ? "top-3 inset-x-3" : "top-2.5 inset-x-2.5")} data-table-alerts>{rows}</div> };
   };
-  const reserve = (t: Table) => start(async () => { const r = await setTableStatus(t.id, t.status === "reserved" ? "free" : "reserved"); if ("error" in r) toast(r.error!, "err"); });
+  const reserve = (t: Table) => start(async () => { const r = await needsLine(() => setTableStatus(t.id, t.status === "reserved" ? "free" : "reserved")); if ("error" in r) toast(r.error!, "err"); });
 
   /** One table: a link to its ticket, or — free — a card whose Take order covers it, with Reserve on top. */
   const tableCard = (t: Table, i: number) => {
@@ -355,7 +356,7 @@ export function OrdersClient({ tables, orders: fromServer, calls = [], qrOrders 
           eight; "Anyone who cleans" puts it back in the queue. clean_assign checks the boss again. */}
       <Sheet open={!!giving} onClose={() => { setGiving(null); setFind(""); }} title={giving ? `Who cleans ${giving.table.name}?` : "Assign"}>
         {giving && (() => {
-          const give = (id: string | null, who: string) => { const { table, job } = giving; setGiving(null); setFind(""); start(async () => { const r = await assignJob("table", job.id, id); if ("error" in r) toast(r.error!, "err"); else toast(id ? `${table.name} given to ${who}` : `${table.name}: anyone who cleans can take it`); }); };
+          const give = (id: string | null, who: string) => { const { table, job } = giving; setGiving(null); setFind(""); start(async () => { const r = await needsLine(() => assignJob("table", job.id, id)); if ("error" in r) toast(r.error!, "err"); else toast(id ? `${table.name} given to ${who}` : `${table.name}: anyone who cleans can take it`); }); };
           const q = find.trim().toLowerCase(); const list = crew.filter((p) => !q || `${p.name} ${p.title ?? ""}`.toLowerCase().includes(q));
           // only the people who clean (2026-11-01 — page.tsx); split by who is in today when anyone has clocked in
           const word = crew.some((p) => p.cleans) ? "Cleaners" : "Staff";

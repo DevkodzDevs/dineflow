@@ -16,7 +16,7 @@ import { DishImage } from "@/components/menu/DishImage";
 import { Rail } from "@/components/ui/Rail";
 import { placeOrder, addItems, parseOrder, phoneCard, setDelivery } from "../actions";
 import { lookupCustomer } from "../../billing/actions";
-import { enqueue, sendOrQueue, fromDeviceCopy } from "@/lib/offline/sync";
+import { enqueue, sendOrQueue, fromDeviceCopy, needsLine } from "@/lib/offline/sync";
 import { useOffline } from "@/lib/offline/OfflineProvider";
 import { allJobs, cacheGet } from "@/lib/offline/db";
 import { localOrders, LOCAL, FLOOR_SNAP, type FloorSnap, type OrderShow } from "@/lib/offline/local";
@@ -100,7 +100,8 @@ export function PosClient({ categories, items, tables, initialTable, initialType
   useEffect(() => {
     if (type !== "delivery" || address || customer.phone.replace(/\D/g, "").length < 10) return;
     let on = true;
-    phoneCard(customer.phone).then((r) => { if (!on || !("card" in r) || !r.card) return; const a = r.card.customer?.address || r.card.last_address; if (a) setAddress((x) => x || a); });
+    // with no line the address is typed: a lookup that cannot reach the server is no error (2026-12-20)
+    phoneCard(customer.phone).then((r) => { if (!on || !("card" in r) || !r.card) return; const a = r.card.customer?.address || r.card.last_address; if (a) setAddress((x) => x || a); }, () => {});
     return () => { on = false; };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the number or the order type changes
   }, [customer.phone, type]);
@@ -109,7 +110,7 @@ export function PosClient({ categories, items, tables, initialTable, initialType
   useEffect(() => {
     if (customer.phone.replace(/\D/g, "").length < 10) { setKnown(null); return; }
     let on = true;
-    lookupCustomer(customer.phone).then((r) => { if (!on || "error" in r) return; setKnown(r.customer); if (r.customer?.name) setCustomer((c) => (c.name ? c : { ...c, name: r.customer!.name! })); });
+    lookupCustomer(customer.phone).then((r) => { if (!on || "error" in r) return; setKnown(r.customer); if (r.customer?.name) setCustomer((c) => (c.name ? c : { ...c, name: r.customer!.name! })); }, () => {});
     return () => { on = false; };
   }, [customer.phone]);
   const [err, setErr] = useState<string | null>(null);
@@ -439,7 +440,7 @@ export function PosClient({ categories, items, tables, initialTable, initialType
     if (!r) return savedHere();
     if ("error" in r) return setErr(r.error!);
     dropDraft();
-    if (type === "delivery" && address.trim()) { const d = await setDelivery(r.orderId!, address.trim()); if ("error" in d) toast(`Order sent — but the address was not saved: ${d.error}. Add it on the order.`, "err"); }
+    if (type === "delivery" && address.trim()) { const d = await needsLine(() => setDelivery(r.orderId!, address.trim())); if ("error" in d) toast(`Order sent — but the address was not saved: ${d.error}. Add it on the order.`, "err"); }
     router.push(`/orders/${r.orderId}`);
   });
 

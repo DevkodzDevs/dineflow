@@ -2,6 +2,7 @@
 import { getClient } from "@/lib/supabase/lazy";
 import { allJobs, delJob, putJob, metaSet, type Job, type JobKind } from "./db";
 import { balanceDue } from "@dineflow/shared";
+import { reach } from "@/lib/reach";
 
 type State = { online: boolean; pending: number; held: number; syncing: boolean; lastError: string | null; lastSyncAt: number | null; justSynced: number };
 type Listener = (s: State) => void;
@@ -78,6 +79,22 @@ export async function lineOnly<T>(send: () => Promise<T>): Promise<T | { error: 
   catch (e) { if (!isNetworkError(e)) throw e; markUnreachable(); return { error: NO_LINE }; }
 }
 
+/**
+ * A call that needs the line, made safe for any screen (2026-12-20): offline, or with no answer, it says so (`NO_LINE`) and the
+ * app goes offline; a tab older than the build reloads (`reach`); anything else comes back as an answer. Without it a tap on
+ * Recall, Cancel or Move with the line gone threw, and the whole screen fell to "Connection lost" mid-service.
+ */
+export const needsLine = <T,>(send: () => Promise<T>): Promise<T | { error: string }> => reach(() => lineOnly(send));
+/**
+ * The same, for a handler that sends both kinds — writes kept on the device (the `…Anywhere` helpers, which queue offline and
+ * never throw) and writes that need the line (2026-12-20: Housekeeping's, Cleaning's and Work's one `act`). It does not refuse
+ * up front, so a kept write still queues; a send that gets no answer says `NO_LINE` and the app goes offline.
+ */
+export const answered = <T,>(send: Promise<T> | (() => Promise<T>)): Promise<T | { error: string }> => reach(async () => {
+  try { return await (typeof send === "function" ? send() : send); }
+  catch (e) { if (!isNetworkError(e)) throw e; markUnreachable(); return { error: NO_LINE }; }
+});
+
 /** Payments taken on the device, fitted to what the bill came to on the server. They match unless the order changed between
  *  the provisional bill and the sync; cash given over the total is change, never takings. Short is the caller's to refuse. */
 export function fitPayments<P extends { method: string; amount: number }>(pays: P[], total: number): { pays: P[]; short: number } {
@@ -110,19 +127,50 @@ export const waitsOn = (j: Job): string | null => {
 /** A check-out waits for that stay's check-in, folio lines and restaurant postings (0243) still on the device (0228): sent first, or held for a person —
  *  never an invoice made without a line the desk typed before it. */
 export const blocksCheckOut = (x: Job, booking: string) => (x.kind === "check_in" || x.kind === "folio_charge" || x.kind === "room_post") && (x.args as { booking_id?: string }).booking_id === booking;
-/** What a queued change is about (0240): one table booking, or one stay's room. */
+/** What a queued change is about (0240): one table booking, or one stay's room. 2026-12-20: and one kitchen ticket, one table,
+ *  one housekeeping task, one cleaning job — the moves a screen makes one after another on the same thing. */
 const target = (x: Job): string | null => {
-  const a = x.args as { id?: string; booking_id?: string };
-  return x.kind === "reservation_set" ? `res:${a.id}` : x.kind === "booking_move" ? `stay:${a.booking_id}` : null;
+  const a = x.args as { id?: string; booking_id?: string; kind?: string; kot?: string };
+  switch (x.kind) {
+    case "reservation_set": return `res:${a.id}`;
+    case "booking_move": return `stay:${a.booking_id}`;
+    case "kot_status": case "kot_fire": return `kot:${a.id}`;
+    case "item_status": return a.kot ? `kot:${a.kot}` : null;     // a line bump carries its ticket since 2026-12-20
+    case "table_status": return `table:${a.id}`;
+    case "hk_status": return `hk:${a.id}`;
+    case "clean_take": case "clean_done": return `clean:${a.kind}:${a.id}`;
+    default: return null;
+  }
+};
+/** The dishes a line bump moves (an older queued one carries no ticket: its lines are all there is to go by). */
+const linesOf = (x: Job): string[] => (x.kind === "item_status" ? ((x.args as { ids?: string[] }).ids ?? []) : []);
+/** The order a job adds dishes to, in the floor's words: a server id, or `local:<client id>` for one still on this device. */
+const addsTo = (x: Job): string | null => {
+  if (x.kind !== "place_order") return null;
+  const a = x.args as { add_to?: string; add_to_client?: string };
+  return a.add_to ?? (a.add_to_client ? `local:${a.add_to_client}` : null);
+};
+/** The order a job closes: its bill and payment, or its posting to a stay. */
+const closes = (x: Job): string | null => {
+  const a = x.args as { order_id?: string; order_client?: string };
+  return x.kind === "bill_settle" ? a.order_id ?? (a.order_client ? `local:${a.order_client}` : null) : x.kind === "room_post" ? a.order_id ?? null : null;
 };
 /** Does `j` wait for `x` (0240)? A later change to the same table booking, or to the same stay's room, waits for the earlier
  *  one still on the device — sent first, or held for a person; never the second before the first. And a check-in waits for
- *  that stay's room move made before it: the guest is checked in to the room they were moved to, not the one first booked. */
+ *  that stay's room move made before it: the guest is checked in to the room they were moved to, not the one first booked.
+ *
+ *  2026-12-20 (the owner: "check that everything works offline, perfectly"): a job that failed once backs off, and the pass
+ *  went on to the jobs after it — so a ticket bumped Preparing then Ready offline could land Ready, then Preparing, and jump
+ *  back on the kitchen screen; and a bill paid offline went ahead of the dishes added to that order before it, so the server
+ *  billed fewer dishes than the guest paid for and the difference was trimmed off the payment as "change". Now the same
+ *  ticket, table, task or cleaning job keeps its order, and a bill or a room posting waits for the dishes added before it. */
 export const waitsBehind = (x: Job, j: Job) => {
   const before = x.at < j.at || (x.at === j.at && x.id < j.id);   // a tie broken by id, so two jobs never wait for each other
   if (!before || x.id === j.id) return false;
   const t = target(j);
   if (t && target(x) === t) return true;
+  const lj = linesOf(j); if (lj.length && linesOf(x).some((id) => lj.includes(id))) return true;
+  const c = closes(j); if (c && addsTo(x) === c) return true;
   const same = (x.args as { booking_id?: string }).booking_id === (j.args as { booking_id?: string }).booking_id;
   if (j.kind === "check_in" && x.kind === "booking_move" && same) return true;
   // 0243: a posting to a stay waits for that stay's check-in made before it — the order goes on a stay that is in
@@ -258,8 +306,8 @@ export async function flush(): Promise<number> {
       if (dep && (await allJobs()).some((x) => x.id !== j.id && makesOrder(x, dep))) continue;
       const stay = j.kind === "check_out" ? (j.args as { booking_id?: string }).booking_id : undefined;
       if (stay && (await allJobs()).some((x) => x.id !== j.id && blocksCheckOut(x, stay))) continue;
-      // 0240: a second change to the same table booking or stay's room, or a check-in after a move, after the one before it
-      if ((j.kind === "reservation_set" || j.kind === "booking_move" || j.kind === "check_in" || j.kind === "room_post") && (await allJobs()).some((x) => waitsBehind(x, j))) continue;
+      // 0240: a second change to the same thing, a check-in after a move, a bill after the dishes added to it — after the one before
+      if ((await allJobs()).some((x) => waitsBehind(x, j))) continue;
       try { await run(j); await delJob(j.id); sent++; set({ lastError: null }); await pushQueue(); }
       catch (e) {
         const msg = (e as { message?: string }).message ?? "failed";

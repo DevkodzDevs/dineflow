@@ -1553,3 +1553,37 @@ on every `usePathname` change — a locked path draws nothing and `router.replac
   once; the order rules above, a held move, a same-millisecond tie; `badgeOf` / `punchWords`; the helpers online send the client
   id, a "Failed to fetch" queues with the same id and flips the app offline). `dry0240.mjs` 86/86 rolled back (data-and-rls.md).
   `p0240.mjs` 32/32 in a browser with the line cut (the client half; testing-and-gates.md). 0240 was applied live on 2026-12-17.
+
+## 2026-12-20 — offline, checked end to end: things land in the order they were done, and no screen falls over (the owner: "check that everything works offline — order, kitchen, serving, room booking, bar — perfectly")
+Two faults in the outbox and one on the screens. Found by reading every write path; proved by unit tests and a browser walk.
+- **Out of order after one failed send** (`sync.ts` `waitsBehind`, now asked of **every** job in `flush`). A job that failed once
+  backs off (2^tries s) and the pass went on to the jobs after it. A ticket bumped *Start* then *Ready* with no line could land
+  *Ready*, then *Start* — the ticket jumped back on the kitchen screen. Now a job waits for an earlier one on the **same thing**:
+  a kitchen ticket (`kot_status`, `kot_fire`, and a line bump `item_status`, which now carries its ticket as `kot`; an older line
+  bump without it is matched by its dish ids), a table (`table_status`), a housekeeping task (`hk_status`), a cleaning job
+  (`clean_take` / `clean_done`). Another ticket or table is never held up.
+- **A bill paid offline went ahead of the dishes added before it** — money left the books. A `bill_settle` (or a `room_post`)
+  for an order now waits for an earlier `place_order` that adds to that order (`add_to`, or `add_to_client` for an order still on
+  the device). Before, if the add had failed once, the server raised the bill without the added dish and `fitPayments` trimmed
+  the difference off the payment as "change".
+- **Screens fell to "Connection lost" offline.** Some thirty buttons (28 `needsLine` and 4 `answered` call sites) called a server action straight, so with the line gone (or
+  Wi-Fi with no internet) the tap threw and the whole screen became the error card mid-service. Two helpers in `sync.ts`:
+  **`needsLine(send)`** — offline it answers `NO_LINE` (*No internet — this needs the line*) without sending; with no answer it
+  says the same and the app goes offline; a tab older than the build reloads (`reach`). **`answered(send)`** — the same, for one
+  handler that sends both kept and line-only writes (Housekeeping's, Cleaning's and Work's `act`): it does not refuse up front,
+  so a kept write still queues. Used on: Kitchen Recall; Order detail move / merge / split / cancel order / cancel line;
+  Orders accept online order, answer a call, Reserve a table, assign a job; the till's delivery details; the bill's Generate
+  (offline it **opens the provisional bill**, `/billing/local?o=`), coupon, void, tax invoice; Day close's expected and close;
+  Housekeeping build sheet and add task; Cleaning settings and auto-assign; Rooms save / delete / room type / bulk actions;
+  Expenses void; Night audit. The customer look-ups by phone on the till and the bill no longer throw either.
+- **Serving offline**: *Served* on the Ready dock and *Mark served* on Order detail were line-only — now kept (`kot_status` /
+  `item_status` with `kot`), and the dock hides a ticket whose *served* is on the device. *Fire* on Order detail is kept
+  (`kot_fire`). Pulse's hold / seat / add and the QR wait list send through `sendOrQueue` with one client id (the walk-in add
+  passes it to `add_walkin`, 0168).
+- **Still needs the line** (says so, does not crash): Recall, cancel, move / merge / split, voids, coupons, the tax invoice,
+  Day close, Night audit, room setup, Reserve a table from the floor. **Honest limits, unchanged**: two devices do not see each
+  other's offline work without a line (the box is the answer); the kitchen screen does not draw this device's queued orders; a
+  room booked offline cannot be checked in until it has landed (it has no id until then).
+- Checked: `lib/offline/order.test.ts` **13** (against the old `sync.ts` 12 of them fail) and `lib/offline/needsLine.test.ts`
+  **6**; `offwalk.mjs` **35/35** in Chrome against local staging with the line cut (testing-and-gates.md, same date). Gates:
+  lint 0/0, typecheck, 1095 tests in 108 files, build.

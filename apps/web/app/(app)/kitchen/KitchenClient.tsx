@@ -12,7 +12,7 @@ import { minsSince, fmtAge, fmtQty, fmtSince } from "@/lib/format";
 import { lineExtras } from "@dineflow/shared";
 import { listV } from "@/components/ui";
 import { setKotStatus, setItemStatus, setItemsStatus, recallKot, fireKot } from "../orders/actions";
-import { enqueue, sendOrQueue } from "@/lib/offline/sync";
+import { enqueue, sendOrQueue, needsLine } from "@/lib/offline/sync";
 import { usePrinters } from "@/lib/print/usePrinter";
 import { channelChip, roomLabel, type ChannelOrder, type ChannelChip } from "@/lib/channelRef";
 
@@ -116,9 +116,9 @@ export function KitchenClient({ initial: raw, needs, stale = 0, bumped = [], sta
     start(async () => { const r = await sendOrQueue(() => setKotStatus(id, status), () => enqueue("kot_status", { id, status }, `Kitchen · ticket ${status}`)); if (r && "error" in r) { toast(r.error!, "err"); setOptimistic((o) => { const n = { ...o }; delete n[id]; return n; }); } });
   };
   /** Station view: only this station's lines move; the ticket as a whole follows when every station is done. */
-  const moveLines = (ids: string[], status: "preparing" | "ready") => {
+  const moveLines = (ids: string[], status: "preparing" | "ready", kot: string) => {
     if (!ids.length) return;
-    start(async () => { const r = await sendOrQueue(() => setItemsStatus(ids, status), () => enqueue("item_status", { ids, status }, `Kitchen · ${station} · ${status}`)); if (r && "error" in r) toast(r.error!, "err"); });
+    start(async () => { const r = await sendOrQueue(() => setItemsStatus(ids, status), () => enqueue("item_status", { ids, status, kot }, `Kitchen · ${station} · ${status}`)); if (r && "error" in r) toast(r.error!, "err"); });
   };
   /* A held course fired from here leaves the strip at once; the server restarts its clock and prints it. */
   const [fired, setFired] = useState<Record<string, true>>({});
@@ -132,7 +132,7 @@ export function KitchenClient({ initial: raw, needs, stale = 0, bumped = [], sta
   const recall = (id: string) => {
     setRecalled((r) => ({ ...r, [id]: true }));
     setOptimistic((o) => { const n = { ...o }; delete n[id]; return n; });
-    start(async () => { const r = await recallKot(id); if ("error" in r) { toast(r.error!, "err"); setRecalled((x) => { const n = { ...x }; delete n[id]; return n; }); } });
+    start(async () => { const r = await needsLine(() => recallKot(id)); if ("error" in r) { toast(r.error!, "err"); setRecalled((x) => { const n = { ...x }; delete n[id]; return n; }); } });
   };
 
   const initial = raw.filter((k) => !k.held || fired[k.id]).map((k) => (optimistic[k.id] ? { ...k, status: optimistic[k.id] as Kot["status"] } : k)).filter((k) => optimistic[k.id] !== "served");
@@ -170,7 +170,7 @@ export function KitchenClient({ initial: raw, needs, stale = 0, bumped = [], sta
     if (k.status === "ready") { move(k.id, "served"); return; }
     const next = k.status === "pending" ? "preparing" : "ready";
     if (view === "all") move(k.id, next);
-    else moveLines(linesOf(k).filter((i) => i.status !== "ready").map((i) => i.id), next);
+    else moveLines(linesOf(k).filter((i) => i.status !== "ready").map((i) => i.id), next, k.id);
   };
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
@@ -298,7 +298,7 @@ export function KitchenClient({ initial: raw, needs, stale = 0, bumped = [], sta
                           {(late || warn) && !due && <div className={cn("mt-2 flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[13px] font-bold", late ? "bg-[var(--color-red-2)] text-chili" : "bg-[var(--color-orange-2)] text-[var(--color-orange)]")} suppressHydrationWarning><Timer size={14} />{late ? `Over ${lateAt} min` : `${lateAt - age} min left`}</div>}
                           {lines.map((i) => (
                             <button key={i.id} type="button" disabled={pending || key === "ready"} title={key === "ready" ? undefined : i.status === "ready" ? "Tap: not ready after all" : "Tap: this dish is ready"}
-                              onClick={() => { const next = i.status === "ready" ? "preparing" : "ready"; start(async () => { await sendOrQueue(() => setItemStatus(i.id, next), () => enqueue("item_status", { ids: [i.id], status: next }, `Kitchen · ${i.name_snapshot}`)); }); }}
+                              onClick={() => { const next = i.status === "ready" ? "preparing" : "ready"; start(async () => { await sendOrQueue(() => setItemStatus(i.id, next), () => enqueue("item_status", { ids: [i.id], status: next, kot: k.id }, `Kitchen · ${i.name_snapshot}`)); }); }}
                               className={cn("kt-line !min-h-0 disabled:opacity-100", key !== "ready" && "hover:bg-[var(--color-fill)] rounded-lg")}>
                               <span className={cn("kt-q", i.status === "ready" && key !== "ready" && "!bg-[var(--color-mint)]")}>{i.status === "ready" && key !== "ready" ? <Check size={18} /> : i.qty}</span>
                               <span className="flex-1 min-w-0">

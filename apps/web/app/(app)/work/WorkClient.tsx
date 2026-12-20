@@ -1,4 +1,5 @@
 "use client";
+import { answered } from "@/lib/offline/sync";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { Timer, Hourglass, ListChecks, AlertTriangle, Users, Plus, ChefHat, ClipboardCheck } from "lucide-react";
@@ -54,7 +55,7 @@ export function WorkClient({ board, error, me, role, dept, position = null, hasR
   const actOn = (id: string): Act => (p, said) => {
     setBusy((b) => ({ ...b, [id]: true }));
     start(async () => {
-      try { const r = (await p) as { error?: string }; if (r.error) toast(r.error, "err"); else toast(said); }
+      try { const r = (await answered(p)) as { error?: string }; if (r.error) toast(r.error, "err"); else toast(said); }
       finally { setBusy((b) => { const n = { ...b }; delete n[id]; return n; }); }
     });
   };
