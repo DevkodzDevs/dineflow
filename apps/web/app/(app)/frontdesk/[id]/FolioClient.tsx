@@ -14,7 +14,7 @@ import { checkInAnywhere, checkOutAnywhere, addChargeAnywhere, postToRoomAnywher
 import { useJobs } from "@/lib/offline/useJobs";
 import { stayInvoice } from "../../invoices/actions";
 import { lineOnly } from "@/lib/offline/sync";
-import { useOffline } from "@/lib/offline/OfflineProvider";
+import { useOffline, offLead } from "@/lib/offline/OfflineProvider";
 import { FileText, MessageCircle } from "lucide-react";
 import { waHref, waDate, firstName } from "@/lib/wa";
 import { OnlineCheckin } from "./OnlineCheckin";
@@ -62,7 +62,7 @@ export function FolioClient({ booking: b, charges, totals: t, openOrders, otherO
     const id = window.setTimeout(() => { void refreshUnlessOutdated(() => router.refresh()); }, Math.max(1000, at - Date.now()));
     return () => window.clearTimeout(id);
   }, [lateOn, dueOut, half, full, router, t?.late_fee]);
-  const { online } = useOffline();
+  const { online, why } = useOffline();
   /* 0228: this stay's writes still on the device (they outlive a reload). A check-out waits for its folio lines: the bill it
      pays changes when they land, and the shown balance does not have them yet. */
   const mine = useJobs().filter((j) => (j.args as { booking_id?: string }).booking_id === b.id && !j.held);
@@ -168,7 +168,7 @@ export function FolioClient({ booking: b, charges, totals: t, openOrders, otherO
           })()}
         </div>
         {b.status === "reserved" && b.checkin_token && <OnlineCheckin token={b.checkin_token} base={base} at={b.precheckin_at ?? null} pre={b.precheckin ?? null} guest={b.guests?.full_name ?? ""} phone={b.guests?.phone ?? null} property={restaurant.name} checkIn={b.check_in} />}
-        {!online && <p className="mt-4 rounded-2xl bg-[var(--color-orange-2)] text-[var(--color-label)] border-l-4 border-[var(--color-orange)] px-4 py-3 text-[13.5px] font-semibold" role="status" data-offline-desk="folio">No internet — check-in, check-out, folio lines, restaurant orders to the room, new bookings and room moves are kept on this device and sent when the line is back. The tax invoice and cancelling a booking wait for the line.</p>}
+        {!online && <p className="mt-4 rounded-2xl bg-[var(--color-orange-2)] text-[var(--color-label)] border-l-4 border-[var(--color-orange)] px-4 py-3 text-[13.5px] font-semibold" role="status" data-offline-desk="folio">{offLead(why)} — check-in, check-out, folio lines, restaurant orders to the room, new bookings and room moves are kept on this device and sent when the line is back. The tax invoice and cancelling a booking wait for the line.</p>}
         {saved && <p className="mt-4 rounded-2xl bg-[var(--color-green-2)] text-[var(--color-label)] border-l-4 border-[var(--color-green)] px-4 py-3 text-[13.5px] font-semibold" role="status" data-desk-saved>{saved}</p>}
         {!saved && deviceNote && <p className="mt-4 rounded-2xl bg-[var(--color-green-2)] text-[var(--color-label)] border-l-4 border-[var(--color-green)] px-4 py-3 text-[13.5px] font-semibold" role="status" data-desk-device>On this device, not sent yet: {deviceNote}.</p>}
         {b.status === "checked_in" && linesOnDevice > 0 && !outOnDevice && <p className="mt-2 text-[13px] text-steel" data-desk-wait>Check-out waits until {linesOnDevice === 1 ? (postsOnDevice.length ? "the restaurant order" : "the folio line") : "the folio lines"} on this device {linesOnDevice === 1 ? "has" : "have"} gone — it changes the bill.</p>}

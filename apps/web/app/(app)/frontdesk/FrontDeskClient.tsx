@@ -10,7 +10,7 @@ import { formatINR, fmtDate } from "@/lib/format";
 import { cancelBooking } from "./actions";
 import { lineOnly } from "@/lib/offline/sync";
 import { checkInAnywhere, moveRoomAnywhere } from "@/lib/offline/desk";
-import { useOffline } from "@/lib/offline/OfflineProvider";
+import { useOffline, offLead } from "@/lib/offline/OfflineProvider";
 import { useJobs } from "@/lib/offline/useJobs";
 import { BookingForm, COND_TONE, readBookingDraft, dropBookingDraft, type Room, type RoomTax } from "./BookingForm";
 import sc from "./StayCard.module.css";
@@ -28,7 +28,7 @@ const FULL = 3;
 
 export function FrontDeskClient({ today, bookings, rooms, types, guests, inspectRule = false, tableBookings = [], canBook = false, tax, openNew = null, tables = null, propertyId = "" }: { today: string; bookings: Booking[]; rooms: Room[]; types: RT[]; guests: G[]; inspectRule?: boolean; tableBookings?: TB[]; canBook?: boolean; tax?: RoomTax; openNew?: { room: string } | null; propertyId?: string; tables?: TablesNow | null }) {
   const router = useRouter(); const [pending, start] = useTransition();
-  const { online } = useOffline();   // B6: cancelling needs the line; check-in (0228) and a room move (0240) are kept on the device
+  const { online, why } = useOffline();   // B6: cancelling needs the line; check-in (0228) and a room move (0240) are kept on the device
   /* 0240: a room move still on this device, by booking — its card says so in place of the Move button (one held for a person
      shows the button again: the reason is in the outbox's "waiting on you") */
   const moving = new Map(useJobs().filter((j) => j.kind === "booking_move" && !j.held).map((j) => [(j.args as { booking_id?: string }).booking_id, (j.show as { room?: string } | undefined)?.room ?? ""]));
@@ -178,7 +178,7 @@ export function FrontDeskClient({ today, bookings, rooms, types, guests, inspect
 
   return (
     <div className="space-y-6">
-      {!online && <p className="rounded-2xl bg-[var(--color-orange-2)] text-[var(--color-label)] border-l-4 border-[var(--color-orange)] px-4 py-3 text-[13.5px] font-semibold" role="status" data-offline-desk="board">No internet — check-in, check-out, folio lines, restaurant orders to the room, new bookings and room moves are kept on this device and sent when the line is back. The tax invoice and cancelling a booking wait for the line.</p>}
+      {!online && <p className="rounded-2xl bg-[var(--color-orange-2)] text-[var(--color-label)] border-l-4 border-[var(--color-orange)] px-4 py-3 text-[13.5px] font-semibold" role="status" data-offline-desk="board">{offLead(why)} — check-in, check-out, folio lines, restaurant orders to the room, new bookings and room moves are kept on this device and sent when the line is back. The tax invoice and cancelling a booking wait for the line.</p>}
       <div className={cn("grid grid-cols-2 gap-3", tables ? "min-[900px]:grid-cols-5" : "min-[900px]:grid-cols-4")}>
         <StatTile label="Arrivals today" value={String(arrivals.length)} sub={arrivals.length ? "waiting to check in" : "all arrived"} />
         <StatTile label="Departures today" value={String(departures.length)} delay={0.05} />

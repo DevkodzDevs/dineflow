@@ -1587,3 +1587,49 @@ Two faults in the outbox and one on the screens. Found by reading every write pa
 - Checked: `lib/offline/order.test.ts` **13** (against the old `sync.ts` 12 of them fail) and `lib/offline/needsLine.test.ts`
   **6**; `offwalk.mjs` **35/35** in Chrome against local staging with the line cut (testing-and-gates.md, same date). Gates:
   lint 0/0, typecheck, 1095 tests in 108 files, build.
+
+## 2026-12-20 — the database down counts as offline: work is kept on the device and stored when it is back (the owner: "even when the database is down everything must work … otherwise update live")
+Measured first (`dbdown.mjs`, local staging, the database API stopped, the internet fine): the kitchen showed the loader, the
+floor "Reconnecting…", the till "This screen did not load"; no order or bump could be saved. Only a send with **no answer at all**
+was kept; a server that answered "the database is not there" was a refusal, and the outbox counted those as tries — six, about a
+minute, and every job was held for a person. sw.js turned every 502/503/504 into the reconnect page on purpose. Now:
+- **`lib/offline/down.ts`** (`isDown`, unit-tested): an outage is no answer (`isNetworkError`; the server's "fetch failed"), the
+  gateway or the database saying it is not there (HTTP 502/503/504, PGRST000–003, "upstream", "no healthy upstream", pool or
+  connection errors, our "The database did not answer"), or **no answer in time** (`inTime`: 15 s for a write that can be kept,
+  45 s for one that needs the server, 30 s for an outbox send). A refusal stays a refusal. **A statement timeout is not an
+  outage** (the database is there, one query was slow): retried and, after six tries, held, as before — counted as an outage, one
+  job that always times out would flip the app offline every 15 s and never be seen by a person.
+- **`sync.ts`**: `sendOrQueue` keeps the write when the send throws for an outage, takes too long, or **answers** `{ error }` that
+  is one; an error a server action *throws* (a production build hides its message) is checked against `/api/health?deep=1`
+  (`serverDown`) — kept only when the database is really not answering, else thrown as before. `needsLine` / `answered` say
+  `NO_SERVER` ("DineFlow's server is not answering…") instead of "No internet". `markUnreachable(why)` records `why: "line" |
+  "server"`; the pill reads **"Server not answering · working on this device"** for the second. The outbox stops at an outage
+  like at no line: keeps its place, counts no try. **The probe (`probeBack`) asks `?deep=1`**: the app goes back to live only
+  when the database answers, so the outbox does not empty itself into an outage. A page opened from the device's copy takes the
+  worker's reason at once (`Server-Timing: df-copy;desc="server" | "slow" | "line"`, `copyWhy()`) — without it the pill said
+  "Working offline" for the 2.5 s the health check takes with the database frozen — and asks `?deep=1` once to be sure.
+- **The screens' own offline notes** (front desk board and folio, My day, Reservations) start "DineFlow's server is not
+  answering — …" when it is the server (`offLead(why)`, OfflineProvider.tsx); "No internet — …" only when it is the line. A tab older than the build is never taken for an outage (`isSkewError`, reloads as before).
+- **sw.js** (cache name unchanged, so no device loses its kept pages): the app tells the worker `{ df: "down" }` /
+  `{ df: "up" }`; while down (60 s, renewed), a page with a **whole** copy opens from it at once. A page answered 500/502/503/504,
+  or not answered in 12 s, opens its whole copy (was the reconnect page; a page with no copy still gets it, a 500 with no copy is
+  shown as the server sent it). The loader holds a page with a whole copy 12 s at most (it was two 20 s rounds: the kitchen sat
+  40 s on the loader while its server hung on the database). **Reverses** "a copy would hide that the server is back in a
+  moment" — decisions.md, same date.
+- **`ErrorRecovery`**: a page that answered 200 and then failed (the error card) asks `?deep=1`; when the database is down it
+  marks the app out and reloads once (at most once in 20 s) — the worker then opens the device's copy.
+- **`lib/supabase/server.ts`: `db: { retry: false, timeout: 40000 }`.** supabase-js retries every read that gets a 503 three
+  times, 1 + 2 + 4 s apart; a page reads several things in turn. A 503 now fails at once (a kept screen opens from the device,
+  another gets the card that reloads itself); the timeout only frees the server from a database that hangs. The browser client is
+  unchanged (its retries are behind live screens; the outbox has its own 30 s).
+- **Still the same**: a screen never kept on the device (warm-up: `OFFLINE_SCREENS`) cannot open while the database is down — it
+  shows the card or the reconnect page and opens by itself when the database answers. What two devices did during the outage is
+  seen by each other only once it is back. The first page asked for after the database hangs waits up to ~15 s (the loader, then
+  the copy); every page after it opens from the device at once.
+- Checked: `lib/offline/down.test.ts` **15**; the old outbox tests stub a healthy `/api/health`. `dbdown.mjs` **17/17** with the
+  database API stopped and **17/17** with Postgres frozen (testing-and-gates.md, same date); `dbdesk.mjs` (front desk, folio,
+  housekeeping, expenses, Pulse, cleaning) **27/27** both ways; `pillshots.mjs` **44/44** (the pill in 4 themes × 5 widths, a
+  restaurant and a resort; "saved here" 44 px to a finger, 40 to a mouse — the app-wide floors in globals.css); `offwalk.mjs` still
+  35/35. Gates: lint 0/0, typecheck, 1110 tests in 109 files, build.
+- Seen, not changed: on a phone the pill covers part of the round button in the bottom-right corner while it shows (it did so
+  before as "Working offline").

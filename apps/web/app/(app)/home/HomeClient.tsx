@@ -6,7 +6,7 @@ import { Sheet, cn, useToast, FlapShuffle, FlapPercent, FlapClock, FlapMini } fr
 import { formatINR } from "@/lib/format";
 import { tick } from "../tasks/actions";
 import { askLeave, cancelLeave } from "./actions";
-import { useOffline } from "@/lib/offline/OfflineProvider";
+import { useOffline, offLead } from "@/lib/offline/OfflineProvider";
 
 type Job = { id: string; title: string; place: string | null; priority: number; due_at: string | null; status: string; assigned_at: string | null; assigned_to: string | null; taken_by: string | null; guest_impact: boolean | null; created_at: string };
 type Leave = { id: string; from_date: string; to_date: string; days: number; kind: string; reason: string | null; status: "requested" | "approved" | "rejected" | "cancelled"; decision_note: string | null; decided_at: string | null; created_at: string };
@@ -57,7 +57,7 @@ function Tile({ k, hue, Icon, title, figure, unit, sub, badge, children, onOpen,
 
 export function HomeClient({ home }: { home: Home }) {
   const [open, setOpen] = useState<null | "work" | "lists" | "attendance" | "leave" | "salary">(null);
-  const { online } = useOffline();   // 0240: a phone punch needs the line — My day says so; a badge punch is kept on the device that scans it
+  const { online, why } = useOffline();   // 0240: a phone punch needs the line — My day says so; a badge punch is kept on the device that scans it
   const { me, today } = home;
 
   // ── greeting and today's state ─────────────────────────────────────────────────────────────────
@@ -130,7 +130,7 @@ export function HomeClient({ home }: { home: Home }) {
         </div>
       </section>
 
-      {home.attend && !online && !onLeave && (!todayRow?.in_at || !todayRow.out_at) && <p role="status" className="rounded-2xl bg-[var(--color-orange-2)] text-[var(--color-label)] border-l-4 border-[var(--color-orange)] px-4 py-3 text-[13.5px] font-semibold" data-home-offline>No internet — a fingerprint / Face ID or selfie punch needs the line: the server checks it at that moment. A badge scanned at the door is kept on that device and sent when the line is back.</p>}
+      {home.attend && !online && !onLeave && (!todayRow?.in_at || !todayRow.out_at) && <p role="status" className="rounded-2xl bg-[var(--color-orange-2)] text-[var(--color-label)] border-l-4 border-[var(--color-orange)] px-4 py-3 text-[13.5px] font-semibold" data-home-offline>{offLead(why)} — a fingerprint / Face ID or selfie punch needs the line: the server checks it at that moment. A badge scanned at the door is kept on that device and sent when the line is back.</p>}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-home-tiles>
         <Tile k="work" hue="var(--color-blue)" Icon={ListTodo} title="My work" figure={home.jobs.length} unit={home.jobs.length === 1 ? "open job" : "open jobs"}

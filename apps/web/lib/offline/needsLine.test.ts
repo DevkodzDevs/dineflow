@@ -10,6 +10,8 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/supabase/lazy", () => ({ getClient: async () => ({ rpc: vi.fn(), from: () => ({}) }) }));
 const reload = vi.fn();
 vi.stubGlobal("location", { reload });
+/* the database up: /api/health?deep=1 answers 200, so an error the server throws is its own, never an outage (2026-12-20) */
+vi.stubGlobal("fetch", async () => ({ ok: true, status: 200 }));
 
 
 const { needsLine, answered, NO_LINE, subscribe } = await import("./sync");

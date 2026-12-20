@@ -197,16 +197,44 @@ const ready = async (u) => {
   const h = u && waiting.get(u);
   const say = (t) => new Response(t, { headers: { "content-type": "text/plain", "cache-control": "no-store" } });
   if (!h) return say("gone");
-  return say(await Promise.race([h.p.then(() => "ok", () => "fail"), new Promise((ok) => setTimeout(() => ok("wait"), 20000))]));
+  /* a page with a whole copy on the device is held for 12 s at most (2026-12-20): then "wait", the loader reloads, and the
+     reload is answered from the copy (below) — not after two 20 s rounds, which kept a kitchen 40 s on the loader while its
+     server hung on a database that was not there (dbdown.mjs) */
+  const left = h.copy ? Math.max(0, COPY_WAIT - (Date.now() - h.at)) : 20000;
+  return say(await Promise.race([h.p.then(() => "ok", () => "fail"), new Promise((ok) => setTimeout(() => ok("wait"), left))]));
 };
 /* v23: a page answered from the device's copy says so (Server-Timing: df-copy — the one response header a page can read
    about itself, through its navigation timing). The server did not answer, whatever the browser thinks of the Wi-Fi: the
-   app starts in offline mode at once (lib/offline/sync.ts startSync) instead of waiting for the first write to fail. */
-const kept = (c) => { try { const h = new Headers(c.headers); h.set("Server-Timing", "df-copy"); return new Response(c.body, { status: c.status, statusText: c.statusText, headers: h }); } catch { return c; } };
+   app starts in offline mode at once (lib/offline/sync.ts startSync) instead of waiting for the first write to fail.
+   2026-12-20: it also says why — desc "server" (the server answered 5xx, or did within the last minute), "slow" (no answer
+   in time: the line or the server), "line" (no network at all) — so the pill names the server at once, not 2.5 s later. */
+const kept = (c, why) => { try { const h = new Headers(c.headers); h.set("Server-Timing", why ? `df-copy;desc="${why}"` : "df-copy"); return new Response(c.body, { status: c.status, statusText: c.statusText, headers: h }); } catch { return c; } };
 /* the loader is for pages, not a file someone is downloading */
 const bootable = (url) => !/\.[a-z0-9]{2,5}$/i.test(url.pathname) && !url.pathname.startsWith("/get/") && !url.pathname.startsWith("/__df");
-/* a page's answer as the browser gets it: the host's 502/503/504 become the reconnect page */
-const finish = async (req, r) => (r.status === 502 || r.status === 503 || r.status === 504 ? reconnect("down") : plain(await put(req, r)));
+/* The server or its database down (2026-12-20, the owner: "when the database is down everything must still work, kept on the
+   device and stored again when it is back"). The app says so (lib/offline/sync.ts markUnreachable → { df: "down" }) when a
+   send finds the database not there, and says { df: "up" } once /api/health?deep=1 answers again; this worker also notes it
+   when a page answers 5xx or not at all. While it is down, a page with a whole copy opens from the device at once instead of
+   waiting on a server that cannot draw it. Not kept across a restart of the worker: the next 5xx says it again. The cache name
+   (V) is unchanged on purpose — a new name empties every device's kept pages. */
+let downUntil = 0;
+const COPY_WAIT = 12000;   // how long a page with a whole copy on the device waits for the server
+const DOWN_FOR = 60000;
+const noteDown = () => { downUntil = Date.now() + DOWN_FOR; };
+self.addEventListener("message", (e) => { const m = e.data && e.data.df; if (m === "down") noteDown(); else if (m === "up") downUntil = 0; });
+/* the device's copy of this page, when it is whole (else undefined) */
+const wholeCopy = async (req) => { const c = await copy(req); return c && (await whole(c)) ? c : undefined; };
+/* a page's answer as the browser gets it. The host's 502/503/504 — and, since 2026-12-20, a 500 (the page could not be drawn:
+   its database did not answer) — open the device's copy when it is whole; else the reconnect page, as before. Before, a
+   database outage with the internet fine showed "Reconnecting…" or "This screen did not load" on every screen, the copies on
+   the device unused (dbdown.mjs on local staging: the kitchen, the floor and the till). */
+const finish = async (req, r) => {
+  if (r.status === 500 || r.status === 502 || r.status === 503 || r.status === 504) {
+    noteDown(); const c = await wholeCopy(req);
+    return c ? kept(c, "server") : r.status === 500 ? plain(r) : reconnect("down");
+  }
+  return plain(await put(req, r));
+};
 
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
@@ -237,24 +265,28 @@ self.addEventListener("fetch", (e) => {
       /* the loader's reload: take the answer held for this page (once) instead of asking the server again */
       const key = e.request.url, held = waiting.get(key);
       if (held) waiting.delete(key);
-      /* nothing in 40 s: the server is not waking — the reconnect page takes over (it keeps asking, and opens the page) */
-      if (held && !held.done && Date.now() - held.at > 40000) return reconnect("slow");
+      /* a page with a whole copy waits 12 s for the server, not 25 or 40: a database that hangs must not hold a till */
+      const hasCopy = !!(await wholeCopy(e.request));
+      /* nothing in 40 s (12 s with a whole copy): the server is not answering — the device's copy, else the reconnect page */
+      if (held && !held.done && Date.now() - held.at >= (hasCopy ? COPY_WAIT : 40000)) { noteDown(); return hasCopy ? kept(await copy(e.request), "slow") : reconnect("slow"); }
+      /* the server known down: a whole copy at once (the app takes it from there, and brings the page back when it is up) */
+      if (!held && Date.now() < downUntil) { const c = await wholeCopy(e.request); if (c) return kept(c, "server"); }
       const net = held && Date.now() - held.at < 90000 ? held.p : fetch(e.request);
       let timer, bootT;
-      const late = new Promise((r) => { timer = setTimeout(() => r("late"), 25000); });
+      const late = new Promise((r) => { timer = setTimeout(() => r("late"), hasCopy ? COPY_WAIT : 25000); });
       const early = bootable(url) ? new Promise((r) => { bootT = setTimeout(() => r("boot"), BOOT_AFTER); }) : null;
       try {
         const r = await Promise.race(early ? [net, late, early] : [net, late]);
         if (r === "boot") {
-          const h = held && held.p === net ? held : { p: net, at: Date.now(), done: false };   // a re-held answer keeps its first time
+          const h = held && held.p === net ? held : { p: net, at: Date.now(), done: false, copy: hasCopy };   // a re-held answer keeps its first time
           if (h !== held) net.then(() => { h.done = true; }, () => { h.done = true; });
           waiting.set(key, h);
           e.waitUntil(net.catch(() => {}).then(() => new Promise((ok) => setTimeout(ok, 30000))));   // keep the held answer alive for the reload
           return boot();
         }
-        if (r === "late") return reconnect("slow");
+        if (r === "late") { noteDown(); const c = await wholeCopy(e.request); return c ? kept(c, "slow") : reconnect("slow"); }
         return finish(e.request, r);
-      } catch { const c = await copy(e.request); return c && (await whole(c)) ? kept(c) : reconnect("offline"); }
+      } catch { const c = await copy(e.request); return c && (await whole(c)) ? kept(c, "line") : reconnect("offline"); }
       finally { clearTimeout(timer); clearTimeout(bootT); }
     })());
     return;

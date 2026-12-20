@@ -542,3 +542,8 @@ room back to available.
   its client id and time; four refusals held, sent once; a check-out waits for a held posting but another stay's goes; a posting
   waits for its stay's check-in and follows it in the same pass; the helper online sends its client id, offline keeps the job).
   Two of them were seen to fail with the rule they guard taken out. Not yet walked in a browser with the line cut.
+
+## 2026-12-20 — the offline note names the server when it is the server
+- The offline note on the board and the folio (`[data-offline-desk]`) starts **"DineFlow's server is not answering — …"** instead of "No internet — …" when the app is out because
+  the database or the server is down and the internet is fine (`offLead(why)`, lib/offline/OfflineProvider.tsx; shell-and-nav.md,
+  same date). The rest of the note is unchanged; with no line at all it still says "No internet". `pillshots.mjs` checks it.

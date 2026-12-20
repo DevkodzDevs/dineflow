@@ -13,7 +13,7 @@ import { replyReview, draftReviewReply } from "./actions";
 import { addReservationAnywhere, setReservationAnywhere, type AddShow } from "@/lib/offline/reserve";
 import { lineOnly } from "@/lib/offline/sync";
 import { useJobs } from "@/lib/offline/useJobs";
-import { useOffline } from "@/lib/offline/OfflineProvider";
+import { useOffline, offLead } from "@/lib/offline/OfflineProvider";
 import { AiButton } from "@/components/ui/AiButton";
 import { Calendar, type Day } from "./Calendar";
 
@@ -48,7 +48,7 @@ export function ReservationsClient({ day, today, days, list: served, tables, rev
   /* 0240: what is still on this device (it outlives a reload). A change to a booking shows the booking as it will be once it has
      gone — seated, done, cancelled — with "On this device"; a new booking has no number yet and is listed above the cards; a
      table it took is not offered again. One held for a person (a refusal) is shown as the server has it. */
-  const { online } = useOffline();
+  const { online, why } = useOffline();
   const jobs = useJobs().filter((j) => !j.held).sort((a, b) => a.at - b.at);
   const queuedSet = new Map<string, { status: string; table: string | null }>();
   for (const j of jobs) if (j.kind === "reservation_set") { const a = j.args as { id: string; status: string; table?: string | null }; queuedSet.set(a.id, { status: a.status, table: a.table ?? queuedSet.get(a.id)?.table ?? null }); }
@@ -229,7 +229,7 @@ export function ReservationsClient({ day, today, days, list: served, tables, rev
         </div>
       </section>
 
-      {!online && <p className="mb-4 rounded-2xl bg-[var(--color-orange-2)] text-[var(--color-label)] border-l-4 border-[var(--color-orange)] px-4 py-3 text-[13.5px] font-semibold" role="status" data-offline-res>No internet — new bookings, seating, done, did not come and cancelling are kept on this device and sent when the line is back. Replying to a review waits for the line.</p>}
+      {!online && <p className="mb-4 rounded-2xl bg-[var(--color-orange-2)] text-[var(--color-label)] border-l-4 border-[var(--color-orange)] px-4 py-3 text-[13.5px] font-semibold" role="status" data-offline-res>{offLead(why)} — new bookings, seating, done, did not come and cancelling are kept on this device and sent when the line is back. Replying to a review waits for the line.</p>}
       {/* 0240: new bookings taken with no line — no number yet; seated once they have gone */}
       {tab === "day" && dayNew.length > 0 && (
         <section className="mb-4 rounded-2xl bg-[var(--color-green-2)] text-[var(--color-label)] border-l-4 border-[var(--color-green)] px-4 py-3 min-w-0" role="status" data-res-device-new={dayNew.length}>

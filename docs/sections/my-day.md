@@ -65,3 +65,8 @@ pnpm test                  # positions.test.ts: staff land on My day, the owner 
   Face ID or selfie punch needs the line: the server checks it at that moment. A badge scanned at the door is kept on that device
   and sent when the line is back." The *Punch in / out* link stays; the punch page itself turns its buttons off and says the same
   (staff-and-labour.md, `[data-punch-offline]`).
+
+## 2026-12-20 — the offline note names the server when it is the server
+- My day's punch note (`[data-home-offline]`) starts **"DineFlow's server is not answering — …"** instead of "No internet — …" when the app is out because
+  the database or the server is down and the internet is fine (`offLead(why)`, lib/offline/OfflineProvider.tsx; shell-and-nav.md,
+  same date). The rest of the note is unchanged; with no line at all it still says "No internet". `pillshots.mjs` checks it.

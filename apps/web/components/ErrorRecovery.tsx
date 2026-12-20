@@ -26,6 +26,12 @@ import { isStaleBuild, mayReloadStale, reloadFresh, reportCrash, RETRY } from "@
    reload with no network is the browser's own dead page) when the phone says it is back online, or after 2, 4, 8, 15,
    then every 30 s; Try now does it at once. A tab older than the deploy (an action the new build does not know) is a
    stale build like a missing chunk: reload to the new one. Shared tests: lib/reach.ts. */
+/* The database down, the internet fine (2026-12-20, the owner: "when the database is down everything must still work"): a
+   page that answered but could not be drawn lands here. Ask /api/health?deep=1; when the database is what is missing, the
+   app goes to working on the device (lib/offline/sync.ts markUnreachable, which tells the worker) and the page reloads once —
+   the worker then opens the device's whole copy of it, and the app brings the live page back when the database answers.
+   At most once in 20 s (DOWN), so a screen with no copy on the device falls to this card as before. */
+const DOWN = "df-down-reload";
 const NET = "df-net-retry";   // { n: attempts so far, t: last attempt } — the back-off survives the boundary remounting
 const WAITS = [2000, 4000, 8000, 15000, 30000];
 
@@ -51,6 +57,18 @@ export function ErrorRecovery({ error, reset, inline = false }: { error: Error &
     addEventListener("online", tryNow);
     return () => { clearTimeout(t); removeEventListener("online", tryNow); };
   }, [offline, reset, again]);
+
+  useEffect(() => {
+    if (offline || isStaleBuild(error)) return;
+    let gone = false;
+    void import("@/lib/offline/sync").then(async (m) => {
+      if ((await m.serverDown()) !== "server" || gone) return;
+      try { if (Date.now() - (Number(sessionStorage.getItem(DOWN)) || 0) < 20000) return; sessionStorage.setItem(DOWN, String(Date.now())); } catch { return; }
+      m.markUnreachable("server"); setRetrying(true);
+      setTimeout(() => location.reload(), 300);   // the worker has the message before the reload asks it for the page
+    }).catch(() => { /* the card stays */ });
+    return () => { gone = true; };
+  }, [error, offline]);
 
   /* What broke is recorded (0149, Master control → Testing): once a visit for the same error on the same page, never a
      network drop (not a bug, and it could not be sent). Fire and forget — the card does not wait on it. */

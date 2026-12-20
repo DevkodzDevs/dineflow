@@ -7,9 +7,12 @@ import { onQueue } from "./sync";
 import { startSync, subscribe, flush, retryJob, discardJob, setOfflineOutlet } from "./sync";
 import type { Job } from "./db";
 
-type S = { online: boolean; pending: number; held: number; syncing: boolean; lastError: string | null; lastSyncAt: number | null; justSynced: number };
+type S = { online: boolean; why?: "line" | "server" | null; pending: number; held: number; syncing: boolean; lastError: string | null; lastSyncAt: number | null; justSynced: number };
 const Ctx = createContext<S>({ online: true, pending: 0, held: 0, syncing: false, lastError: null, lastSyncAt: null, justSynced: 0 });
 export const useOffline = () => useContext(Ctx);
+/** How a screen's offline note starts: the internet, or DineFlow's server (2026-12-20 — the database down counts as offline,
+ *  and "No internet" on a till whose Wi-Fi is fine sends staff to restart the router). */
+export const offLead = (why: S["why"]) => (why === "server" ? "DineFlow's server is not answering" : "No internet");
 
 /** Screens worth having on the device when the line drops, in the order they matter to a service. */
 /* 2026-11-27 (0199): the Manual bill, Expenses, Cash & controls, Cleaning and Work save offline now, so they are kept too. The
@@ -208,7 +211,7 @@ export function OfflineProvider({ children, modules, outlet = null }: { children
                 </button>
               )}
               {s.justSynced > 0 && s.online && s.pending === 0 ? <><Check size={16} className="text-mint" /> Back online · {s.justSynced} sent</>
-                : !s.online ? <><CloudOff size={16} /> Working offline{s.pending > 0 && <button type="button" onClick={() => setShowHeld((v) => !v)} className="num font-normal opacity-80 underline underline-offset-2 min-h-11 -my-2.5" data-offline-list>· {s.pending} saved here</button>}</>
+                : !s.online ? <><CloudOff size={16} /> {s.why === "server" ? <span data-offline-why="server">Server not answering · working on this device</span> : "Working offline"}{s.pending > 0 && <button type="button" onClick={() => setShowHeld((v) => !v)} className="num font-normal opacity-80 underline underline-offset-2 min-h-11 -my-2.5" data-offline-list>· {s.pending} saved here</button>}</>
                 : s.syncing ? <><motion.span animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 1, ease: "linear" }}><RefreshCw size={15} /></motion.span> Syncing {s.pending}…</>
                 : s.pending > 0 ? <><RefreshCw size={15} /> <button type="button" onClick={() => setShowHeld((v) => !v)} className="underline-offset-2 hover:underline" data-offline-list>{s.pending} to send</button>{retryIn ? <span className="num font-normal opacity-80"> · retry in {retryIn}s</span> : null} <button onClick={() => flush()} className="underline">retry</button></>
                 /* nothing queued, but something is parked: saying "all synced" beside it would be a lie */

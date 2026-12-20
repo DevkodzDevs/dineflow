@@ -64,6 +64,14 @@ detail.)
   need the line. A move that lands onto a room taken meanwhile is refused and held with its reason — never a double booking; a
   punch ahead of the clock or more than a day old is refused, never made "now". staff-and-labour.md, rooms-and-reservations.md.
 
+- 2026-12-20 — **The server or its database down counts as offline** (the owner: "even when the database is down everything must
+  work; keep it on the device and store it again when the database and server are back; otherwise update live"). Everything that
+  saves with no internet now saves the same way when the internet is fine but the database does not answer, and syncs once when
+  it does; the app goes back to live only when /api/health?deep=1 says the database answers. **Reverses** sw.js's "the host's
+  502/503/504 → the reconnect page (a copy would hide that the server is back in a moment)": a page with a whole copy on the
+  device now opens from it while the server is down (the reconnect page stays for a page with no copy). A statement timeout is not
+  an outage (one slow query): it is retried and, after six tries, held for a person, as before. shell-and-nav.md.
+
 ## Plans, add-ons and membership
 
 - 2026-11-09 — Every "unwanted" item is an add-on: a Master control switch per plan and per property, not a deletion.

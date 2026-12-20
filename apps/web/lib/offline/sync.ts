@@ -2,9 +2,10 @@
 import { getClient } from "@/lib/supabase/lazy";
 import { allJobs, delJob, putJob, metaSet, type Job, type JobKind } from "./db";
 import { balanceDue } from "@dineflow/shared";
-import { reach } from "@/lib/reach";
+import { reach, isSkewError } from "@/lib/reach";
+import { isDown, answerError, inTime, NO_SERVER } from "./down";
 
-type State = { online: boolean; pending: number; held: number; syncing: boolean; lastError: string | null; lastSyncAt: number | null; justSynced: number };
+type State = { online: boolean; why?: "line" | "server" | null; pending: number; held: number; syncing: boolean; lastError: string | null; lastSyncAt: number | null; justSynced: number };
 type Listener = (s: State) => void;
 const listeners = new Set<Listener>();
 let state: State = { online: true, pending: 0, held: 0, syncing: false, lastError: null, lastSyncAt: null, justSynced: 0 };
@@ -51,7 +52,31 @@ export const isNetworkError = (e: unknown) => {
 };
 /** The browser can say "online" while nothing gets through (2026-11-03, the owner: "work perfectly when the internet is
  *  disconnected"). A send that got no answer marks the app offline; the 15 s probe of /api/health brings it back. */
-export const markUnreachable = () => { if (state.online) set({ online: false }); };
+export const markUnreachable = (why: "line" | "server" = "line") => { if (state.online || state.why !== why) set({ online: false, why }); tellWorker("down"); };
+/** The worker serves the device's copy of a page at once while the server is down (sw.js), and asks the server again once
+ *  the app says it is back (2026-12-20). */
+const tellWorker = (m: "down" | "up") => { try { navigator.serviceWorker?.controller?.postMessage({ df: m }); } catch { /* no worker */ } };
+/** Is the server or its database down right now? `/api/health?deep=1` answers 503 when the database does not answer; no
+ *  answer at all is the line. Asked only after a failure that does not say which it was. */
+export async function serverDown(): Promise<"line" | "server" | null> {
+  try { const r = await inTime(fetch("/api/health?deep=1", { cache: "no-store" }), 6000); return r.ok ? null : "server"; }
+  catch (e) { return isNetworkError(e) ? "line" : "server"; }
+}
+/** How long a write that can be kept waits for the server before it is kept instead (a database that hangs). */
+const SEND_WAIT = 15000;
+/** …and a write that needs the server (it may be slow on purpose — a night audit, the day's sheet). */
+const LINE_WAIT = 45000;
+/** Why a call failed, when it failed because nothing is there to answer: the line, or the server / database. Null when it is
+ *  the server's own answer (a refusal, or a fault in the code — those are the screen's, never kept). */
+async function outage(e: unknown, thrown: boolean): Promise<"line" | "server" | null> {
+  if (isSkewError(e)) return null;   // a tab older than the build: reload it (reach), never kept
+  if (isNetworkError(e)) return "line";
+  if (isDown(e)) return "server";
+  // a server action that threw: a production build hides its message — ask whether the database is there
+  return thrown ? serverDown() : null;
+}
+/** What a write that needs the server says, by what is missing. */
+const noAnswer = (why: "line" | "server" | null | undefined) => ({ error: why === "server" ? NO_SERVER : NO_LINE });
 /** Is there a line right now, as the app knows it (the browser's word, and no send left unanswered)? */
 export const isOnline = () => state.online && (typeof navigator === "undefined" || navigator.onLine);
 /**
@@ -61,8 +86,12 @@ export const isOnline = () => state.online && (typeof navigator === "undefined" 
  */
 export async function sendOrQueue<T>(send: () => Promise<T>, queue: () => Promise<unknown>): Promise<T | null> {
   if (!state.online || (typeof navigator !== "undefined" && !navigator.onLine)) { await queue(); return null; }
-  try { return await send(); }
-  catch (e) { if (!isNetworkError(e)) throw e; markUnreachable(); await queue(); return null; }
+  let r: T;
+  try { r = await inTime(send(), SEND_WAIT); }
+  catch (e) { const why = await outage(e, true); if (!why) throw e; markUnreachable(why); await queue(); return null; }
+  // 2026-12-20: the server answered, but its database was not there — kept, exactly as with no line
+  const err = answerError(r); if (err && isDown(err)) { markUnreachable("server"); await queue(); return null; }
+  return r;
 }
 
 /** What a write that needs the line says when there is none. */
@@ -74,9 +103,12 @@ export const NO_LINE = "No internet — nothing was saved. This needs the line: 
  * `{ error: NO_LINE }` — the shape every one of those calls already answers with — and nothing is kept or sent later.
  */
 export async function lineOnly<T>(send: () => Promise<T>): Promise<T | { error: string }> {
-  if (!isOnline()) return { error: NO_LINE };
-  try { return await send(); }
-  catch (e) { if (!isNetworkError(e)) throw e; markUnreachable(); return { error: NO_LINE }; }
+  if (!isOnline()) return noAnswer(state.why);
+  let r: T;
+  try { r = await inTime(send(), LINE_WAIT); }
+  catch (e) { const why = await outage(e, true); if (!why) throw e; markUnreachable(why); return noAnswer(why); }
+  const err = answerError(r); if (err && isDown(err)) { markUnreachable("server"); return noAnswer("server"); }
+  return r;
 }
 
 /**
@@ -91,8 +123,11 @@ export const needsLine = <T,>(send: () => Promise<T>): Promise<T | { error: stri
  * up front, so a kept write still queues; a send that gets no answer says `NO_LINE` and the app goes offline.
  */
 export const answered = <T,>(send: Promise<T> | (() => Promise<T>)): Promise<T | { error: string }> => reach(async () => {
-  try { return await (typeof send === "function" ? send() : send); }
-  catch (e) { if (!isNetworkError(e)) throw e; markUnreachable(); return { error: NO_LINE }; }
+  let r: T;
+  try { r = await (typeof send === "function" ? send() : send); }
+  catch (e) { const why = await outage(e, true); if (!why) throw e; markUnreachable(why); return noAnswer(why); }
+  const err = answerError(r); if (err && isDown(err)) { markUnreachable("server"); return noAnswer("server"); }
+  return r;
 });
 
 /** Payments taken on the device, fitted to what the bill came to on the server. They match unless the order changed between
@@ -308,11 +343,13 @@ export async function flush(): Promise<number> {
       if (stay && (await allJobs()).some((x) => x.id !== j.id && blocksCheckOut(x, stay))) continue;
       // 0240: a second change to the same thing, a check-in after a move, a bill after the dishes added to it — after the one before
       if ((await allJobs()).some((x) => waitsBehind(x, j))) continue;
-      try { await run(j); await delJob(j.id); sent++; set({ lastError: null }); await pushQueue(); }
+      try { await inTime(run(j), 30000); await delJob(j.id); sent++; set({ lastError: null }); await pushQueue(); }
       catch (e) {
         const msg = (e as { message?: string }).message ?? "failed";
-        // no answer at all: the line is down, not the job — stop here, keep its place, and wait for the probe
-        if (isNetworkError(e)) { markUnreachable(); set({ lastError: null }); break; }
+        /* no answer at all, or the server / its database not there (2026-12-20): the outage is down, not the job — stop here,
+           keep its place, count no try, and wait for the probe. It used to back off and count, and after six tries (about a
+           minute of outage) every job was held for a person. */
+        if (isNetworkError(e) || isDown(e)) { markUnreachable(isNetworkError(e) ? "line" : "server"); set({ lastError: null }); break; }
         /* 0243: a posting answers done itself when its order is already on this stay; "order not found or already settled" then
            means the order went elsewhere (billed at the counter, or another stay) — a person sees it, it is not quietly dropped */
         if (alreadyDone(msg) && j.kind !== "room_post") { await delJob(j.id); await pushQueue(); }
@@ -343,21 +380,37 @@ export async function flush(): Promise<number> {
 
 /** Was this page answered from the device's copy (sw.js `kept`)? Then it was drawn for whatever address the copy was made
  *  at, not this one, and the server did not answer — whatever `navigator.onLine` says. */
-export const fromDeviceCopy = () => {
-  try { return !!(performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.serverTiming?.some((t) => t.name === "df-copy"); } catch { return false; }
+/** Why the service worker answered this page from the device's copy (sw.js `kept`): "server", "slow", "line", or "copy"
+ *  from a worker before 2026-12-20; null when the page came from the server. */
+export const copyWhy = (): string | null => {
+  try { const t = (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.serverTiming?.find((s) => s.name === "df-copy"); return t ? t.description || "copy" : null; } catch { return null; }
 };
+export const fromDeviceCopy = () => copyWhy() !== null;
+
+/** Back: the app is online again, the worker asks the server for pages again, and the outbox sends what it kept. */
+export const markReachable = () => { set({ online: true, why: null }); tellWorker("up"); void flush(); };
+/** The probe while the app is out: back only when the database answers too (2026-12-20). `?deep=1` is 503 while it is down,
+ *  so the outbox does not empty itself into an outage, and pages are not taken from a server that cannot draw them. */
+export async function probeBack(): Promise<boolean> {
+  if (state.online) return true;
+  if ((await serverDown()) !== null) return false;
+  markReachable(); return true;
+}
 
 export function startSync() {
   if (typeof window === "undefined") return;
-  const on = () => { set({ online: true }); void flush(); };
+  const on = markReachable;
   const off = () => set({ online: false });
   window.addEventListener("online", on); window.addEventListener("offline", off);
   // a connection can come back without the browser noticing; a quiet ping every 20 s catches it
-  const probe = async () => { if (state.online) return; try { const r = await fetch("/api/health", { cache: "no-store" }); if (r.ok) on(); } catch { /* still out */ } };
+  const probe = probeBack;
   document.addEventListener("visibilitychange", () => { if (!document.hidden) void flush(); });
   /* A page the service worker answered from the device's copy (sw.js `kept`, Server-Timing: df-copy) means the server did
      not answer — Wi-Fi with no internet reads "online" to the browser. Start offline; the probe below brings it back. */
-  set({ online: navigator.onLine && !fromDeviceCopy() }); void pushQueue();
+  const cw = copyWhy();
+  set({ online: navigator.onLine && !cw, why: navigator.onLine && cw === "server" ? "server" : null }); void pushQueue();
+  // opened from the copy: the worker's reason shows at once; ask once whether it is the line or the server (2026-12-20)
+  if (!state.online) void serverDown().then((why) => { if (!state.online && why) set({ why }); });
   const t = setInterval(() => { void flush(); void probe(); }, 15000);
   return () => { window.removeEventListener("online", on); window.removeEventListener("offline", off); clearInterval(t); };
 }

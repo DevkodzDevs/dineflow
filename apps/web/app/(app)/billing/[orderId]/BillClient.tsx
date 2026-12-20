@@ -10,6 +10,7 @@ import { computeBill, formatINR, PAYMENT_METHODS, billTitle, SAC, gstCollectable
 import { RefundSheet } from "./RefundSheet";
 import { generateBill, settleBill, takePartPayment, voidBill, lookupCustomer, checkCoupon, type Customer, type Coupon } from "../actions";
 import { enqueue, lineOnly, sendOrQueue, needsLine, NO_LINE } from "@/lib/offline/sync";
+import { NO_SERVER } from "@/lib/offline/down";
 import { useOffline } from "@/lib/offline/OfflineProvider";
 import { usePrinters } from "@/lib/print/usePrinter";
 import { PrinterOutput } from "@/components/receipt/PrinterOutput";
@@ -365,7 +366,7 @@ export function BillClient({ order, bill, restaurant, cashier, inHouse = [], bil
             {err && <p className="text-sm text-chili mt-2">{err}</p>}
             <Button size="lg" className="w-full mt-5" data-kbd-primary disabled={pending || order.status !== "open"} onClick={() => start(async () => {
               /* 2026-12-20: the line gone while on this page — the bill is raised on the device instead (/billing/local), as the floor sends it offline */
-              const r = await needsLine(() => generateBill(order.id, discPct, discAmt, kept, { phone: guest.phone, name: guest.name, redeem, coupon: coupon?.code }, scPct > 0 && !eco ? scOn : undefined)); if ("error" in r && r.error === NO_LINE) { router.push(`/billing/local?o=${order.id}`); return; } if ("error" in r) setErr(r.error!); else setPays([{ method: "upi", amount: 0, ref: "" }]); })}>Generate bill</Button>
+              const r = await needsLine(() => generateBill(order.id, discPct, discAmt, kept, { phone: guest.phone, name: guest.name, redeem, coupon: coupon?.code }, scPct > 0 && !eco ? scOn : undefined)); if ("error" in r && (r.error === NO_LINE || r.error === NO_SERVER)) { router.push(`/billing/local?o=${order.id}`); return; } if ("error" in r) setErr(r.error!); else setPays([{ method: "upi", amount: 0, ref: "" }]); })}>Generate bill</Button>
             {inHouse.length > 0 && order.status === "open" && (
               <div className="mt-4 pt-4 border-t border-dashed border-line"><div className="text-xs font-semibold uppercase tracking-wide text-steel mb-2 flex items-center gap-1"><BedDouble size={12} /> Or charge to a room</div>
                 {/* 0225: post_order_to_room posts liquor too — as its own restaurant charge plus a tax charge for its VAT (0221 refused it) */}

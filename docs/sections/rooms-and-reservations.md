@@ -241,3 +241,8 @@ already chosen, or one that fits the party."
 - Checked: `dry0240.mjs` 86/86 rolled back (numbering, trim, device time, replay once, the 90-minute clash, a waiter refused, the
   "meanwhile" refusals, an open order refused); `more.test.ts` (the calls, the refusals held, the order); `p0240.mjs` in a browser with the line cut (seat, cancel, a new booking —
   testing-and-gates.md). 0240 was applied live on 2026-12-17.
+
+## 2026-12-20 — the offline note names the server when it is the server
+- The Reservations offline note (`[data-offline-res]`) starts **"DineFlow's server is not answering — …"** instead of "No internet — …" when the app is out because
+  the database or the server is down and the internet is fine (`offLead(why)`, lib/offline/OfflineProvider.tsx; shell-and-nav.md,
+  same date). The rest of the note is unchanged; with no line at all it still says "No internet". `pillshots.mjs` checks it.
