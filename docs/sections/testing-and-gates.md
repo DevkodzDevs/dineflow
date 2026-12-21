@@ -1221,3 +1221,22 @@ ticket; the clean-up missed the table cleanings a settled bill starts, so the ne
 | `idleprobe.mjs` | 94 | Local Docker staging only (`devstaging.mjs`, port 3152, `NEXT_DIST_DIR=.next-idle`). A restaurant owner (`/orders`, and `/kitchen` where it must not show) and a resort owner (`/frontdesk`): the picker's options and default; tile stills lit; Off shows nothing in 12 s; 10 sec + Restaurant is kept in `df-idle`; the screen is not there at 8 s and is by 12.5 s, lit, covering the screen and on top; a tap closes it with 0 clicks reaching the page and no route change; F2 wakes it without moving; `df-idle-wake` closes it; an open `aria-modal` holds it off; `/kitchen` never gets it. Shots of both pictures at the five widths (touch emulated at 1194/834/412) and the picker in 4 themes × 5 widths (restaurant) and dark × 5 (resort), 44 px floors at touch widths. Puts `df-idle` back and signs out. The first sign-in waits up to 180 s — a cold `next dev` took 33 s to compile `/dashboard`. |
 
 Run 2026-12-21: **83/94**. The 11 misses: 10 are the probe — touch emulation was still on at 1920/1440 after the touch widths, so `(pointer: coarse)` stayed true and the desktop rule failed although the picker measured 44 px, fitted and overlapped nothing (turn touch off **and reload** before a desktop width); 1 a hydration error on the restaurant run on a freshly started `next dev`, not repeated in 14 later loads (`/dashboard`, `/me`, `/orders`, `/kitchen`, four themes, three widths — `hydprobe.mjs`, `hydtheme.mjs`). Gates: lint 0/0, typecheck, **1116 tests in 110 files**, build.
+
+## 2026-12-21 (later) — The two paintings: `lib/idleScreen.test.ts` (8) and `idleprobe2.mjs` / `idleprobe2-desk.mjs` (scratchpad)
+
+| Probe | Checks | What |
+| --- | --- | --- |
+| `lib/idleScreen.test.ts` (committed) | 8 | As before, plus: `df-idle` keeps `style` (ronin + Letters), a value saved before styles reads as Painting, an unknown picture or style falls back; three pictures (calm, kitchen, ronin) and two styles; `isPainting`. The drawn-letter checks run on Restaurant only (the paintings need a browser to decode a picture). |
+| `idleprobe2.mjs` | 99 + 74 | `idleprobe.mjs` with: three tiles, each still lit; the **Picture style** switch shown for Calm night (Painting chosen) and Crimson ronin, hidden for Restaurant; ronin + Letters kept in `df-idle`; every picture × style (calm/paint, calm/letters, kitchen, ronin/paint, ronin/letters) full screen at the five widths for **both** owners — lit, and two samples 0.7 s apart differ (it moves) — and a tap closes it; the three `.webp` load from `/_next/static/media/` (200); page errors carry their path and width. `KIND=resort` runs one owner. |
+| `idleprobe2-desk.mjs` | 48 | The same at 1920 and 1440 in a context with **no touch at all** (`hasTouch: false`), so the desktop picker rule is measured honestly. |
+
+Run 2026-12-21 on local Docker staging (`next dev` :3152), **203/221**: restaurant 88/99, resort 71/74, restaurant desktop 44/48.
+The 18 misses: 14 are the probe — `(pointer: coarse)` stayed true at 1920/1440 after touch widths (10 + 2; the no-touch run
+passes them, 44 px / 40 px, fits, nothing overlaps); the 10 s timer measured from after a 2.5 s settle (2; passed in the first run
+with 1.2 s); the theme cookie racing the load at 1440 (2). 2 are one-off frames (calm/letters 1440 never opened — the show event
+went before the page hydrated; ronin/paint 1194 sampled while the canvas was being resized — its screenshot is the full lit
+picture; both pass at every other width and owner). 2 are a dev-server hydration error on `/me`: `hydme.mjs` loaded `/me` 6× —
+1 error, React's diff is `<NavProgress>` against a `<meta charset>` in the root layout's `<body>` (not the picker, files untouched).
+The memory trap of 2026-12-19 showed again: 312 MB free, a statement timeout in `session_bundle`, `/me` 75 s — one owner at a
+time after that. After the run the tile names wrap to two lines instead of being cut (`line-clamp-2`; 412: three tiles 175 px,
+nothing over). Gates: lint 0/0, typecheck, **1118 tests in 110 files**, build (565 s, 0 warnings).

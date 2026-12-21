@@ -5,7 +5,8 @@
  * a time, so no device changes on its own after the update.
  *
  * IdleScreen (components/shell/IdleScreen.tsx) counts from the last touch, key, scroll or mouse move and draws the picture
- * (lib/idleScenes.ts) over the page; the first touch only wakes it. It never shows over the pages below, an open dialog,
+ * over the page (the two paintings: lib/idlePaintings.ts; Restaurant, drawn: lib/idleScenes.ts); the first touch only wakes it.
+ * The paintings (2026-12-21, approved as an artifact) come in two styles, the picture itself or the picture as letters. It never shows over the pages below, an open dialog,
  * a view-locked device or a hidden tab, and a new alert closes it at once (`wakeIdle`, from the Notifier).
  */
 export const IDLE_AFTER = [
@@ -17,14 +18,23 @@ export const IDLE_AFTER = [
 ] as const;
 export type IdleAfter = (typeof IDLE_AFTER)[number]["key"];
 
+/** `painting`: a picture with two styles (lib/idlePaintings.ts); otherwise drawn in letters only (lib/idleScenes.ts). */
 export const IDLE_PICTURES = [
-  { key: "calm", label: "Calm night", hint: "Moonlit lake" },
-  { key: "kitchen", label: "Restaurant", hint: "Handi on the flame" },
+  { key: "calm", label: "Calm night", hint: "Moonlit lake", painting: true },
+  { key: "kitchen", label: "Restaurant", hint: "Handi on the flame", painting: false },
+  { key: "ronin", label: "Crimson ronin", hint: "Red maple, moon", painting: true },
 ] as const;
 export type IdlePicture = (typeof IDLE_PICTURES)[number]["key"];
+export const IDLE_STYLES = [
+  { key: "paint", label: "Painting" },
+  { key: "letters", label: "Letters" },
+] as const;
+export type IdleStyle = (typeof IDLE_STYLES)[number]["key"];
+/** Whether a picture is one of the paintings (and so has a style to choose). */
+export const isPainting = (p: IdlePicture): p is "calm" | "ronin" => IDLE_PICTURES.some((q) => q.key === p && q.painting);
 
-export type IdlePrefs = { after: IdleAfter; picture: IdlePicture };
-export const IDLE_DEFAULT: IdlePrefs = { after: "off", picture: "calm" };
+export type IdlePrefs = { after: IdleAfter; picture: IdlePicture; style: IdleStyle };
+export const IDLE_DEFAULT: IdlePrefs = { after: "off", picture: "calm", style: "paint" };
 const KEY = "df-idle";
 export const IDLE_EVENT = "df-idle";
 export const IDLE_WAKE = "df-idle-wake";
@@ -37,7 +47,8 @@ export function parseIdle(raw: string | null | undefined): IdlePrefs {
     const v = JSON.parse(raw) as Partial<IdlePrefs>;
     const after = IDLE_AFTER.some((a) => a.key === v.after) ? (v.after as IdleAfter) : IDLE_DEFAULT.after;
     const picture = IDLE_PICTURES.some((p) => p.key === v.picture) ? (v.picture as IdlePicture) : IDLE_DEFAULT.picture;
-    return { after, picture };
+    const style = IDLE_STYLES.some((p) => p.key === v.style) ? (v.style as IdleStyle) : IDLE_DEFAULT.style;
+    return { after, picture, style };
   } catch { return IDLE_DEFAULT; }
 }
 export const idleMs = (after: IdleAfter): number => IDLE_AFTER.find((a) => a.key === after)?.ms ?? 0;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { IDLE_AFTER, IDLE_DEFAULT, IDLE_PICTURES, idleAllowedOn, idleMs, parseIdle } from "./idleScreen";
-import { eachLetter, letterSize } from "./idleScenes";
+import { IDLE_AFTER, IDLE_DEFAULT, IDLE_PICTURES, IDLE_STYLES, idleAllowedOn, idleMs, isPainting, parseIdle } from "./idleScreen";
+import { eachLetter, letterSize, type DrawnPicture } from "./idleScenes";
 
 describe("the idle screen's setting", () => {
   it("offers Off, 10 seconds, 5, 10 and 20 minutes, and is off by default", () => {
@@ -9,14 +9,26 @@ describe("the idle screen's setting", () => {
     expect(idleMs("10s")).toBe(10_000);
     expect(idleMs("5m")).toBe(300_000);
     expect(idleMs("20m")).toBe(1_200_000);
-    expect(IDLE_DEFAULT).toEqual({ after: "off", picture: "calm" });
+    expect(IDLE_DEFAULT).toEqual({ after: "off", picture: "calm", style: "paint" });
   });
   it("reads what was stored, and falls back to off for anything broken or unknown", () => {
-    expect(parseIdle(JSON.stringify({ after: "10s", picture: "kitchen" }))).toEqual({ after: "10s", picture: "kitchen" });
+    expect(parseIdle(JSON.stringify({ after: "10s", picture: "kitchen", style: "paint" }))).toEqual({ after: "10s", picture: "kitchen", style: "paint" });
+    expect(parseIdle(JSON.stringify({ after: "5m", picture: "ronin", style: "letters" }))).toEqual({ after: "5m", picture: "ronin", style: "letters" });
     expect(parseIdle(null)).toEqual(IDLE_DEFAULT);
     expect(parseIdle("not json")).toEqual(IDLE_DEFAULT);
-    expect(parseIdle(JSON.stringify({ after: "3h", picture: "samurai" }))).toEqual(IDLE_DEFAULT);
-    expect(parseIdle(JSON.stringify({ after: "5m" }))).toEqual({ after: "5m", picture: "calm" });
+    expect(parseIdle(JSON.stringify({ after: "3h", picture: "samurai", style: "neon" }))).toEqual(IDLE_DEFAULT);
+    expect(parseIdle(JSON.stringify({ after: "5m" }))).toEqual({ after: "5m", picture: "calm", style: "paint" });
+  });
+  it("keeps what a device saved before the paintings came (no style): Calm night is now the painting, as a picture", () => {
+    expect(parseIdle(JSON.stringify({ after: "10m", picture: "calm" }))).toEqual({ after: "10m", picture: "calm", style: "paint" });
+    expect(parseIdle(JSON.stringify({ after: "20m", picture: "kitchen" }))).toEqual({ after: "20m", picture: "kitchen", style: "paint" });
+  });
+  it("offers three pictures; the two paintings have a style, Painting or Letters", () => {
+    expect(IDLE_PICTURES.map((p) => p.key)).toEqual(["calm", "kitchen", "ronin"]);
+    expect(IDLE_STYLES.map((p) => p.key)).toEqual(["paint", "letters"]);
+    expect(isPainting("calm")).toBe(true);
+    expect(isPainting("ronin")).toBe(true);
+    expect(isPainting("kitchen")).toBe(false);
   });
   it("never covers the kitchen, the order board, the guests' QR, scanning, voice, a game, the lock or a bill being taken", () => {
     for (const p of ["/kitchen", "/kitchen/board", "/pulse/qr", "/scan", "/voice", "/corner/play", "/corner/play/rush", "/lock", "/billing/9f1c", "/billing/local"])
@@ -26,8 +38,9 @@ describe("the idle screen's setting", () => {
   });
 });
 
-describe("the idle pictures", () => {
-  const count = (picture: (typeof IDLE_PICTURES)[number]["key"], w: number, h: number, t: number) => {
+describe("the drawn picture (Restaurant)", () => {
+  const DRAWN: DrawnPicture[] = ["kitchen"];
+  const count = (picture: DrawnPicture, w: number, h: number, t: number) => {
     let n = 0, bad = 0;
     const keys = new Set<number>();
     eachLetter(picture, w, h, t, (x, y, ch, key) => {
@@ -37,7 +50,7 @@ describe("the idle pictures", () => {
     return { n, bad, colours: keys.size };
   };
   it("draw on a till, an iPad and an upright phone, every letter on the screen", () => {
-    for (const { key } of IDLE_PICTURES)
+    for (const key of DRAWN)
       for (const [w, h] of [[1920, 1080], [1194, 834], [834, 1194], [412, 915]]) {
         const r = count(key, w, h, 31.5);
         expect(r.bad, `${key} ${w}×${h}`).toBe(0);
@@ -46,7 +59,7 @@ describe("the idle pictures", () => {
       }
   });
   it("move: two moments apart draw differently", () => {
-    for (const { key } of IDLE_PICTURES) {
+    for (const key of DRAWN) {
       const a: string[] = [], b: string[] = [];
       eachLetter(key, 412, 915, 30, (x, y, ch) => a.push(`${x},${y},${ch}`));
       eachLetter(key, 412, 915, 33, (x, y, ch) => b.push(`${x},${y},${ch}`));

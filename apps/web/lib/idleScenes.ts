@@ -1,19 +1,21 @@
 /**
- * The idle screen's two pictures, drawn live in letters (2026-12-21 — lib/idleScreen.ts says why). DineFlow's own art:
- * no video, nothing to download, so it plays offline. Each picture is a function of a point on the screen and the time;
- * it lays itself out again for the screen's shape — on a tall phone the moon moves to the middle and the mountains narrow,
- * the handi shrinks towards the counter and its steam rises the full height — so nothing is squeezed or cropped.
+ * The idle screen's drawn picture, Restaurant, live in letters (2026-12-21 — lib/idleScreen.ts says why). DineFlow's own
+ * art: no video, nothing to download, so it plays offline. The picture is a function of a point on the screen and the
+ * time; it lays itself out again for the screen's shape — on a tall phone the handi shrinks towards the counter and its
+ * steam rises the full height — so nothing is squeezed or cropped. (Calm night was drawn here too until it became a
+ * painting, 2026-12-21 — lib/idlePaintings.ts.)
  *
  * Coordinates: X runs from -half to +half (half = width / height / 2), Y from 0 at the top to 1 at the bottom, both in
  * units of the screen's height. The colours are the pictures' own, not the theme's tokens: they are art, like a photo, and
  * look the same in every theme (a canvas cannot read CSS variables per letter anyway).
  */
-import type { IdlePicture } from "./idleScreen";
+/** The picture drawn here (the two paintings are lib/idlePaintings.ts). */
+export type DrawnPicture = "kitchen";
 
 type Cell = { b: number; p: number; c: string | null };
 type Scene = (X: number, Y: number, t: number, half: number, o: Cell, i: number, j: number) => void;
 
-function hash2(x: number, y: number): number {
+export function hash2(x: number, y: number): number {
   let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263)) | 0;
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   h ^= h >>> 16;
@@ -29,79 +31,11 @@ const fbm = (x: number, y: number) => (vnoise(x, y) * 0.5 + vnoise(x * 2.03, y *
 function sstep(a: number, b: number, x: number): number { let t = (x - a) / (b - a); t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); }
 
 type Palette = { bg: string; cols: [number, number, number][] };
-const PALETTES: Record<IdlePicture, Palette> = {
-  calm: { bg: "#04060b", cols: [[175, 195, 225], [80, 108, 155], [46, 66, 102], [240, 236, 214], [120, 150, 190], [255, 212, 110]] },
+const PALETTES: Record<DrawnPicture, Palette> = {
   kitchen: { bg: "#070504", cols: [[232, 232, 236], [205, 150, 72], [255, 222, 150], [255, 128, 36], [255, 214, 110], [128, 80, 44], [255, 196, 110], [96, 84, 72], [140, 82, 58], [96, 150, 255]] },
 };
 /** The picture's background, for the overlay behind the canvas before its first frame. */
-export const idleBackground = (p: IdlePicture) => PALETTES[p].bg;
-
-const FAR: [number, number][] = [[-1.05, 0.13], [-0.6, 0.2], [-0.18, 0.12], [0.22, 0.18], [0.68, 0.11], [1.1, 0.16]];
-const NEAR: [number, number][] = [[-0.85, 0.06], [-0.35, 0.08], [0.05, 0.05], [0.45, 0.075], [0.9, 0.06]];
-function peaks(X: number, list: [number, number][], slope: number): number {
-  let m = 0;
-  for (const [x, h] of list) { const v = h - Math.abs(X - x) * slope; if (v > m) m = v; }
-  return m;
-}
-const ridgeFar = (X: number) => 0.5 - peaks(X, FAR, 0.85) + 0.012 * (vnoise(X * 14, 1.5) - 0.5);
-
-/** Calm night: a moonlit lake under snowy peaks — clouds drifting, stars twinkling, mist on the water, fireflies. */
-const calmScene: Scene = (X, Y, t, half, o, i, j) => {
-  const H = 0.6;
-  const tall = half < 0.5, sx = tall ? 0.5 / half : 1;
-  const mx = tall ? 0 : Math.min(0.3, half * 0.5), my = tall ? 0.15 : 0.17, mr = tall ? 0.07 : 0.08;
-  for (let k = 0; k < 8; k++) {
-    const fx = half * 0.92 * (2 * hash2(k, 11) - 1) + 0.05 * Math.sin(t * 0.25 + k * 1.3);
-    const fy = 0.55 + 0.1 * hash2(k, 12) + 0.025 * Math.sin(t * 0.4 + k * 2.1);
-    const pulse = 0.5 + 0.5 * Math.sin(t * 1.1 + k * 2.7);
-    const dx = X - fx, dy = Y - fy, d2 = dx * dx + dy * dy;
-    if (d2 < 0.00012) { o.p = 5; o.b = 0.35 + 0.65 * pulse; o.c = "*"; return; }
-    if (d2 < 0.0008 && pulse > 0.4) { o.p = 5; o.b = 0.25 * pulse; o.c = "."; return; }
-  }
-  const Xm = X * sx;
-  const r1 = ridgeFar(Xm);
-  const r2 = 0.56 - peaks(Xm, NEAR, 0.55) + 0.008 * (vnoise(Xm * 18, 4.5) - 0.5);
-  if (Y < H) {
-    if (Y > r2) { o.p = 2; o.b = 0.42 + 0.14 * vnoise(X * 40, Y * 40); o.c = Y - r2 < 0.01 ? "^" : (vnoise(X * 30, Y * 30) > 0.5 ? "#" : "%"); return; }
-    if (Y > r1) {
-      const mist = 0.18 * sstep(0.5, 0.8, fbm(X * 3 + t * 0.03, Y * 9)) * sstep(r1, H, Y);
-      if (Y - r1 < 0.03 && r1 < 0.4) { o.p = 0; o.b = 0.55 - (Y - r1) * 10; o.c = Y - r1 < 0.01 ? "^" : "."; return; }
-      const tx = vnoise(X * 34, Y * 34);
-      o.p = 1; o.b = 0.32 + 0.16 * tx + mist; o.c = Y - r1 < 0.01 ? "^" : tx > 0.62 ? "%" : tx > 0.35 ? ":" : "."; return;
-    }
-    const dx = X - mx, dy = Y - my, d = Math.sqrt(dx * dx + dy * dy);
-    if (d < mr) { o.p = 3; o.b = 0.8 + 0.2 * vnoise(X * 45, Y * 45) - (vnoise(X * 14 + 5, Y * 14) > 0.68 ? 0.3 : 0); return; }
-    let b = 0;
-    if (d < mr * 2.6) b = 0.22 * Math.pow(1 - (d - mr) / (mr * 1.6), 2);
-    const cm = sstep(0.55, 0.78, fbm(X * 1.5 + t * 0.012, Y * 9)) * sstep(0.46, 0.12, Y);
-    if (cm * 0.3 > b) { o.p = 0; o.b = cm * 0.3; o.c = o.b > 0.18 ? "~" : "-"; return; }
-    const sh = hash2(i * 7 + 3, j * 13 + 1);
-    if (sh > 0.988 && cm < 0.15 && d > mr * 2) {
-      const tw = 0.5 + 0.5 * Math.sin(t * 1.4 + sh * 900);
-      o.p = 0; o.b = 0.2 + 0.6 * tw; o.c = sh > 0.996 ? "+" : "."; return;
-    }
-    o.p = 3; o.b = b; o.c = "."; return;
-  }
-  const dY = Y - H;
-  let b = 0;
-  const rn = vnoise(X * 5 / (dY * 4 + 0.15) + t * 0.08, dY * 70 - t * 0.35);
-  if (rn > 0.64) { b = 0.1 + 0.12 * (rn - 0.64) / 0.36; o.c = rn > 0.8 ? "~" : "-"; o.p = 4; }
-  const sway = 0.01 * Math.sin(dY * 120 - t * 1.6);
-  if (H - dY > ridgeFar((X + sway) * sx) && b < 0.09) { b = 0.09; o.p = 1; o.c = "-"; }
-  const wr = 0.022 + dY * 0.22;
-  const xr = X - mx + 0.014 * Math.sin(dY * 95 - t * 2);
-  if (Math.abs(xr) < wr) {
-    const k = 1 - Math.abs(xr) / wr;
-    const n2 = vnoise(X * 22, dY * 85 - t * 1.4);
-    const mb = k * (0.25 + 0.75 * n2) * (1 - dY * 1.4);
-    if (mb > b) { b = mb; o.p = 3; o.c = n2 > 0.62 ? "=" : "-"; }
-  }
-  if (dY < 0.06) {
-    const m = 0.2 * sstep(0.45, 0.8, fbm(X * 2.5 - t * 0.025, dY * 20)) * (1 - dY / 0.06);
-    if (m > b) { b = m; o.p = 4; o.c = "."; }
-  }
-  o.b = b;
-};
+export const idleBackground = (p: DrawnPicture) => PALETTES[p].bg;
 
 /** Restaurant: a brass handi on the flame — steam curling up, warm lamps swaying over a brick wall, sparks rising. */
 const kitchenScene: Scene = (X, Y, t, half, o) => {
@@ -184,7 +118,7 @@ const kitchenScene: Scene = (X, Y, t, half, o) => {
   }
 };
 
-const SCENES: Record<IdlePicture, Scene> = { calm: calmScene, kitchen: kitchenScene };
+const SCENES: Record<DrawnPicture, Scene> = { kitchen: kitchenScene };
 const RAMP = " .:-=+*#%@";
 /** About 5,200 letters on any screen, so a phone is as detailed as a till; 6–18 px each. */
 export function letterSize(w: number, h: number): number { return Math.max(6, Math.min(18, Math.sqrt((w * h) / (0.62 * 5200)))); }
@@ -193,7 +127,7 @@ export function letterSize(w: number, h: number): number { return Math.max(6, Ma
  * One frame as letters: calls `put(x, y, letter, colourKey)` for every lit cell (the colour key is palette × 6 shades).
  * Pure — the unit tests count what it draws without a canvas.
  */
-export function eachLetter(picture: IdlePicture, w: number, h: number, t: number, put: (x: number, y: number, ch: string, key: number) => void): void {
+export function eachLetter(picture: DrawnPicture, w: number, h: number, t: number, put: (x: number, y: number, ch: string, key: number) => void): void {
   const scene = SCENES[picture];
   const ch = letterSize(w, h), cw = ch * 0.62;
   const cols = Math.ceil(w / cw), rows = Math.ceil(h / ch), half = w / h / 2;
@@ -212,7 +146,7 @@ export function eachLetter(picture: IdlePicture, w: number, h: number, t: number
 }
 
 /** Draw one frame on a canvas of w × h CSS pixels (the caller sizes the canvas for the device's pixels). */
-export function drawIdle(ctx: CanvasRenderingContext2D, picture: IdlePicture, w: number, h: number, dpr: number, t: number): void {
+export function drawIdle(ctx: CanvasRenderingContext2D, picture: DrawnPicture, w: number, h: number, dpr: number, t: number): void {
   const pal = PALETTES[picture];
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, w, h);

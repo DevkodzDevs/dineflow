@@ -1647,3 +1647,14 @@ minute, and every job was held for a person. sw.js turned every 502/503/504 into
 - **Waking never presses anything underneath:** the tap is caught on the overlay itself, a key is swallowed in capture (an
   F-key shortcut does not fire), a mouse must move more than 2 px. `announce()` in `NotifierProvider` calls `wakeIdle()`, so any
   alert this person gets takes the screen away.
+- **2026-12-21 (later) — two paintings** (`lib/idlePaintings.ts`, pictures in `lib/idle-art/*.webp`): **Calm night** is now a
+  painting (it replaced the drawn lake; `calmScene` is gone from idleScenes.ts) and **Crimson ronin** is new — our own painting
+  (red maple left, a ronin right, moon top-right), made for DineFlow instead of the samurai video. Each has two styles, **Painting**
+  (the picture with motion on top: ripples, a shooting star, fireflies, mist and clouds on Calm night; wind in the canopy and cloak,
+  falling maple leaves, mist and moon glow on the ronin) and **Letters** (the same picture as coloured letters, its own tone curve,
+  with the same motion). **Restaurant** stays the drawn letters (`idleScenes.ts`, now `DrawnPicture = "kitchen"` only) until its
+  painting is made. The pictures are static imports (`/_next/static/media/…`), so the service worker keeps them for offline;
+  `drawPainting` returns false until the image is loaded (the overlay stays its own dark colour meanwhile), rebuilds its layers
+  only when the size changes, and draws at up to 3× device pixels (drawn letters 2×). Phones get a tall cut (the ronin has its own
+  tall picture; Calm night is cut from the wide one around the moon). Frame time measured in Chrome: Painting 1.2–1.9 ms, Letters
+  2.0–3.2 ms median (1920 p95 7.8 ms).

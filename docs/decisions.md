@@ -23,6 +23,9 @@ detail.)
 - 2026-12-21 — An idle screen, chosen per device on My profile → This device: Off (the default) / 10 sec / 5 / 10 / 20 min;
   two own pictures (Calm night, Restaurant). The video it started from (a creator's ASCII samurai) is left out until its
   creator gives permission. Never on the kitchen, a bill, Pulse QR, scan, voice, games, the lock screen or a view-locked device.
+- 2026-12-21 — **Changes the line above (pictures):** Calm night becomes a painting, and **Crimson ronin** — our own painting, not
+  the creator's layout or video — takes the samurai's place; both in two styles, Painting or Letters. Restaurant stays drawn until
+  its painting is made. The creator's video itself stays out.
 
 ## Look and themes
 

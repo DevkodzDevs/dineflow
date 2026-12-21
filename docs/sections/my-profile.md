@@ -96,3 +96,7 @@ Notifications) · [auth-and-session.md](auth-and-session.md) (`/account/password
   (`[data-idle-after]`, a radiogroup) and two pictures (`[data-idle-picture]`: **Calm night**, a moonlit lake; **Restaurant**, a
   handi on the flame), each tile a still of the real picture. **Show now** (`[data-idle-show]`) opens it at once. Kept on this
   device only (`localStorage` `df-idle`, lib/idleScreen.ts); Off by default. The screen itself is in shell-and-nav.md, same date.
+- Later the same day: **three pictures** in a 3-column grid — **Calm night** (now a painting), **Restaurant** (drawn letters) and
+  **Crimson ronin** (a painting, red maple and moon). For a painting a **Picture style** switch shows under the tiles
+  (`[data-idle-styles]`, buttons `[data-idle-style]` *Painting* / *Letters*, 44 px); it is hidden for Restaurant. `df-idle` is now
+  `{after, picture, style}`; a value saved before (no style) reads as Painting, an unknown picture or style as the default.

@@ -1,8 +1,9 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { IDLE_DEFAULT, IDLE_EVENT, IDLE_SHOW, IDLE_WAKE, idleAllowedOn, idleMs, readIdle, type IdlePrefs } from "@/lib/idleScreen";
+import { IDLE_DEFAULT, IDLE_EVENT, IDLE_SHOW, IDLE_WAKE, idleAllowedOn, idleMs, isPainting, readIdle, type IdlePrefs } from "@/lib/idleScreen";
 import { drawIdle, idleBackground } from "@/lib/idleScenes";
+import { PAINTING_BG, drawPainting, newPaintState, preloadPainting } from "@/lib/idlePaintings";
 
 /** Anything a person does on this device restarts the count (capture: a screen that stops an event still counts). */
 const ACTIVITY = ["pointerdown", "pointermove", "keydown", "wheel", "touchstart", "scroll", "input"] as const;
@@ -41,6 +42,10 @@ export function IdleScreen() {
     return () => { for (const e of ACTIVITY) window.removeEventListener(e, bump, { capture: true }); };
   }, []);
 
+  /* a painting is fetched as soon as it is chosen, so it is on the device (and kept for offline) before it is needed */
+  const painting = isPainting(prefs.picture) ? prefs.picture : null;
+  useEffect(() => { if (painting && prefs.after !== "off") preloadPainting(painting); }, [painting, prefs.after]);
+
   /* the count: checked once a second, so 10 seconds means 10 seconds; a refused page or an open dialog starts it again */
   const ms = idleMs(prefs.after);
   useEffect(() => {
@@ -65,32 +70,37 @@ export function IdleScreen() {
     return () => window.removeEventListener("keydown", key, { capture: true });
   }, [on, wake]);
 
-  /* the drawing: about 24 frames a second, sized to the screen and its pixels */
+  /* the drawing: about 24 frames a second, sized to the screen and its pixels (a painting up to 3 device pixels per CSS
+     pixel, so its letters stay crisp on a phone; the drawn picture 2). Less motion: one still frame, once it has loaded. */
   useEffect(() => {
     if (!on) return;
     const c = canvas.current, ctx = c?.getContext("2d");
     if (!c || !ctx) return;
     const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    const st = newPaintState(), style = prefs.style;
     let raf = 0, prev = 0, w = 0, h = 0, dpr = 1;
     const t0 = performance.now() - 26_000;   // start where the picture is settled (the steam up, the clouds out)
     const frame = (now: number) => {
       raf = still ? 0 : requestAnimationFrame(frame);
       if (!still && now - prev < 41) return;
       prev = now;
-      const r = c.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2);
+      const r = c.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, painting ? 3 : 2);
       if (r.width !== w || r.height !== h || d !== dpr) { w = r.width; h = r.height; dpr = d; c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
-      if (w > 4 && h > 4) drawIdle(ctx, prefs.picture, w, h, dpr, (now - t0) / 1000);
+      if (w <= 4 || h <= 4) return;
+      const t = (now - t0) / 1000;
+      if (!painting) { drawIdle(ctx, "kitchen", w, h, dpr, t); return; }
+      if (!drawPainting(ctx, st, painting, style, w, h, c.width / w, t) && still) raf = requestAnimationFrame(frame);   // still loading
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [on, prefs.picture]);
+  }, [on, painting, prefs.style]);
 
   if (!on) return null;
   return (
     <div role="button" tabIndex={-1} aria-label="Idle screen — tap to go back" data-idle-screen={prefs.picture}
       onClick={wake} onWheel={wake} onPointerMove={(e) => { if (e.pointerType === "mouse" && Math.abs(e.movementX) + Math.abs(e.movementY) > 2) wake(); }}
       onContextMenu={(e) => { e.preventDefault(); wake(); }}
-      className="fixed inset-0 h-[100dvh] w-screen cursor-none select-none touch-none" style={{ zIndex: 9995, background: idleBackground(prefs.picture) }}>
+      className="fixed inset-0 h-[100dvh] w-screen cursor-none select-none touch-none" style={{ zIndex: 9995, background: painting ? PAINTING_BG[painting] : idleBackground("kitchen") }}>
       <canvas ref={canvas} className="block h-full w-full" aria-hidden />
       <span className="idle-hint pointer-events-none absolute left-1/2 -translate-x-1/2 rounded-full bg-black/55 px-4 py-2 text-[13px] font-semibold text-white/80 whitespace-nowrap"
         style={{ bottom: "calc(18px + env(safe-area-inset-bottom, 0px))" }}>Tap to go back</span>
