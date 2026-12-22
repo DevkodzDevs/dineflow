@@ -2113,4 +2113,4 @@ No caller-run function writes these; none has FORCE RLS, so definer RPCs, the se
 untouched. Checked with the test's rolled-back writes per login (before → after): room_attendant room_types u4 d4 → u0 d0;
 front_office_associate rate_inventory d392 → 0; fnb_cashier labour_payments d7 → 0; store_keeper purchases d7 → 0; owner and
 general manager still update room types. `guests` updates by the front desk are left as they are (their job).
-Applied on staging 2026-12-19; **not yet on live**.
+Applied on staging 2026-12-19; on live 2026-12-23 (after deploy dpl_GJs2 of 07c2370; pg_timezone_names 0.51 s; 12 policies present).
