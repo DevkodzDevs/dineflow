@@ -22,6 +22,9 @@ export function IdleScreen() {
   const path = usePathname();
   const last = useRef(0);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const treeCanvas = useRef<HTMLCanvasElement>(null);
+  /* this device could not draw the Autumn tree (no WebGL fit to use, no worker): Calm night instead, until a reload */
+  const [treeFailed, setTreeFailed] = useState(false);
 
   const wake = useCallback(() => { last.current = Date.now(); setOn(false); }, []);
 
@@ -43,7 +46,8 @@ export function IdleScreen() {
   }, []);
 
   /* a painting is fetched as soon as it is chosen, so it is on the device (and kept for offline) before it is needed */
-  const painting = isPainting(prefs.picture) ? prefs.picture : null;
+  const tree = prefs.picture === "tree" && !treeFailed;
+  const painting = isPainting(prefs.picture) ? prefs.picture : prefs.picture === "tree" && treeFailed ? "calm" : null;
   useEffect(() => { if (painting && prefs.after !== "off") preloadPainting(painting); }, [painting, prefs.after]);
 
   /* the count: checked once a second, so 10 seconds means 10 seconds; a refused page or an open dialog starts it again */
@@ -72,8 +76,22 @@ export function IdleScreen() {
 
   /* the drawing: about 24 frames a second, sized to the screen and its pixels (a painting up to 3 device pixels per CSS
      pixel, so its letters stay crisp on a phone; the drawn picture 2). Less motion: one still frame, once it has loaded. */
+  /* the Autumn tree (lib/idle-tree/): its code is fetched only now, its points are built off the page's thread, and
+     closing the screen ends the build or frees the drawing and its GPU memory at once */
   useEffect(() => {
-    if (!on) return;
+    if (!on || !tree) return;
+    const c = treeCanvas.current;
+    if (!c) return;
+    let stop: (() => void) | null = null, gone = false;
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    import("@/lib/idle-tree/run")
+      .then((m) => { if (!gone) stop = m.runTree(c, { still, failed: () => setTreeFailed(true) }); })
+      .catch(() => { if (!gone) setTreeFailed(true); });   // offline before it was ever fetched
+    return () => { gone = true; stop?.(); };
+  }, [on, tree]);
+
+  useEffect(() => {
+    if (!on || tree) return;
     const c = canvas.current, ctx = c?.getContext("2d");
     if (!c || !ctx) return;
     const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
@@ -93,15 +111,16 @@ export function IdleScreen() {
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [on, painting, prefs.style]);
+  }, [on, tree, painting, prefs.style]);
 
   if (!on) return null;
   return (
     <div role="button" tabIndex={-1} aria-label="Idle screen — tap to go back" data-idle-screen={prefs.picture}
       onClick={wake} onWheel={wake} onPointerMove={(e) => { if (e.pointerType === "mouse" && Math.abs(e.movementX) + Math.abs(e.movementY) > 2) wake(); }}
       onContextMenu={(e) => { e.preventDefault(); wake(); }}
-      className="fixed inset-0 h-[100dvh] w-screen cursor-none select-none touch-none" style={{ zIndex: 9995, background: painting ? PAINTING_BG[painting] : idleBackground("kitchen") }}>
-      <canvas ref={canvas} className="block h-full w-full" aria-hidden />
+      className="fixed inset-0 h-[100dvh] w-screen cursor-none select-none touch-none" style={{ zIndex: 9995, background: tree ? "#000" : painting ? PAINTING_BG[painting] : idleBackground("kitchen") }}>
+      {tree ? <canvas key="tree" ref={treeCanvas} className="block h-full w-full" aria-hidden />
+        : <canvas key="flat" ref={canvas} className="block h-full w-full" aria-hidden />}
       <span className="idle-hint pointer-events-none absolute left-1/2 -translate-x-1/2 rounded-full bg-black/55 px-4 py-2 text-[13px] font-semibold text-white/80 whitespace-nowrap"
         style={{ bottom: "calc(18px + env(safe-area-inset-bottom, 0px))" }}>Tap to go back</span>
     </div>

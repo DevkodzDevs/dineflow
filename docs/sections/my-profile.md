@@ -100,3 +100,6 @@ Notifications) · [auth-and-session.md](auth-and-session.md) (`/account/password
   **Crimson ronin** (a painting, red maple and moon). For a painting a **Picture style** switch shows under the tiles
   (`[data-idle-styles]`, buttons `[data-idle-style]` *Painting* / *Letters*, 44 px); it is hidden for Restaurant. `df-idle` is now
   `{after, picture, style}`; a value saved before (no style) reads as Painting, an unknown picture or style as the default.
+- 2026-12-23: **four pictures** — **Autumn tree** added (a moving 3-D red tree; no Picture style switch, like Restaurant). The
+  grid is `grid-cols-2 sm:grid-cols-4` (two by two on a phone). The tree's tile is a still, `lib/idle-art/tree-tile.webp`
+  (31 KB), drawn cover-fit — the tile never loads the 3-D code.

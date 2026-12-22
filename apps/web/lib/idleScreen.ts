@@ -6,7 +6,9 @@
  *
  * IdleScreen (components/shell/IdleScreen.tsx) counts from the last touch, key, scroll or mouse move and draws the picture
  * over the page (the two paintings: lib/idlePaintings.ts; Restaurant, drawn: lib/idleScenes.ts); the first touch only wakes it.
- * The paintings (2026-12-21, approved as an artifact) come in two styles, the picture itself or the picture as letters. It never shows over the pages below, an open dialog,
+ * The paintings (2026-12-21, approved as an artifact) come in two styles, the picture itself or the picture as letters.
+ * The Autumn tree (2026-12-23, approved as an artifact) is a moving point cloud drawn with WebGL (lib/idle-tree/): its code
+ * loads only when it comes on, its points are built in a worker, and a device that cannot draw it shows Calm night. It never shows over the pages below, an open dialog,
  * a view-locked device or a hidden tab, and a new alert closes it at once (`wakeIdle`, from the Notifier).
  */
 export const IDLE_AFTER = [
@@ -18,11 +20,12 @@ export const IDLE_AFTER = [
 ] as const;
 export type IdleAfter = (typeof IDLE_AFTER)[number]["key"];
 
-/** `painting`: a picture with two styles (lib/idlePaintings.ts); otherwise drawn in letters only (lib/idleScenes.ts). */
+/** `painting`: a picture with two styles (lib/idlePaintings.ts); Autumn tree is drawn in 3-D (lib/idle-tree/); Restaurant in letters (lib/idleScenes.ts). */
 export const IDLE_PICTURES = [
   { key: "calm", label: "Calm night", hint: "Moonlit lake", painting: true },
   { key: "kitchen", label: "Restaurant", hint: "Handi on the flame", painting: false },
   { key: "ronin", label: "Crimson ronin", hint: "Red maple, moon", painting: true },
+  { key: "tree", label: "Autumn tree", hint: "A red tree in the wind", painting: false },
 ] as const;
 export type IdlePicture = (typeof IDLE_PICTURES)[number]["key"];
 export const IDLE_STYLES = [

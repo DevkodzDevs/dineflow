@@ -5,6 +5,18 @@ import { cn } from "@/components/ui";
 import { IDLE_AFTER, IDLE_DEFAULT, IDLE_EVENT, IDLE_PICTURES, IDLE_STYLES, isPainting, readIdle, setIdle, showIdle, type IdlePicture, type IdlePrefs, type IdleStyle } from "@/lib/idleScreen";
 import { drawIdle } from "@/lib/idleScenes";
 import { drawPainting, newPaintState } from "@/lib/idlePaintings";
+import treeTile from "@/lib/idle-art/tree-tile.webp";
+
+/** The Autumn tree is a live 3-D scene; its tile is a still of it, not the scene itself (that would mean a WebGL context per tile). */
+let treeImg: HTMLImageElement | null = null;
+function drawTreeTile(ctx: CanvasRenderingContext2D, w: number, h: number): boolean {
+  if (!treeImg) { treeImg = new Image(); treeImg.decoding = "async"; treeImg.src = treeTile.src; }
+  if (!treeImg.complete || !treeImg.naturalWidth) return false;
+  const iw = treeImg.naturalWidth, ih = treeImg.naturalHeight, k = Math.max(w / iw, h / ih);
+  ctx.fillStyle = "#000"; ctx.fillRect(0, 0, w, h);
+  ctx.drawImage(treeImg, (w - iw * k) / 2, (h - ih * k) / 2, iw * k, ih * k);
+  return true;
+}
 
 /** A still of a picture, drawn at the tile's size (a painting once it has loaded), in the chosen style. */
 function Still({ picture, style }: { picture: IdlePicture; style: IdleStyle }) {
@@ -19,6 +31,7 @@ function Still({ picture, style }: { picture: IdlePicture; style: IdleStyle }) {
       const r = c.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, isPainting(picture) ? 3 : 2);
       if (r.width < 4 || r.height < 4) return;
       c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr);
+      if (picture === "tree") { if (!drawTreeTile(ctx, c.width, c.height)) retry = window.setTimeout(paint, 150); return; }
       if (!isPainting(picture)) { drawIdle(ctx, picture, r.width, r.height, dpr, 26); return; }
       if (!drawPainting(ctx, st, picture, style, r.width, r.height, c.width / r.width, 26)) retry = window.setTimeout(paint, 150);   // still loading
     };
@@ -31,8 +44,8 @@ function Still({ picture, style }: { picture: IdlePicture; style: IdleStyle }) {
 
 /**
  * Idle screen, on My profile → This device (2026-12-21 — lib/idleScreen.ts): when it comes on (Off, 10 sec, 5, 10 or 20
- * min) and which picture — Calm night, Restaurant or Crimson ronin; the two paintings also offer a style, Painting or
- * Letters. Applies at once and is kept on this device; *Show now* puts the picture up to try it.
+ * min) and which picture — Calm night, Restaurant, Crimson ronin or Autumn tree (2026-12-23); the two paintings also offer
+ * a style, Painting or Letters. Applies at once and is kept on this device; *Show now* puts the picture up to try it.
  */
 export function IdlePicker() {
   const [p, setP] = useState<IdlePrefs>(IDLE_DEFAULT);
@@ -53,7 +66,7 @@ export function IdlePicker() {
             {a.label}
           </button>); })}
       </div>
-      <div className="mt-2.5 grid grid-cols-3 gap-2" role="radiogroup" aria-label="Idle picture">
+      <div className="mt-2.5 grid grid-cols-2 sm:grid-cols-4 gap-2" role="radiogroup" aria-label="Idle picture">
         {IDLE_PICTURES.map((s) => { const on = p.picture === s.key; return (
           <button key={s.key} type="button" role="radio" aria-checked={on} onClick={() => set({ picture: s.key })} data-idle-picture={s.key}
             className={cn("min-w-0 text-left rounded-[16px] p-2 border transition-colors", on ? "border-[var(--color-tint)] bg-[color-mix(in_srgb,var(--color-tint)_8%,var(--color-bg-2))]" : "border-[var(--color-separator)] bg-[var(--color-bg-2)] hover:bg-[var(--color-fill)]")}>

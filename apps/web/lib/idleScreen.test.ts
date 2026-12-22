@@ -23,8 +23,10 @@ describe("the idle screen's setting", () => {
     expect(parseIdle(JSON.stringify({ after: "10m", picture: "calm" }))).toEqual({ after: "10m", picture: "calm", style: "paint" });
     expect(parseIdle(JSON.stringify({ after: "20m", picture: "kitchen" }))).toEqual({ after: "20m", picture: "kitchen", style: "paint" });
   });
-  it("offers three pictures; the two paintings have a style, Painting or Letters", () => {
-    expect(IDLE_PICTURES.map((p) => p.key)).toEqual(["calm", "kitchen", "ronin"]);
+  it("offers four pictures; the two paintings have a style, Painting or Letters; Autumn tree is kept", () => {
+    expect(IDLE_PICTURES.map((p) => p.key)).toEqual(["calm", "kitchen", "ronin", "tree"]);
+    expect(isPainting("tree")).toBe(false);
+    expect(parseIdle(JSON.stringify({ after: "5m", picture: "tree", style: "paint" }))).toEqual({ after: "5m", picture: "tree", style: "paint" });
     expect(IDLE_STYLES.map((p) => p.key)).toEqual(["paint", "letters"]);
     expect(isPainting("calm")).toBe(true);
     expect(isPainting("ronin")).toBe(true);

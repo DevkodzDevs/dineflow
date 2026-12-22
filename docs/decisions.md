@@ -26,6 +26,10 @@ detail.)
 - 2026-12-21 — **Changes the line above (pictures):** Calm night becomes a painting, and **Crimson ronin** — our own painting, not
   the creator's layout or video — takes the samurai's place; both in two styles, Painting or Letters. Restaurant stays drawn until
   its painting is made. The creator's video itself stays out.
+- 2026-12-23 — A fourth idle picture, **Autumn tree**: our own moving 3-D point cloud (a red tree in a clearing, a breeze,
+  falling leaves), approved as an artifact after rounds of changes; no footage from the reference video is used. It must not cost
+  the app speed: its code loads only when it comes on, its points are built in a worker, and a device that cannot draw it shows
+  Calm night.
 
 ## Look and themes
 

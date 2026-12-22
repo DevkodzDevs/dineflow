@@ -1658,6 +1658,15 @@ minute, and every job was held for a person. sw.js turned every 502/503/504 into
   only when the size changes, and draws at up to 3× device pixels (drawn letters 2×). Phones get a tall cut (the ronin has its own
   tall picture; Calm night is cut from the wide one around the moon). Frame time measured in Chrome: Painting 1.2–1.9 ms, Letters
   2.0–3.2 ms median (1920 p95 7.8 ms).
+- **2026-12-23 — Autumn tree** (`lib/idle-tree/`): our own moving 3-D point cloud — a red tree in the wind on a forest floor,
+  falling leaves, wind lines; the camera drifts round it (an orbit on wide screens). It costs nothing until it shows:
+  `IdleScreen` `import()`s `lib/idle-tree/run.ts` only when the tree comes on, the points (`build.ts`, seeded, so the same tree
+  every time) are built in a Web Worker (`worker.ts`; CSP `worker-src 'self' blob:` already allows it) and handed back as
+  transferred arrays, and `scene.ts` draws them with WebGL1. Budget by device (`treeBudget`): 0.3 of the full point count with
+  ≤ 2 GB memory, 0.36 on a small screen or ≤ 4 cores, else 0.5. Device pixels capped at 2 and stepped down (2 → 1.5 → 1 → 0.75)
+  while frames run over 26 ms; context asked with `failIfMajorPerformanceCaveat` and `low-power`. Closing it terminates the
+  worker, deletes every GL object and loses the context, so the GPU memory is given back. No WebGL, no worker, an error or a
+  build over 20 s → it shows **Calm night** instead (`treeFailed`). Tests: `lib/idle-tree/tree.test.ts`.
 
 ## 2026-12-19 — Customers is gated; nobody is sent home to the page being refused; the logo goes to the person's home
 - **`/customers` is in `ROUTE_MODULE`** (`lib/routeModule.ts`). It was missing, so the page only asked for a sign-in: in the A-to-Z
