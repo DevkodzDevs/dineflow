@@ -372,7 +372,7 @@ function PurchaseForm({ ingredients, suppliers, onDone }: { ingredients: IngRow[
       )}
 
       <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(11rem,1fr))]">
-        <Field label="Supplier">{suppliers.length ? <select value={supplierId} onChange={(e) => { setSupplierId(e.target.value); setSupplier(suppliers.find((s) => s.id === e.target.value)?.name ?? ""); }}><option value="">— type a name —</option>{suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select> : null}{!supplierId && <input className={suppliers.length ? "mt-2" : ""} value={supplier} onChange={(e) => setSupplier(e.target.value)} placeholder="Murugan Traders" />}</Field>
+        <Field label="Supplier">{suppliers.length ? <select aria-label="Supplier" value={supplierId} onChange={(e) => { setSupplierId(e.target.value); setSupplier(suppliers.find((s) => s.id === e.target.value)?.name ?? ""); }}><option value="">— type a name —</option>{suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select> : null}{!supplierId && <input className={suppliers.length ? "mt-2" : ""} value={supplier} onChange={(e) => setSupplier(e.target.value)} placeholder="Murugan Traders" aria-label={suppliers.length ? "Supplier name" : "Supplier"} />}</Field>
         <Field label="Invoice no."><input value={inv} onChange={(e) => setInv(e.target.value)} /></Field>
       </div>
 

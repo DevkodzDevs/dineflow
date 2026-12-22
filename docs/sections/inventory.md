@@ -186,3 +186,8 @@ Then receive a small PO on a demo property and confirm the ledger and the level 
   before, anyone signed in could rewrite stock and read the gap. A liquor bottle is counted here only by the owner, a manager or the
   bar manager; anyone else gets *Bottles are counted in Bar → Count.* (the Bar's blind count — [bar.md](bar.md)). A queued offline
   count from someone without the Pantry now fails on sync with that message instead of applying.
+
+## 2026-12-19 — Goods arrived: the Supplier controls have names
+The Supplier field holds two controls (the saved suppliers' list and a typed name), so `Field`'s label tied to neither; the select
+is `aria-label="Supplier"`, the text box "Supplier name" (or "Supplier" with no list). A-to-Z test F9. Since 0245 a purchase and its
+lines are never updated or deleted directly — only added. [data-and-rls.md](data-and-rls.md)

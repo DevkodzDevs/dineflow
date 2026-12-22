@@ -93,7 +93,7 @@ export function StaffGrid<P extends GridPerson>({ people, everyone, type, me, du
       case "access": { const how = howOf(p); return (
         <div className="min-w-0 leading-tight"><div className="text-[13px] font-bold truncate">{ROLE_LABEL[p.role]}</div>{how && <div className="text-[11.5px] text-[var(--color-label-2)] truncate mt-0.5">{how}</div>}</div>); }
       case "phone": return p.phone
-        ? <a href={`tel:${p.phone.replace(/\s/g, "")}`} onClick={(e) => e.stopPropagation()} className="num text-[13px] font-semibold hover:text-[var(--color-tint)] whitespace-nowrap" aria-label={`Call ${p.full_name}`}>{phoneOut(p.phone)}</a>
+        ? <a href={`tel:${p.phone.replace(/\s/g, "")}`} onClick={(e) => e.stopPropagation()} className="tap num text-[13px] font-semibold hover:text-[var(--color-tint)] whitespace-nowrap" aria-label={`Call ${p.full_name}`}>{phoneOut(p.phone)}</a>
         : <span className="text-steel">—</span>;
       case "code": return <span className="num text-[13px]">{p.staff_code ?? "—"}</span>;
       case "email": return !p.contact_email ? <span className="text-steel text-[13px]">—</span>
