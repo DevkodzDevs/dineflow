@@ -419,6 +419,10 @@ Act as a property, confirm the banner, do something, confirm the `admin_log` row
 - **Flow tests and 0166 (2026-11-03):** *Order flow* starts on free tables nobody is cleaning; *A second round on the same table* now
   checks that a second `place_order` is refused ("A busy table takes no second order"), adds the round with `order_add_items` and
   splits it off with `split_order` for Billing's void step. The hotel's meal for the folio picks a table that is not being cleaned.
+- **Add-ons on for the test (2026-12-23):** `prepare` opens every module but not the add-ons (`enabled_features`, 0175), and Bar and
+  Staff corner are off by default, so *Bar* and *Staff corner* ended on `/dashboard?locked=bar` / `?locked=corner` — the gate
+  working, the test wrong. Setup now calls `master_set_features` for its own property with the default add-ons plus every
+  `kind: "screen"` add-on (`route.ts` setup, `FEATURES` from @dineflow/shared). No migration.
 
 ## Data (2026-11-05, 0172 — the owner: "our own storage, database, files, backups and data handling, linked to Master control, a menu in the top bar; mostly free — anything paid finished with a test")
 - **Why:** the live project is on Supabase **Free**, which keeps **no backup at all** (App files' own code says so: "Supabase Free will not

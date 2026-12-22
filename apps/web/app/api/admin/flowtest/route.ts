@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient as createSb, type SupabaseClient, type Session } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
-import { loginCandidates, modulesFor, type PropertyType, type Role } from "@dineflow/shared";
+import { FEATURES, loginCandidates, modulesFor, type PropertyType, type Role } from "@dineflow/shared";
 import { todayIST } from "@/lib/format";
 import { adminClient, serviceRoleConfigured } from "@/lib/supabase/admin";
 import { FLOWS, type Kind } from "@/lib/flowtest/catalog";
@@ -111,6 +111,12 @@ const setup = (k: Kind): Run => async (e) => {
   const rid = must((me as { restaurant_id: string } | null)?.restaurant_id, "The owner belongs to it", "the demo owner has no property");
   const { data: prep, error: pe } = await e.master.rpc("flowtest_admin", { p_op: "prepare", p_rid: rid });
   if (pe) return [fail("Every section switched on for the test", pe.message, "Migration 0161 adds flowtest_admin: run node scripts/migrate.mjs.")];
+  /* "prepare" opens every module but not the add-ons (0175, restaurants.enabled_features), and Bar and Staff corner are off
+     by default — so their page checks ended on /dashboard?locked=bar, the gate doing its job (2026-12-23). The test property
+     gets the default add-ons plus every screen add-on, the way Master control → Add-ons would switch them on. */
+  const addons = FEATURES.filter((f) => f.on || f.kind === "screen").map((f) => f.key);
+  const { error: fe } = await e.master.rpc("master_set_features", { p_restaurant_id: rid, p_features: addons });
+  if (fe) return [fail("Every add-on screen switched on for the test", fe.message)];
   const pr = prep as { slug: string; booking_slug: string | null; type: PropertyType };
   e.ctx[k] = { rid, slug: pr.slug, booking_slug: pr.booking_slug, type: pr.type, owner, staff: {} };
   const [{ count: tables }, { count: dishes }, { count: rooms }] = await Promise.all([
