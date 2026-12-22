@@ -1658,3 +1658,15 @@ minute, and every job was held for a person. sw.js turned every 502/503/504 into
   only when the size changes, and draws at up to 3× device pixels (drawn letters 2×). Phones get a tall cut (the ronin has its own
   tall picture; Calm night is cut from the wide one around the moon). Frame time measured in Chrome: Painting 1.2–1.9 ms, Letters
   2.0–3.2 ms median (1920 p95 7.8 ms).
+
+## 2026-12-19 — Customers is gated; nobody is sent home to the page being refused; the logo goes to the person's home
+- **`/customers` is in `ROUTE_MODULE`** (`lib/routeModule.ts`). It was missing, so the page only asked for a sign-in: in the A-to-Z
+  test 168 of 245 staff logins (kitchen helper, cleaner, guard, plumber, rider…) opened the guest list by its address (F1).
+- **`gateFor` never redirects to the segment it refuses**: when the person's home *is* that segment it sends them to My day
+  (`/home?locked=…`). The Financial Controller (a manager, position home Reports) without the owner's Reports grant went
+  `/reports` → `/reports?locked=reports` for ever — "too many redirects", the whole position locked out (F6).
+- **Reports is no place to land without the grant**: the layout works out `home` once, with `reports` left out of the held list
+  unless `reportsAllowed`, and hands it to the gate, the top bar and the sidebar; `startScreen` (`app/(auth)/actions.ts`) does the
+  same with the bundle's `grants` (the owner holds every grant). A Financial Controller now starts on Billing.
+- **The logo and the phone's wordmark go to that home** (`Sidebar home`, `TopBar` wordmark) — both were `/dashboard`, an extra
+  redirect for managers without the Control room (F4). Tests: routeModule.test.ts, back.test.ts.

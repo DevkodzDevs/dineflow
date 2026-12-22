@@ -68,12 +68,14 @@ async function startScreen(supabase: Awaited<ReturnType<typeof createClient>>, u
       // their own row only: an owner can read the whole team's
       supabase.from("profiles").select("position").eq("id", userId).maybeSingle(),
     ]);
-    const bundle = b as { profile?: { role: Role; allowed_modules?: string[] | null } | null; restaurant?: { property_type: PropertyType; enabled_modules?: string[] | null } | null } | null;
+    const bundle = b as { profile?: { role: Role; allowed_modules?: string[] | null; grants?: string[] | null } | null; restaurant?: { property_type: PropertyType; enabled_modules?: string[] | null } | null } | null;
     const position = (me as { position?: string | null } | null)?.position;
     // staff start on their own My day (2026-10-20); the owner and managers on the control room / their position's screen
     if (bundle?.profile && landsOnMyDay(bundle.profile.role)) return "/home";
     if (!position || !bundle?.profile || !bundle.restaurant) return "/dashboard";
-    const held = modulesFor(bundle.restaurant.property_type, bundle.profile.role, bundle.restaurant.enabled_modules ?? null, bundle.profile.allowed_modules ?? null);
+    const all = modulesFor(bundle.restaurant.property_type, bundle.profile.role, bundle.restaurant.enabled_modules ?? null, bundle.profile.allowed_modules ?? null);
+    // Reports also needs the owner's grant — without it, not a place to start (2026-12-19, A-to-Z test F6)
+    const held = bundle.profile.role === "owner" || (bundle.profile.grants ?? []).includes("reports") ? all : all.filter((m) => m !== "reports");
     return `/${positionHome(position, held)}`;
   } catch { return "/dashboard"; }
 }

@@ -60,7 +60,7 @@ export function TopBar({ membership, daysLeft, alerts, name, boxSync, accountHre
       <button type="button" onClick={() => dispatchEvent(new Event("df-palette"))} data-goto-open className="hidden sm:flex items-center gap-2 text-steel text-sm flex-1 min-w-0 h-10 -my-1 px-1 rounded-xl text-left hover:text-[var(--color-label)] transition-colors"><Search size={18} className="shrink-0" /><span className="text-xs truncate">Go to a section…</span><kbd className="kbd ml-auto max-lg:!hidden">{mac ? "⌘" : "Ctrl"} K</kbd></button>
       {/* the wordmark goes home, like the sidebar's: /dashboard, or the first section this person holds */}
       {/* with several outlets the phone's top bar shows the outlet instead: there is no room for both (0106) */}
-      <div className={cn("sm:hidden flex-1 min-w-0", outlets.length > 1 && "hidden")}><Link href="/dashboard" aria-label="DineFlow — home" className={cn("items-center !min-h-11 font-display text-xl tracking-wide max-[400px]:text-lg", backShown ? "hidden" : "inline-flex")} data-wordmark>DineFlow</Link></div>
+      <div className={cn("sm:hidden flex-1 min-w-0", outlets.length > 1 && "hidden")}><Link href={home} aria-label="DineFlow — home" className={cn("items-center !min-h-11 font-display text-xl tracking-wide max-[400px]:text-lg", backShown ? "hidden" : "inline-flex")} data-wordmark>DineFlow</Link></div>
       {/* which outlet this device is working in, when there is more than one (0106) */}
       <OutletSwitcher outlets={outlets} className="max-sm:flex-1" />
       {boxSync !== null && boxSync !== undefined && (

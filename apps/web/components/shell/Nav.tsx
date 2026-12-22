@@ -128,9 +128,9 @@ function foldMenu() {
   else toggleFold();
 }
 
-type Props = { name: string; role: Role; dept?: string | null; restaurant: string; type: PropertyType; membership: Membership | "none"; daysLeft: number; isAdmin: boolean; enabled?: string[] | null; allowed?: string[] | null; logo?: string | null; accountHref?: string | null; attend?: boolean; grants?: string[] | null; features?: readonly string[] | null; ember?: boolean };
+type Props = { name: string; role: Role; dept?: string | null; restaurant: string; type: PropertyType; membership: Membership | "none"; daysLeft: number; isAdmin: boolean; enabled?: string[] | null; allowed?: string[] | null; logo?: string | null; accountHref?: string | null; attend?: boolean; grants?: string[] | null; features?: readonly string[] | null; ember?: boolean; /** where this person lands (layout landingFor) — the logo goes there */ home?: string };
 
-export function Sidebar({ name, role, dept = null, restaurant, type, membership, daysLeft, isAdmin, enabled, allowed: personal, logo, accountHref, attend, grants = null, features = null, ember: emberAtFirst = false }: Props) {
+export function Sidebar({ name, role, dept = null, restaurant, type, membership, daysLeft, isAdmin, enabled, allowed: personal, logo, accountHref, attend, grants = null, features = null, ember: emberAtFirst = false, home }: Props) {
   const path = useNavPath();   // lights the tapped item at once (useNavPath.ts)
   const navRef = useKeepMenuInPlace(path);
   /* Ember (0186): the menu changes shape — rows with screens of their own fold into drop-downs, the rows that lived inside
@@ -239,7 +239,7 @@ export function Sidebar({ name, role, dept = null, restaurant, type, membership,
           <PanelLeftOpen size={20} strokeWidth={1.9} className="nc-open" aria-hidden />
         </button>
       )}
-      <Link prefetch={false} href={myDayFor(role) ? "/home" : "/dashboard"} className={cn("nav-brand px-2 flex items-center gap-2.5 min-w-0 min-h-10 [@media(pointer:coarse)]:min-h-11", open && "pr-14")}>
+      <Link prefetch={false} href={home ?? (myDayFor(role) ? "/home" : "/dashboard")} className={cn("nav-brand px-2 flex items-center gap-2.5 min-w-0 min-h-10 [@media(pointer:coarse)]:min-h-11", open && "pr-14")}>
         {/* Ember (0186): the letter is a bigger orange key, sized by the theme's CSS (.ember-key), so it carries none of the
             !important utilities — an important utility in Tailwind's layer outranks an important rule outside it */}
         {/* eslint-disable-next-line @next/next/no-img-element -- the property's uploaded logo, any host; next/image would need every host listed */}

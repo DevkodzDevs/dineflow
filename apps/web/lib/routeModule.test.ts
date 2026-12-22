@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { landingFor } from "@dineflow/shared";
 import { gateFor, moduleOf, opensFor } from "./routeModule";
 
 describe("routeModule", () => {
@@ -34,6 +35,20 @@ describe("gateFor", () => {
     expect(gateFor("/connections", g)).toBe("/dashboard?locked=connections");
     expect(gateFor("/reports", { ...g, reports: false })).toBe("/dashboard?locked=reports");
     expect(gateFor("/reports", g)).toBeNull();
+  });
+  it("closes Customers to those who do not hold it (2026-12-19, A-to-Z test F1: 168 of 245 staff logins opened it by its address)", () => {
+    expect(moduleOf("/customers")).toBe("customers");
+    expect(gateFor("/customers", { ...g, mods: ["orders"], home: "home" })).toBe("/home?locked=customers");
+    expect(gateFor("/customers", { ...g, mods: [...g.mods, "customers"] })).toBeNull();
+  });
+  it("never sends a person home to the page it is refusing (A-to-Z test F6: /reports → /reports?locked=reports for ever)", () => {
+    expect(gateFor("/reports", { ...g, home: "reports", reports: false })).toBe("/home?locked=reports");
+    expect(gateFor("/dashboard", { ...g, mods: ["orders"], home: "dashboard" })).toBe("/home");
+  });
+  it("a Financial Controller without the Reports grant lands on their next section, not on Reports", () => {
+    const held = ["reports", "tax", "invoices", "billing", "proof", "inventory", "labour", "customers", "channels"];
+    expect(landingFor("manager", held, "finance_controller")).toBe("reports");
+    expect(landingFor("manager", held.filter((m) => m !== "reports"), "finance_controller")).toBe("billing");
   });
   it("closes a switched-off add-on, Cleaning falling back to Work", () => {
     expect(gateFor("/cleaning", g)).toBe("/work");

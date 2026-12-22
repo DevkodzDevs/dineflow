@@ -38,7 +38,10 @@ describe("Back (2026-10-22)", () => {
   });
   it("is in the top bar, with the person's home, and once at the top of every Master control page (its left menu since 2026-11-29)", () => {
     expect(readFileSync(resolve(__dirname, "../components/shell/TopBar.tsx"), "utf8")).toMatch(/<BackButton home=\{home\} \/>/);
-    expect(readFileSync(resolve(__dirname, "../app/(app)/layout.tsx"), "utf8")).toMatch(/<TopBar home=\{`\/\$\{landingFor\(/);
+    // the person's home is worked out once (landingFor, Reports left out without the grant — A-to-Z test F6) and handed on
+    const app = readFileSync(resolve(__dirname, "../app/(app)/layout.tsx"), "utf8");
+    expect(app).toMatch(/const home = landingFor\(/);
+    expect(app).toMatch(/<TopBar home=\{`\/\$\{home\}`\}/);
     const admin = readFileSync(resolve(__dirname, "../app/admin/layout.tsx"), "utf8");
     expect(admin).toMatch(/<BackButton home="\/admin" \/>/);
     // exactly one: two would each record every step in the tab's trail

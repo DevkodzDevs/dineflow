@@ -135,3 +135,8 @@ points) — the same dialog the card's name opens. The cards are untouched.
   Lifetime evenly; a guest with no stays gets one "New guest" chip (`[data-guest-new]`) and "Added <date>". The card opens through a
   full-size button under its content (`[data-guest-open]`, `aria-label="Open <name>"`) — `role=button`/`tabIndex` moved there from the
   card div, so the tel link is not nested in a button. Wide screens still open on the Table view; Cards is a tap away.
+
+## 2026-12-19 — /customers is locked to those who hold Customers
+`customers` is in `lib/routeModule.ts` ROUTE_MODULE now; before, any signed-in staff member opened the dining register (names,
+phones, visits, feedback) by typing the address (A-to-Z test F1, 168 of 245 logins). The data is still readable through the API by
+every role of the property — the separate read-policy item (F2), not fixed here. [shell-and-nav.md](shell-and-nav.md)

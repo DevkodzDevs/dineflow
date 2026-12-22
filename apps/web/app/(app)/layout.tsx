@@ -77,7 +77,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
      The same note as a locked module; the menu never offered the row (sections.ts asks the same list). */
   /* the three rules above — a locked module, the owner-only screens, a switched-off add-on — are one function (lib/routeModule.ts
      gateFor), which ModuleGate asks again on a click inside the app, where this layout is not drawn again */
-  const gate = { mods, home: landingFor(s.profile.role, mods, s.profile.position ?? null), reports: reportsAllowed(s.profile), connections: connectionsAllowed(s.profile), features: s.features };
+  /* Reports opens only with the owner's grant as well, so without it Reports is no place to land (2026-12-19, A-to-Z test F6:
+     a Financial Controller, home Reports, was sent round /reports for ever) — homeFor then picks their next section */
+  const landOn = reportsAllowed(s.profile) ? mods : mods.filter((m) => m !== "reports");
+  const home = landingFor(s.profile.role, landOn, s.profile.position ?? null);
+  const gate = { mods, home, reports: reportsAllowed(s.profile), connections: connectionsAllowed(s.profile), features: s.features };
   const to = gateFor(path, gate);
   if (to) redirect(to);
   // the profile avatar opens the property's Settings for whoever may open them, and everyone else's own settings (/me, 2026-10-20)
@@ -123,14 +127,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     {/* the device and the login's saved theme are squared by settleTheme: the newest choice wins and is never put back */}
     <ThemeSync pref={s.theme} />
     <div className="flex min-h-dvh deck" style={s.restaurant.brand_colour ? { ["--color-tint" as string]: s.restaurant.brand_colour } : undefined}>
-      {!lock && <Sidebar name={s.profile.full_name} role={s.profile.role} dept={dept} restaurant={s.restaurant.name} type={s.restaurant.property_type} membership={s.membership} daysLeft={dl} isAdmin={s.isAdmin} grants={s.profile.grants ?? null} features={s.features} enabled={s.restaurant.enabled_modules ?? null} allowed={s.profile.allowed_modules ?? null} logo={s.restaurant.logo_url ?? null} accountHref={accountHref} attend={attend} ember={ember} />}
+      {!lock && <Sidebar home={`/${home}`} name={s.profile.full_name} role={s.profile.role} dept={dept} restaurant={s.restaurant.name} type={s.restaurant.property_type} membership={s.membership} daysLeft={dl} isAdmin={s.isAdmin} grants={s.profile.grants ?? null} features={s.features} enabled={s.restaurant.enabled_modules ?? null} allowed={s.profile.allowed_modules ?? null} logo={s.restaurant.logo_url ?? null} accountHref={accountHref} attend={attend} ember={ember} />}
       <main className="deck-card flex-1 min-w-0 px-4 md:px-8 2xl:px-12 pt-4 pb-[calc(var(--tabbar)+28px)] md:pb-0 md:my-3 md:mr-3"><div className="mx-auto max-w-[var(--page-max)]">
         {/* Master mode is for Master control credentials only: the person must be a platform
             admin AND be standing inside a property they opened from Master control. */}
         {/* one head: Master mode's band over the top bar — on a phone they stay at the top together (.app-head, globals.css) */}
         <div className="app-head">
         {s.isAdmin && s.actingAs && <MasterBanner property={s.restaurant.name} />}
-        {!lock && <TopBar home={`/${landingFor(s.profile.role, mods, s.profile.position ?? null)}`} membership={s.membership} daysLeft={dl} alerts={count} name={s.profile.full_name} accountHref={accountHref} boxSync={boxSync} outlets={s.outlets} role={s.profile.role} ember={ember} chat={chatOn} />}
+        {!lock && <TopBar home={`/${home}`} membership={s.membership} daysLeft={dl} alerts={count} name={s.profile.full_name} accountHref={accountHref} boxSync={boxSync} outlets={s.outlets} role={s.profile.role} ember={ember} chat={chatOn} />}
         </div>
         {/* a new version is live: what changed, and Update (UpdateNotice.tsx, /api/version) */}
         {!lock && <UpdateNotice />}
