@@ -196,3 +196,7 @@ detail.)
   A-to-Z test (resort access, the workflow suites, the design pass) and the load test wait for staging. Done on live before the
   stop: restaurant access (47 positions), hotel access (23 of 96), the API read check.
   [testing-and-gates.md](sections/testing-and-gates.md)
+
+- 2026-12-19 — **Room types and their rates are changed by the owner, a manager or a supervisor only (0245).** Anyone holding
+  Rooms (a room attendant does) could edit a type's base rate from the Rooms screen and through the API; rates are money.
+  [rooms-and-reservations.md](sections/rooms-and-reservations.md)

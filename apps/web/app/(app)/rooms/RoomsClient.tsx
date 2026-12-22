@@ -17,7 +17,7 @@ const CONDITION_DOT: Record<string, string> = { dirty: "bg-chili", clean: "bg-sa
 type RT = { id: string; name: string; base_rate: number; capacity: number };
 type Bk = { id: string; room_id: string; check_out: string; guests: { full_name: string } | null };
 
-export function RoomsClient({ rooms, types, bookings }: { rooms: Room[]; types: RT[]; bookings: Bk[] }) {
+export function RoomsClient({ rooms, types, bookings, rates = true }: { rooms: Room[]; types: RT[]; bookings: Bk[]; /** may change room types and rates (0245) */ rates?: boolean }) {
   const [pending, start] = useTransition();
   const [edit, setEdit] = useState<Partial<Room> | null>(null); const [typeSheet, setTypeSheet] = useState(false); const [err, setErr] = useState<string | null>(null);
   useLive(["rooms"].map(String));
@@ -28,7 +28,7 @@ export function RoomsClient({ rooms, types, bookings }: { rooms: Room[]; types: 
     <div className="space-y-6">
       <div className="toolbar"><Rail wrapClassName="flex flex-1" className="toolbar-group text-xs font-semibold" label="Rooms by state">
         {[["available", "Ready", "bg-card border border-line"], ["occupied", "Occupied", "bg-ink text-on-label"], ["reserved", "Arriving", "border border-dashed border-champagne bg-card"], ["cleaning", "Cleaning", "bg-sky-2"], ["maintenance", "Maintenance", "bg-chili-2 text-chili"]].map(([k, l, c]) => <span key={k} className={cn("rounded-full px-3 py-1.5", c)}>{l} <span className="num opacity-70">{counts(k)}</span></span>)}
-        </Rail><div className="toolbar-group toolbar-end"><Button variant="outline" onClick={() => setTypeSheet(true)}>Room types & rates</Button><Button data-kbd-new onClick={() => setEdit({ floor: floors.at(-1) ?? 1 })}><Plus size={16} /> Room</Button></div>
+        </Rail><div className="toolbar-group toolbar-end">{rates && <Button variant="outline" onClick={() => setTypeSheet(true)}>Room types & rates</Button>}<Button data-kbd-new onClick={() => setEdit({ floor: floors.at(-1) ?? 1 })}><Plus size={16} /> Room</Button></div>
       </div>
       {floors.map((f) => (
         <section key={f}><div className="text-xs font-semibold uppercase tracking-[0.16em] text-steel mb-3">Floor {f}</div>
@@ -84,7 +84,7 @@ export function RoomsClient({ rooms, types, bookings }: { rooms: Room[]; types: 
           hint={types.length ? `${types.length} room type${types.length === 1 ? "" : "s"} ready` : "Deluxe, Suite, Villa…"}
           actions={types.length
             ? <Button onClick={() => setEdit({ floor: floors.at(-1) ?? 1 })}><Plus size={16} /> Add a room</Button>
-            : <Button onClick={() => { setEdit(null); setErr(null); setTypeSheet(true); }}><Plus size={16} /> Add a room type</Button>} />
+            : rates ? <Button onClick={() => { setEdit(null); setErr(null); setTypeSheet(true); }}><Plus size={16} /> Add a room type</Button> : null} />
       )}
 
       <Sheet open={!!edit} onClose={() => setEdit(null)} title={edit?.id ? `Room ${edit.number}` : "New room"}>
@@ -97,7 +97,7 @@ export function RoomsClient({ rooms, types, bookings }: { rooms: Room[]; types: 
               {types.map((t) => <option key={t.id} value={t.id}>{t.name} · {formatINR(Number(t.base_rate))}</option>)}
             </select>
           </Field>
-          {types.length === 0 && <Button type="button" variant="outline" onClick={() => { setEdit(null); setErr(null); setTypeSheet(true); }}><Plus size={14} /> Add a room type</Button>}
+          {types.length === 0 && rates && <Button type="button" variant="outline" onClick={() => { setEdit(null); setErr(null); setTypeSheet(true); }}><Plus size={14} /> Add a room type</Button>}
           <Field label="Notes"><input name="notes" defaultValue={edit?.notes ?? ""} placeholder="Sea view, connecting door…" /></Field>
           {err && <p className="text-sm text-chili">{err}</p>}
           <div className="flex gap-2"><Button className="flex-1" disabled={pending}>Save</Button>{edit?.id && edit.status === "available" && <Button type="button" variant="danger" onClick={() => start(async () => { const r = await needsLine(() => deleteRoom(edit.id!)); if ("error" in r) return void setErr(r.error!); setEdit(null); })}><Trash2 size={16} /></Button>}</div>

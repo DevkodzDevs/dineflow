@@ -246,3 +246,9 @@ already chosen, or one that fits the party."
 - The Reservations offline note (`[data-offline-res]`) starts **"DineFlow's server is not answering — …"** instead of "No internet — …" when the app is out because
   the database or the server is down and the internet is fine (`offLead(why)`, lib/offline/OfflineProvider.tsx; shell-and-nav.md,
   same date). The rest of the note is unchanged; with no line at all it still says "No internet". `pillshots.mjs` checks it.
+
+## 2026-12-19 — room types and rates: owner, manager, supervisor (0245)
+"Room types & rates" (and "Add a room type") are drawn only for the owner, a manager or a supervisor (`rooms/page.tsx` → `rates`);
+`saveRoomType` asks for the row back and says "Only the owner, a manager or a supervisor can change room types and rates." when
+the fence refuses (42501 on insert, no row on update). A room attendant holding Rooms could set every rate to ₹1 (A-to-Z test F7).
+[data-and-rls.md](data-and-rls.md)

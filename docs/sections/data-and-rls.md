@@ -2097,3 +2097,16 @@ the app's server counts the visitor first.
   without a client id the old refusal; a 5-day-old time and a future time replaced by now; an order on another stay still
   refused; an order with its bill out refused; a chef refused 42501; another property's owner refused; a cashier may post;
   after check-out the landed posting answers done, a new one is refused; anon cannot execute; then no `dry43` property left.
+
+## 0245 — role fences on five hotel and stock tables (2026-12-19)
+Found by the A-to-Z test (F7) on staging, policies identical to live: a room attendant set every room type's base_rate to 1 and
+deleted them all (module wall: Rooms); a front office associate deleted all 392 rate_inventory rows (its roles list had frontdesk);
+a cashier deleted labour_payments; a store keeper deleted purchases and their lines. 0245 adds restrictive policies only:
+- `rate_inventory` — no direct insert, update or delete (the rate screens use definer RPCs).
+- `purchases`, `purchase_items`, `labour_payments` — no direct update or delete; the screens' inserts are unchanged.
+- `room_types` — insert and update only for owner, manager, supervisor; no direct delete (no screen deletes one).
+No caller-run function writes these; none has FORCE RLS, so definer RPCs, the service role and the property-delete cascade are
+untouched. Checked with the test's rolled-back writes per login (before → after): room_attendant room_types u4 d4 → u0 d0;
+front_office_associate rate_inventory d392 → 0; fnb_cashier labour_payments d7 → 0; store_keeper purchases d7 → 0; owner and
+general manager still update room types. `guests` updates by the front desk are left as they are (their job).
+Applied on staging 2026-12-19; **not yet on live**.

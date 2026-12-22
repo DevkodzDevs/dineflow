@@ -30,5 +30,10 @@ export async function deleteRoom(id: string) {
 export async function saveRoomType(fd: FormData) {
   const s = await createClient(); const id = fd.get("id") as string | null;
   const row = { name: String(fd.get("name")), base_rate: Number(fd.get("base_rate") || 0), capacity: Number(fd.get("capacity") || 2) };
-  const { error } = await (id ? s.from("room_types").update(row).eq("id", id) : s.from("room_types").insert(row)); if (error) return { error: error.message }; bump(); return { ok: true };
+  /* room types carry the rate: the owner, a manager or a supervisor (0245 — a room attendant could set every rate to ₹1,
+     A-to-Z test F7). A refused insert is 42501; a refused update changes no row, so the count is checked. */
+  const who = "Only the owner, a manager or a supervisor can change room types and rates.";
+  const r = await (id ? s.from("room_types").update(row).eq("id", id).select("id") : s.from("room_types").insert(row).select("id"));
+  if (r.error?.code === "42501") return { error: who };
+  const bad = wrote(r, who); if (bad) return bad; bump(); return { ok: true };
 }
