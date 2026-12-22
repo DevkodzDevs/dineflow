@@ -47,8 +47,13 @@ async function cloudNightly(db: SupabaseClient): Promise<Part> {
   if (error || !s) return part({ error: error?.message ?? "The backup settings could not be read — apply migration 0172." }, 500);
   if (!s.nightly) return part({ skipped: "The nightly backup is switched off in Master control → Data." });
 
-  const r = await runBackup(db, { kind: "nightly", includeFiles: s.include_files, filesCapMb: s.files_cap_mb });
-  if (!r.ok) return part({ ...r }, 500);
+  /* Up to three tries (2026-12-19, A-to-Z test F3b): on 2026-12-18 one slow minute on the database — "canceling statement due to
+     statement timeout" — lost the night's copy, and every night before had taken 19–29 s. A try that fails stays in Records as
+     failed; the waits (30 s, then 60 s) and the 150 s budget keep the three inside the route's 300 s. */
+  const t0 = Date.now(); const run = () => runBackup(db, { kind: "nightly", includeFiles: s.include_files, filesCapMb: s.files_cap_mb });
+  let r = await run(); let tries = 1;
+  while (!r.ok && tries < 3 && Date.now() - t0 < 150_000) { await new Promise((ok) => setTimeout(ok, 30_000 * tries)); r = await run(); tries++; }
+  if (!r.ok) return part({ ...r, tries }, 500);
   const checked = await verifyStored(db, r.id);
   const pruned = await pruneBackups(db, s.keep_count).catch(() => 0);
   const offsite = s.offsite_on ? await offsiteCopy(db, r.id) : null;
@@ -59,7 +64,7 @@ async function cloudNightly(db: SupabaseClient): Promise<Part> {
     const { data } = await db.rpc("data_cleanup", { p_days: Object.fromEntries(rules.map(([k, v]) => [k, v.days ?? null])), p_apply: true, p_only: rules.map(([k]) => k) });
     cleanup = data;
   }
-  return part({ ok: true, id: r.id, size: r.size, rows: r.rows, ms: r.ms, checked, pruned, offsite, cleanup });
+  return part({ ok: true, id: r.id, size: r.size, rows: r.rows, ms: r.ms, tries, checked, pruned, offsite, cleanup });
 }
 
 /** One wake for each Cloud Box that is due one. Never throws: the cloud's nightly has already run, and a box is a bonus copy. */

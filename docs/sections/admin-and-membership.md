@@ -771,3 +771,11 @@ No migration: the backup is a `manual` one with a fixed label.
   button 44 · `release.mjs --dry-run` refuses an uncommitted tree and an unpushed commit.
 
 - 2026-12-17 — The Try Demo dialog says "The main screens, ready to try for 8 hours. No sign-up." (it said "The full app"; the demo's module list is the slim one of 0052 — decisions.md).
+
+## 2026-12-19 — the nightly tries three times, and one failed night shows in the Advisor
+- `app/api/cron/backup/route.ts`: `runBackup` up to three times, 30 s then 60 s apart, within a 150 s budget (the route has 300 s);
+  each failed try stays in Records as failed; the answer carries `tries`. On 2026-12-18 one slow minute ("canceling statement due
+  to statement timeout") lost the night's copy — every night before took 19–29 s (A-to-Z test F3b).
+- `lib/backup/advisor.ts` `records.last_nightly_failed` (the newest finished nightly record failed); `advisor-rules.ts` adds a
+  **bad** finding "Last night's backup failed" → Records. It used to warn only at two failures in a week. Test in advisor.test.ts.
+  Still not a push or an email: the owner sees it in Master control → Data.

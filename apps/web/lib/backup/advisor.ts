@@ -26,7 +26,7 @@ export type Facts = {
   env: { cron: boolean; serviceRole: boolean; ai: boolean };
   cleanup: { total: number; rules: Record<string, { rows: number; days: number }> };
   health: { connections: number; max_connections: number; cache_heap: number | null; longest_s: number; deadlocks: number; xid_pct: number; unused_indexes: number; dead_rows_top: { name: string; dead: number }[] } | null;
-  records: { done: number; failed_7d: number; unchecked: number; check_failed: number; file_gone: number; last_nightly_at: string | null };
+  records: { done: number; failed_7d: number; unchecked: number; check_failed: number; file_gone: number; last_nightly_at: string | null; /** the newest nightly run failed, every try (A-to-Z test F3b) */ last_nightly_failed?: boolean };
 };
 export type Finding = { level: "ok" | "warn" | "bad"; key: string; title: string; detail: string; fix?: string; href?: string };
 
@@ -53,7 +53,8 @@ export async function collectFacts(db: Db, env: { cron: boolean; serviceRole: bo
     cleanup: cleanup ?? { total: 0, rules: {} },
     health: health ? { connections: health.connections, max_connections: health.max_connections, cache_heap: health.cache_heap, longest_s: health.longest_s, deadlocks: health.db?.deadlocks ?? 0, xid_pct: (health.xid_age / 2e9) * 100, unused_indexes: health.unused_indexes?.count ?? 0, dead_rows_top: (health.vacuum ?? []).slice(0, 3) } : null,
     records: { done: rec.filter((r) => r.status === "done").length, failed_7d: rec.filter((r) => r.status === "failed" && Date.parse(r.started_at) > week).length, unchecked: rec.filter((r) => r.status === "done" && r.verify_ok == null).length,
-      check_failed: rec.filter((r) => r.verify_ok === false).length, file_gone: rec.filter((r) => r.on_disk === false).length, last_nightly_at: rec.find((r) => r.kind === "nightly" && r.status === "done")?.started_at ?? null },
+      check_failed: rec.filter((r) => r.verify_ok === false).length, file_gone: rec.filter((r) => r.on_disk === false).length, last_nightly_at: rec.find((r) => r.kind === "nightly" && r.status === "done")?.started_at ?? null,
+      last_nightly_failed: rec.find((r) => r.kind === "nightly" && r.status !== "running")?.status === "failed" },
   };
 }
 

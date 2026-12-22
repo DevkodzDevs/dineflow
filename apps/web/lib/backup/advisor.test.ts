@@ -44,6 +44,10 @@ describe("the advisor's findings", () => {
     expect(f.find((x) => x.key === "cleanup")?.title).toMatch(/5,000 old rows/);
     expect(findings({ ...base, db_bytes: 505e6 }, now).find((x) => x.key === "space")?.level).toBe("bad");   // 500 MiB is the limit
   });
+  it("says so the morning after one failed nightly, not only after two (A-to-Z test F3b)", () => {
+    expect(findings({ ...base, records: { ...base.records, failed_7d: 1, last_nightly_failed: true } }, now).find((x) => x.key === "nightly-failed")?.level).toBe("bad");
+    expect(findings(base, now).some((x) => x.key === "nightly-failed")).toBe(false);
+  });
   it("sorts serious first", () => {
     const f = findings({ ...base, db_bytes: 505e6, records: { ...base.records, check_failed: 1 } }, now);
     expect(f.map((x) => x.level[0]).join("")).toMatch(/^b+w*o*$/);
