@@ -1,12 +1,13 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { AlertCircle, Check, Mic, SendHorizontal, Volume2, VolumeX } from "lucide-react";
+import { Languages, SendHorizontal, Volume2, VolumeX } from "lucide-react";
 import { tap } from "@/components/ui";
-import { LANG_COOKIE, readLang, scriptOf } from "@/lib/say";
 import type { PetHost } from "@/lib/pet-robot/host";
 import { hush, setVoice, speak, voiceOn } from "@/lib/madz/voice";
 import { press, type Act } from "@/lib/madz/press";
+import { PREFS, type Lang, type ReplyPref } from "@/lib/madz/commands";
+import { micOf, readReply, REPLY_EVENT, REPLY_LABEL, setReply, uiOf } from "@/lib/madz/reply";
 import type { RobotSpot } from "./MadzTalk";
 
 export type MadzBubbleProps = {
@@ -17,53 +18,71 @@ export type MadzBubbleProps = {
   again: number; onClose: () => void;
 };
 type Tone = "ok" | "info" | "err";
-type Lang = "en" | "ta";
 type Phase = "listening" | "thinking" | "doing" | "reply" | "typing";
 type Rec = { lang: string; interimResults: boolean; continuous: boolean; start: () => void; stop: () => void; abort: () => void;
   onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null;
   onend: (() => void) | null; onerror: ((e: { error?: string }) => void) | null };
-type Reply = { say?: string; en?: string; tone?: Tone; go?: string; act?: Act };
+type Reply = { say?: string; en?: string; tone?: Tone; go?: string; act?: Act; lang?: Lang };
 
-const LANG_KEY = "df-madz-lang";
-const firstLang = (): Lang => {
-  try { const v = localStorage.getItem(LANG_KEY); if (v === "ta" || v === "en") return v; } catch { /* none */ }
-  const c = document.cookie.split("; ").find((x) => x.startsWith(LANG_COOKIE + "="))?.split("=")[1];
-  return scriptOf(readLang(c ? decodeURIComponent(c) : null)) === "ta" ? "ta" : "en";
-};
 const Ctor = () => {
   if (typeof window === "undefined") return null;
   const w = window as unknown as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec };
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 };
 const MOVE: Record<Tone, string> = { ok: "Excited", info: "Happy", err: "Surprised" };
-const SAY = {
-  listen: { en: "Listening…", ta: "சொல்லுங்க…" },
-  think: { en: "Hmm…", ta: "ம்ம்…" },
-  type: { en: "Type to Madz", ta: "Madz-க்கு type பண்ணுங்க" },
-  offline: { en: "I couldn't reach the server. Try again.", ta: "Server-ஐ அடைய முடியல. மறுபடி try பண்ணுங்க." },
-  blocked: { en: "The mic is blocked. Type instead.", ta: "Mic block ஆயிருக்கு. Type பண்ணுங்க." },
-  quiet: { en: "I didn't catch that. Double-tap me again.", ta: "சரியா கேக்கல. மறுபடி double-tap பண்ணுங்க." },
+type T3 = Record<Lang, string>;
+const SAY: Record<string, T3> = {
+  listen: { en: "Go on — “is room 102 clean?”", mix: "சொல்லுங்க — “room 102 clean-ஆ?”", ta: "சொல்லுங்க — “அறை 102 சுத்தமா?”" },
+  type: { en: "Ask Madz…", mix: "Madz-கிட்ட கேளுங்க…", ta: "Madz-இடம் கேளுங்க…" },
+  offline: { en: "I couldn't reach the server. Try again.", mix: "Server-ஐ அடைய முடியல. மறுபடி try பண்ணுங்க.", ta: "சர்வரை அடைய முடியல. மறுபடி முயற்சி பண்ணுங்க." },
+  blocked: { en: "The mic is blocked. Type instead.", mix: "Mic block ஆயிருக்கு. Type பண்ணுங்க.", ta: "மைக் தடுக்கப்பட்டிருக்கு. எழுதிக் கேளுங்க." },
+  quiet: { en: "I didn't catch that. Double-tap me again.", mix: "சரியா கேக்கல. மறுபடி double-tap பண்ணுங்க.", ta: "சரியா கேட்கல. மறுபடி ரெண்டு தடவை தட்டுங்க." },
+};
+/** the small word next to Madz's name: what it is doing */
+const STATUS: Record<string, T3> = {
+  listening: { en: "Listening", mix: "கேக்குறேன்", ta: "கேட்கிறேன்" },
+  thinking: { en: "Thinking", mix: "யோசிக்கிறேன்", ta: "யோசிக்கிறேன்" },
+  doing: { en: "On it", mix: "செய்றேன்", ta: "செய்கிறேன்" },
+  speaking: { en: "Speaking", mix: "பேசுறேன்", ta: "பேசுகிறேன்" },
+  ok: { en: "Done", mix: "முடிஞ்சது", ta: "முடிந்தது" },
+  err: { en: "Oops", mix: "அச்சோ", ta: "அச்சோ" },
+  info: { en: "Madz", mix: "Madz", ta: "Madz" },
+  typing: { en: "Type it", mix: "Type பண்ணுங்க", ta: "எழுதுங்க" },
 };
 
+/** Madz's little face in the bubble: two eyes that blink, look up while it listens, look about while it thinks, smile when done. */
+function Face({ mood }: { mood: string }) {
+  return (
+    <span className="madz-face" data-mood={mood} aria-hidden>
+      <span className="madz-eye" /><span className="madz-eye" />
+    </span>
+  );
+}
+
 /**
- * Madz's speech bubble (2026-12-23, the owner: "no big message box — a small doodle bubble over the robot's head, and say the
- * answer out loud, in Tamil or English like a person"). It sits over the robot's head and follows it as it moves; it never
- * takes the page's taps except on itself. Double-tap the robot: it listens (EN or த — the chip switches and is remembered).
- * The answer pops up short, is spoken, and fades a few seconds after the voice ends; tap the bubble to close it sooner.
+ * Madz's speech bubble (2026-12-23; redrawn 2026-12-24, the owner: "make it more creative and modern, and let me set the reply
+ * language"). A small glass bubble over the robot's head with a living colour ring, Madz's face and a word for what it is
+ * doing; it follows the robot as it moves and never takes the page's taps except on itself. Double-tap the robot: it
+ * listens. The answer lights up word by word as it is spoken, then fades a few seconds after the voice ends; tap the bubble
+ * to close it sooner. The language pill picks the reply language (Auto, English, தமிழ், Mix) — lib/madz/reply.ts.
  * When the answer is "I'll do it", the robot flies to the real button on the screen and presses it (lib/madz/press.ts).
  */
 export function MadzBubble({ host, spot, watch, again, onClose }: MadzBubbleProps) {
   const router = useRouter(), path = usePathname();
   const [phase, setPhase] = useState<Phase>("listening");
-  const [lang, setLangState] = useState<Lang>(firstLang);
+  const [pref, setPrefState] = useState<ReplyPref>(readReply);
+  const [picking, setPicking] = useState(false);
   const [heard, setHeard] = useState("");
-  const [msg, setMsg] = useState<{ text: string; tone: Tone }>({ text: "", tone: "info" });
+  const [msg, setMsg] = useState<{ text: string; tone: Tone; lang: Lang }>({ text: "", tone: "info", lang: "en" });
+  const [lit, setLit] = useState(1);              // how much of the answer has been said, 0–1 (the words light up)
+  const [talking, setTalking] = useState(false);
   const [text, setText] = useState("");
   const [voice, setVoiceState] = useState(voiceOn);
   const wrap = useRef<HTMLDivElement>(null), bub = useRef<HTMLDivElement>(null), input = useRef<HTMLInputElement>(null);
   const rec = useRef<Rec | null>(null), hide = useRef<number | null>(null), hover = useRef(false), job = useRef(0);
-  const pathRef = useRef(path), langRef = useRef(lang);
-  useEffect(() => { pathRef.current = path; langRef.current = lang; });
+  const pathRef = useRef(path), prefRef = useRef(pref);
+  useEffect(() => { pathRef.current = path; prefRef.current = pref; });
+  const ui = uiOf(pref);
   const move = useCallback((name: string) => { try { host.current?.perform(name); } catch { /* restarting */ } }, [host]);
 
   /* follow the robot's head */
@@ -72,17 +91,24 @@ export function MadzBubble({ host, spot, watch, again, onClose }: MadzBubbleProp
       const w = wrap.current, b = bub.current; if (!w || !b) return;
       if (!s) { w.style.opacity = "0"; return; }
       const vw = innerWidth, bw = b.offsetWidth, bh = b.offsetHeight;
-      const headTop = s.y - s.h * 0.92, under = headTop - bh - 18 < 8;     // no room above: hang under the feet instead
+      const headTop = s.y - s.h * 0.92, under = headTop - bh - 30 < 8;     // no room above: hang under the feet instead
       const left = Math.max(8, Math.min(vw - bw - 8, s.x - bw / 2));
-      const top = under ? Math.min(innerHeight - bh - 8, s.y + 12) : headTop - bh - 14;
+      const top = under ? Math.min(innerHeight - bh - 8, s.y + 24) : headTop - bh - 26;
       w.style.opacity = "1";
       w.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
-      b.style.setProperty("--tail", `${Math.max(18, Math.min(bw - 18, s.x - left))}px`);
+      b.style.setProperty("--tail", `${Math.max(22, Math.min(bw - 22, s.x - left))}px`);
       b.dataset.under = under ? "1" : "";
     };
     place(spot.current);
     return watch(place);
-  }, [spot, watch, phase, msg, heard]);
+  }, [spot, watch, phase, msg, heard, picking]);
+
+  /* the reply language changed in Settings (or another bubble) */
+  useEffect(() => {
+    const sync = () => setPrefState(readReply());
+    window.addEventListener(REPLY_EVENT, sync);
+    return () => window.removeEventListener(REPLY_EVENT, sync);
+  }, []);
 
   const later = useCallback((ms: number) => {
     if (hide.current) window.clearTimeout(hide.current);
@@ -90,45 +116,58 @@ export function MadzBubble({ host, spot, watch, again, onClose }: MadzBubbleProp
   }, [onClose]);
   const stopLater = () => { if (hide.current) { window.clearTimeout(hide.current); hide.current = null; } };
 
+  /** light the words of `say` as it is spoken; with no voice, light them as if read at a quick pace */
+  const sayIt = useCallback(async (say: string, en: string, l: Lang, n: number) => {
+    setLit(0); setTalking(true);
+    const spokeIt = await speak(say, en, l, (p) => { if (n === job.current) setLit(p); });
+    if (!spokeIt && n === job.current) {
+      const steps = Math.min(40, Math.max(8, Math.round(say.length / 3)));
+      for (let i = 1; i <= steps && n === job.current; i++) { setLit(i / steps); await new Promise((r) => window.setTimeout(r, 24)); }
+    }
+    if (n === job.current) { setLit(1); setTalking(false); }
+  }, []);
+
   /* show and say one answer */
   const answer = useCallback(async (say: string, en: string, tone: Tone, l: Lang, n: number) => {
     if (n !== job.current) return;
-    setMsg({ text: say, tone }); setPhase("reply"); move(MOVE[tone]);
-    bub.current?.animate([{ transform: "scale(.6) rotate(-3deg)", opacity: 0 }, { transform: "scale(1.06) rotate(1deg)", opacity: 1, offset: 0.6 }, { transform: "none", opacity: 1 }], { duration: 320, easing: "ease-out" });
+    setMsg({ text: say, tone, lang: l }); setPhase("reply"); setPicking(false); move(MOVE[tone]);
+    bub.current?.animate([{ transform: "translateY(8px) scale(.82)", opacity: 0 }, { transform: "translateY(-2px) scale(1.03)", opacity: 1, offset: 0.62 }, { transform: "none", opacity: 1 }],
+      { duration: 380, easing: "cubic-bezier(.2,.9,.3,1.2)" });
     stopLater();
-    await speak(say, en, l);
+    await sayIt(say, en, l, n);
     if (n === job.current) later(tone === "err" ? 6000 : 4000);
-  }, [later, move]);
+  }, [later, move, sayIt]);
 
-  const ask = useCallback(async (said: string, l: Lang) => {
+  const ask = useCallback(async (said: string) => {
     const q = said.trim(); if (!q) { setPhase("typing"); return; }
-    const n = ++job.current;
-    stopLater(); hush(); setText(""); setHeard(q); setPhase("thinking"); move("Thinking");
+    const n = ++job.current, p = prefRef.current, u = uiOf(p);
+    stopLater(); hush(); setText(""); setHeard(q); setPhase("thinking"); setPicking(false); move("Thinking");
     let r: Reply;
-    try { r = await (await fetch("/api/madz", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: q, lang: l }) })).json(); }
-    catch { r = { say: SAY.offline[l], en: SAY.offline.en, tone: "err" }; }
+    try { r = await (await fetch("/api/madz", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: q, lang: p }) })).json(); }
+    catch { r = { say: SAY.offline[u], en: SAY.offline.en, tone: "err", lang: u }; }
     if (n !== job.current) return;
     const tone: Tone = r.tone === "ok" || r.tone === "err" ? r.tone : "info";
     const said2 = r.say || "OK", en = r.en || said2;
-    const al: Lang = /[\u0B80-\u0BFF]/.test(said2) ? "ta" : l;
+    const l: Lang = r.lang === "ta" || r.lang === "mix" || r.lang === "en" ? r.lang : /[\u0B80-\u0BFF]/.test(said2) ? "mix" : "en";
     if (r.act) {
-      setMsg({ text: said2, tone: "info" }); setPhase("doing");
-      void speak(said2, en, al);
-      const done = await press(r.act, { path: pathRef.current, go: (p) => router.push(p), host });
+      setMsg({ text: said2, tone: "info", lang: l }); setPhase("doing"); setLit(1);
+      void speak(said2, en, l);
+      const done = await press(r.act, { path: pathRef.current, go: (to) => router.push(to), host });
       if (n !== job.current) return;
-      await answer(al === "ta" ? done.ta : done.en, done.en, done.ok ? "ok" : "err", al, n);
+      await answer(done[l], done.en, done.ok ? "ok" : "err", l, n);
       return;
     }
-    void answer(said2, en, tone, al, n);
+    void answer(said2, en, tone, l, n);
     if (r.go && /^\/[a-z0-9/-]*$/.test(r.go) && r.go !== pathRef.current) { const go = r.go; window.setTimeout(() => router.push(go), 700); }
   }, [answer, host, move, router]);
 
   const listen = useCallback(() => {
-    const C = Ctor(); stopLater(); hush(); ++job.current;
+    const C = Ctor(); stopLater(); hush(); ++job.current; setTalking(false);
     if (!C) { setPhase("typing"); window.setTimeout(() => input.current?.focus(), 30); return; }
     { const old = rec.current; rec.current = null; try { old?.abort(); } catch { /* none */ } }
-    const l = langRef.current;
-    const r = new C(); r.lang = l === "ta" ? "ta-IN" : "en-IN"; r.interimResults = true; r.continuous = false; rec.current = r;
+    { const saved = readReply(); if (saved !== prefRef.current) { prefRef.current = saved; setPrefState(saved); } }   // changed on another screen or tab
+    const u = uiOf(prefRef.current);
+    const r = new C(); r.lang = micOf(prefRef.current) === "ta" ? "ta-IN" : "en-IN"; r.interimResults = true; r.continuous = false; rec.current = r;
     let final = "", failed = false;
     r.onresult = (e) => {
       let t = ""; for (let i = 0; i < e.results.length; i++) { t += e.results[i][0].transcript; if (e.results[i].isFinal) final = t; }
@@ -138,15 +177,15 @@ export function MadzBubble({ host, spot, watch, again, onClose }: MadzBubbleProp
       if (rec.current !== r) return;                // stopped on purpose (a new language, typing instead)
       failed = true;
       if (e.error === "not-allowed" || e.error === "service-not-allowed" || e.error === "audio-capture") {
-        setPhase("typing"); setMsg({ text: SAY.blocked[l], tone: "err" }); window.setTimeout(() => input.current?.focus(), 30);
-      } else void answer(SAY.quiet[l], SAY.quiet.en, "info", l, job.current);
+        setPhase("typing"); setMsg({ text: SAY.blocked[u], tone: "err", lang: u }); window.setTimeout(() => input.current?.focus(), 30);
+      } else void answer(SAY.quiet[u], SAY.quiet.en, "info", u, job.current);
     };
     r.onend = () => {
       if (rec.current !== r) return;
       rec.current = null;
-      if (final) void ask(final, l); else if (!failed) void answer(SAY.quiet[l], SAY.quiet.en, "info", l, job.current);
+      if (final) void ask(final); else if (!failed) void answer(SAY.quiet[u], SAY.quiet.en, "info", u, job.current);
     };
-    setHeard(""); setMsg({ text: "", tone: "info" }); setPhase("listening"); tap();
+    setHeard(""); setMsg({ text: "", tone: "info", lang: u }); setPhase("listening"); tap();
     try { r.start(); } catch { setPhase("typing"); }
   }, [answer, ask]);
 
@@ -165,49 +204,96 @@ export function MadzBubble({ host, spot, watch, again, onClose }: MadzBubbleProp
     return () => { window.removeEventListener("keydown", key); stopLater(); hush(); ++jobs.current; const r = rec.current; rec.current = null; try { r?.abort(); } catch { /* none */ } };
   }, [onClose]);
 
-  const pickLang = (l: Lang) => {
-    setLangState(l); langRef.current = l; try { localStorage.setItem(LANG_KEY, l); } catch { /* this visit */ }
-    if (phase === "listening") { const r = rec.current; rec.current = null; try { r?.abort(); } catch { /* none */ } window.setTimeout(listen, 60); }
+  const pickPref = (p: ReplyPref) => {
+    const micChanged = micOf(p) !== micOf(prefRef.current);
+    setPrefState(p); prefRef.current = p; setReply(p); setPicking(false); tap();
+    if (phase === "listening" && micChanged) { const r = rec.current; rec.current = null; try { r?.abort(); } catch { /* none */ } window.setTimeout(listen, 60); }
+    if (phase === "reply") later(4000);
   };
+  const openPicker = () => { setPicking((v) => !v); stopLater(); };
 
-  const toggleVoice = () => { const on = !voice; setVoice(on); setVoiceState(on); };
+  const toggleVoice = () => { const on = !voice; setVoice(on); setVoiceState(on); if (!on) { setTalking(false); setLit(1); } };
   const tapBubble = () => {
+    if (picking) { setPicking(false); return; }
     if (phase === "reply") { onClose(); return; }
     if (phase === "listening") { const r = rec.current; rec.current = null; try { r?.abort(); } catch { /* none */ } setPhase("typing"); window.setTimeout(() => input.current?.focus(), 30); }
   };
 
-  const chip = "grid size-11 shrink-0 place-items-center rounded-full text-[13px] font-bold";
-  const toneIcon = msg.tone === "ok" ? <Check size={16} aria-hidden className="mt-[3px] shrink-0 text-[var(--color-green)]" />
-    : msg.tone === "err" ? <AlertCircle size={16} aria-hidden className="mt-[3px] shrink-0 text-[var(--color-red)]" /> : null;
+  const status = phase === "reply" ? (talking ? STATUS.speaking : STATUS[msg.tone]) : STATUS[phase];
+  const statusLang = phase === "reply" || phase === "doing" ? msg.lang : ui;
+  const mood = phase === "reply" ? (talking ? "talk" : msg.tone) : phase;
+  /* the answer as words, each lit once the voice has reached it */
+  const parts = msg.text.split(/(\s+)/), total = msg.text.length || 1;
+  let at = 0;
+  const icon = "grid size-11 shrink-0 place-items-center rounded-full";
 
   return (
     <div ref={wrap} className="pointer-events-none fixed left-0 top-0 z-40" style={{ opacity: 0, transition: "transform .2s linear, opacity .15s" }} aria-live="polite">
-      <div ref={bub} data-madz-bubble data-madz-state={phase} data-madz-tone={phase === "reply" ? msg.tone : undefined} role="status"
+      <div ref={bub} data-madz-bubble data-madz-state={phase} data-madz-tone={phase === "reply" ? msg.tone : undefined} data-madz-talking={talking ? "1" : undefined} role="status"
         onClick={(e) => { if ((e.target as HTMLElement).closest("button, input, form")) return; tapBubble(); }}
         onPointerEnter={() => { hover.current = true; }} onPointerLeave={() => { hover.current = false; }}
-        className="madz-bubble pointer-events-auto relative flex w-max max-w-[min(300px,80vw)] items-start gap-2 px-3.5 py-2.5 text-[14.5px] font-semibold leading-snug">
-        {phase === "listening" && <>
-          <span className="flex h-11 items-center gap-1.5" aria-hidden><Mic size={16} />{[0, 1, 2, 3].map((i) => <span key={i} className="madz-bar" style={{ animationDelay: `${i * 0.11}s` }} />)}</span>
-          <span className="min-w-0 self-center" data-madz-heard>{heard || SAY.listen[lang]}</span>
-          <span className="ml-1 flex shrink-0 gap-0.5 self-center">
-            <button type="button" onClick={() => pickLang("en")} aria-pressed={lang === "en"} aria-label="Speak English" data-madz-lang="en" className={chip} style={lang === "en" ? { background: "var(--color-paper-ink)", color: "var(--color-paper)" } : undefined}>EN</button>
-            <button type="button" onClick={() => pickLang("ta")} aria-pressed={lang === "ta"} aria-label="தமிழில் பேசுங்க" data-madz-lang="ta" className={chip} style={lang === "ta" ? { background: "var(--color-paper-ink)", color: "var(--color-paper)" } : undefined}>த</button>
-          </span>
-        </>}
-        {phase === "thinking" && <span className="flex h-11 items-center gap-2"><span className="flex gap-1" aria-hidden>{[0, 1, 2].map((i) => <span key={i} className="madz-dot" style={{ animationDelay: `${i * 0.13}s` }} />)}</span><span className="max-w-[200px] truncate font-medium opacity-70">{heard || SAY.think[lang]}</span></span>}
-        {(phase === "doing" || phase === "reply") && <>
-          {phase === "doing" ? <span className="madz-dot mt-[7px] shrink-0" aria-hidden /> : toneIcon}
-          <span className="min-w-0 self-center py-[11px]" data-madz-reply={phase === "reply" ? msg.tone : undefined}>{msg.text}</span>
-          {phase === "reply" && <button type="button" onClick={toggleVoice} aria-pressed={voice} aria-label={voice ? "Turn Madz's voice off" : "Turn Madz's voice on"} data-madz-voice className={chip + " -mr-1.5 opacity-70 hover:opacity-100"}>{voice ? <Volume2 size={17} /> : <VolumeX size={17} />}</button>}
-        </>}
-        {phase === "typing" && (
-          <form className="flex items-center gap-1.5" onSubmit={(e) => { e.preventDefault(); void ask(text, lang); }}>
-            <input ref={input} value={text} onChange={(e) => setText(e.target.value)} maxLength={300} placeholder={msg.text || SAY.type[lang]} aria-label="Type to Madz" data-madz-input
-              className="h-11 w-[min(210px,58vw)] min-w-0 rounded-full border-2 bg-transparent px-3.5 text-[14px] font-medium outline-none" style={{ borderColor: "color-mix(in srgb, var(--color-paper-ink) 35%, transparent)" }} />
-            <button type="submit" disabled={!text.trim()} aria-label="Send" data-madz-send className={chip + " disabled:opacity-35"} style={{ background: "var(--color-paper-ink)", color: "var(--color-paper)" }}><SendHorizontal size={17} /></button>
-          </form>
-        )}
-        <svg className="madz-tail" width="26" height="16" viewBox="0 0 26 16" aria-hidden><path d="M1 1 C 8 3, 11 8, 9 15 C 14 9, 19 4, 25 1" /></svg>
+        className="madz-bubble pointer-events-auto relative w-max min-w-[236px] max-w-[min(312px,84vw)]">
+        <span className="madz-ring" aria-hidden />
+        <div className="madz-glass relative px-3 pb-2.5 pt-1">
+          {/* Madz, what it is doing, the reply language, the voice */}
+          <div className="flex h-11 items-center gap-2">
+            <Face mood={mood} />
+            <span className="min-w-0 flex-1 truncate text-[12.5px] leading-none">
+              <b className="font-extrabold tracking-[.02em]">Madz</b>
+              {status[statusLang] !== "Madz" && <span className="madz-status ml-1.5 font-semibold" data-madz-status>{status[statusLang]}</span>}
+            </span>
+            {talking && <span className="madz-eq -mr-0.5" aria-hidden><i /><i /><i /><i /></span>}
+            <button type="button" onClick={openPicker} aria-expanded={picking} aria-label={`Reply language: ${REPLY_LABEL[pref].long}`} data-madz-langpill={pref}
+              className="madz-pill -my-1.5 flex h-11 shrink-0 items-center gap-1 rounded-full px-2.5 text-[12px] font-bold">
+              <Languages size={13} aria-hidden />{REPLY_LABEL[pref].short}
+            </button>
+            <button type="button" onClick={toggleVoice} aria-pressed={voice} aria-label={voice ? "Turn Madz's voice off" : "Turn Madz's voice on"} data-madz-voice
+              className={icon + " -my-1.5 -mr-2 opacity-75 hover:opacity-100"}>{voice ? <Volume2 size={16} /> : <VolumeX size={16} />}</button>
+          </div>
+
+          {picking && (
+            <div className="madz-seg mb-1 grid grid-cols-4 gap-1 rounded-[14px] p-1" role="radiogroup" aria-label="Madz replies in" data-madz-picker>
+              {PREFS.map((p) => (
+                <button key={p} type="button" role="radio" aria-checked={pref === p} aria-label={REPLY_LABEL[p].aria} onClick={() => pickPref(p)} data-madz-reply-lang={p}
+                  className="min-h-11 min-w-0 rounded-[11px] px-1 text-[12.5px] font-bold">{REPLY_LABEL[p].short}</button>
+              ))}
+            </div>
+          )}
+
+          {phase === "listening" && (
+            <div className="flex min-h-[26px] items-center gap-2.5">
+              <span className="madz-wave" aria-hidden>{[0, 1, 2, 3, 4].map((i) => <i key={i} style={{ animationDelay: `${i * 0.09}s` }} />)}</span>
+              <span className={"min-w-0 text-[14.5px] font-semibold leading-snug" + (heard ? "" : " madz-hint")} data-madz-heard>{heard || SAY.listen[ui]}</span>
+            </div>
+          )}
+          {phase === "thinking" && (
+            <div className="flex min-h-[26px] items-center gap-2.5">
+              <span className="madz-orbit" aria-hidden><i /><i /><i /></span>
+              <span className="madz-hint min-w-0 truncate text-[14px] font-medium italic">“{heard}”</span>
+            </div>
+          )}
+          {(phase === "doing" || phase === "reply") && (
+            <p className="text-[15px] font-semibold leading-snug" data-madz-reply={phase === "reply" ? msg.tone : undefined}>
+              {parts.map((w, i) => {
+                if (!w.trim()) { at += w.length; return w; }
+                const start = at; at += w.length;
+                const on = phase === "doing" || lit >= 1 || (start + w.length) / total <= lit + 0.001;
+                const now = talking && !on && start / total <= lit + 0.04;
+                return <span key={i} className="madz-w" data-on={on ? "1" : undefined} data-now={now ? "1" : undefined}>{w}</span>;
+              })}
+            </p>
+          )}
+          {phase === "doing" && <span className="madz-busy mt-2 block" aria-hidden><i /></span>}
+          {phase === "typing" && (
+            <form className="flex items-center gap-1.5" onSubmit={(e) => { e.preventDefault(); void ask(text); }}>
+              <input ref={input} value={text} onChange={(e) => setText(e.target.value)} maxLength={300} placeholder={msg.text || SAY.type[ui]} aria-label="Type to Madz" data-madz-input
+                className="madz-input h-11 min-w-0 flex-1 rounded-full px-3.5 text-[14px] font-medium outline-none" />
+              <button type="submit" disabled={!text.trim()} aria-label="Send" data-madz-send className={icon + " madz-send disabled:opacity-35"}><SendHorizontal size={17} /></button>
+            </form>
+          )}
+        </div>
+        {/* a trail of thought dots down to the robot's head */}
+        <span className="madz-trail" aria-hidden><i /><i /><i /></span>
       </div>
     </div>
   );

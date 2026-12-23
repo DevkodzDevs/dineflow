@@ -19,7 +19,8 @@ listens; a single tap on its body reaches what is under it 300 ms later.
 
 - **Two switches, both off by default.** The property needs the `pet-robot` add-on (Master control, group *Extras*,
   `on: false` in `packages/shared/src/features.ts`; no migration). Then each device turns it on for itself in
-  **Settings → Appearance** or **My profile → This device** (`RobotControls`, `[data-pet-switch]`, dress cards
+  **Settings → Appearance** or **My profile → This device** (`RobotControls` — since 2026-12-24 also *Madz replies in*: Auto / EN /
+  தமிழ் / Mix, `[data-pet-reply]`, [madz.md](madz.md); `[data-pet-switch]`, dress cards
   `[data-pet-dress]`, size `[data-pet-size]`, lively `[data-pet-pace]`). Without the add-on the controls are not drawn and
   nothing of the robot is fetched — `PetRobot` imports `lib/pet-robot/host` only when both are on.
 - **Mount.** `app/(app)/layout.tsx` draws `<PetRobot />` (not on a view-locked display); `app/(auth)/layout.tsx` draws

@@ -1273,6 +1273,23 @@ nothing over). Gates: lint 0/0, typecheck, **1118 tests in 110 files**, build (5
   one on T9 from a v2 till run). Found 2026-12-24 because "is table 4 clean" said "needs cleaning"; the 9 rows were removed by
   id. A probe that frees a table also deletes the `table_cleanings` rows it caused (v2 does).
 
+## 2026-12-24 — Madz v3 (glass bubble, reply language, words lit as spoken): `commands.test.ts` (11), `voice.test.ts` (2), `tamil.test.ts` (1), `madz/probe3.mjs` (scratchpad), local staging
+- Unit: `replyLang` (Auto: English → en, Tamil / Tanglish → mix; a pick wins over the ask), `isPref`, the pure-Tamil asks the help
+  suggests ("அறை 102 சுத்தமா", "மேசை 4, 5 இணை", "சமையலறைக்கு அனுப்பு", "சமையலறையைத் திற"), a Tamil voice for Mix, `tamilWhen`
+  (month and part of the day in Tamil, India time, no Latin letters).
+- `probe3.mjs` (probe2 grown; `node probe3.mjs <base> [talk|kitchen|till|hotel|widths]`) on local staging: **57/57**. New in it: the
+  fake voice fires `onstart` and a word mark every `__wordMs`. **talk (30):** the ring turns and the wave moves while listening;
+  glass (`blur(14px) saturate(1.4)`), face, status "Listening", pill "Auto"; bubble 271×84; mid-speech 2 of 7 words lit and 1 being
+  said, status "Speaking", equaliser on; every word lit at the end; Auto + Tamil ask → Mix with the Tamil voice; the pill opens
+  four choices; தமிழ் listens in ta-IN, is remembered, and answers "ஆமா, பில் #655 செலுத்தியாச்சு — ₹221, டிசம்பர் 19, மாலை
+  6:49-க்கு."; EN answers a Tanglish ask in English (en-IN mic); Mix answers an English ask in Mix (ta-IN mic); voice off still
+  lights the words; Settings → Appearance *Madz replies in* saves Mix; 0 long tasks; no page errors. **kitchen (8), till (3)** as
+  in v2. **hotel 412 touch (8):** pill, voice and the four language choices 44 px; bubble on screen with the picker open.
+  **widths (8):** 1920 paper, 1194 royal, 834 ember, 1440 dark.
+- Buttons in the bubble measure 40 px at 1440 and 44 px on touch — the app's own floors (globals.css, *min-height 40 / 44*).
+- Gates: lint 0/0, web typecheck clean, **1147 tests in 115 files**, build clean. (In a worktree, `apps/mobile` has no
+  node_modules of its own and its typecheck picks up the wrong React types; in the main folder it is clean — not a code fault.)
+
 ## 2026-12-24 — Madz v2 (bubble, voice, presses): `commands.test.ts` (9), `voice.test.ts` (2), `madz/probe2.mjs` (scratchpad), local staging
 - Unit: presses ("send to kitchen", "கிச்சனுக்கு அனுப்பு", "T2 order is ready", "order 650 served", "start cooking table 7";
   "open the kitchen" still only opens it; a room is never a ticket), `langOf` (Tamil script, Tanglish → ta), `voiceScore`

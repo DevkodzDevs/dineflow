@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { digits, langOf, nextNames, parse, tableKey } from "./commands";
+import { digits, isPref, langOf, nextNames, parse, replyLang, tableKey } from "./commands";
 
 describe("Madz understands everyday asks without a model (2026-12-23)", () => {
   it("joins two tables, however they are named", () => {
@@ -67,5 +67,21 @@ describe("Madz understands everyday asks without a model (2026-12-23)", () => {
     expect(langOf("ரூம் 102 க்ளீனா")).toBe("ta");
     expect(langOf("bill 23 pay aayiducha")).toBe("ta");
     expect(langOf("table 4 um table 5 um serthu vidu")).toBe("ta");
+  });
+  it("answers in the language the person picked, or on Auto the one they asked in (2026-12-24)", () => {
+    expect(replyLang("auto", "is room 102 clean")).toBe("en");
+    expect(replyLang("auto", "ரூம் 102 க்ளீனா")).toBe("mix");
+    expect(replyLang("auto", "bill 23 pay aayiducha")).toBe("mix");
+    expect(replyLang("ta", "is room 102 clean")).toBe("ta");
+    expect(replyLang("en", "ரூம் 102 க்ளீனா")).toBe("en");
+    expect(replyLang("mix", "is room 102 clean")).toBe("mix");
+    expect(isPref("auto")).toBe(true); expect(isPref("hi")).toBe(false); expect(isPref(undefined)).toBe(false);
+  });
+  it("understands the pure Tamil asks its own help suggests", () => {
+    expect(parse("அறை 102 சுத்தமா")).toEqual({ k: "room", no: "102" });
+    expect(parse("பில் 23 செலுத்தியாச்சா")).toEqual({ k: "bill", no: 23 });
+    expect(parse("மேசை 4, 5 இணை")).toEqual({ k: "join_tables", a: "4", b: "5" });
+    expect(parse("சமையலறைக்கு அனுப்பு")).toMatchObject({ k: "press", what: "send" });
+    expect(parse("சமையலறையைத் திற")).toEqual({ k: "go", path: "/kitchen", name: "Kitchen" });
   });
 });

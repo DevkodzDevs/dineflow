@@ -1051,8 +1051,13 @@ Checked in paper, dark, royal and ember at 1920, 1440 and 834, scrolled and at r
 - `globals.css` has `@source not "../public/robot";` — Tailwind's scanner must not read the robot's 31 MB of 3-D files (the build
   ran out of memory without it). Keep it if `@source` lines are reordered.
 
-## 2026-12-23 — Madz's speech bubble (`.madz-*`, end of `globals.css`)
-- `.madz-bubble` is a hand-drawn speech bubble for [Madz](madz.md): `--color-paper` / `--color-paper-ink` (paper in every theme,
-  like the Kitchen ticket), a 2.5 px uneven outline, a flat offset shadow, and `.madz-tail` (an SVG curl) placed by `--tail`;
-  `[data-under="1"]` hangs it under the robot with the tail up. `.madz-bar` / `.madz-dot` are its listening bars and thinking
-  dots; both stop under reduced motion. Nothing else uses them.
+## 2026-12-24 — Madz's speech bubble (`.madz-*`, end of `globals.css`; the 2026-12-23 paper bubble redrawn)
+- `.madz-bubble` is a small glass bubble for [Madz](madz.md). `--madz-a/b/c` are its three colours (tint, cyan, violet; green /
+  mint / cyan on `[data-madz-tone=ok]`, red / orange / violet on `err`). `.madz-ring::before` is a conic gradient turned by
+  `transform` (it pauses in the reply and typing states); `.madz-glass` sits 1.5 px inside it (`--color-bg-2` at 92 %,
+  `-webkit-backdrop-filter` **before** `backdrop-filter` — the other order loses the standard one in the build).
+- Parts: `.madz-face` / `.madz-eye` (moods by `data-mood`; blink is `transform`, looking about is `translate`), `.madz-pill` (a
+  44 px button drawn as a smaller pill by `::before`), `.madz-seg` (the four reply languages), `.madz-wave`, `.madz-orbit`,
+  `.madz-eq`, `.madz-busy`, `.madz-w` (one word of the answer: dim, `[data-on]` lit, `[data-now]` in `--madz-a`), `.madz-input`,
+  `.madz-send`, `.madz-trail` (three dots placed by `--tail`; flipped by `[data-under="1"]`).
+- Every loop is transform or opacity on a box; all of them stop under reduced motion. Nothing else uses these classes.

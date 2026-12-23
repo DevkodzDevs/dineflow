@@ -223,3 +223,7 @@ detail.)
   Tamil or Tanglish — with the device's own voices (no audio service, nothing sent away). Asked to do something on the screen
   (send to kitchen, start / ready / served on a Kitchen ticket), the robot flies to that **real button** and presses it, so the
   button's own checks, rights and offline queue apply; it then says honestly whether the screen changed. [madz.md](sections/madz.md)
+- 2026-12-24 — **Madz's reply language is a setting: Auto, English, தமிழ் or Mix; the bubble is glass with a colour ring**
+  (owner: "a reply-language setting like English, Tamil, Mixed or auto"; "more creative and modern"). Per device, in the bubble
+  and in Settings → Appearance. Auto answers a Tamil or Tanglish ask in Mix; தமிழ் has no English words. Replaces the paper
+  doodle bubble and its EN / த microphone chip of 2026-12-23. [madz.md](sections/madz.md)
