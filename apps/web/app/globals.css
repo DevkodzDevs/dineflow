@@ -1,4 +1,7 @@
 @import "tailwindcss";
+/* Tailwind reads every file in the project for class names. The pet robot's outfit files (public/robot/*.glb, 2–4 MB of
+   binary each) are not its kind of file: reading them made the build ask for 2 GB at once and stop (2026-12-23). */
+@source not "../public/robot";
 
 /* ═══════════════════════════════════════════════════════════════════════
    DineFlow v13 — "Flip".

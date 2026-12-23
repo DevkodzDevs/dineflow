@@ -250,7 +250,9 @@ self.addEventListener("fetch", (e) => {
 
   // build output is content-hashed: cache first, forever
   // /i18n/: the Tamil and Hindi dictionaries — their names carry a content hash, so a cached one is never stale
-  if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/fonts/") || url.pathname.startsWith("/i18n/")) {
+  // /robot/…?v=: the pet robot's outfit files (2–4 MB each) and dress pictures — their ?v= changes when a file does, so a kept one
+  // is never stale; the default below would have fetched a whole outfit again behind every page that shows the robot (2026-12-23)
+  if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/fonts/") || url.pathname.startsWith("/i18n/") || (url.pathname.startsWith("/robot/") && url.searchParams.has("v"))) {
     e.respondWith(caches.match(e.request).catch(() => undefined).then((m) => m || fetch(e.request).then((r) => put(e.request, r)).catch(() => new Response("", { status: 504 }))));
     return;
   }

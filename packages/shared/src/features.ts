@@ -37,7 +37,7 @@ export type Feature = {
   sensitive?: boolean;
 };
 
-export const FEATURE_GROUPS = ["Insight screens", "Team screens", "Floor screens", "Hotel screens", "Till & paper", "AI & scanning", "Channels"] as const;
+export const FEATURE_GROUPS = ["Insight screens", "Team screens", "Floor screens", "Hotel screens", "Till & paper", "AI & scanning", "Channels", "Extras"] as const;
 
 export const FEATURES: Feature[] = [
   // ── screens that were never modules ──────────────────────────────────────────────────────────────────────────────
@@ -78,6 +78,10 @@ export const FEATURES: Feature[] = [
   { key: "ota-push", label: "Push rates & menu", hint: "Push buttons and API fields for partner connections that are not built yet", group: "Channels", kind: "feature", on: false },
   { key: "whatsapp", label: "WhatsApp messages", hint: "Confirmations, e-bills, the day close and alerts through the Business API", group: "Channels", kind: "feature", on: true },
   { key: "website", label: "Website", hint: "The property's own public website, made from its menu, rooms and photos (Settings → Create website)", group: "Channels", kind: "feature", on: true },
+  // 2026-12-23 (the owner, after approving the preview): a 3-D pet robot that walks the screens in a dress for each job and
+  // watches the work. Off by default: the master switches it on per property, then each device still switches it on for
+  // itself (Settings → Appearance or My profile → This device; lib/petRobot.ts). No database change: default_features() is untouched.
+  { key: "pet-robot", label: "Pet robot", hint: "A 3-D robot that walks the screens, dressed for each job. Each device switches it on for itself", group: "Extras", kind: "feature", on: false },
 ];
 
 export const FEATURE_KEYS: string[] = FEATURES.map((f) => f.key);

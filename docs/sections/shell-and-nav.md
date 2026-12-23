@@ -1679,3 +1679,13 @@ minute, and every job was held for a person. sw.js turned every 502/503/504 into
   same with the bundle's `grants` (the owner holds every grant). A Financial Controller now starts on Billing.
 - **The logo and the phone's wordmark go to that home** (`Sidebar home`, `TopBar` wordmark) — both were `/dashboard`, an extra
   redirect for managers without the Control room (F4). Tests: routeModule.test.ts, back.test.ts.
+
+## 2026-12-23 — The pet robot in the frame (an add-on, off by default)
+- `app/(app)/layout.tsx` draws `<PetRobot />` (not on a view-locked display). Nothing of it loads unless the property has the
+  `pet-robot` add-on and this device switched it on; then the engine runs in a worker of its own. Layer z 29 (under the tab bar
+  and sheets), 9996 over the idle screen, `pointer-events: none`. Everything else is in [pet-robot.md](pet-robot.md).
+- `IdleScreen.tsx` now fires `df-idle-state` (`IDLE_STATE`, detail true/false) when it comes on and goes off, and
+  `lib/idleScreen.ts` has `idleShowing()` — the robot listens; the idle screen itself is unchanged.
+- `public/sw.js`: `/robot/…?v=` is served cache-first; `next.config.ts`: `/robot/` is `immutable` for a year (a changed file gets
+  a new `v`). Checked on local staging: 14 quick screen moves, median 220 ms, slowest 1.1 s, robot running throughout; app frame
+  p95 16.8 ms with the robot on and off at 4× slower CPU.

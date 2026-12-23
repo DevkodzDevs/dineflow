@@ -277,3 +277,9 @@ pnpm --filter @dineflow/web typecheck
   With the **Bar** add-on on, an owner or manager also sees *Set up the bar: bottles, measures, brands* under the two fields
   (`[data-bar-link]`, a link to `/bar`; `SettingsClient`'s `bar` prop from `page.tsx`). The Bar's own Setup tab saves the same VAT
   through `bar_setup_save` — [bar.md](bar.md).
+
+## 2026-12-23 — Appearance → Pet robot (an add-on)
+- With the `pet-robot` add-on, Appearance shows `RobotControls` (components/shell/RobotControls.tsx): a switch
+  (`[data-pet-switch]`, off on every device until turned on), the dress (`[data-pet-dress]`: Auto, five work dresses, four hero
+  suits — pictures `public/robot/dress-*.webp`), size and lively (`[data-pet-size]`, `[data-pet-pace]`). Kept on this device only
+  (`localStorage` `df-pet`). Without the add-on nothing is drawn. Same controls on My profile → This device. [pet-robot.md](pet-robot.md)

@@ -1,0 +1,71 @@
+# Pet robot (add-on, 2026-12-23)
+
+**Routes** none of its own — it rides on every screen of the app's frame, the idle screen and `/login`
+**Files** `components/shell/PetRobot.tsx` · `components/shell/RobotControls.tsx` · `lib/petRobot.ts` (+ `.test.ts`) ·
+`lib/pet-robot/{host,engine,worker,meshopt.worker,types}.ts` · `public/robot/*.glb` (9 outfits, ~31 MB) · `public/robot/dress-*.webp` (10 tiles)
+**Reads** the property's add-on list (`useFeature("pet-robot")`, from `restaurants.enabled_features` / the plan) · `localStorage`
+**Writes** nothing to the database. `localStorage` only: `df-pet` (this device's switch, dress, size, pace), `df-pet-signin`, `df-pet-hero`
+
+## What it is
+
+A small 3-D robot that walks, flies and works along the bottom of the screens, dressed for the job of the screen it is on: chef
+in the Kitchen, waiter on Orders / Billing / Menu / Bar, front desk on Front desk / Rooms / Reservations, staff on Staff /
+Housekeeping / Inventory, manager on the Dashboard, Reports and Settings. On the idle screen it wears one of four hero suits;
+on `/login` it stands big beside the wall. It cheers when something saves, looks surprised at an error, dances when a bill is
+paid. It is decoration: nothing waits on it and every tap goes through it.
+
+## How it works
+
+- **Two switches, both off by default.** The property needs the `pet-robot` add-on (Master control, group *Extras*,
+  `on: false` in `packages/shared/src/features.ts`; no migration). Then each device turns it on for itself in
+  **Settings → Appearance** or **My profile → This device** (`RobotControls`, `[data-pet-switch]`, dress cards
+  `[data-pet-dress]`, size `[data-pet-size]`, lively `[data-pet-pace]`). Without the add-on the controls are not drawn and
+  nothing of the robot is fetched — `PetRobot` imports `lib/pet-robot/host` only when both are on.
+- **Mount.** `app/(app)/layout.tsx` draws `<PetRobot />` (not on a view-locked display); `app/(auth)/layout.tsx` draws
+  `<PetRobot place="sign-in" />`. Layer: `z-index` 29 on work screens, 9996 over the idle screen, 1 on `/login`;
+  `pointer-events: none` always.
+- **Its own thread.** `host.ts` starts `engine.ts` in a module worker (`worker.ts`) with an OffscreenCanvas; where a device
+  cannot draw 3-D in a worker it runs on the page thread, capped and stepping aside for every tap, key and busy moment.
+  The meshopt decoder (WebAssembly) runs **only inside a worker**: in a worker directly, on the page-thread fallback through
+  `meshopt.worker.ts`.
+- **The guard.** A watchdog restarts a robot that stops drawing (frozen worker, graphics reset, repeated errors) on a fresh
+  canvas, twice at most, then it rests for the visit. Smaller devices (≤ 2 GB or ≤ 2 cores) start lighter and keep fewer
+  outfits in memory; it draws nothing while the tab is hidden (`visibilitychange`).
+- **Toasts.** `components/ui` `ToastProvider` also fires `window` `df-toast` (`TOAST_EVENT`, detail `{ text, tone }`);
+  `reactionFor` maps it to saved / oops / paid / send; one reaction per 1.2 s.
+- **Idle screen.** `IdleScreen.tsx` fires `df-idle-state` (`IDLE_STATE`, `lib/idleScreen.ts`) on and off; the robot moves up
+  to 9996 and changes into a hero suit.
+- **Sign-in page.** `/login` has no property, so the app frame writes `df-pet-signin = "1"` while signed in to a property with
+  the add-on and removes it otherwise (`noteSignIn`). `/login` shows the robot only with that note, the device switch on and a
+  screen ≥ 1024 px wide (below that the form is the whole screen). Formal dress on Auto; it reads along the login id and looks
+  away from the password. It covers part of the wall's clock and headline, never the form — the owner kept it big (2026-12-23).
+- **Caching.** `public/sw.js` serves `/robot/…?v=` cache-first; `next.config.ts` sends `immutable` for `/robot/`;
+  `SignedOutCleanup` keeps `/robot/` files on sign-out (they are the same for everyone). Change a `.glb` → bump its `v` in host.ts.
+
+## Before you edit
+
+- **No WebAssembly on the page thread.** The page CSP has no `wasm-unsafe-eval`. `engine.ts` imports the decoder **type-only**;
+  `worker.ts` hands the real one in. A static import of `meshopt_decoder.module.js` in engine.ts compiles wasm on the page and
+  fails there (the first build did: 2 failed loads).
+- Do not use the decoder's own `useWorkers()` — minification breaks its inline worker. `meshopt.worker.ts` does that job.
+- `globals.css` has `@source not "../public/robot";` — without it Tailwind's scanner reads 31 MB of GLB and the build runs out of memory.
+- `three` is pinned exactly (0.183.2, `@types/three` 0.183.1): the GLB loader and the worker build were checked on that version.
+- Keep `pointer-events: none` on the layer and keep it below the tab bar / sheets (z 29). A tap must never land on the robot.
+- The model files carry the supplier's branding; check the licence before shipping new ones.
+
+## Verify
+
+```
+pnpm --filter @dineflow/web exec vitest run lib/petRobot.test.ts     # 6 tests
+```
+
+The browser probes are written per session (see [testing-and-gates.md](testing-and-gates.md), 2026-12-23): on local staging
+(Docker, `next start`), 61 checks — off without the add-on (nothing fetched), Auto dress on 12 screens of a restaurant and a
+resort, four themes, five widths, 44 px to a finger, 14 quick screen moves, sign-out → `/login`. At 4× slower CPU the app's
+frame p95 is **16.8 ms with the robot on and off** (3 rounds each, no long tasks); the robot itself 60 fps, ~2.5 ms work in its worker.
+
+## See also
+
+[shell-and-nav.md](shell-and-nav.md) (frame, sw.js, idle screen) · [design-system.md](design-system.md) (toast event, globals.css) ·
+[auth-and-session.md](auth-and-session.md) (`/login`, SignedOutCleanup) · [settings.md](settings.md) · [my-profile.md](my-profile.md) ·
+[admin-and-membership.md](admin-and-membership.md) (add-on switches)

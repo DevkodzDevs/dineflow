@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { IDLE_DEFAULT, IDLE_EVENT, IDLE_SHOW, IDLE_WAKE, idleAllowedOn, idleMs, isPainting, readIdle, type IdlePrefs } from "@/lib/idleScreen";
+import { IDLE_DEFAULT, IDLE_EVENT, IDLE_SHOW, IDLE_STATE, IDLE_WAKE, idleAllowedOn, idleMs, isPainting, readIdle, type IdlePrefs } from "@/lib/idleScreen";
 import { drawIdle, idleBackground } from "@/lib/idleScenes";
 import { PAINTING_BG, drawPainting, newPaintState, preloadPainting } from "@/lib/idlePaintings";
 
@@ -62,6 +62,14 @@ export function IdleScreen() {
     }, 1000);
     return () => window.clearInterval(id);
   }, [ms, on]);
+
+  /* tell anyone listening (the pet robot) when it comes on and goes off */
+  const told = useRef(false);
+  useEffect(() => {
+    if (on === told.current) return;
+    told.current = on;
+    window.dispatchEvent(new CustomEvent(IDLE_STATE, { detail: on }));
+  }, [on]);
 
   /* a page it may not cover closes it (a link opened by code, a lock) */
   useEffect(() => { if (on && !idleAllowedOn(path)) wake(); }, [on, path, wake]);

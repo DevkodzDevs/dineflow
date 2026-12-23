@@ -1240,3 +1240,17 @@ picture; both pass at every other width and owner). 2 are a dev-server hydration
 The memory trap of 2026-12-19 showed again: 312 MB free, a statement timeout in `session_bundle`, `/me` 75 s — one owner at a
 time after that. After the run the tile names wrap to two lines instead of being cut (`line-clamp-2`; 412: three tiles 175 px,
 nothing over). Gates: lint 0/0, typecheck, **1118 tests in 110 files**, build (565 s, 0 warnings).
+
+## 2026-12-23 — The pet robot: `lib/petRobot.test.ts` (6) and probes `app1`–`app7` (scratchpad)
+- Unit: prefs parsing and defaults, the dress for each route, the toast → reaction map ("Payment settings saved" is a save, not a
+  paid bill; an info toast is nothing), the sign-in note.
+- `app1` (harness page `/dine-robottest`, deleted before commit): ready, five widths, graphics reset recovers in 5 s, no CSP
+  violation, worker and page-thread modes. `app2`: at 4× slower CPU app frame p95 16.8 ms off / own thread / page thread.
+  `app3`: toast reactions, `/login` at 1920/1440/1194, none at 834/412 or without the note.
+- `app4` on local staging (Docker, `next start -p 3150`, owners of FullTest Restaurant/Resort with the add-on switched on for
+  the run and put back after, FullTest Hotel without): **61/61**. `app6`/`app7`: robot on vs off, 3 rounds each and the 10 s
+  after switching off — app frame p95 16.8 ms every time, no long tasks.
+- Probe lessons: the `.switch` is 51×31 but its `::before` makes it 59×45 to a finger — measure the hit area, not the box. The
+  Front desk logs a CSP `script-src eval` report from Zod's own feature test (`try { Function("") } catch`) — caught, harmless,
+  not the robot's. A full reload restarts the robot (it flies in; ~1 s at 0 fps is the counter, not a stall).
+- Gates: lint 0/0, typecheck, **1133 tests in 112 files**, build clean.

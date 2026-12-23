@@ -14,7 +14,9 @@ import { useEffect } from "react";
  * load at all offline), and nothing in IndexedDB — the outbox there may still be holding writes that
  * have not reached the server, and those belong to the property, not to the session.
  */
-const KEEP = /^\/(_next|fonts)\//;
+/* robot: the pet robot's outfit files (public/robot, 2–4 MB each, versioned ?v=): impersonal like the fonts, kept so it does not
+   fetch them all again after every sign-out */
+const KEEP = /^\/(_next|fonts|robot)\//;
 const KEEP_EXACT = new Set(["/offline", "/manifest.json", "/sw.js"]);
 const KEEP_EXT = /\.(png|jpe?g|svg|ico|webmanifest|woff2?|ttf)$/i;
 

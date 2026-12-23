@@ -103,3 +103,8 @@ Notifications) · [auth-and-session.md](auth-and-session.md) (`/account/password
 - 2026-12-23: **four pictures** — **Autumn tree** added (a moving 3-D red tree; no Picture style switch, like Restaurant). The
   grid is `grid-cols-2 sm:grid-cols-4` (two by two on a phone). The tree's tile is a still, `lib/idle-art/tree-tile.webp`
   (31 KB), drawn cover-fit — the tile never loads the 3-D code.
+
+## 2026-12-23 — This device → Pet robot (an add-on)
+- With the `pet-robot` add-on, This device shows the same `RobotControls` as Settings → Appearance (switch, dress, size, lively;
+  `localStorage` `df-pet`, this device only, off by default). Every control is 44 px or more to a finger at 834 and 412.
+  [pet-robot.md](pet-robot.md)

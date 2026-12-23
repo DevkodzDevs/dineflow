@@ -204,3 +204,9 @@ detail.)
 - 2026-12-19 — **Room types and their rates are changed by the owner, a manager or a supervisor only (0245).** Anyone holding
   Rooms (a room attendant does) could edit a type's base rate from the Rooms screen and through the API; rates are money.
   [rooms-and-reservations.md](sections/rooms-and-reservations.md)
+
+- 2026-12-23 — **The pet robot is an add-on, off by default, and each device switches it on for itself.** A 3-D robot on the
+  screens, dressed for each job, a hero on the idle screen; it reacts to toasts. The owner asked that it never slow the app:
+  it runs in a worker of its own and nothing of it loads without both switches. On the sign-in page it stays **big** beside
+  the wall (≥ 1024 px), over part of the clock and headline but never the form — the owner chose big over smaller and lower.
+  [pet-robot.md](sections/pet-robot.md)

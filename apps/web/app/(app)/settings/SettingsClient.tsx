@@ -12,6 +12,7 @@ import { Button, Card, Field, Switch, cn, ask, PhoneInput } from "@/components/u
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { ThemePicker } from "@/components/ui/Theme";
 import { SidebarPicker } from "@/components/shell/SidebarPicker";
+import { RobotControls } from "@/components/shell/RobotControls";
 import { LangPicker } from "@/components/ui/Say";
 import { InstallApp } from "@/components/InstallApp";
 import { saveRestaurant, saveTable, deleteTable, loadDemoData, removeDemoData, issueBoxToken, savePayments, saveLoyalty } from "./actions";
@@ -127,6 +128,8 @@ export function SettingsClient({ restaurant, tables, gateway, signInId, contactE
               <LangPicker />
               {/* the sidebar's six looks (2026-10-23) and Collapse menu (2026-10-30 — the fold left the sidebar) — also on My profile */}
               <SidebarPicker />
+              {/* the pet-robot add-on (off by default) — also on My profile → This device */}
+              <RobotControls />
             </Section>
           </Card>
 

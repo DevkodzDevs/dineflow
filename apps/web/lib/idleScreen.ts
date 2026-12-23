@@ -42,6 +42,10 @@ const KEY = "df-idle";
 export const IDLE_EVENT = "df-idle";
 export const IDLE_WAKE = "df-idle-wake";
 export const IDLE_SHOW = "df-idle-show";
+/** Sent by the idle screen each time it comes on or goes off (detail: true / false) — the pet robot listens (2026-12-23). */
+export const IDLE_STATE = "df-idle-state";
+/** Whether the idle screen is showing right now (for a part mounted after it came on). */
+export const idleShowing = () => typeof document !== "undefined" && !!document.querySelector("[data-idle-screen]");
 
 /** What a stored value means; anything unknown or broken is the default (off). */
 export function parseIdle(raw: string | null | undefined): IdlePrefs {

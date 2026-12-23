@@ -332,3 +332,11 @@ loop, 2.4 s a token (was 3.6 / 1.2). Still for reduced motion.
   437 bills, 15 bookings, 159 purchase lines; 0 rows left (decisions.md, the reversal).
 - **The global limit is 10 demos an hour** — a browser probe that signs in through Try Demo uses one each run; a walk of 10
   runs locks Try Demo for everyone for the rest of that hour ("Too many demo requests"). Probe with few runs, not in a loop.
+
+## 2026-12-23 — The pet robot beside the sign-in wall
+- `app/(auth)/layout.tsx` draws `<PetRobot place="sign-in" />` after `<SignedOutCleanup />`. It shows only when this device was
+  last signed in to a property with the add-on (`localStorage` `df-pet-signin`, written by the app frame), the device's own
+  switch is on and the screen is ≥ 1024 px; z 1, `pointer-events: none`, never over the form. `/login`'s first load is unchanged
+  (189 kB); it asks the database nothing. [pet-robot.md](pet-robot.md)
+- `SignedOutCleanup` keeps `/robot/` in the caches (`KEEP = /^\/(_next|fonts|robot)\//`): the robot's files are the same for
+  everyone, and dropping them would fetch ~3 MB again after every sign-out.

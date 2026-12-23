@@ -3,10 +3,13 @@ import { SignedOutCleanup } from "@/components/SignedOutCleanup";
 import { LegalFooter } from "@/components/LegalFooter";
 import { Showcase } from "./Showcase";
 import { Headline } from "./Headline";
+import { PetRobot } from "@/components/shell/PetRobot";
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-dvh grid lg:grid-cols-[1.1fr_minmax(0,1fr)] min-[1800px]:!grid-cols-[minmax(0,1fr)_clamp(560px,37vw,760px)] deck">
       <SignedOutCleanup />
+      {/* the pet robot beside the wall — only on a device that signs in to a property with the add-on and switched it on */}
+      <PetRobot place="sign-in" />
       {/* self-stretch: on a touch screen from iPad size the frame is `align-items: flex-start` (globals.css, the no-bounce
           frame), so this column was only as tall as its words — justify-between had nothing to spread and the bottom half of
           the wall sat empty (2026-11-02, the owner's iPad). Stretched, the logo is at the top, the tagline at the foot and the

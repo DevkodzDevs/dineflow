@@ -1044,3 +1044,9 @@ beside it. `.deck-foot` now takes `margin-inline: -2rem` (`-3rem` from 1536px, t
 `::after` runs 2px past each side with frame-coloured strips, so royal's 1px gold ring does not run on beside the arc.
 Checked in paper, dark, royal and ember at 1920, 1440 and 834, scrolled and at rest: the foot spans the card exactly
 (main 256–1416 = foot 256–1416 at 1440). Phones have no foot, as before.
+
+## 2026-12-23 — Every toast is also said on `window` (`TOAST_EVENT`, for the pet robot)
+- `components/ui` exports `TOAST_EVENT = "df-toast"`; `ToastProvider`'s `push` dispatches it with `{ text, tone }` after showing
+  the toast. Nothing else about toasts changed. The pet robot cheers, looks surprised or dances from it ([pet-robot.md](pet-robot.md)).
+- `globals.css` has `@source not "../public/robot";` — Tailwind's scanner must not read the robot's 31 MB of 3-D files (the build
+  ran out of memory without it). Keep it if `@source` lines are reordered.

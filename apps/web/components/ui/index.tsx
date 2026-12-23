@@ -507,12 +507,15 @@ export function Row({ icon, label, detail, right, onClick, href, chevron }: { ic
 type Toast = { id: number; text: string; tone?: "ok" | "err" | "info" };
 const ToastCtx = createContext<(t: string, tone?: Toast["tone"]) => void>(() => {});
 export const useToast = () => useContext(ToastCtx);
+/** Every toast is also said on `window` (detail: { text, tone }) — the pet robot listens to cheer or look surprised. */
+export const TOAST_EVENT = "df-toast";
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [list, setList] = useState<Toast[]>([]);
   /* one function for the provider's whole life (2026-12-17): it was made anew on every render, and the layout renders again after
      every action that revalidates — so an effect that lists `toast` ran again. Close shift reopened on the new, empty shift and
      lost the summary it had just shown; Chat dropped and re-made its live channel. */
-  const push = useCallback((text: string, tone: Toast["tone"] = "ok") => { const id = Date.now() + Math.random(); setList((l) => [...l, { id, text, tone }]); setTimeout(() => setList((l) => l.filter((t) => t.id !== id)), 3200); }, []);
+  const push = useCallback((text: string, tone: Toast["tone"] = "ok") => { const id = Date.now() + Math.random(); setList((l) => [...l, { id, text, tone }]); setTimeout(() => setList((l) => l.filter((t) => t.id !== id)), 3200);
+    window.dispatchEvent(new CustomEvent(TOAST_EVENT, { detail: { text, tone } })); }, []);
   return (
     <ToastCtx.Provider value={push}>
       {children}

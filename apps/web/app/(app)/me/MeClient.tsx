@@ -12,6 +12,7 @@ import { DeptIcon, deptHue } from "../staff/StaffPositions";
 import { saveMyProfile, sendMyCode, verifyMyCode, signOutOthers, type MyDetails } from "./actions";
 import { SidebarPicker } from "@/components/shell/SidebarPicker";
 import { IdlePicker } from "@/components/shell/IdlePicker";
+import { RobotControls } from "@/components/shell/RobotControls";
 import { TwoStep } from "@/components/security/TwoStep";
 
 export type Me = {
@@ -77,6 +78,8 @@ export function MeClient({ me, day, assist = false }: { me: Me | null; day: Day 
         <LangPicker />
         <SidebarPicker />
         <IdlePicker />
+        {/* the pet-robot add-on (off by default): drawn only while the property has it */}
+        <RobotControls />
         {assist && <AssistSwitch />}
       </Card>
       <Card data-me-alerts>
