@@ -259,7 +259,8 @@ export function KitchenClient({ initial: raw, needs, stale = 0, bumped = [], sta
                     const stationDone = view !== "all" && key !== "ready" && lines.every((i) => i.status === "ready");
                     return (
                       <motion.article key={k.id} layout layoutId={k.id} initial={{ opacity: 0, scale: 0.96, y: 10 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.14, ease: "easeOut" } }}
-                        transition={{ type: "spring", stiffness: 340, damping: 32 }} className={cn("kt", cls, (late || overdue) && "late", warn && !overdue && "warn")} data-kot={k.kot_no} data-late={late || overdue || undefined}>
+                        transition={{ type: "spring", stiffness: 340, damping: 32 }} className={cn("kt", cls, (late || overdue) && "late", warn && !overdue && "warn")} data-kot={k.kot_no} data-late={late || overdue || undefined}
+                        data-kot-stage={key} data-kot-order={k.orders?.order_no} data-kot-table={k.orders?.dining_tables?.name ?? undefined}>
                         <div className="kt-head">
                           <span className="where">{where(k)}</span>
                           {/* 2026-10-20: the ticket's age as a ticking flip clock (mm:ss) — emerald, amber at the hurry minutes, red when

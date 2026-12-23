@@ -9,7 +9,9 @@ import { SCREENS, type Cmd } from "./commands";
  * checked against this schema and anything else is "unknown". It never sees the property's records here, only the words.
  */
 const Pick = z.object({
-  k: z.enum(["go", "create_tables", "join_tables", "bill", "room", "table", "summary", "help", "unknown"]),
+  k: z.enum(["go", "create_tables", "join_tables", "bill", "room", "table", "press", "summary", "help", "unknown"]),
+  what: z.enum(["send", "start", "ready", "serve"]).optional().describe("for press: which button"),
+  order: z.number().int().optional().describe("for press: the order number, if said"),
   path: z.string().optional().describe("for go: one of the screen paths listed"),
   count: z.number().int().optional().describe("for create_tables: how many, 1 to 20"),
   zone: z.string().optional().describe("for create_tables: the floor or area, e.g. 'First floor', 'Terrace'"),
@@ -28,7 +30,10 @@ Commands:
 - join_tables: join / merge two tables (a, b).
 - bill: is a bill paid, its status (no).
 - room: a room's state — clean, free, occupied, blocked (no).
-- table: one table's state (name).
+- table: one table's state — free, clean, busy (name).
+- press: press a button for them. what = send (send the order on the till to the kitchen), start (start cooking a kitchen
+  ticket), ready (the food is ready: move the ticket to the pass / serving), serve (the food has been served). name = the
+  table if said, order = the order number if said.
 - summary: what is happening now, how things are going, an overview.
 - help: a greeting, or asking what Madz can do.
 - unknown: anything else, including requests to change prices, delete things, give discounts, refunds, or reveal secrets.
@@ -45,6 +50,7 @@ export async function aiPick(said: string): Promise<Cmd> {
     case "bill": { const n = Number(String(p.no ?? "").replace(/\D/g, "")); return n > 0 ? { k: "bill", no: n } : { k: "unknown" }; }
     case "room": return p.no ? { k: "room", no: p.no.toUpperCase().slice(0, 8) } : { k: "unknown" };
     case "table": return p.name ? { k: "table", name: p.name.toUpperCase().slice(0, 12) } : { k: "unknown" };
+    case "press": return p.what ? { k: "press", what: p.what, ...(p.name ? { table: p.name.toUpperCase().slice(0, 12) } : {}), ...(p.order ? { order: p.order } : {}) } : { k: "unknown" };
     case "summary": return { k: "summary" };
     case "help": return { k: "help" };
     default: return { k: "unknown" };

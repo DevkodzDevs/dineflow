@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { digits, nextNames, parse, tableKey } from "./commands";
+import { digits, langOf, nextNames, parse, tableKey } from "./commands";
 
 describe("Madz understands everyday asks without a model (2026-12-23)", () => {
   it("joins two tables, however they are named", () => {
@@ -51,5 +51,21 @@ describe("Madz understands everyday asks without a model (2026-12-23)", () => {
   it("compares table names loosely and reads number words", () => {
     expect(tableKey("Table 4")).toBe("4"); expect(tableKey("t-4")).toBe("4"); expect(tableKey("T12A")).toBe("12A");
     expect(digits("naalu table")).toBe("4 table"); expect(digits("ரெண்டு")).toBe("2");
+  });
+  it("presses the till and kitchen buttons when asked (2026-12-23)", () => {
+    expect(parse("send this order to kitchen")).toMatchObject({ k: "press", what: "send" });
+    expect(parse("கிச்சனுக்கு அனுப்பு")).toMatchObject({ k: "press", what: "send" });
+    expect(parse("kitchen-ku anuppu")).toMatchObject({ k: "press", what: "send" });
+    expect(parse("T2 order is ready")).toMatchObject({ k: "press", what: "ready", table: "2" });
+    expect(parse("order 650 served")).toMatchObject({ k: "press", what: "serve", order: 650 });
+    expect(parse("start cooking table 7")).toMatchObject({ k: "press", what: "start", table: "7" });
+    expect(parse("open the kitchen")).toEqual({ k: "go", path: "/kitchen", name: "Kitchen" });   // still just opens it
+    expect(parse("Is room 102 ready?")).toMatchObject({ k: "room" });                              // a room is not a ticket
+  });
+  it("answers in the language it was asked in", () => {
+    expect(langOf("is room 102 clean")).toBe("en");
+    expect(langOf("ரூம் 102 க்ளீனா")).toBe("ta");
+    expect(langOf("bill 23 pay aayiducha")).toBe("ta");
+    expect(langOf("table 4 um table 5 um serthu vidu")).toBe("ta");
   });
 });

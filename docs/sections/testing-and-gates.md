@@ -1269,3 +1269,32 @@ nothing over). Gates: lint 0/0, typecheck, **1118 tests in 110 files**, build (5
 - Probe lessons: `__dfPet.stats()` is a promise; the first app page may reload once after sign-in (wait it out); the card
   keeps the last 8 lines, so wait for the newest reply's `data-line`, not a count; the app's CSP refuses `eval` in probe code.
 - Gates: lint 0/0, typecheck, **1140 tests in 113 files**, build clean.
+- v1 left a trace: the join test set T4/T5 occupied then free, and 0111's trigger made a cleaning job each time (8 rows, plus
+  one on T9 from a v2 till run). Found 2026-12-24 because "is table 4 clean" said "needs cleaning"; the 9 rows were removed by
+  id. A probe that frees a table also deletes the `table_cleanings` rows it caused (v2 does).
+
+## 2026-12-24 — Madz v2 (bubble, voice, presses): `commands.test.ts` (9), `voice.test.ts` (2), `madz/probe2.mjs` (scratchpad), local staging
+- Unit: presses ("send to kitchen", "கிச்சனுக்கு அனுப்பு", "T2 order is ready", "order 650 served", "start cooking table 7";
+  "open the kitchen" still only opens it; a room is never a ticket), `langOf` (Tamil script, Tanglish → ta), `voiceScore`
+  (a natural India voice of the asked language first; an English voice is not a Tamil voice), `spoken` ("#23" → "number 23").
+- `probe2.mjs` on local staging (`next start -p 3167`): **46/46** across five parts (`node probe2.mjs <base> [talk|kitchen|till|hotel|widths]`).
+  The page gets a fake microphone (`window.__said` is what it hears, `__recDelay` how long it listens) and a fake voice
+  (`window.__spoken` records text, language and voice; three voices offered, one natural Tamil). **talk (20):** double click opens
+  the bubble in 65 ms and clicks nothing under the robot; bubble 267×68 px over the head; nothing heard → "I didn't catch that";
+  tap closes; bill 657 shown and spoken in en-IN; short (53 chars); fades by itself; Tamil and Tanglish asks answered in Tamil
+  with the natural Tamil voice; table 4; the த chip listens in ta-IN and is remembered; voice off speaks nothing; "open the
+  kitchen"; Esc; 0 long tasks; no page errors. **kitchen (8):** from the dashboard "T2 order is ready" opens the Kitchen and
+  KOT 650 goes preparing → ready (database and column); "start cooking" with two waiting asks "Which one? T11, T7."; the robot
+  is at T7's Start cooking button (robot 435,716 · button 433,731) before KOT 651 goes pending → preparing; Tamil "order 650
+  served" → served; "T9 is ready" with nothing cooking says so. **till (3):** an empty ticket → "add dishes first"; T9 picked,
+  one dish, Tamil "send this order to kitchen" → order on T9 with one KOT. **hotel 412 touch (7):** bubble on screen, language
+  and voice buttons 44 px (layout size), room 101 occupied, Tamil room 104 spoken in Tamil, no sideways scroll. **widths (8):**
+  1920 paper, 1194 royal, 834 ember, 1440 dark — bubble on screen, no page errors.
+- Puts back: KOTs 650–652 (status, times, who) and their 9 dish lines; the till's order, its KOT and dish, T9 free, and the
+  cleaning job freeing T9 made.
+- Probe lessons: the Kitchen board shows only today's tickets (staging's are older: the probe moves three to now and back);
+  the robot walks — tap it only when two readings 150 ms apart agree, else a missed double tap lands on a dish tile and adds
+  it; measure buttons with `offsetWidth` (the pop-in scales the bubble for 0.3 s); the login's saved theme beats a cookie set
+  before sign-in — set `df-theme` in the page, then the attributes (Theme.tsx's observer reads the cookie); the till's dish
+  button is covered by its `+` disc — call `click()` on it in the page.
+- Gates: lint 0/0, typecheck, **1144 tests in 114 files**, build clean.

@@ -54,6 +54,9 @@ listens; a single tap on its body reaches what is under it 300 ms later.
 - Keep `pointer-events: none` on the layer and keep it below the tab bar / sheets (z 29). Only `MadzTalk` decides about taps on
   the robot, and only on its body ([madz.md](madz.md)); a tap on a menu or sheet above it is never touched.
 - `host.stats()` answers every caller waiting for it (Madz polls it 5×/s; a probe may ask at the same moment).
+- `host.visit(x, y, label)` (2026-12-23, Madz) sends the robot to a point — it flies, perches with its feet there, points
+  ("Pressing Send to kitchen") and the engine answers `{ t: "arrived", id }`; the promise also resolves after 7 s, with reduced
+  motion, with the robot asleep for the visit, or when a new screen's mode replaces the errand. A new visit ends the last one.
 - The model files carry the supplier's branding; check the licence before shipping new ones.
 
 ## Verify

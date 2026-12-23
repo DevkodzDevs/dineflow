@@ -9,12 +9,20 @@
  */
 
 export type Screen = { path: string; name: string };
+/** the buttons Madz can press: the till's Send to kitchen, and a kitchen ticket's Start / Food ready / Served */
+export type Press = "send" | "start" | "ready" | "serve";
+export type Lang = "en" | "ta";
+
+/** Answer in Tamil when asked in Tamil script or in Tanglish; otherwise English. */
+const TANGLISH = /\b(irukka|irukaa|irukku|iruka|pannu|pannunga|panniten|aacha|aachu|aayiducha|aayiduchu|enna|epdi|eppadi|ippo|podu|vidu|kaattu|anuppu|sollu|theriyuma|aagala|illa|serthu|um|ah|aa|la|ku|nu|da|pa)\b/;
+export const langOf = (said: string): Lang =>
+  /[\u0B80-\u0BFF]/.test(said) || (said.match(new RegExp(TANGLISH.source, "gi")) ?? []).length >= 2 || /\b(irukka|pannu|aacha|aayiducha|nadakuthu|anuppu|kaattu)\b/i.test(said) ? "ta" : "en";
 
 /** The screens Madz can open, and the words for each (English, Tanglish, Tamil script). */
 export const SCREENS: { path: string; name: string; words: RegExp }[] = [
   { path: "/orders", name: "Orders", words: /\b(orders?|till|pos)\b|ஆர்டர்/ },
   { path: "/tables", name: "Tables", words: /\btables?\b|டேபிள்|மேசை/ },
-  { path: "/kitchen", name: "Kitchen", words: /\b(kitchen|kot|samaiyal)\b|கிச்சன்|சமையல்/ },
+  { path: "/kitchen", name: "Kitchen", words: /\b(kitchen|kot|samaiyal)\b|கிச்சன|சமையல்/ },
   { path: "/billing", name: "Billing", words: /\b(billing|bills?|payments?)\b|பில்/ },
   { path: "/menu", name: "Menu", words: /\bmenu\b|மெனு/ },
   { path: "/inventory", name: "Pantry", words: /\b(inventory|stock|pantry)\b|ஸ்டாக்/ },
@@ -36,6 +44,8 @@ export type Cmd =
   | { k: "bill"; no: number }
   | { k: "room"; no: string }
   | { k: "table"; name: string }
+  /** press a button on the screen, the way a person would: the robot goes to it and presses it (lib/madz/press.ts) */
+  | { k: "press"; what: Press; table?: string; order?: number }
   | { k: "summary" }
   | { k: "help" }
   | { k: "unknown" };
@@ -88,6 +98,19 @@ const MAKE = /\b(create|add|make|new|set ?up|podu|pottu|uruvaakku)\b|உரு�
 const GO = /\b(open|go|show|take me|navigate|po|poi|kaattu|kattu|thira)\b|போ|காட்டு|திற|ஓபன்|செல்/;
 const SUMMARY = /\b(what'?s happening|what is happening|what'?s going on|status|update|summary|overview|how (are|is) (we|things|it) (doing|going)|enna nadakuthu|enna nadakkudhu|nilavaram)\b|என்ன நடக்குது|என்ன நடக்கிறது|நிலவரம்|சுருக்கம்/;
 const HELP = /^(help|hi|hello|hey|vanakkam|madz)\b|வணக்கம்|உதவி/;
+const SEND = /\b(send|anuppu|anupu|fire|kot ?podu)\b|அனுப்பு|சென்ட்|அனுப்பி/;
+const TO_KITCHEN = /\b(kitchen|kot|order)\b|கிச்சன|ஆர்டர்|சமையல்/;
+const SERVED = /\b(served|serve (?:it|pannu|panniten|pannitom|pannidu|done)|delivered|handed over|kuduthachu|koduthachu)\b|சர்வ் பண்ண|பரிமாறியாச்சு|சர்வ்ட்|கொடுத்தாச்சு/;
+const READY = /\b(ready|pass|serving)\b|ரெடி|பாஸ்|சர்விங்/;
+const START = /\b(start(?: cooking)?|cook (?:it|this|pannu)|samaika|samaikka)\b|ஸ்டார்ட்|சமைக்க|சமைக்க ஆரம்பி/;
+
+/** Which order or table a kitchen ask is about: "order 650", "#650", "T2", "table 2". */
+function ticketRef(t: string): { table?: string; order?: number } {
+  const o = /(?:\border|ஆர்டர்|#)\s*(?:no\.?|number|#)?\s*(\d{1,6})\b/.exec(t);
+  if (o) return { order: Number(o[1]) };
+  const tb = /(?:\btable|\bt|டேபிள்)\s*-?\s*(\d{1,3}[a-z]?)\b/.exec(t);
+  return tb ? { table: tb[1].toUpperCase() } : {};
+}
 
 /** What was said, as one command. */
 export function parse(said: string): Cmd {
@@ -110,6 +133,11 @@ export function parse(said: string): Cmd {
   const room = /(?:\broom|ரூம்|அறை)\s*(?:no\.?|number|#)?\s*([a-z]?\d{1,4}[a-z]?)\b/.exec(t);
   if (room) return { k: "room", no: room[1].toUpperCase() };
   if (SUMMARY.test(t)) return { k: "summary" };
+  // the buttons: "send to kitchen", "T2 ready", "order 650 served", "start T7" (before the screens: "kitchen" is also a screen)
+  if (SEND.test(t) && TO_KITCHEN.test(t)) return { k: "press", what: "send" };
+  if (SERVED.test(t)) return { k: "press", what: "serve", ...ticketRef(t) };
+  if (READY.test(t) && !/\broom|ரூம்/.test(t)) return { k: "press", what: "ready", ...ticketRef(t) };
+  if (START.test(t)) return { k: "press", what: "start", ...ticketRef(t) };
   const screen = SCREENS.find((s) => s.words.test(t));
   // "table 7" on its own is a question about that table; "open tables" is the screen
   const oneTable = /(?:\btable|டேபிள்)\s*(\d{1,3}[a-z]?)\b/.exec(t);

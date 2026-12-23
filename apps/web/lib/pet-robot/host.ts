@@ -17,6 +17,8 @@ export type PetState = "loading" | "ready" | "resting" | "failed";
 export type PetHost = {
   mode: (k: PetMode) => void; wear: (o: Outfit, why?: string) => void; size: (v: PetSize) => void; pace: (v: PetPace) => void;
   react: (kind: ReactKind, x: number, y: number, label?: string) => void; perform: (name: string) => void;
+  /** Madz: go to (x, y) (its feet), point; resolves when it is there — or after 7 s whatever happens */
+  visit: (x: number, y: number, label: string) => Promise<void>;
   stats: () => Promise<(PetStats & { kind: string }) | { st: "loading" | "off"; kind: string }>; pause: (b: boolean) => void; stop: () => void;
 };
 type Port = { kind: "worker" | "page"; send: (m: ToEngine, tr?: Transferable[]) => void; kill?: () => void };
@@ -34,6 +36,7 @@ const MAX_RECTS = 1500;
 export function startPetRobot(box: HTMLElement, first: { mode: PetMode; want: Outfit; psize: PetSize; pace: PetPace }, onState?: (s: PetState) => void): PetHost {
   const cur = { ...first };
   let port: Port | null = null, stopped = false, paused = false, drawing = false, lastBeat = 0, restarts = 0, statsWait: ((m: Extract<FromEngine, { t: "stats" }>) => void)[] = [];   // every caller waiting for the next answer (Madz and a probe may ask at once)
+  const errands = new Map<number, () => void>(); let errandNo = 0;   // Madz visits waiting for "arrived"
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const nav = navigator as Navigator & { deviceMemory?: number };
   /* a small device (2 GB of memory or less, or two cores or less) starts lighter and keeps fewer outfits loaded */
@@ -65,6 +68,7 @@ export function startPetRobot(box: HTMLElement, first: { mode: PetMode; want: Ou
     else if (m.t === "beat") lastBeat = performance.now();
     else if (m.t === "lost") restart();
     else if (m.t === "fail" || m.t === "nogl") fail();
+    else if (m.t === "arrived") { const f = errands.get(m.id); errands.delete(m.id); f?.(); }
     else if (m.t === "stats") { const fs = statsWait; statsWait = []; fs.forEach((f) => f(m)); }
   }
 
@@ -218,6 +222,12 @@ export function startPetRobot(box: HTMLElement, first: { mode: PetMode; want: Ou
     pace: (v) => { if (v === cur.pace) return; cur.pace = v; send({ t: "pace", v }); },
     react: (kind, x, y, label) => send({ t: "react", kind, x, y, label }),
     perform: (name) => send({ t: "perform", name }),
+    visit: (x, y, label) => new Promise<void>((res) => {
+      if (!port) return res();
+      const id = ++errandNo, t = setTimeout(() => { errands.delete(id); res(); }, 7000);
+      errands.set(id, () => { clearTimeout(t); res(); });
+      send({ t: "visit", x, y, id, label });
+    }),
     pause: (b) => { if (b === paused) return; paused = b; vis(); if (!b) snapSoon(); },
     stats: () => new Promise((res) => {
       const kind = port?.kind || "none";

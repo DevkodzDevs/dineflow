@@ -32,6 +32,8 @@ export type ToEngine =
   | { t: "pace"; v: "calm" | "normal" | "lively" }
   | { t: "react"; kind: ReactKind; x: number; y: number; label?: string }
   | { t: "perform"; name: string }
+  /** Madz: fly to (x, y) — its feet there — point at it, then answer "arrived" with the same id (lib/madz/press.ts) */
+  | { t: "visit"; x: number; y: number; id: number; label: string }
   | { t: "ptr"; k: "move" | "down" | "leave"; x?: number; y?: number; mouse?: boolean }
   | { t: "key" }
   | { t: "stats" }
@@ -49,6 +51,7 @@ export type FromEngine =
   | { t: "ready" }
   | { t: "beat" }
   | { t: "say"; s: string }
+  | { t: "arrived"; id: number }
   | { t: "size"; s: string }
   | { t: "load"; s: string }
   | { t: "lost" }

@@ -1,7 +1,7 @@
 "use client";
-import { useEffect, useRef, useState, type ComponentType, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentType, type RefObject } from "react";
 import type { PetHost } from "@/lib/pet-robot/host";
-import type { MadzCardProps } from "./MadzCard";
+import type { MadzBubbleProps } from "./MadzBubble";
 
 /** where the robot stands, in screen pixels: x and y at its feet, h its height */
 export type RobotSpot = { x: number; y: number; h: number };
@@ -25,14 +25,18 @@ const overRobot = (el: Element | null) => {
  * Double-tap (or double-click) the robot and Madz listens (2026-12-23). The robot is drawn on a layer that never takes a tap,
  * so the robot's place is asked a few times a second (a tiny message to its worker) and taps are watched as they go by.
  *
- * A tap that lands on the robot's own body belongs to the robot: two of them in a row open the talk card. A single one is
- * handed on, after a short wait, to whatever is under the robot — so a button the robot happens to stand on still works,
- * a moment later. Taps anywhere else are never touched. Nothing else is loaded until the card opens (MadzCard is its own chunk).
+ * A tap that lands on the robot's own body belongs to the robot: two of them in a row open the speech bubble over its head
+ * (or, when it is open, make it listen again). A single one is handed on, after a short wait, to whatever is under the robot —
+ * so a button the robot happens to stand on still works, a moment later. Taps anywhere else are never touched. Nothing else
+ * is loaded until the first double tap (MadzBubble is its own chunk).
  */
 export function MadzTalk({ host }: { host: RefObject<PetHost | null> }) {
-  const [at, setAt] = useState<RobotSpot | null>(null);
-  const [Card, setCard] = useState<ComponentType<MadzCardProps> | null>(null);
+  const [again, setAgain] = useState(0);
+  const [Bubble, setBubble] = useState<ComponentType<MadzBubbleProps> | null>(null);
   const spot = useRef<RobotSpot | null>(null);
+  const subs = useRef(new Set<(s: RobotSpot | null) => void>());
+  const watch = useCallback((f: (s: RobotSpot | null) => void) => { subs.current.add(f); return () => { subs.current.delete(f); }; }, []);
+  const close = useCallback(() => setAgain(0), []);
 
   /* where the robot is now: asked 5 times a second while the page is on screen */
   useEffect(() => {
@@ -40,7 +44,11 @@ export function MadzTalk({ host }: { host: RefObject<PetHost | null> }) {
     const ask = () => {
       const h = host.current; if (!h || busy || document.hidden) return;
       busy = true;
-      h.stats().then((st) => { if (live) spot.current = "h" in st && st.h ? { x: st.x, y: st.y, h: st.h } : null; })
+      h.stats().then((st) => {
+        if (!live) return;
+        spot.current = "h" in st && st.h ? { x: st.x, y: st.y, h: st.h } : null;
+        subs.current.forEach((f) => f(spot.current));
+      })
         .catch(() => { spot.current = null; }).finally(() => { busy = false; });
     };
     ask();
@@ -50,9 +58,9 @@ export function MadzTalk({ host }: { host: RefObject<PetHost | null> }) {
 
   useEffect(() => {
     let first: { t: number; x: number; y: number } | null = null, pass: number | null = null, eat = { t: -1e9, x: 0, y: 0 };
-    const open = (s: RobotSpot) => {
-      setAt({ ...s });
-      if (!Card) import("./MadzCard").then((m) => setCard(() => m.MadzCard)).catch(() => setAt(null));
+    const open = () => {
+      setAgain((n) => n + 1);
+      if (!Bubble) import("./MadzBubble").then((m) => setBubble(() => m.MadzBubble)).catch(() => setAgain(0));
     };
     /* hand a single tap on the robot to what is under it, as if the robot were not there */
     const handOn = (x: number, y: number) => {
@@ -70,7 +78,7 @@ export function MadzTalk({ host }: { host: RefObject<PetHost | null> }) {
       e.preventDefault(); e.stopPropagation(); eat = { t: e.timeStamp, x, y };   // the robot's tap: nothing under it sees it now
       if (first && e.timeStamp - first.t < DOUBLE_MS && Math.hypot(x - first.x, y - first.y) < DOUBLE_PX) {
         first = null; if (pass) { window.clearTimeout(pass); pass = null; }
-        open(s!);
+        open();
         return;
       }
       first = { t: e.timeStamp, x, y };
@@ -96,8 +104,8 @@ export function MadzTalk({ host }: { host: RefObject<PetHost | null> }) {
       window.removeEventListener("mousedown", swallow, opt);
       window.removeEventListener("mouseup", swallow, opt);
     };
-  }, [Card]);
+  }, [Bubble]);
 
-  if (!at || !Card) return null;
-  return <Card at={at} host={host} onClose={() => setAt(null)} />;
+  if (!again || !Bubble) return null;
+  return <Bubble host={host} spot={spot} watch={watch} again={again} onClose={close} />;
 }

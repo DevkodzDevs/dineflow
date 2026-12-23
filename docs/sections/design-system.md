@@ -1050,3 +1050,9 @@ Checked in paper, dark, royal and ember at 1920, 1440 and 834, scrolled and at r
   the toast. Nothing else about toasts changed. The pet robot cheers, looks surprised or dances from it ([pet-robot.md](pet-robot.md)).
 - `globals.css` has `@source not "../public/robot";` — Tailwind's scanner must not read the robot's 31 MB of 3-D files (the build
   ran out of memory without it). Keep it if `@source` lines are reordered.
+
+## 2026-12-23 — Madz's speech bubble (`.madz-*`, end of `globals.css`)
+- `.madz-bubble` is a hand-drawn speech bubble for [Madz](madz.md): `--color-paper` / `--color-paper-ink` (paper in every theme,
+  like the Kitchen ticket), a 2.5 px uneven outline, a flat offset shadow, and `.madz-tail` (an SVG curl) placed by `--tail`;
+  `[data-under="1"]` hangs it under the robot with the tail up. `.madz-bar` / `.madz-dot` are its listening bars and thinking
+  dots; both stop under reduced motion. Nothing else uses them.

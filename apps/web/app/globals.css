@@ -2815,3 +2815,19 @@ html[data-palette="ember"] .deck { --deck-bg: #0a0a0c; }
       radial-gradient(circle at 0 100%, transparent calc(var(--radius-xl) - .5px), var(--deck-bg) var(--radius-xl)) right top / var(--radius-xl) var(--radius-xl) no-repeat;
   }
 }
+
+/* Madz's speech bubble over the robot's head (components/shell/MadzBubble.tsx, 2026-12-23): a hand-drawn bubble — paper,
+   a thick ink line with uneven corners, a flat offset shadow and a curly tail pointing at the robot (--tail, from the left).
+   data-under: no room above the head, so it hangs under the robot's feet and the tail points up. */
+.madz-bubble { background: var(--color-paper); color: var(--color-paper-ink); border: 2.5px solid var(--color-paper-ink);
+  border-radius: 22px 26px 24px 20px / 20px 24px 26px 22px; box-shadow: 4px 5px 0 color-mix(in srgb, var(--color-paper-ink) 22%, transparent);
+  transform-origin: var(--tail, 50%) 100%; }
+.madz-bubble[data-under="1"] { transform-origin: var(--tail, 50%) 0; }
+.madz-tail { position: absolute; left: calc(var(--tail, 50%) - 11px); top: calc(100% - 2px); overflow: visible; }
+.madz-tail path { fill: var(--color-paper); stroke: var(--color-paper-ink); stroke-width: 2.5px; stroke-linejoin: round; }
+.madz-bubble[data-under="1"] .madz-tail { top: auto; bottom: calc(100% - 2px); transform: scaleY(-1); }
+.madz-bar { width: 3px; height: 14px; border-radius: 2px; background: currentColor; animation: madz-bar .7s ease-in-out infinite alternate; transform-origin: center; }
+.madz-dot { width: 7px; height: 7px; border-radius: 999px; background: currentColor; display: inline-block; animation: madz-dot .9s ease-in-out infinite; }
+@keyframes madz-bar { from { transform: scaleY(.3); } to { transform: scaleY(1); } }
+@keyframes madz-dot { 0%, 100% { transform: translateY(0); opacity: .45; } 50% { transform: translateY(-4px); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .madz-bar, .madz-dot { animation: none; } }

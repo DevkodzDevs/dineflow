@@ -218,3 +218,8 @@ detail.)
 - 2026-12-23 — **A tap on the robot's own body belongs to the robot** (reverses the pet robot's "a tap must never land on the
   robot", same day): a double tap opens Madz; a single tap is handed to what is under it 300 ms later. Taps beside it, and on
   anything drawn above it, are untouched. [pet-robot.md](sections/pet-robot.md)
+- 2026-12-23 — **Madz answers in a small bubble over the robot's head and out loud, and presses on-screen buttons for you**
+  (owner, same day: "no big message box"; replaces the v1 chat card). Short answers, spoken in the language asked — English,
+  Tamil or Tanglish — with the device's own voices (no audio service, nothing sent away). Asked to do something on the screen
+  (send to kitchen, start / ready / served on a Kitchen ticket), the robot flies to that **real button** and presses it, so the
+  button's own checks, rights and offline queue apply; it then says honestly whether the screen changed. [madz.md](sections/madz.md)

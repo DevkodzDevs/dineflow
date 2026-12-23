@@ -80,7 +80,7 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
   };
   let said = "", labelled = "";
   type Api = { react: (k: ReactKind, x: number, y: number, l?: string) => void; mode: (k: PetMode) => void; enter: () => void; resize: () => void; pace: () => void;
-    wear: (o: Outfit, why?: string) => void; perform: (n: string) => void; ptr: (m: Extract<ToEngine, { t: "ptr" }>) => void; key: () => void; loop: () => void;
+    wear: (o: Outfit, why?: string) => void; perform: (n: string) => void; visit: (x: number, y: number, id: number, l: string) => void; ptr: (m: Extract<ToEngine, { t: "ptr" }>) => void; key: () => void; loop: () => void;
     stats: () => PetStats; kill: () => void; lose: () => void };
   let E: Api | null = null, unpacker: ReturnType<typeof workerDecoder> | null = null;
   const say = (t: string) => { if (t && t !== said) { said = t; port.post({ t: "say", s: t }); } };
@@ -100,6 +100,7 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
       case "pace": S.pace = m.v; E?.pace(); return;
       case "react": E?.react(m.kind, m.x, m.y, m.label); return;
       case "perform": E?.perform(m.name); return;
+      case "visit": if (E) E.visit(m.x, m.y, m.id, m.label); else port.post({ t: "arrived", id: m.id }); return;
       case "ptr": E?.ptr(m); return;
       case "key": E?.key(); return;
       case "stats": port.post({ t: "stats", ...(E ? E.stats() : { st: "loading" as const }) }); return;
@@ -417,7 +418,8 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
 
       /* R: where it is and what it is doing. v: walking speed; F: the flight in progress; D: the drift of a hover */
       const R = { x: 0, y: 0, yaw: 0, h: 80, st: "idle", t: 2, tx: 0, ty: 0, kind: "", dest: "", run: false, perch: "", ly: 0, lp: 0, look: null as Pt | null, lookUntil: 0,
-        scan: [] as (Pt & { t: number })[], queued: null as { name: string; msg?: string } | null, still: 0, v: 0, vx: 0, vy: 0, spin: 0 };
+        scan: [] as (Pt & { t: number })[], queued: null as { name: string; msg?: string } | null, still: 0, v: 0, vx: 0, vy: 0, spin: 0,
+        errand: null as { id: number; label: string } | null };
       const D = { x: 0, y: 0, ph: 0 };
       let F: { x0: number; y0: number; x1: number; y1: number; x2: number; y2: number; x3: number; y3: number; t: number; T: number } | null = null, bank = 0;
       let M: Mode = MODES.orders, P: Pt | null = null, lastMove = 0, lastIn = performance.now();
@@ -457,7 +459,10 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
         if (R.kind === "hover") { R.st = "hover"; R.t = rnd(2, 4.5) * Math.min(1.3, Math.max(0.7, PF())); D.ph = Math.random() * 6; say("Flying about"); return; }
         R.perch = R.kind === "perch" ? R.dest || "a card" : "";
         /* touch down: a short landing, then on with the day */
-        const then = () => { if (R.queued) return doQueued(); stand(rnd(0.8, 2), R.perch ? "Sitting on " + R.perch : "Landed on the floor"); };
+        const then = () => {
+          if (R.errand) { const e = R.errand; R.errand = null; R.spin = 0; port.post({ t: "arrived", id: e.id }); return perform("Pointing", 1, "Pressing " + e.label, () => stand(rnd(2, 3))); }
+          if (R.queued) return doQueued(); stand(rnd(0.8, 2), R.perch ? "Sitting on " + R.perch : "Landed on the floor");
+        };
         R.st = "act"; play("Landing", { reps: 1, restart: true, speed: 2.2, fade: 0.2, done: then });
         say(R.perch ? "Landing on " + R.perch : "Landing");
       }
@@ -569,6 +574,7 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
       function mode(k: PetMode) {
         M = MODES[k] || MODES.orders;
         R.h = M.size(W(), H()); R.x = W() * M.start; R.y = fy();
+        if (R.errand) { port.post({ t: "arrived", id: R.errand.id }); R.errand = null; }
         R.yaw = 0; R.ly = R.lp = 0; R.look = null; R.scan = []; R.perch = ""; R.queued = null; R.v = R.vx = R.vy = 0; R.spin = 0; R.still = 0;
         D.x = D.y = 0; F = null; bank = 0; FX.clear(); lastIn = performance.now();
         showLabel();
@@ -769,6 +775,17 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
           perform("Happy", 1, line);
         });
       }
+      /* Madz asked it to press something (lib/madz/press.ts): fly there, land with its feet at (x, y), point, and say so.
+         Reduced motion, or not drawing: "arrived" at once, so the page never waits on the robot. */
+      function visit(x: number, y: number, id: number, lbl: string) {
+        lastIn = performance.now();
+        if (S.reduce || !S.pet) { port.post({ t: "arrived", id }); return; }
+        if (R.errand) port.post({ t: "arrived", id: R.errand.id });   // a newer errand replaces an unfinished one
+        if (R.st === "nap") stand(0.2);
+        R.queued = null; R.errand = { id, label: lbl }; R.spin = 0;
+        const [x0, x1] = M.xr(W(), H(), R.h);
+        goTo({ x: clamp(x, x0, x1), y: clamp(y, R.h * 1.05, H()), name: lbl }, "perch", "Going to " + lbl);
+      }
       function performCmd(name: string) {
         lastIn = performance.now(); if (S.reduce || !acts[name]) return; /* only moves the model has */
         if (name === "Flying") return goTo(airSpot(), "hover", "Taking off");
@@ -789,7 +806,7 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
       }
       function kill() { try { renderer.dispose(); } catch { /* already gone */ } }
       function lose() { renderer.getContext().getExtension("WEBGL_lose_context")?.loseContext(); }
-      E = { react, mode, enter, resize: size, pace, wear: dressAs, perform: performCmd, ptr, key, loop: schedule, stats, kill, lose };
+      E = { react, mode, enter, resize: size, pace, wear: dressAs, perform: performCmd, visit, ptr, key, loop: schedule, stats, kill, lose };
       port.post({ t: "ready" });
       size(); enter(); schedule();
     }
