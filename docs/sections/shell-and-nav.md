@@ -379,6 +379,14 @@ follows; More opens the sheet).
   button and *Open <screen>*; a tapped fix turns to *Fixed*), PDF cards (`[data-assist-pdf]`: Download, and Share where
   `navigator.canShare` takes files) and action buttons. While it works the header line runs a light (`.assist-scan`)
   and *Stop* aborts the stream.
+  **With the pet robot on the page it works with Madz (2026-12-24 — [madz.md](madz.md), *With Assist*; `lib/madz/link.ts`).**
+  The panel opens out of the orb (a `clip-path` circle growing from the bottom corner, 0.42 s, once — it replaced the slide
+  in from the right). The orb wears an orbit (`.link-orbit`), the header shows the Assist mark beside Madz's face and
+  "Assist × Madz", the empty panel adds *Madz does these on the screen* (three asks). Typed or said into the box, an ask
+  Madz's rules understand goes to Madz, not the model: a question about a bill, room, table or the day is answered by Madz
+  in the chat (`[data-assist-msg=madz]`, said aloud, *Read it aloud* to hear it again); one that changes the screen closes
+  the panel, a spark flies to the robot and the robot does it — its answer lands in the chat (`wait` until then, 25 s at
+  most). Suggestion buttons always go to the model. With the robot off none of this shows and every ask goes to the model.
 - **`FlipRow` was deleted (2026-10-10).** It was imported by nothing — `StatTile` covers the screens
   that needed split-flap tiles. Do not bring back a third way to do the same thing.
 

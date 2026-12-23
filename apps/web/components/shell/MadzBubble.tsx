@@ -9,6 +9,8 @@ import { press, type Act } from "@/lib/madz/press";
 import { PREFS, type Lang, type ReplyPref } from "@/lib/madz/commands";
 import { micOf, readReply, REPLY_EVENT, REPLY_LABEL, setReply, uiOf } from "@/lib/madz/reply";
 import type { RobotSpot } from "./MadzTalk";
+import { MadzFace } from "./MadzFace";
+import { assistHere, centreOf, land, LINK, send, spark, TO_ASSIST, type AssistAsk, type MadzAsk, type MadzSaid } from "@/lib/madz/link";
 
 export type MadzBubbleProps = {
   host: RefObject<PetHost | null>;
@@ -16,13 +18,15 @@ export type MadzBubbleProps = {
   spot: RefObject<RobotSpot | null>; watch: (f: (s: RobotSpot | null) => void) => () => void;
   /** goes up by one with each double tap on the robot: listen again */
   again: number; onClose: () => void;
+  /** an ask handed over from the Assist panel: carry it out instead of listening (lib/madz/link.ts) */
+  asked?: MadzAsk | null;
 };
 type Tone = "ok" | "info" | "err";
 type Phase = "listening" | "thinking" | "doing" | "reply" | "typing";
 type Rec = { lang: string; interimResults: boolean; continuous: boolean; start: () => void; stop: () => void; abort: () => void;
   onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null;
   onend: (() => void) | null; onerror: ((e: { error?: string }) => void) | null };
-type Reply = { say?: string; en?: string; tone?: Tone; go?: string; act?: Act; lang?: Lang };
+type Reply = { say?: string; en?: string; tone?: Tone; go?: string; act?: Act; lang?: Lang; cmd?: string };
 
 const Ctor = () => {
   if (typeof window === "undefined") return null;
@@ -50,15 +54,6 @@ const STATUS: Record<string, T3> = {
   typing: { en: "Type it", mix: "Type பண்ணுங்க", ta: "எழுதுங்க" },
 };
 
-/** Madz's little face in the bubble: two eyes that blink, look up while it listens, look about while it thinks, smile when done. */
-function Face({ mood }: { mood: string }) {
-  return (
-    <span className="madz-face" data-mood={mood} aria-hidden>
-      <span className="madz-eye" /><span className="madz-eye" />
-    </span>
-  );
-}
-
 /**
  * Madz's speech bubble (2026-12-23; redrawn 2026-12-24, the owner: "make it more creative and modern, and let me set the reply
  * language"). A small glass bubble over the robot's head with a living colour ring, Madz's face and a word for what it is
@@ -67,7 +62,7 @@ function Face({ mood }: { mood: string }) {
  * to close it sooner. The language pill picks the reply language (Auto, English, தமிழ், Mix) — lib/madz/reply.ts.
  * When the answer is "I'll do it", the robot flies to the real button on the screen and presses it (lib/madz/press.ts).
  */
-export function MadzBubble({ host, spot, watch, again, onClose }: MadzBubbleProps) {
+export function MadzBubble({ host, spot, watch, again, onClose, asked }: MadzBubbleProps) {
   const router = useRouter(), path = usePathname();
   const [phase, setPhase] = useState<Phase>("listening");
   const [pref, setPrefState] = useState<ReplyPref>(readReply);
@@ -80,8 +75,8 @@ export function MadzBubble({ host, spot, watch, again, onClose }: MadzBubbleProp
   const [voice, setVoiceState] = useState(voiceOn);
   const wrap = useRef<HTMLDivElement>(null), bub = useRef<HTMLDivElement>(null), input = useRef<HTMLInputElement>(null);
   const rec = useRef<Rec | null>(null), hide = useRef<number | null>(null), hover = useRef(false), job = useRef(0);
-  const pathRef = useRef(path), prefRef = useRef(pref);
-  useEffect(() => { pathRef.current = path; prefRef.current = pref; });
+  const pathRef = useRef(path), prefRef = useRef(pref), askedRef = useRef(asked);
+  useEffect(() => { pathRef.current = path; prefRef.current = pref; askedRef.current = asked; });
   const ui = uiOf(pref);
   const move = useCallback((name: string) => { try { host.current?.perform(name); } catch { /* restarting */ } }, [host]);
 
@@ -138,8 +133,10 @@ export function MadzBubble({ host, spot, watch, again, onClose }: MadzBubbleProp
     if (n === job.current) later(tone === "err" ? 6000 : 4000);
   }, [later, move, sayIt]);
 
-  const ask = useCallback(async (said: string) => {
+  const ask = useCallback(async (said: string, id?: string) => {
     const q = said.trim(); if (!q) { setPhase("typing"); return; }
+    /* what Madz said in the end goes back to the Assist chat it came from */
+    const tell = (say: string, en: string, tone: Tone, lang: Lang) => { if (id) send<MadzSaid>(LINK.madzSaid, { id, say, en, tone, lang }); };
     const n = ++job.current, p = prefRef.current, u = uiOf(p);
     stopLater(); hush(); setText(""); setHeard(q); setPhase("thinking"); setPicking(false); move("Thinking");
     let r: Reply;
@@ -154,9 +151,21 @@ export function MadzBubble({ host, spot, watch, again, onClose }: MadzBubbleProp
       void speak(said2, en, l);
       const done = await press(r.act, { path: pathRef.current, go: (to) => router.push(to), host });
       if (n !== job.current) return;
+      tell(done[l], done.en, done.ok ? "ok" : "err", l);
       await answer(done[l], done.en, done.ok ? "ok" : "err", l, n);
       return;
     }
+    /* not one of Madz's own asks, and Assist is on this page: say so, send a spark to Assist, and Assist takes the question */
+    if (!id && r.cmd === "unknown" && assistHere()) {
+      const orb = document.querySelector("[data-assist]");
+      void answer(TO_ASSIST[l], TO_ASSIST.en, "info", l, n);
+      window.setTimeout(() => {
+        if (n !== job.current) return;
+        void spark(centreOf(bub.current), centreOf(orb) ?? { x: innerWidth - 52, y: innerHeight - 52 }).then(() => { land(orb); send<AssistAsk>(LINK.assistAsk, { text: q }); });
+      }, 260);
+      return;
+    }
+    tell(said2, en, tone, l);
     void answer(said2, en, tone, l, n);
     if (r.go && /^\/[a-z0-9/-]*$/.test(r.go) && r.go !== pathRef.current) { const go = r.go; window.setTimeout(() => router.push(go), 700); }
   }, [answer, host, move, router]);
@@ -191,10 +200,12 @@ export function MadzBubble({ host, spot, watch, again, onClose }: MadzBubbleProp
 
   /* each double tap on the robot: wave once at the start, then listen */
   useEffect(() => {
+    const handed = askedRef.current;
+    if (handed) { move("Thinking"); const t = window.setTimeout(() => void ask(handed.text, handed.id), 60); return () => window.clearTimeout(t); }
     if (again <= 1) move("Waving");
     const t = window.setTimeout(listen, 200);
     return () => window.clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- a new double tap, not a new `listen`
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a new double tap (or hand-over), not a new `listen`
   }, [again]);
 
   useEffect(() => {
@@ -237,7 +248,7 @@ export function MadzBubble({ host, spot, watch, again, onClose }: MadzBubbleProp
         <div className="madz-glass relative px-3 pb-2.5 pt-1">
           {/* Madz, what it is doing, the reply language, the voice */}
           <div className="flex h-11 items-center gap-2">
-            <Face mood={mood} />
+            <MadzFace mood={mood} />
             <span className="min-w-0 flex-1 truncate text-[12.5px] leading-none">
               <b className="font-extrabold tracking-[.02em]">Madz</b>
               {status[statusLang] !== "Madz" && <span className="madz-status ml-1.5 font-semibold" data-madz-status>{status[statusLang]}</span>}

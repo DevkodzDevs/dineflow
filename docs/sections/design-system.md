@@ -1061,3 +1061,13 @@ Checked in paper, dark, royal and ember at 1920, 1440 and 834, scrolled and at r
   `.madz-eq`, `.madz-busy`, `.madz-w` (one word of the answer: dim, `[data-on]` lit, `[data-now]` in `--madz-a`), `.madz-input`,
   `.madz-send`, `.madz-trail` (three dots placed by `--tail`; flipped by `[data-under="1"]`).
 - Every loop is transform or opacity on a box; all of them stop under reduced motion. Nothing else uses these classes.
+
+## 2026-12-24 — Madz × Assist (`.madz-vars`, `.link-*`, `.madz-chat`, end of `globals.css`)
+- `.madz-vars` gives Madz's three colours (and the `data-madz-tone` variants) to anything outside the bubble — its face and
+  messages in the Assist panel. `.link-orbit` (on the Assist orb while the robot is on): one box turned by `transform`, a thin
+  conic arc cut to a ring by a radial `mask` (`-webkit-mask` first) and a spark (`i`) riding it; `[data-link=busy]` turns fast,
+  `[data-link=new]` pulses the spark (scale). `.link-spark` is the hand-over spark (fixed, z-70, moved by the Web Animations
+  API in `lib/madz/link.ts`, transform and opacity only). `.link-duo` (mark + face in the header), `.link-x` ("× Madz" in a
+  gradient), `.madz-chat` (a message with a gradient edge: two backgrounds, `padding-box` / `border-box`), `.link-chip`.
+- The Assist panel opens with a `clip-path` circle from the orb's corner — a one-off 0.42 s, not a loop, so the perf rule for
+  loops does not apply; nothing loops on `clip-path`.

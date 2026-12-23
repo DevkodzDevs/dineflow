@@ -2894,3 +2894,37 @@ html[data-palette="ember"] .deck { --deck-bg: #0a0a0c; }
   .madz-ring::before, .madz-eye, .madz-face, .madz-wave i, .madz-orbit, .madz-eq i, .madz-busy i, .madz-trail i { animation: none !important; }
   .madz-w { transition: none; }
 }
+
+/* Madz × Assist (2026-12-24 — lib/madz/link.ts, components/assist/Assist.tsx): the robot and the Assist panel work together.
+   .madz-vars gives Madz's three colours to anything outside the bubble (its face in the panel, its messages in the chat).
+   The orb wears a slow orbit while the robot is on the page — a thin colour arc and a small spark riding it, one box turning
+   (transform only); it turns fast while Madz works on something the chat handed it, and the spark pulses when Madz answered
+   while the panel was shut. A spark (.link-spark) flies along an arc between the two when one hands the other an ask. */
+.madz-vars { --madz-a: var(--color-tint); --madz-b: var(--color-cyan); --madz-c: var(--color-violet); }
+.madz-vars[data-madz-tone="ok"] { --madz-a: var(--color-green); --madz-b: var(--color-mint); --madz-c: var(--color-cyan); }
+.madz-vars[data-madz-tone="err"] { --madz-a: var(--color-red); --madz-b: var(--color-orange); --madz-c: var(--color-violet); }
+.link-spark { position: fixed; left: 0; top: 0; z-index: 70; width: 16px; height: 16px; border-radius: 50%; pointer-events: none; will-change: transform, opacity;
+  background: radial-gradient(circle at 35% 35%, var(--color-on-tint), var(--color-tint) 45%, var(--color-cyan) 75%, transparent 76%);
+  box-shadow: 0 0 14px 4px color-mix(in srgb, var(--color-tint) 55%, transparent), 0 0 28px 8px color-mix(in srgb, var(--color-violet) 30%, transparent); }
+.link-spark[data-link-spark="1"], .link-spark[data-link-spark="2"] { background: var(--color-cyan); box-shadow: 0 0 10px 2px color-mix(in srgb, var(--color-cyan) 50%, transparent); }
+.link-orbit { position: absolute; inset: -7px; border-radius: 50%; pointer-events: none; animation: madz-spin 7s linear infinite; }
+.link-orbit::before { content: ""; position: absolute; inset: 0; border-radius: inherit;
+  background: conic-gradient(from 0deg, transparent 0 35%, color-mix(in srgb, var(--madz-b) 55%, transparent) 62%, var(--madz-c) 84%, var(--madz-a) 100%);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px)); mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px)); }
+.link-orbit i { position: absolute; left: 50%; top: -3px; width: 9px; height: 9px; margin-left: -4.5px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, var(--color-on-tint), var(--madz-a) 60%); box-shadow: 0 0 10px 2px color-mix(in srgb, var(--madz-a) 60%, transparent); }
+.link-orbit[data-link="busy"] { animation-duration: 1.3s; }
+.link-orbit[data-link="new"] i { animation: link-pulse 1s ease-in-out infinite alternate; }
+@keyframes link-pulse { from { transform: scale(1); } to { transform: scale(1.7); } }
+/* the panel's header: the Assist mark and Madz's face side by side, and "× Madz" in Madz's colours */
+.link-duo .madz-face { margin-left: -9px; box-shadow: 0 0 0 2.5px var(--color-bg-2), inset 0 -2px 0 color-mix(in srgb, var(--color-ink) 20%, transparent); }
+.link-x { background: linear-gradient(100deg, var(--madz-a), var(--madz-c)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+/* Madz's messages in the chat: a thin colour edge, a faint wash of its colour, its name on top */
+.madz-chat { border: 1.5px solid transparent; color: var(--color-label);
+  background: linear-gradient(color-mix(in srgb, var(--madz-a) 8%, var(--color-bg-2)), color-mix(in srgb, var(--madz-c) 6%, var(--color-bg-2))) padding-box,
+    linear-gradient(130deg, var(--madz-a), var(--madz-b), var(--madz-c)) border-box; }
+.madz-chat-name { color: var(--madz-a); }
+.link-chip { border: 1.5px solid transparent; color: var(--color-label);
+  background: linear-gradient(var(--color-bg-2), var(--color-bg-2)) padding-box, linear-gradient(120deg, var(--madz-a), var(--madz-c)) border-box; }
+.link-chip:hover { background: linear-gradient(color-mix(in srgb, var(--madz-a) 10%, var(--color-bg-2)), color-mix(in srgb, var(--madz-a) 10%, var(--color-bg-2))) padding-box, linear-gradient(120deg, var(--madz-a), var(--madz-c)) border-box; }
+@media (prefers-reduced-motion: reduce) { .link-orbit, .link-orbit i { animation: none !important; } }

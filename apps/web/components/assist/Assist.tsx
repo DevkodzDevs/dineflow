@@ -3,13 +3,24 @@ import { whenSettled } from "@/lib/idle";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { X, ArrowUp, RotateCcw, Mic, MicOff, Check, Copy, ChevronRight, ChevronDown, FileText, Download, Share2, Stethoscope, Lock, Sparkles, CircleCheck } from "lucide-react";
+import { X, ArrowUp, RotateCcw, Mic, MicOff, Check, Copy, ChevronRight, ChevronDown, FileText, Download, Share2, Stethoscope, Lock, Sparkles, CircleCheck, Volume2, Square } from "lucide-react";
 import { AssistMark, type MarkState } from "./Mark";
 import { cn, tap, Loader } from "@/components/ui";
 import { copyText } from "@/lib/clipboard";
 import type { AssistAction as Act, AssistDoc, AssistEvent, Finding } from "@/lib/assist/protocol";
+import { MadzFace } from "@/components/shell/MadzFace";
+import { centreOf, LINK, listen as onLink, madzHead, madzHere, madzKind, present, send, spark, type AssistAsk, type MadzAsk, type MadzSaid } from "@/lib/madz/link";
+import { readReply } from "@/lib/madz/reply";
+import { hush, speak, voiceOn } from "@/lib/madz/voice";
+import type { Lang } from "@/lib/madz/commands";
 
-type Msg = { role: "user" | "assistant"; content: string; think?: string; steps?: string[]; findings?: Finding[]; fixed?: string[]; docs?: AssistDoc[]; actions?: Act[]; done?: string; text?: string; failed?: boolean };
+type Msg = { role: "user" | "assistant"; content: string; think?: string; steps?: string[]; findings?: Finding[]; fixed?: string[]; docs?: AssistDoc[]; actions?: Act[]; done?: string; text?: string; failed?: boolean;
+  /** Madz × Assist: a message Madz wrote (`by`), one it is still working on (`wait`, the hand-over id), one Madz passed on (`via`) */
+  by?: "madz"; wait?: string; via?: "madz"; tone?: "ok" | "info" | "err"; lang?: Lang; en?: string };
+const MADZ_MOVE = { ok: "Excited", info: "Happy", err: "Surprised" } as const;
+const MADZ_SLOW: Record<Lang, string> = { en: "Madz didn't get to it. Double-tap the robot and try again.", mix: "Madz-ஆல முடியல. Robot-ஐ double-tap பண்ணி மறுபடி try பண்ணுங்க.", ta: "Madz-ஆல் முடியவில்லை. ரோபோவை இரண்டு முறை தட்டி மறுபடி முயற்சி பண்ணுங்க." };
+/** asks that show what Madz does, on the empty panel when the robot is on the page */
+const MADZ_CAN = ["What's happening?", "Open the kitchen", "Open billing"];
 type Insight = { tone: "alert" | "warn" | "good" | "info"; text: string; go?: string; action?: { kind: string; label: string; args: Record<string, string | number> } };
 type Topic = { key: string; label: string };
 const SUGGEST: Record<string, string[]> = {
@@ -40,6 +51,11 @@ const HEALTH = "Check the whole app for problems — what's wrong, what caused i
  * reasoning shows as a faint live line, folded away once it answers), reads the records your role opens, runs a
  * health check that names each problem's cause and fix, makes PDF documents with a Download button, and does a short
  * list of things — only after you tap. ⌘J opens it; the mic listens if the browser can.
+ *
+ * With the pet robot on the page it works with Madz (2026-12-24, lib/madz/link.ts): an ask Madz understands goes to Madz —
+ * a question about a bill, room, table or the day is answered by Madz in the chat (and said aloud); one that changes the
+ * screen is handed to the robot with a spark, the panel steps aside and the robot does it; Madz's answer lands in the chat.
+ * An ask Madz cannot handle comes the other way and opens here. The orb wears an orbit while the robot is on.
  */
 /** the first screen of a visit has settled once (whenSettled) — later screens wait less */
 let booted = false;
@@ -62,11 +78,25 @@ export function Assist() {
   const [unfold, setUnfold] = useState<number | null>(null); const [saving, setSaving] = useState<string | null>(null);
   const end = useRef<HTMLDivElement>(null); const input = useRef<HTMLTextAreaElement>(null); const rec = useRef<{ stop: () => void } | null>(null);
   const errs = useRef<string[]>([]); const stop = useRef<AbortController | null>(null);
+  /* Madz × Assist: is the robot on the page, did Madz answer while the panel was shut, which message is being read aloud */
+  const [madz, setMadz] = useState(false); const [madzNew, setMadzNew] = useState(false); const [reading, setReading] = useState<number | null>(null);
+  const box = useRef<HTMLDivElement>(null); const keepTill = useRef(0); const openRef = useRef(open); const askRef = useRef<(t: string, via?: "madz") => void>(() => {});
+  useEffect(() => { openRef.current = open; if (open) setMadzNew(false); else { hush(); setReading(null); } }, [open]);
+  useEffect(() => { const gone = present("assist"); const sync = () => setMadz(madzHere()); sync(); const off = onLink(LINK.presence, sync); return () => { gone(); off(); }; }, []);
+  /* Madz passed a question on: open and ask it */
+  useEffect(() => onLink<AssistAsk>(LINK.assistAsk, (d) => { if (!d?.text) return; setOpen(true); window.setTimeout(() => askRef.current(d.text, "madz"), 120); }), []);
+  /* Madz finished something the chat handed it */
+  useEffect(() => onLink<MadzSaid>(LINK.madzSaid, (d) => {
+    if (!d?.id) return;
+    setMsgs((m) => m.map((x) => x.wait === d.id ? { ...x, wait: undefined, content: d.say, en: d.en, tone: d.tone, lang: d.lang, failed: d.tone === "err" } : x));
+    if (!openRef.current) setMadzNew(true);
+  }), []);
 
   // notice things: on every screen, then every 90 s, quietly
   const notice = useCallback(async () => { try { const r = await fetch("/api/assist", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ path, mode: "insights" }) }); if (r.ok) { const d = await r.json(); setIns(d.insights ?? []); setTopics(d.topics ?? []); } } catch { /* offline: stay quiet */ } }, [path]);
   // after the screen, not with it (lib/idle.ts, 2026-10-23): the first screen's load had this request queued beside it
-  useEffect(() => { setMsgs([]); setDocPick(false); const cancel = whenSettled(notice, booted ? 900 : 2500); booted = true; const i = setInterval(notice, 90000); return () => { cancel(); clearInterval(i); }; }, [section, notice]);
+  /* a new screen starts a new chat — except the screen Madz opened for something the chat handed it (its answer lands here) */
+  useEffect(() => { if (Date.now() < keepTill.current) keepTill.current = 0; else setMsgs([]); setDocPick(false); const cancel = whenSettled(notice, booted ? 900 : 2500); booted = true; const i = setInterval(notice, 90000); return () => { cancel(); clearInterval(i); }; }, [section, notice]);
   useEffect(() => { const k = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "j") { e.preventDefault(); setOpen((o) => !o); } if (e.key === "Escape") setOpen(false); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, []);
   // what went wrong in this tab, so "it's not working" can be answered from the actual error
   useEffect(() => {
@@ -89,9 +119,10 @@ export function Assist() {
   const urgent = ins.filter((i) => i.tone === "alert" || i.tone === "warn"); const unseen = ins.length > 0 && ins.map((i) => i.text).join("|") !== seenKey;
   const state: MarkState = busy ? "thinking" : urgent.length && unseen ? "alert" : "idle";
 
-  const ask = async (text: string) => {
+  const ask = async (text: string, via?: "madz") => {
     const t = text.trim(); if (!t || busy) return; tap(); setDocPick(false);
-    const next: Msg[] = [...msgs, { role: "user", content: t }];
+    const next: Msg[] = [...msgs, { role: "user", content: t, via }];
+    if (madzHere()) send(LINK.mood, { name: "Thinking" });   // the robot thinks along
     let cur: Msg = { role: "assistant", content: "" }; const show = () => setMsgs([...next, { ...cur }]);
     show(); setQ(""); setBusy(true); const ac = new AbortController(); stop.current = ac;
     // the model sees what it said before, and which documents it already made
@@ -123,6 +154,45 @@ export function Assist() {
       else setMsgs([...next, { ...cur, content: cur.content.trim() || "Stopped." }]);
     }
     setBusy(false); stop.current = null;
+    if (madzHere()) send(LINK.mood, { name: cur.failed ? "Surprised" : "Happy" });
+  };
+  askRef.current = ask;
+
+  /* Madz answers a question about the house right here in the chat, and says it aloud */
+  const madzSay = async (t: string) => {
+    tap(); setDocPick(false); setQ("");
+    const id = `m${Date.now()}`; const pref = readReply();
+    setMsgs((m) => [...m, { role: "user", content: t }, { role: "assistant", by: "madz", content: "", wait: id }]);
+    send(LINK.mood, { name: "Thinking" });
+    let r: { say?: string; en?: string; tone?: "ok" | "info" | "err"; lang?: Lang };
+    try { r = await (await fetch("/api/madz", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: t, lang: pref }) })).json(); }
+    catch { r = { say: "I couldn't reach the server. Try again.", tone: "err", lang: "en" }; }
+    const tone = r.tone === "ok" || r.tone === "err" ? r.tone : "info", lang: Lang = r.lang === "ta" || r.lang === "mix" ? r.lang : "en";
+    const say = r.say || "OK", en = r.en || say;
+    setMsgs((m) => m.map((x) => x.wait === id ? { ...x, wait: undefined, content: say, en, tone, lang, failed: tone === "err" } : x));
+    send(LINK.mood, { name: MADZ_MOVE[tone] });
+    if (voiceOn()) void speak(say, en, lang);
+  };
+  /* the robot does it on the screen: the panel steps aside, a spark flies to the robot, its answer comes back to the chat */
+  const madzDo = (t: string) => {
+    tap(); setDocPick(false); setQ("");
+    const id = `m${Date.now()}`, from = centreOf(box.current);
+    setMsgs((m) => [...m, { role: "user", content: t }, { role: "assistant", by: "madz", content: "", wait: id }]);
+    setOpen(false); keepTill.current = Date.now() + 30000;
+    window.setTimeout(() => { void spark(from, madzHead()).then(() => send<MadzAsk>(LINK.madzAsk, { id, text: t })); }, 180);
+    /* the robot never answered (it went away, the page changed): say so instead of waiting for ever */
+    window.setTimeout(() => setMsgs((m) => m.map((x) => x.wait === id ? { ...x, wait: undefined, content: MADZ_SLOW[readReply() === "ta" ? "ta" : readReply() === "mix" ? "mix" : "en"], tone: "err", failed: true } : x)), 25000);
+  };
+  /* what was typed or said into the box: Madz's if it is one of Madz's asks and the robot is here, else Assist's */
+  const submit = (text: string) => {
+    const t = text.trim(); if (!t || busy) return;
+    const k = madz ? madzKind(t) : null;
+    if (k === "say") void madzSay(t); else if (k === "do") madzDo(t); else void ask(t);
+  };
+  const readAloud = (i: number, m: Msg) => {
+    tap(); if (reading === i) { hush(); setReading(null); return; }
+    const lang: Lang = m.lang ?? (/[\u0B80-\u0BFF]/.test(m.content) ? "mix" : "en");
+    setReading(i); void speak(m.content, m.en ?? m.content, lang).finally(() => setReading((r) => (r === i ? null : r)));
   };
   const act = async (i: number, a: Act) => {
     tap(); const r = await fetch("/api/assist/act", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: a.kind, arg: a.arg }) }); const d = await r.json();
@@ -137,7 +207,7 @@ export function Assist() {
     const SR = (window as unknown as { SpeechRecognition?: new () => SpeechRecognition; webkitSpeechRecognition?: new () => SpeechRecognition }); const Ctor = SR.SpeechRecognition ?? SR.webkitSpeechRecognition; if (!Ctor) return;
     if (listening) { rec.current?.stop(); setListening(false); return; }
     const r = new Ctor(); r.lang = "en-IN"; r.interimResults = true; rec.current = r; setListening(true); tap();
-    r.onresult = (e: SpeechRecognitionEvent) => { const t = Array.from({ length: e.results.length }, (_, k) => e.results[k][0].transcript).join(""); setQ(t); if (e.results[e.results.length - 1].isFinal) { setListening(false); ask(t); } };
+    r.onresult = (e: SpeechRecognitionEvent) => { const t = Array.from({ length: e.results.length }, (_, k) => e.results[k][0].transcript).join(""); setQ(t); if (e.results[e.results.length - 1].isFinal) { setListening(false); submit(t); } };
     r.onend = () => setListening(false); r.onerror = () => setListening(false); r.start();
   };
   const screen = SCREEN[section] ?? "DineFlow"; const suggest = SUGGEST[section] ?? SUGGEST.dashboard; const canListen = typeof window !== "undefined" && ("SpeechRecognition" in window || "webkitSpeechRecognition" in window);
@@ -155,9 +225,10 @@ export function Assist() {
         drag dragSnapToOrigin dragMomentum={false} dragElastic={0.15}
         onDragStart={() => { moved.current = true; setDragging(true); }}
         onDrag={(_, info) => setOverBin(nearBin(info.point))}
-        onDragEnd={(_, info) => { const hit = nearBin(info.point); setDragging(false); setOverBin(false); if (hit) putAway(); setTimeout(() => { moved.current = false; }, 60); }} aria-label={`Open Assist (⌘J)${urgent.length ? ` · ${urgent.length} things need you` : ""}`} title={urgent[0]?.text ?? "Assist · ⌘J"}
+        onDragEnd={(_, info) => { const hit = nearBin(info.point); setDragging(false); setOverBin(false); if (hit) putAway(); setTimeout(() => { moved.current = false; }, 60); }} aria-label={`Open Assist (⌘J)${madz ? " · with Madz" : ""}${urgent.length ? ` · ${urgent.length} things need you` : ""}`} title={urgent[0]?.text ?? "Assist · ⌘J"}
         initial={{ scale: 0, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 260, damping: 20, delay: .4 }} whileTap={{ scale: .92 }}
         data-assist className={cn("fixed z-40 right-4 md:right-6 bottom-[calc(var(--tabbar)+12px)] md:bottom-6 h-14 w-14 rounded-full grid place-items-center bg-[#0a0a0d]", state === "alert" ? "shadow-[0_0_0_1px_rgb(255_255_255/.08),0_16px_40px_-12px_rgb(0_0_0/.9),0_0_0_6px_rgb(255_69_58/.14)]" : "shadow-[0_0_0_1px_rgb(255_255_255/.08),0_16px_40px_-12px_rgb(0_0_0/.9),0_0_0_6px_rgb(76_217_100/.08)]", open && "opacity-0 pointer-events-none")}>
+        {madz && <span className="link-orbit madz-vars" data-link={madzNew ? "new" : msgs.some((m) => m.wait) ? "busy" : ""} data-link-orbit aria-hidden><i /></span>}
         <AssistMark size={32} state={state} />
         {urgent.length > 0 && unseen && <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1.5 rounded-full bg-[#ff453a] text-white text-[11px] font-display grid place-items-center ring-2 ring-[#0a0a0d]">{urgent.length}</span>}
       </motion.button>}
@@ -166,11 +237,14 @@ export function Assist() {
         {open && (
           <>
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setOpen(false)} className="cursor-pointer fixed inset-0 z-40 bg-black/40 md:bg-transparent md:pointer-events-none" />
-            <motion.aside role="dialog" aria-label={`Assist on ${screen}`} initial={{ x: 40, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 40, opacity: 0 }} transition={{ type: "spring", stiffness: 300, damping: 32 }}
+            <motion.aside role="dialog" aria-label={`Assist on ${screen}`}
+              /* it opens out of the orb: a circle that grows from the bottom corner where the orb sits (2026-12-24) */
+              initial={{ clipPath: "circle(0% at calc(100% - 34px) calc(100% - 34px))", opacity: 0.6 }} animate={{ clipPath: "circle(150% at calc(100% - 34px) calc(100% - 34px))", opacity: 1 }}
+              exit={{ clipPath: "circle(0% at calc(100% - 34px) calc(100% - 34px))", opacity: 0.6 }} transition={{ duration: 0.42, ease: [0.32, 0.72, 0, 1] }}
               data-assist-panel className="fixed z-50 inset-x-2 bottom-2 md:inset-auto md:right-6 md:bottom-6 md:top-6 md:w-[440px] flex flex-col max-h-[88dvh] md:max-h-none rounded-[28px] bg-[var(--color-bg-2)] border border-[var(--color-separator)] shadow-[0_40px_100px_-30px_rgb(0_0_0/.9),0_0_0_1px_rgb(255_255_255/.04)]">
               <header className="flex items-center gap-3 px-4 pt-4 pb-3">
-                <AssistMark size={30} state={busy ? "thinking" : "idle"} />
-                <div className="flex-1 min-w-0"><div className="font-display text-lg leading-none tracking-wide">Assist</div><div className="text-[12px] text-[var(--color-label-2)] mt-1 truncate">{busy ? "Thinking it through…" : <>Reading <b className="text-[var(--color-label)]">{screen}</b> and the whole house</>}</div></div>
+                {madz ? <span className="link-duo madz-vars flex items-center" data-assist-duo><AssistMark size={30} state={busy ? "thinking" : "idle"} /><MadzFace mood={msgs.some((m) => m.wait) ? "thinking" : busy ? "thinking" : "info"} /></span> : <AssistMark size={30} state={busy ? "thinking" : "idle"} />}
+                <div className="flex-1 min-w-0"><div className="font-display text-lg leading-none tracking-wide">Assist{madz && <span className="link-x madz-vars ml-1.5 font-sans text-[13px] font-extrabold tracking-normal align-[2px]">× Madz</span>}</div><div className="text-[12px] text-[var(--color-label-2)] mt-1 truncate">{busy ? "Thinking it through…" : msgs.some((m) => m.wait) ? "Madz is on it…" : madz ? <>Reading <b className="text-[var(--color-label)]">{screen}</b> · Madz does the asks</> : <>Reading <b className="text-[var(--color-label)]">{screen}</b> and the whole house</>}</div></div>
                 {busy && <button onClick={() => stop.current?.abort()} className="h-9 px-3 rounded-full text-[13px] bg-[var(--color-fill)] hover:bg-[var(--color-fill-2)]" data-assist-stop>Stop</button>}
                 {!busy && msgs.length > 0 && <button onClick={() => setMsgs([])} className="h-9 w-9 grid place-items-center rounded-full hover:bg-[var(--color-fill)]" aria-label="Start over"><RotateCcw size={15} /></button>}
                 <button onClick={() => setOpen(false)} className="h-9 w-9 grid place-items-center rounded-full hover:bg-[var(--color-fill)]" aria-label="Close"><X size={17} /></button>
@@ -196,6 +270,10 @@ export function Assist() {
                       {!topics.length && <span className="text-[13px] text-[var(--color-label-2)]">Try &ldquo;PDF of last month&apos;s sales&rdquo;.</span>}
                     </div>
                   </div>}
+                  {madz && <div className="space-y-2 madz-vars" data-assist-madz>
+                    <p className="flex items-center gap-2 text-[12px] text-[var(--color-label-2)] font-display tracking-wide"><MadzFace mood="info" className="!size-5 !rounded-md !gap-[3px]" />Madz does these on the screen</p>
+                    <div className="flex flex-wrap gap-1.5">{MADZ_CAN.map((c) => <button key={c} onClick={() => submit(c)} data-assist-madz-ask className="link-chip min-h-11 px-3 rounded-full text-[13px] font-semibold">{c}</button>)}</div>
+                  </div>}
                   {ins.length > 0 && <div className="space-y-2">
                     <p className="text-[12px] text-[var(--color-label-2)] font-display tracking-wide">Right now</p>
                     {ins.map((i) => <div key={i.text} className={cn("rounded-2xl px-3.5 py-3 text-[14px] leading-snug flex items-start gap-2", TONE[i.tone])}>
@@ -210,8 +288,20 @@ export function Assist() {
                   </div>
                   <p className="flex items-start gap-2 text-[12px] leading-snug text-[var(--color-label-3)] px-1" data-assist-privacy><Lock size={13} className="shrink-0 mt-0.5" />Private: only your screens — never passwords or keys.</p>
                 </>)}
-                {msgs.map((m, i) => (
+                {msgs.map((m, i) => m.by === "madz" ? (
+                  <motion.div key={i} initial={{ opacity: 0, y: 10, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: "spring", stiffness: 380, damping: 26 }}
+                    className="madz-vars flex items-end gap-2 max-w-full" data-madz-tone={m.tone} data-assist-msg="madz" data-madz-wait={m.wait ? "1" : undefined}>
+                    <MadzFace mood={m.wait ? "thinking" : reading === i ? "talk" : (m.tone ?? "info")} className="mb-1" />
+                    <div className="madz-chat min-w-0 flex-1 rounded-2xl rounded-bl-md px-3.5 py-2">
+                      <div className="madz-chat-name text-[11px] font-extrabold tracking-[.04em] uppercase">Madz{m.wait ? " · on it" : ""}</div>
+                      {m.wait ? <div className="flex items-center gap-2.5 py-1"><span className="madz-orbit" aria-hidden><i /><i /><i /></span><span className="text-[13px] text-[var(--color-label-2)] italic">working on it…</span></div>
+                        : <p className="text-[14.5px] font-medium leading-snug break-words" data-madz-said>{m.content}</p>}
+                    </div>
+                    {!m.wait && m.content && <button onClick={() => readAloud(i, m)} aria-label={reading === i ? "Stop reading" : "Read it aloud"} data-assist-read className="h-11 w-11 shrink-0 grid place-items-center rounded-full text-[var(--color-label-2)] hover:bg-[var(--color-fill)]">{reading === i ? <Square size={14} /> : <Volume2 size={16} />}</button>}
+                  </motion.div>
+                ) : (
                   <div key={i} className={cn(m.role === "user" ? "max-w-[88%] ml-auto" : "max-w-full")} data-assist-msg={m.role}>
+                    {m.via === "madz" && <div className="madz-vars flex items-center justify-end gap-1.5 mb-1 text-[11px] font-bold text-[var(--color-label-2)]" data-assist-via="madz"><MadzFace mood="info" className="!size-4 !rounded-[5px] !gap-[2px]" />From Madz</div>}
                     {m.role === "assistant" && (m.think || m.steps?.length) ? (
                       <div className="mb-1.5 px-1" data-assist-trace>
                         {busy && i === last && !m.content && m.think
@@ -263,15 +353,15 @@ export function Assist() {
                 <div ref={end} />
               </div>
               <div className="p-3 pt-0">
-                <div className={cn("flex items-end gap-2 rounded-2xl bg-[var(--color-bg-3)] p-2 pl-4 min-h-[56px] focus-within:ring-2 focus-within:ring-[rgb(76_217_100/.5)]", listening && "ring-2 ring-[rgb(255_69_58/.6)]")}>
+                <div ref={box} className={cn("flex items-end gap-2 rounded-2xl bg-[var(--color-bg-3)] p-2 pl-4 min-h-[56px] focus-within:ring-2 focus-within:ring-[rgb(76_217_100/.5)]", listening && "ring-2 ring-[rgb(255_69_58/.6)]")}>
                   {/* flex-1 min-w-0: without it a textarea takes its width from `cols`, which is 20
                       characters — the field ended up narrower than the row, and the placeholder
                       wrapped onto a second line that a one-row box then cut in half. */}
-                  <textarea ref={input} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(q); } }} rows={1} placeholder={listening ? "Listening…" : "Ask, or ask for a PDF…"} className="assist-input resize-none text-[15px] leading-6 flex-1 min-w-0 max-h-32" />
+                  <textarea ref={input} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(q); } }} rows={1} placeholder={listening ? "Listening…" : madz ? "Ask, or tell Madz to do it…" : "Ask, or ask for a PDF…"} className="assist-input resize-none text-[15px] leading-6 flex-1 min-w-0 max-h-32" />
                   {canListen && <button onClick={listen} aria-label={listening ? "Stop listening" : "Speak"} className={cn("h-10 w-10 shrink-0 rounded-full grid place-items-center transition", listening ? "bg-[#ff453a] text-white" : "bg-[var(--color-fill)] text-[var(--color-label-2)]")}>{listening ? <MicOff size={17} /> : <Mic size={17} />}</button>}
-                  <button onClick={() => ask(q)} disabled={!q.trim() || busy} aria-label="Send" className="h-10 w-10 shrink-0 rounded-full grid place-items-center bg-[#4cd964] text-[#06120a] disabled:opacity-30 transition"><ArrowUp size={18} strokeWidth={2.5} /></button>
+                  <button onClick={() => submit(q)} disabled={!q.trim() || busy} aria-label="Send" className="h-10 w-10 shrink-0 rounded-full grid place-items-center bg-[#4cd964] text-[#06120a] disabled:opacity-30 transition"><ArrowUp size={18} strokeWidth={2.5} /></button>
                 </div>
-                <div className="text-[11px] text-[var(--color-label-3)] mt-2 px-1">Does things only after you tap · ⌘J anywhere</div>
+                <div className="text-[11px] text-[var(--color-label-3)] mt-2 px-1">{madz ? "Madz does the screen asks · Assist the rest · ⌘J anywhere" : "Does things only after you tap · ⌘J anywhere"}</div>
               </div>
             </motion.aside>
           </>

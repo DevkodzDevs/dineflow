@@ -1273,6 +1273,30 @@ nothing over). Gates: lint 0/0, typecheck, **1118 tests in 110 files**, build (5
   one on T9 from a v2 till run). Found 2026-12-24 because "is table 4 clean" said "needs cleaning"; the 9 rows were removed by
   id. A probe that frees a table also deletes the `table_cleanings` rows it caused (v2 does).
 
+## 2026-12-24 — Madz × Assist (the chat box and the robot together): `link.test.ts` (4), `madz/probe4.mjs` (scratchpad), local staging
+- Unit: `madzKind` — bill / room / table / "what's happening" (English, Tanglish, Tamil) are Madz's to answer; open a screen,
+  send to kitchen, ready, join and create tables are the robot's to do; a dish question, a poem, a PDF, "hello" and the health
+  check stay with Assist; the hand-over line in all three languages (the Tamil one without English).
+- `probe4.mjs` (`node probe4.mjs <base> [duo|reverse|off|phone|widths]`; signs in like probe3; the Assist model is **stubbed**
+  with `page.route` — the A13 key is refused, and staging has none — so it checks the routing and the animation, not model
+  answers; writes nothing to the database). **34 checks.** **duo (17):** the orb's orbit turns (`madz-spin`), label "with Madz";
+  the panel opens as a growing `clip-path` circle (≈10–43 % at the first read → 150 %); header mark + face, "Assist × Madz";
+  three *Madz does these* chips; "what's happening" shows *working on it*, then Madz's answer in the chat with **0 model asks**,
+  said aloud, robot moods Thinking → Happy; *Read it aloud* 44×44 reads it again; a dish question goes to the model (Thinking →
+  Happy); "open the kitchen" closes the panel, **3 spark dots** fly, the orbit runs fast, the robot opens /kitchen, the orb's
+  spark pulses, reopened the chat has "Opening Kitchen." (it is kept across that screen change), opening clears the pulse; no
+  page errors. **reverse (4):** "write a short poem about dosa" said to Madz → "That one's for Assist — asking now.", a spark,
+  Assist opens with it marked *From Madz* and asks the model. **off (4):** robot off — no orbit, no Madz in the panel, every ask
+  to the model. **phone (3):** hotel 412 touch, chips 44 px, "What's happening?" answered in the chat, read button 44 px.
+  **widths (6):** 1920 paper, 1194 royal, 834 ember — panel on screen, Madz answers "is table 2 free" in the chat.
+- Results: every part passed run on its own; the one full run gave **33/34** — the miss a single 775 ms long task in duo that did
+  not come back in two more duo runs (longest 169 ms and 153 ms; the 153 is the panel opening). Staging was short of memory
+  (2.4 GB free): one run lost the database for ~40 s ("fetch failed") and sign-in took ~38 s — run the parts one at a time.
+- Found by the probe and fixed: Assist cleared its chat on every new screen, so the answer to "open the kitchen" vanished when
+  the robot opened it — the chat is now kept for a screen Madz opened (30 s window). Also: the probe's own spark count was
+  read after the sparks had started (count before typing).
+- Gates: lint 0/0, web typecheck clean, **1151 tests in 116 files**, build clean.
+
 ## 2026-12-24 — Madz v3 (glass bubble, reply language, words lit as spoken): `commands.test.ts` (11), `voice.test.ts` (2), `tamil.test.ts` (1), `madz/probe3.mjs` (scratchpad), local staging
 - Unit: `replyLang` (Auto: English → en, Tamil / Tanglish → mix; a pick wins over the ask), `isPref`, the pure-Tamil asks the help
   suggests ("அறை 102 சுத்தமா", "மேசை 4, 5 இணை", "சமையலறைக்கு அனுப்பு", "சமையலறையைத் திற"), a Tamil voice for Mix, `tamilWhen`

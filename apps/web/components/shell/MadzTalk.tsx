@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState, type ComponentType, type RefObject } from "react";
 import type { PetHost } from "@/lib/pet-robot/host";
 import type { MadzBubbleProps } from "./MadzBubble";
+import { LINK, listen, present, shareSpot, type MadzAsk } from "@/lib/madz/link";
 
 /** where the robot stands, in screen pixels: x and y at its feet, h its height */
 export type RobotSpot = { x: number; y: number; h: number };
@@ -29,14 +30,30 @@ const overRobot = (el: Element | null) => {
  * (or, when it is open, make it listen again). A single one is handed on, after a short wait, to whatever is under the robot —
  * so a button the robot happens to stand on still works, a moment later. Taps anywhere else are never touched. Nothing else
  * is loaded until the first double tap (MadzBubble is its own chunk).
+ *
+ * It also tells the Assist panel the robot is here (lib/madz/link.ts): Assist can hand it an ask (the bubble opens and carries
+ * it out), ask where its head is (for the spark), and ask it to play a move while Assist thinks or answers.
  */
 export function MadzTalk({ host }: { host: RefObject<PetHost | null> }) {
   const [again, setAgain] = useState(0);
   const [Bubble, setBubble] = useState<ComponentType<MadzBubbleProps> | null>(null);
+  const [asked, setAsked] = useState<MadzAsk | null>(null);
   const spot = useRef<RobotSpot | null>(null);
   const subs = useRef(new Set<(s: RobotSpot | null) => void>());
   const watch = useCallback((f: (s: RobotSpot | null) => void) => { subs.current.add(f); return () => { subs.current.delete(f); }; }, []);
-  const close = useCallback(() => setAgain(0), []);
+  const close = useCallback(() => { setAgain(0); setAsked(null); }, []);
+  const open = useCallback(() => {
+    setAgain((n) => n + 1);
+    if (!Bubble) import("./MadzBubble").then((m) => setBubble(() => m.MadzBubble)).catch(() => setAgain(0));
+  }, [Bubble]);
+
+  /* Madz × Assist: here, where the head is, asks handed over, moves asked for */
+  useEffect(() => {
+    const gone = present("madz"), unshare = shareSpot(() => spot.current);
+    const offMood = listen<{ name: string }>(LINK.mood, (d) => { try { host.current?.perform(d.name); } catch { /* restarting */ } });
+    return () => { gone(); unshare(); offMood(); };
+  }, [host]);
+  useEffect(() => listen<MadzAsk>(LINK.madzAsk, (d) => { if (!d?.text) return; setAsked(d); open(); }), [open]);
 
   /* where the robot is now: asked 5 times a second while the page is on screen */
   useEffect(() => {
@@ -58,10 +75,6 @@ export function MadzTalk({ host }: { host: RefObject<PetHost | null> }) {
 
   useEffect(() => {
     let first: { t: number; x: number; y: number } | null = null, pass: number | null = null, eat = { t: -1e9, x: 0, y: 0 };
-    const open = () => {
-      setAgain((n) => n + 1);
-      if (!Bubble) import("./MadzBubble").then((m) => setBubble(() => m.MadzBubble)).catch(() => setAgain(0));
-    };
     /* hand a single tap on the robot to what is under it, as if the robot were not there */
     const handOn = (x: number, y: number) => {
       const el = document.elementFromPoint(x, y);
@@ -78,7 +91,7 @@ export function MadzTalk({ host }: { host: RefObject<PetHost | null> }) {
       e.preventDefault(); e.stopPropagation(); eat = { t: e.timeStamp, x, y };   // the robot's tap: nothing under it sees it now
       if (first && e.timeStamp - first.t < DOUBLE_MS && Math.hypot(x - first.x, y - first.y) < DOUBLE_PX) {
         first = null; if (pass) { window.clearTimeout(pass); pass = null; }
-        open();
+        setAsked(null); open();
         return;
       }
       first = { t: e.timeStamp, x, y };
@@ -104,8 +117,8 @@ export function MadzTalk({ host }: { host: RefObject<PetHost | null> }) {
       window.removeEventListener("mousedown", swallow, opt);
       window.removeEventListener("mouseup", swallow, opt);
     };
-  }, [Bubble]);
+  }, [open]);
 
   if (!again || !Bubble) return null;
-  return <Bubble host={host} spot={spot} watch={watch} again={again} onClose={close} />;
+  return <Bubble host={host} spot={spot} watch={watch} again={again} onClose={close} asked={asked} />;
 }

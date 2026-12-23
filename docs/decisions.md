@@ -227,3 +227,8 @@ detail.)
   (owner: "a reply-language setting like English, Tamil, Mixed or auto"; "more creative and modern"). Per device, in the bubble
   and in Settings → Appearance. Auto answers a Tamil or Tanglish ask in Mix; தமிழ் has no English words. Replaces the paper
   doodle bubble and its EN / த microphone chip of 2026-12-23. [madz.md](sections/madz.md)
+- 2026-12-24 — **Assist and Madz work together when the robot is on** (owner: "how does the AI chat box collaborate with Madz,
+  with a modern animation"). An ask typed into Assist that Madz's rules understand goes to Madz — questions answered by Madz in
+  the chat, screen asks done by the robot after the panel steps aside; one Madz can't handle goes to Assist. Typing the ask is
+  the tap: Assist's own actions still wait for a tap on their button. The panel opens out of the orb instead of sliding in.
+  [madz.md](sections/madz.md) · [shell-and-nav.md](sections/shell-and-nav.md)

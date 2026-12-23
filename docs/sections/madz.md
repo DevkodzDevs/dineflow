@@ -1,11 +1,12 @@
-# Madz — talk to the robot (2026-12-23; glass bubble and reply language 2026-12-24)
+# Madz — talk to the robot (2026-12-23; glass bubble, reply language and Assist 2026-12-24)
 
 **Routes** `POST /api/madz` · no screen of its own: a small speech bubble over the [pet robot](pet-robot.md)'s head
 **Files** `components/shell/MadzTalk.tsx` (the double tap) · `components/shell/MadzBubble.tsx` (the bubble, its own chunk) ·
+`components/shell/MadzFace.tsx` (its face, shared with Assist) · `lib/madz/link.ts` (+ `.test.ts`, working with Assist) ·
 `lib/madz/commands.ts` (+ `.test.ts`) · `lib/madz/run.ts` · `lib/madz/press.ts` (the robot presses a button) ·
 `lib/madz/voice.ts` (+ `.test.ts`) · `lib/madz/reply.ts` (the reply language) · `lib/madz/tamil.ts` (+ `.test.ts`, dates in
 Tamil words) · `lib/madz/ai.ts` · `app/api/madz/route.ts` · one line in `PetRobot.tsx` · the `.madz-*`
-styles at the end of `app/globals.css` · the *Madz replies in* row in `RobotControls.tsx` · three `data-kot-*` attributes on the Kitchen ticket (`KitchenClient.tsx`)
+styles at the end of `app/globals.css` · the *Madz replies in* row in `RobotControls.tsx` · the Madz parts of `components/assist/Assist.tsx` · three `data-kot-*` attributes on the Kitchen ticket (`KitchenClient.tsx`)
 **Reads** with the signed-in person's own sign-in: `dining_tables`, `table_cleanings`, `orders` (+ `order_items`), `bills`
 (+ `payments`), `kots`, `rooms` (+ `room_types`), `bookings` (+ `guests`), `housekeeping_tasks`
 **Writes** two things itself, with the person's own sign-in and rights: new `dining_tables` rows (owner / manager), and
@@ -45,6 +46,21 @@ When you ask it to *do* something on the screen, the robot flies to that button,
 
 Anything else goes to the model (`lib/madz/ai.ts`) **only** when the AI key works and the property has the `ai` add-on; the model
 may only pick one of the same commands. With no working key (launch.md A13) the rules above still work.
+
+## With Assist (2026-12-24)
+
+The owner: "how does the AI chat box work together with Madz — with a modern animation". When the robot and the Assist panel
+are both on the page, they work as one:
+
+| Where it is asked | What it is | Who does it |
+| --- | --- | --- |
+| typed or said into **Assist** | a bill, a room, a table, "what's happening" | **Madz answers in the chat** — its face, its colours, said aloud in the reply language; the robot thinks, then reacts. The model is not asked |
+| typed or said into **Assist** | open a screen, send to kitchen, start / ready / served, join or create tables | **the robot does it**: the panel steps aside, a spark flies from the chat to the robot's head, the bubble opens and carries it out; the answer lands in the chat (the orb's spark pulses if the panel is shut) |
+| typed or said into **Assist** | anything else | Assist's model, as before; the robot plays *Thinking* while it works and *Happy* (or *Surprised* on a failure) when it answers |
+| said to **Madz** | something its rules (and model) don't understand | Madz says "That one's for Assist — asking now", a spark flies to the Assist orb, Assist opens with the question marked *From Madz* |
+
+Assist's suggestion buttons always go to the model; the three *Madz does these* chips go to Madz. With the robot off, Assist
+is exactly as it was. If the robot never answers a hand-over (it went away, the screen changed) the chat says so after 25 s.
 
 ## How it works
 
@@ -90,6 +106,13 @@ may only pick one of the same commands. With no working key (launch.md A13) the 
 - **The hands** (`run.ts`): every read and both writes run with the person's own Supabase client, so the database rules, the role
   fences of 0200/0245 and `merge_orders`'s own checks apply exactly as on the screens. In code on top: adding tables is owner /
   manager only; joining and Send need the floor; kitchen presses need the kitchen or the floor; bills need money; rooms need rooms.
+- **Working with Assist** (`link.ts`): window events, so neither side imports the other — `df-madz-ask` (Assist → robot:
+  `{ id, text }`; `MadzTalk` opens the bubble with `asked` and it runs that ask instead of listening), `df-madz-said` (robot →
+  Assist: `{ id, say, en, tone, lang }`), `df-assist-ask` (robot → Assist: `{ text }`), `df-madz-mood` (a move for the robot),
+  `df-link-presence`. Each side counts itself present (`present`); `madzKind(text)` sorts an ask (*say* / *do* / Assist's) with
+  the same `parse` the API uses, so a write (joining, adding tables) is still sent once, by the robot. `spark(from, to)` is three
+  dots on an arc (transform and opacity, removed when done; nothing under reduced motion). `MadzFace` is its own file so Assist
+  never loads the bubble.
 - **Times** said back are "12 min ago", "3 h ago", and after a day the date and time in India time (`fmtDate` / `fmtTime`).
 
 ## Things that went wrong
@@ -117,6 +140,7 @@ may only pick one of the same commands. With no working key (launch.md A13) the 
 - Keep the bubble in tokens, small (max 312 px wide), above the robot (z-40); keep the robot's hit box narrow.
 - Anything in the bubble that loops moves only transform or opacity (design-system.md); the ring rests while it answers.
 - A new answer is written in all three languages; the தமிழ் one has no English words (names, numbers and ₹ excepted).
+- A new command is sorted in `madzKind` too: an ask that writes or changes the screen is *do* (the robot, once), never *say*.
 
 ## Verify
 
@@ -124,3 +148,5 @@ may only pick one of the same commands. With no working key (launch.md A13) the 
   reply language, the pure-Tamil asks its help suggests), the voice picker and Tamil dates.
 - On local staging: the scratchpad `madz/probe3.mjs` (see testing-and-gates.md, 2026-12-24 Madz v3) — a fake microphone and
   voice in the page, real presses on the till and the Kitchen board, the database checked and put back.
+- With Assist: `madz/probe4.mjs` (testing-and-gates.md, 2026-12-24 Madz × Assist) — the Assist model stubbed, the routing both
+  ways, the spark, the orbit, the robot off.
