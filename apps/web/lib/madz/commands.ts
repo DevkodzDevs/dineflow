@@ -1,0 +1,134 @@
+/**
+ * Madz's ears (2026-12-23, the owner: "double-tap the robot, it listens, and does what we say — join table 4 and 5, make
+ * tables on a floor, is this bill paid, is this room clean, open this page, what is happening"). What a person said, as
+ * one command the app knows how to carry out. Plain rules, no model: the everyday asks work without an AI key, cost
+ * nothing, and answer at once. Anything these rules do not catch goes to the model (lib/madz/ai.ts), which can only pick
+ * one of these same commands — never anything else.
+ *
+ * English, Tanglish and Tamil script (what the browser's Tamil speech recognition writes) are all understood.
+ */
+
+export type Screen = { path: string; name: string };
+
+/** The screens Madz can open, and the words for each (English, Tanglish, Tamil script). */
+export const SCREENS: { path: string; name: string; words: RegExp }[] = [
+  { path: "/orders", name: "Orders", words: /\b(orders?|till|pos)\b|ஆர்டர்/ },
+  { path: "/tables", name: "Tables", words: /\btables?\b|டேபிள்|மேசை/ },
+  { path: "/kitchen", name: "Kitchen", words: /\b(kitchen|kot|samaiyal)\b|கிச்சன்|சமையல்/ },
+  { path: "/billing", name: "Billing", words: /\b(billing|bills?|payments?)\b|பில்/ },
+  { path: "/menu", name: "Menu", words: /\bmenu\b|மெனு/ },
+  { path: "/inventory", name: "Pantry", words: /\b(inventory|stock|pantry)\b|ஸ்டாக்/ },
+  { path: "/rooms", name: "Rooms", words: /\brooms?\b|ரூம்|அறை/ },
+  { path: "/frontdesk", name: "Front desk", words: /\b(front ?desk|reception|check ?in)\b|ஃப்ரண்ட் டெஸ்க்|ரிசப்ஷன்/ },
+  { path: "/housekeeping", name: "Room status", words: /\b(housekeeping|cleaning)\b|ஹவுஸ்கீப்பிங்/ },
+  { path: "/reservations", name: "Reservations", words: /\b(reservations?|bookings?)\b|ரிசர்வேஷன்|புக்கிங்/ },
+  { path: "/guests", name: "Guests", words: /\bguests?\b|விருந்தினர்|கெஸ்ட்/ },
+  { path: "/reports", name: "Reports", words: /\breports?\b|ரிப்போர்ட்/ },
+  { path: "/staff", name: "Staff", words: /\bstaff\b|ஸ்டாஃப்|ஊழியர்/ },
+  { path: "/settings", name: "Settings", words: /\bsettings?\b|செட்டிங்/ },
+  { path: "/dashboard", name: "Control room", words: /\b(dashboard|home|control room)\b|டாஷ்போர்டு|முகப்பு/ },
+];
+
+export type Cmd =
+  | { k: "go"; path: string; name: string }
+  | { k: "create_tables"; count: number; zone: string; seats: number | null }
+  | { k: "join_tables"; a: string; b: string }
+  | { k: "bill"; no: number }
+  | { k: "room"; no: string }
+  | { k: "table"; name: string }
+  | { k: "summary" }
+  | { k: "help" }
+  | { k: "unknown" };
+
+/** Number words → digits, English, Tanglish and Tamil script, one to twenty. */
+const NUM: [RegExp, number][] = [
+  [/\b(one|onnu|ondru|oru)\b|ஒன்று|ஒன்னு|ஒரு/, 1], [/\b(two|rendu|irandu)\b|இரண்டு|ரெண்டு/, 2], [/\b(three|moonu|munu)\b|மூன்று|மூணு/, 3],
+  [/\b(four|naalu|nalu|naangu)\b|நான்கு|நாலு/, 4], [/\b(five|anju|ainthu)\b|ஐந்து|அஞ்சு/, 5], [/\b(six|aaru)\b|ஆறு/, 6],
+  [/\b(seven|ezhu|elu)\b|ஏழு/, 7], [/\b(eight|ettu)\b|எட்டு/, 8], [/\b(nine|onbathu|ombathu)\b|ஒன்பது/, 9], [/\b(ten|pathu)\b|பத்து/, 10],
+  [/\beleven\b/, 11], [/\btwelve\b/, 12], [/\bfifteen\b/, 15], [/\btwenty\b|இருபது/, 20],
+];
+export function digits(text: string): string {
+  let t = ` ${text} `;
+  for (const [re, n] of NUM) t = t.replace(new RegExp(re.source, "g"), ` ${n} `);
+  return t.replace(/\s+/g, " ").trim();
+}
+
+/** Floor names: "first floor", "1st floor", "mudhal maadi", "முதல் மாடி", "terrace", "garden" → a zone name. */
+const FLOORS: [RegExp, string][] = [
+  [/\b(ground|keezh|kizh)\b|தரை|கீழ்/, "Ground floor"],
+  [/\b(first|1st|mudhal|muthal)\b|முதல்/, "First floor"],
+  [/\b(second|2nd|irandaam|randaam)\b|இரண்டாம்|இரண்டாவது|ரெண்டாவது/, "Second floor"],
+  [/\b(third|3rd|moondraam)\b|மூன்றாம்|மூன்றாவது/, "Third floor"],
+  [/\b(terrace|rooftop|roof|maadi mel)\b|மொட்டை மாடி|டெரஸ்/, "Terrace"],
+  [/\b(garden|lawn|outdoor|outside)\b|தோட்டம்|கார்டன்/, "Garden"],
+  [/\b(ac hall|ac)\b/, "AC hall"],
+];
+const title = (s: string) => s.replace(/\s+/g, " ").trim().replace(/\b\w/g, (c) => c.toUpperCase()).slice(0, 30);
+
+function zoneOf(t: string): string | null {
+  for (const [re, z] of FLOORS) if (re.test(t)) return z;
+  // "on the patio", "in the family section", "in Hall B"
+  const m = /\b(?:on|in|at|to)\s+(?:the\s+)?([a-z][a-z0-9 ]{1,24}?(?:\s+(?:floor|section|area|zone|hall))?)\s*$/.exec(t);
+  if (m && !/\btables?\b/.test(m[1])) return title(m[1]);
+  const f = /\b([a-z0-9]+)\s+(?:floor|section|zone)\b/.exec(t);
+  return f ? title(`${f[1]} ${/section|zone/.test(t) ? "section" : "floor"}`) : null;
+}
+
+/** A table someone named: "table 4", "T4", "4", "டேபிள் 4". */
+const tableRefs = (t: string): string[] => {
+  const out: string[] = [];
+  const re = /\b(?:table|t|டேபிள்)?\s*-?\s*(\d{1,3}[a-z]?)\b/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(t))) out.push(m[1].toUpperCase());
+  return out;
+};
+
+const JOIN = /\b(join|merge|combine|club|serthu|serkka|sethu|joint)\b|சேர்|இணை|ஜாயின்|மெர்ஜ்/;
+const MAKE = /\b(create|add|make|new|set ?up|podu|pottu|uruvaakku)\b|உருவாக்கு|க்ரியேட்|போடு|சேர்க்க|புதிய|ஆட்/;
+const GO = /\b(open|go|show|take me|navigate|po|poi|kaattu|kattu|thira)\b|போ|காட்டு|திற|ஓபன்|செல்/;
+const SUMMARY = /\b(what'?s happening|what is happening|what'?s going on|status|update|summary|overview|how (are|is) (we|things|it) (doing|going)|enna nadakuthu|enna nadakkudhu|nilavaram)\b|என்ன நடக்குது|என்ன நடக்கிறது|நிலவரம்|சுருக்கம்/;
+const HELP = /^(help|hi|hello|hey|vanakkam|madz)\b|வணக்கம்|உதவி/;
+
+/** What was said, as one command. */
+export function parse(said: string): Cmd {
+  const t = digits(said.toLowerCase().replace(/[.,!?।]/g, " "));
+  if (!t) return { k: "unknown" };
+
+  if (JOIN.test(t)) {
+    const r = tableRefs(t);
+    if (r.length >= 2 && r[0] !== r[1]) return { k: "join_tables", a: r[0], b: r[1] };
+  }
+  if (MAKE.test(t) && /\btables?\b|டேபிள்|மேசை/.test(t)) {
+    const n = /\b(\d{1,2})\s*(?:new\s+)?(?:tables?|டேபிள்)/.exec(t) ?? /(?:tables?|டேபிள்)\D{0,12}(\d{1,2})\b/.exec(t);
+    const seats = /\b(\d{1,2})\s*(?:seats?|seater|chairs?|pax|people|per table)\b|(?:seats?|seater)\s*(\d{1,2})/.exec(t);
+    const count = n ? Number(n[1]) : 1;
+    const zone = zoneOf(t.replace(/\b\d{1,2}\s*(seats?|seater|chairs?|pax|people)\b/g, ""));
+    return { k: "create_tables", count, zone: zone ?? "Main", seats: seats ? Number(seats[1] ?? seats[2]) : null };
+  }
+  const bill = /(?:\bbill|பில்)\s*(?:no\.?|number|#)?\s*(\d{1,7})\b/.exec(t) ?? /#\s*(\d{1,7})\b.*\b(paid|bill)\b/.exec(t);
+  if (bill) return { k: "bill", no: Number(bill[1]) };
+  const room = /(?:\broom|ரூம்|அறை)\s*(?:no\.?|number|#)?\s*([a-z]?\d{1,4}[a-z]?)\b/.exec(t);
+  if (room) return { k: "room", no: room[1].toUpperCase() };
+  if (SUMMARY.test(t)) return { k: "summary" };
+  const screen = SCREENS.find((s) => s.words.test(t));
+  // "table 7" on its own is a question about that table; "open tables" is the screen
+  const oneTable = /(?:\btable|டேபிள்)\s*(\d{1,3}[a-z]?)\b/.exec(t);
+  if (oneTable && !GO.test(t)) return { k: "table", name: oneTable[1].toUpperCase() };
+  if (screen && (GO.test(t) || t.split(" ").length <= 3)) return { k: "go", path: screen.path, name: screen.name };
+  if (HELP.test(t)) return { k: "help" };
+  return { k: "unknown" };
+}
+
+/** Table names as people write them, compared loosely: "4", "T4", "Table 4", "t-4" are one table. */
+export const tableKey = (name: string) => name.toUpperCase().replace(/^(TABLE|TBL|T)\s*-?\s*/, "").replace(/\s+/g, "");
+
+/** The next free names for new tables, following the style the property already uses ("T7", "Table 7" or "7"). */
+export function nextNames(existing: string[], count: number): string[] {
+  const nums = existing.map((n) => /^(?:t|table\s*)?-?\s*(\d+)$/i.exec(n.trim())).filter((m): m is RegExpExecArray => !!m).map((m) => Number(m[1]));
+  const style = existing.filter((n) => /^t\s*-?\d+$/i.test(n.trim())).length >= existing.filter((n) => /^\d+$/.test(n.trim())).length
+    ? (existing.some((n) => /^table\s/i.test(n)) && !existing.some((n) => /^t\d/i.test(n)) ? "Table " : "T") : "";
+  const taken = new Set(existing.map(tableKey));
+  const out: string[] = []; let n = nums.length ? Math.max(...nums) : 0;
+  while (out.length < count) { n++; if (!taken.has(String(n))) out.push(`${style}${n}`); }
+  return out;
+}

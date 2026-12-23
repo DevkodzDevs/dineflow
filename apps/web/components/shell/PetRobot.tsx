@@ -6,6 +6,7 @@ import { HEROES, PET_DEFAULT, PET_EVENT, dressForPath, noteSignIn, reactionFor, 
 import { TOAST_EVENT } from "@/components/ui";
 import { IDLE_STATE, idleShowing } from "@/lib/idleScreen";
 import type { PetHost, PetState } from "@/lib/pet-robot/host";
+import { MadzTalk } from "@/components/shell/MadzTalk";
 import type { PetMode } from "@/lib/pet-robot/types";
 
 /** the scene that goes with each work dress (they differ only in where the robot starts along the bottom) */
@@ -121,6 +122,7 @@ export function PetRobot({ place = "app" }: { place?: "app" | "sign-in" }) {
   useEffect(() => { host.current?.pause(hidden); }, [hidden, state]);
 
   if (!on || state === "failed" || state === "resting") return null;
-  return <div ref={box} aria-hidden data-pet-robot={state ?? "starting"} data-pet-mode={mode} data-pet-outfit={outfit}
-    className="pointer-events-none fixed inset-0 h-[100dvh] w-screen" style={{ zIndex: idle ? 9996 : signIn ? 1 : 29, visibility: hidden ? "hidden" : undefined }} />;
+  /* Madz (lib/madz/): double-tap the robot on a work screen and it listens — not on the sign-in page, not on the idle screen (a tap there goes back) */
+  return <>{!signIn && !idle && !hidden && state === "ready" && <MadzTalk host={host} />}<div ref={box} aria-hidden data-pet-robot={state ?? "starting"} data-pet-mode={mode} data-pet-outfit={outfit}
+    className="pointer-events-none fixed inset-0 h-[100dvh] w-screen" style={{ zIndex: idle ? 9996 : signIn ? 1 : 29, visibility: hidden ? "hidden" : undefined }} /></>;
 }

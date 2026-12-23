@@ -1,0 +1,103 @@
+"use client";
+import { useEffect, useRef, useState, type ComponentType, type RefObject } from "react";
+import type { PetHost } from "@/lib/pet-robot/host";
+import type { MadzCardProps } from "./MadzCard";
+
+/** where the robot stands, in screen pixels: x and y at its feet, h its height */
+export type RobotSpot = { x: number; y: number; h: number };
+
+/** Is a point on the robot's body? (a narrow box around it, so the screen beside it stays the screen's) */
+export const onRobot = (s: RobotSpot | null, x: number, y: number) =>
+  !!s && s.h > 0 && Math.abs(x - s.x) < s.h * 0.3 && y > s.y - s.h * 0.95 && y < s.y + s.h * 0.05;
+
+const DOUBLE_MS = 420, DOUBLE_PX = 36, PASS_MS = 300;
+/** the robot's layer sits at z-index 29: a menu, dialog, sheet or tab bar drawn above it keeps its own taps */
+const ROBOT_Z = 29;
+const overRobot = (el: Element | null) => {
+  for (let n = el; n && n !== document.body; n = n.parentElement) {
+    const cs = getComputedStyle(n);
+    if (cs.position !== "static" && cs.zIndex !== "auto" && Number(cs.zIndex) >= ROBOT_Z) return true;
+  }
+  return false;
+};
+
+/**
+ * Double-tap (or double-click) the robot and Madz listens (2026-12-23). The robot is drawn on a layer that never takes a tap,
+ * so the robot's place is asked a few times a second (a tiny message to its worker) and taps are watched as they go by.
+ *
+ * A tap that lands on the robot's own body belongs to the robot: two of them in a row open the talk card. A single one is
+ * handed on, after a short wait, to whatever is under the robot — so a button the robot happens to stand on still works,
+ * a moment later. Taps anywhere else are never touched. Nothing else is loaded until the card opens (MadzCard is its own chunk).
+ */
+export function MadzTalk({ host }: { host: RefObject<PetHost | null> }) {
+  const [at, setAt] = useState<RobotSpot | null>(null);
+  const [Card, setCard] = useState<ComponentType<MadzCardProps> | null>(null);
+  const spot = useRef<RobotSpot | null>(null);
+
+  /* where the robot is now: asked 5 times a second while the page is on screen */
+  useEffect(() => {
+    let live = true, busy = false;
+    const ask = () => {
+      const h = host.current; if (!h || busy || document.hidden) return;
+      busy = true;
+      h.stats().then((st) => { if (live) spot.current = "h" in st && st.h ? { x: st.x, y: st.y, h: st.h } : null; })
+        .catch(() => { spot.current = null; }).finally(() => { busy = false; });
+    };
+    ask();
+    const t = window.setInterval(ask, 200);
+    return () => { live = false; window.clearInterval(t); };
+  }, [host]);
+
+  useEffect(() => {
+    let first: { t: number; x: number; y: number } | null = null, pass: number | null = null, eat = { t: -1e9, x: 0, y: 0 };
+    const open = (s: RobotSpot) => {
+      setAt({ ...s });
+      if (!Card) import("./MadzCard").then((m) => setCard(() => m.MadzCard)).catch(() => setAt(null));
+    };
+    /* hand a single tap on the robot to what is under it, as if the robot were not there */
+    const handOn = (x: number, y: number) => {
+      const el = document.elementFromPoint(x, y);
+      if (!el || el === document.body || el === document.documentElement) return;
+      if (el instanceof HTMLElement && el.matches("input, textarea, select, [contenteditable='true']")) el.focus();
+      if (el instanceof HTMLElement) el.click();
+      else el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, clientX: x, clientY: y, view: window }));
+    };
+    const down = (e: PointerEvent) => {
+      if (e.button > 0 || !e.isPrimary) return;
+      const s = spot.current;
+      if (!onRobot(s, e.clientX, e.clientY) || overRobot(e.target as Element | null)) { first = null; return; }
+      const x = e.clientX, y = e.clientY;
+      e.preventDefault(); e.stopPropagation(); eat = { t: e.timeStamp, x, y };   // the robot's tap: nothing under it sees it now
+      if (first && e.timeStamp - first.t < DOUBLE_MS && Math.hypot(x - first.x, y - first.y) < DOUBLE_PX) {
+        first = null; if (pass) { window.clearTimeout(pass); pass = null; }
+        open(s!);
+        return;
+      }
+      first = { t: e.timeStamp, x, y };
+      if (pass) window.clearTimeout(pass);
+      pass = window.setTimeout(() => { pass = null; first = null; handOn(x, y); }, PASS_MS);
+    };
+    /* the click (and double-click) that the browser makes from a robot tap is the robot's too */
+    const swallow = (e: MouseEvent) => {
+      if (!e.isTrusted || e.timeStamp - eat.t > 900 || Math.hypot(e.clientX - eat.x, e.clientY - eat.y) > DOUBLE_PX) return;
+      e.preventDefault(); e.stopPropagation();
+    };
+    const opt = { capture: true, passive: false } as const;
+    window.addEventListener("pointerdown", down, opt);
+    window.addEventListener("click", swallow, opt);
+    window.addEventListener("dblclick", swallow, opt);
+    window.addEventListener("mousedown", swallow, opt);
+    window.addEventListener("mouseup", swallow, opt);
+    return () => {
+      if (pass) window.clearTimeout(pass);
+      window.removeEventListener("pointerdown", down, opt);
+      window.removeEventListener("click", swallow, opt);
+      window.removeEventListener("dblclick", swallow, opt);
+      window.removeEventListener("mousedown", swallow, opt);
+      window.removeEventListener("mouseup", swallow, opt);
+    };
+  }, [Card]);
+
+  if (!at || !Card) return null;
+  return <Card at={at} host={host} onClose={() => setAt(null)} />;
+}

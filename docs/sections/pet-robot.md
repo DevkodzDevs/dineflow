@@ -12,7 +12,8 @@ A small 3-D robot that walks, flies and works along the bottom of the screens, d
 in the Kitchen, waiter on Orders / Billing / Menu / Bar, front desk on Front desk / Rooms / Reservations, staff on Staff /
 Housekeeping / Inventory, manager on the Dashboard, Reports and Settings. On the idle screen it wears one of four hero suits;
 on `/login` it stands big beside the wall. It cheers when something saves, looks surprised at an error, dances when a bill is
-paid. It is decoration: nothing waits on it and every tap goes through it.
+paid. Nothing waits on it. A tap goes through it, except on its own body: double-tap the robot and [Madz](madz.md)
+listens; a single tap on its body reaches what is under it 300 ms later.
 
 ## How it works
 
@@ -50,7 +51,9 @@ paid. It is decoration: nothing waits on it and every tap goes through it.
 - Do not use the decoder's own `useWorkers()` — minification breaks its inline worker. `meshopt.worker.ts` does that job.
 - `globals.css` has `@source not "../public/robot";` — without it Tailwind's scanner reads 31 MB of GLB and the build runs out of memory.
 - `three` is pinned exactly (0.183.2, `@types/three` 0.183.1): the GLB loader and the worker build were checked on that version.
-- Keep `pointer-events: none` on the layer and keep it below the tab bar / sheets (z 29). A tap must never land on the robot.
+- Keep `pointer-events: none` on the layer and keep it below the tab bar / sheets (z 29). Only `MadzTalk` decides about taps on
+  the robot, and only on its body ([madz.md](madz.md)); a tap on a menu or sheet above it is never touched.
+- `host.stats()` answers every caller waiting for it (Madz polls it 5×/s; a probe may ask at the same moment).
 - The model files carry the supplier's branding; check the licence before shipping new ones.
 
 ## Verify

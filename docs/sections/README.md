@@ -51,6 +51,7 @@ note is a bug: fix the note in the same commit as the change that outdated it.
 | `app/(app)/settings/signage/**`, `app/screen/tv/**`, `app/api/screen/tv/**`, `lib/signage.ts` — TV signage: the property's pictures and videos playing on its TVs in a loop | [signage.md](signage.md) |
 | `app/(app)/me/**` — My profile: each person's own details, sign-in and this device | [my-profile.md](my-profile.md) |
 | `components/shell/PetRobot.tsx`, `components/shell/RobotControls.tsx`, `lib/petRobot.ts`, `lib/pet-robot/**`, `public/robot/**` — the pet robot add-on: a 3-D robot on the screens, the idle screen and the sign-in page | [pet-robot.md](pet-robot.md) |
+| `components/shell/MadzTalk.tsx`, `components/shell/MadzCard.tsx`, `lib/madz/**`, `app/api/madz/**` — Madz: double-tap the robot, speak or type, it answers and acts | [madz.md](madz.md) |
 | `app/(app)/home/**` — My day: where staff land; their work, checklists, attendance, leave and pay | [my-day.md](my-day.md) |
 | `app/legal/**`, `lib/company.ts` | [legal.md](legal.md) |
 | `app/api/**`, `lib/assist/**` (Assist: topics, health check, documents) | [api-routes.md](api-routes.md) |

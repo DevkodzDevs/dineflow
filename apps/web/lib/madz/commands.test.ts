@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+import { digits, nextNames, parse, tableKey } from "./commands";
+
+describe("Madz understands everyday asks without a model (2026-12-23)", () => {
+  it("joins two tables, however they are named", () => {
+    expect(parse("Join table 4 and 5")).toEqual({ k: "join_tables", a: "4", b: "5" });
+    expect(parse("merge T4 with T5")).toEqual({ k: "join_tables", a: "4", b: "5" });
+    expect(parse("table 4 um table 5 um serthu vidu")).toEqual({ k: "join_tables", a: "4", b: "5" });
+    expect(parse("டேபிள் 4 டேபிள் 5 ஜாயின் பண்ணு")).toEqual({ k: "join_tables", a: "4", b: "5" });
+    expect(parse("join table four and five")).toEqual({ k: "join_tables", a: "4", b: "5" });
+  });
+  it("makes tables on a floor", () => {
+    expect(parse("Create 4 tables on the first floor")).toEqual({ k: "create_tables", count: 4, zone: "First floor", seats: null });
+    expect(parse("add three tables in terrace, 6 seats each")).toEqual({ k: "create_tables", count: 3, zone: "Terrace", seats: 6 });
+    expect(parse("first floor la naalu table podu")).toEqual({ k: "create_tables", count: 4, zone: "First floor", seats: null });
+    expect(parse("முதல் மாடியில் 5 டேபிள் க்ரியேட் பண்ணு")).toEqual({ k: "create_tables", count: 5, zone: "First floor", seats: null });
+    expect(parse("create 2 tables in family section")).toMatchObject({ k: "create_tables", count: 2, zone: "Family Section" });
+    expect(parse("add a table")).toEqual({ k: "create_tables", count: 1, zone: "Main", seats: null });
+  });
+  it("checks a bill, a room and a table", () => {
+    expect(parse("Is bill 23 paid?")).toEqual({ k: "bill", no: 23 });
+    expect(parse("bill number 1045 pay aayiducha")).toEqual({ k: "bill", no: 1045 });
+    expect(parse("பில் 23 பே ஆச்சா")).toEqual({ k: "bill", no: 23 });
+    expect(parse("Is room 102 clean?")).toEqual({ k: "room", no: "102" });
+    expect(parse("ரூம் 204 க்ளீனா இருக்கா")).toEqual({ k: "room", no: "204" });
+    expect(parse("what about table 7")).toEqual({ k: "table", name: "7" });
+  });
+  it("opens screens and reads the house", () => {
+    expect(parse("open the kitchen")).toEqual({ k: "go", path: "/kitchen", name: "Kitchen" });
+    expect(parse("go to billing")).toEqual({ k: "go", path: "/billing", name: "Billing" });
+    expect(parse("rooms")).toEqual({ k: "go", path: "/rooms", name: "Rooms" });
+    expect(parse("open tables")).toEqual({ k: "go", path: "/tables", name: "Tables" });
+    expect(parse("கிச்சன் காட்டு")).toEqual({ k: "go", path: "/kitchen", name: "Kitchen" });
+    expect(parse("What's happening now?")).toEqual({ k: "summary" });
+    expect(parse("ippo enna nadakuthu")).toEqual({ k: "summary" });
+    expect(parse("இப்போ என்ன நடக்குது")).toEqual({ k: "summary" });
+    expect(parse("hello Madz")).toEqual({ k: "help" });
+  });
+  it("leaves the rest to the model", () => {
+    expect(parse("which dish sold the most last week and why")).toEqual({ k: "unknown" });
+    expect(parse("")).toEqual({ k: "unknown" });
+    expect(parse("join table 4")).not.toMatchObject({ k: "join_tables" });   // one table is not a join
+  });
+  it("names new tables in the property's own style, never twice", () => {
+    expect(nextNames(["T1", "T2", "T3"], 2)).toEqual(["T4", "T5"]);
+    expect(nextNames(["1", "2", "10"], 2)).toEqual(["11", "12"]);
+    expect(nextNames(["Table 1", "Table 2"], 1)).toEqual(["Table 3"]);
+    expect(nextNames([], 3)).toEqual(["T1", "T2", "T3"]);
+    expect(nextNames(["T1", "Patio A"], 1)).toEqual(["T2"]);
+  });
+  it("compares table names loosely and reads number words", () => {
+    expect(tableKey("Table 4")).toBe("4"); expect(tableKey("t-4")).toBe("4"); expect(tableKey("T12A")).toBe("12A");
+    expect(digits("naalu table")).toBe("4 table"); expect(digits("ரெண்டு")).toBe("2");
+  });
+});

@@ -210,3 +210,11 @@ detail.)
   it runs in a worker of its own and nothing of it loads without both switches. On the sign-in page it stays **big** beside
   the wall (≥ 1024 px), over part of the clock and headline but never the form — the owner chose big over smaller and lower.
   [pet-robot.md](sections/pet-robot.md)
+- 2026-12-23 — **Madz: double-tap the pet robot to talk to the app; it may make two bounded writes.** It answers about bills,
+  rooms, tables and the day, opens screens, and — with the person's own sign-in and rights — adds tables (owner / manager) and
+  joins two tables' open orders (`merge_orders`). This **reverses, for these two commands only, "Assist never changes data"**
+  (owner's request, 2026-12-23): everything else Madz and Assist do still only reads. Rules first, the model only to pick one of
+  the same commands. [madz.md](sections/madz.md)
+- 2026-12-23 — **A tap on the robot's own body belongs to the robot** (reverses the pet robot's "a tap must never land on the
+  robot", same day): a double tap opens Madz; a single tap is handed to what is under it 300 ms later. Taps beside it, and on
+  anything drawn above it, are untouched. [pet-robot.md](sections/pet-robot.md)

@@ -1254,3 +1254,18 @@ nothing over). Gates: lint 0/0, typecheck, **1118 tests in 110 files**, build (5
   Front desk logs a CSP `script-src eval` report from Zod's own feature test (`try { Function("") } catch`) — caught, harmless,
   not the robot's. A full reload restarts the robot (it flies in; ~1 s at 0 fps is the counter, not a stall).
 - Gates: lint 0/0, typecheck, **1133 tests in 112 files**, build clean.
+## 2026-12-23 — Madz (talk to the robot): `lib/madz/commands.test.ts` (7) and `madz/probe.mjs` (scratchpad), local staging
+- Unit: the parser — join / create / bill / room / table / go / summary / help in English, Tanglish and Tamil, numbers in
+  words, zones ("First floor", "Family Section"), next table names in the property's style, unknown stays unknown.
+- `probe.mjs` on local staging (`next start -p 3167`, `pet-robot` switched on for FullTest Restaurant and Hotel): **46/46**.
+  Owner at 1440: single click on the robot is handed on to what is under it; a double click beside it does nothing; the
+  double click opens Madz in 51–74 ms **without clicking the tile under it**; summary, bill paid (English and Tamil), join two
+  free tables (explains), Tamil join of T4+T5 with two seeded open orders (the database shows T5's order merged into T4's,
+  T5 free), create 2 tables on the First floor (T15/T16 in the database and on the Tables screen), open the kitchen, a free
+  question with no AI key, card stays across the page change, Esc closes, 0 long tasks over 200 ms, no page errors. Waiter:
+  refused adding tables (14 → 14), bills not open to the role. Hotel owner at 412 (touch): card fits, buttons 44 px, room 101
+  occupied with guest and check-out, Tamil room 104 clean and free, "go to front desk", no sideways scroll. 1920, 1194, 834:
+  card on screen. Puts back: the seeded orders, both tables free, the two new tables deleted.
+- Probe lessons: `__dfPet.stats()` is a promise; the first app page may reload once after sign-in (wait it out); the card
+  keeps the last 8 lines, so wait for the newest reply's `data-line`, not a count; the app's CSP refuses `eval` in probe code.
+- Gates: lint 0/0, typecheck, **1140 tests in 113 files**, build clean.

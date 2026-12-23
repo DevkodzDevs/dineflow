@@ -33,7 +33,7 @@ const MAX_RECTS = 1500;
 
 export function startPetRobot(box: HTMLElement, first: { mode: PetMode; want: Outfit; psize: PetSize; pace: PetPace }, onState?: (s: PetState) => void): PetHost {
   const cur = { ...first };
-  let port: Port | null = null, stopped = false, paused = false, drawing = false, lastBeat = 0, restarts = 0, statsWait: ((m: Extract<FromEngine, { t: "stats" }>) => void) | null = null;
+  let port: Port | null = null, stopped = false, paused = false, drawing = false, lastBeat = 0, restarts = 0, statsWait: ((m: Extract<FromEngine, { t: "stats" }>) => void)[] = [];   // every caller waiting for the next answer (Madz and a probe may ask at once)
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const nav = navigator as Navigator & { deviceMemory?: number };
   /* a small device (2 GB of memory or less, or two cores or less) starts lighter and keeps fewer outfits loaded */
@@ -65,7 +65,7 @@ export function startPetRobot(box: HTMLElement, first: { mode: PetMode; want: Ou
     else if (m.t === "beat") lastBeat = performance.now();
     else if (m.t === "lost") restart();
     else if (m.t === "fail" || m.t === "nogl") fail();
-    else if (m.t === "stats") { const f = statsWait; statsWait = null; f?.(m); }
+    else if (m.t === "stats") { const fs = statsWait; statsWait = []; fs.forEach((f) => f(m)); }
   }
 
   function start() {
@@ -222,7 +222,7 @@ export function startPetRobot(box: HTMLElement, first: { mode: PetMode; want: Ou
     stats: () => new Promise((res) => {
       const kind = port?.kind || "none";
       if (!port) return res({ st: "off", kind });
-      statsWait = (m) => { const { t: _t, ...rest } = m; res({ ...(rest as PetStats), kind }); };
+      statsWait.push((m) => { const { t: _t, ...rest } = m; res({ ...(rest as PetStats), kind }); });
       send({ t: "stats" });
     }),
     stop: () => {
