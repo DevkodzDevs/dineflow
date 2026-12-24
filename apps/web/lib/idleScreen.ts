@@ -10,7 +10,7 @@
  * The Autumn tree (2026-12-23, approved as an artifact) is a moving point cloud drawn with WebGL (lib/idle-tree/): its code
  * loads only when it comes on, its points are built in a worker, and a device that cannot draw it shows Calm night. It never shows over the pages below, an open dialog,
  * a view-locked device or a hidden tab, and a new alert closes it at once (`wakeIdle`, from the Notifier).
- * Madz's own idle screen (2026-12-24): a clock, the robot and a courtyard at dusk behind it (lib/idleMadz.ts). It is offered
+ * Madz's own idle screen (2026-12-24): the robot in front of DineFlow itself at rest (MadzIdle.tsx). It is offered
  * on a device whose pet robot is on; the four pictures are as they were.
  */
 export const IDLE_AFTER = [
@@ -30,7 +30,7 @@ export const IDLE_PICTURES = [
   { key: "tree", label: "Autumn tree", hint: "A red tree in the wind", painting: false },
 ] as const;
 /** The robot's own screen: not one of the four pictures above, offered beside them only where the robot is on. */
-export const MADZ_IDLE = { key: "madz", label: "Madz", hint: "The robot, a clock and a courtyard at dusk" } as const;
+export const MADZ_IDLE = { key: "madz", label: "Madz", hint: "The robot, the clock and your DineFlow board" } as const;
 export type IdlePicture = (typeof IDLE_PICTURES)[number]["key"] | typeof MADZ_IDLE.key;
 export const IDLE_STYLES = [
   { key: "paint", label: "Painting" },

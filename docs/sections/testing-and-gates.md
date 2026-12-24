@@ -1273,6 +1273,17 @@ nothing over). Gates: lint 0/0, typecheck, **1118 tests in 110 files**, build (5
   one on T9 from a v2 till run). Found 2026-12-24 because "is table 4 clean" said "needs cleaning"; the 9 rows were removed by
   id. A probe that frees a table also deletes the `table_cleanings` rows it caused (v2 does).
 
+## 2026-12-24 — Madz v8 (its idle screen is DineFlow at rest; no robot on the four pictures): `idleScreen.test.ts`, `madz7/wall.mjs` + `hide.mjs` (scratchpad), local staging
+- **The wall (24/24, and 7/7 at 1440):** 1440 dark, 1920 paper, 1194 royal (hotel), 834 ember (hotel), 412 paper: up, robot in front, the clock says India's time, Tables/Stock
+  for a restaurant and Rooms/Cleaning for a hotel, one touch or key closes it; 60 fps, 0 long tasks (one browser alone).
+- **No robot on the four pictures (15/15 at 1440, 15/15 at 412):** hidden from the first reading after each picture comes up, its position does not change (paused), back at
+  work after a touch; there and big on its own screen.
+- **Clock and wall never meet (13/13):** 1440x900, 1366x768, 1180x700, 1024x600, 932x430, 844x390, 667x375, 1024x1366, 834x1194, 768x1024, 412x915, 390x844,
+  360x640, measured on the real component in the demo page. The first measure failed at 768x1024, 834x1194 and 360x640 (upright) and sideways phones: look at short and
+  upright screens, a screenshot at five widths had missed it.
+- Gates: lint 0/0, tsc clean, 1170 tests in 118 files, production build exit 0.
+- Not proved: a real iPhone or iPad; an ElevenLabs key.
+
 ## 2026-12-24 — Madz v7 (one small wave, a clearer voice, the robot's own idle screen; the street taken out of the pages): `idleScreen.test.ts`, `madz5/p5.mjs` + `themes.mjs`, `madz7/idle.mjs` + `places.mjs` + `fps.mjs` (scratchpad), local staging
 - Unit: a saved "madz" idle choice is kept, the four pictures are still four. `npx vitest run`: **1170 passed in 118 files**.
 - **A (23/23), B (12/12), C (13/13), themes (20/20)**: as for v6, with the wave (46×26 px over the head) and no circle, pill or street.

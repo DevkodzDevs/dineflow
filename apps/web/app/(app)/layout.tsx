@@ -157,7 +157,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {staleLock && <StaleLock />}
       {/* pull to refresh everywhere on touch; edge swipe back/forward in the installed app */}
       {/* the idle screen (2026-12-21, lib/idleScreen.ts): per device, off until chosen; never on a view-locked display */}
-      {lock?.mode !== "view" && <IdleScreen />}
+      {lock?.mode !== "view" && <IdleScreen stay={mods.includes("rooms")} />}
       {/* the pet robot (2026-12-23): only with the property's add-on and this device's switch; never on a view-locked display */}
       {lock?.mode !== "view" && <PetRobot />}
       <Gestures />

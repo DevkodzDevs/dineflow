@@ -250,6 +250,11 @@ detail.)
 - 2026-12-24 — **No picture behind the app's own pages; the robot's own idle screen gets the background instead** (owner: "not inside the application"; "the
   robot had an idle screen of its own, that is the one I meant; do not disturb the login screen or the four pictures"). Reverses the line above, never
   shipped. *Madz* is a fifth idle picture: a clock and the robot in a courtyard at dusk. [shell-and-nav.md](sections/shell-and-nav.md)
+- 2026-12-24 — **Madz's idle screen is DineFlow itself at rest, not a scene** (owner on the courtyard above: "not good; a decent background based on our
+  application"): the flip clock and five panels of what the app runs, in the device's theme. No figures or names on it, a guest may be looking.
+  [shell-and-nav.md](sections/shell-and-nav.md)
+- 2026-12-24 — **The robot does not show over the four idle pictures**, only on its own idle screen (owner). Reverses "a hero on the idle screen"
+  (2026-12-23). The sign-in page keeps its robot. [pet-robot.md](sections/pet-robot.md)
 - 2026-12-24 — **Madz's listening sign is one small wave, nothing else** (owner: "even simpler and smaller, just one wave or a vibration"). Reverses the same
   day's circle and pill; the words being heard are no longer shown. [madz.md](sections/madz.md)
 - 2026-12-24 — **Madz speaks warmly and clearly, not acted** (owner: "more beautiful, clear pronunciation"): calmer directions, finer sound, a light polish for

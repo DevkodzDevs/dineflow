@@ -1,26 +1,17 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { IDLE_DEFAULT, IDLE_EVENT, IDLE_SHOW, IDLE_STATE, IDLE_WAKE, idleAllowedOn, idleMs, isPainting, readIdle, type IdlePrefs } from "@/lib/idleScreen";
 import { drawIdle, idleBackground } from "@/lib/idleScenes";
-import type { drawMadz } from "@/lib/idleMadz";
 import { PAINTING_BG, drawPainting, newPaintState, preloadPainting } from "@/lib/idlePaintings";
 
 /** Anything a person does on this device restarts the count (capture: a screen that stops an event still counts). */
 const ACTIVITY = ["pointerdown", "pointermove", "keydown", "wheel", "touchstart", "scroll", "input"] as const;
 
-/** Madz's screen has a clock, as the robot's idle screen had in the approved preview: the time in India, big, and the day under it. */
-function MadzClock() {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => { const id = window.setInterval(() => setNow(new Date()), 5000); return () => window.clearInterval(id); }, []);
-  const time = now.toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true }).replace(/\s*[ap]m/i, "");
-  return (
-    <div className="madz-clock pointer-events-none absolute" data-madz-clock>
-      <span className="num block">{time}</span>
-      <span className="block">{now.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", weekday: "long", day: "numeric", month: "long" })}</span>
-    </div>
-  );
-}
+/** Madz's own screen (MadzIdle.tsx): its code comes only when it is chosen. */
+const wall = () => import("@/components/shell/MadzIdle").then((m) => m.MadzIdle);
+const MadzIdle = dynamic(wall, { ssr: false });
 
 /**
  * The idle screen (2026-12-21 — lib/idleScreen.ts). Mounted once in the app's frame, not on a view-locked device. After
@@ -30,14 +21,13 @@ function MadzClock() {
  * `idleAllowedOn` refuses, and in a hidden tab; the drawing stops when the tab is hidden and is one still frame when the
  * device asks for less motion.
  */
-export function IdleScreen() {
+export function IdleScreen({ stay = false }: { /** a property with rooms: Madz's screen shows Rooms and Cleaning */ stay?: boolean }) {
   const [prefs, setPrefs] = useState<IdlePrefs>(IDLE_DEFAULT);
   const [on, setOn] = useState(false);
   const path = usePathname();
   const last = useRef(0);
   const canvas = useRef<HTMLCanvasElement>(null);
   const treeCanvas = useRef<HTMLCanvasElement>(null);
-  const madzCanvas = useRef<HTMLCanvasElement>(null);
   /* this device could not draw the Autumn tree (no WebGL fit to use, no worker): Calm night instead, until a reload */
   const [treeFailed, setTreeFailed] = useState(false);
 
@@ -65,7 +55,7 @@ export function IdleScreen() {
   const painting = isPainting(prefs.picture) ? prefs.picture : prefs.picture === "tree" && treeFailed ? "calm" : null;
   useEffect(() => { if (painting && prefs.after !== "off") preloadPainting(painting); }, [painting, prefs.after]);
   const madz = prefs.picture === "madz";
-  useEffect(() => { if (madz && prefs.after !== "off") import("@/lib/idleMadz").then((m) => m.preloadMadz()).catch(() => { /* offline: tried again when it comes on */ }); }, [madz, prefs.after]);
+  useEffect(() => { if (madz && prefs.after !== "off") wall().catch(() => { /* offline: tried again when it comes on */ }); }, [madz, prefs.after]);
 
   /* the count: checked once a second, so 10 seconds means 10 seconds; a refused page or an open dialog starts it again */
   const ms = idleMs(prefs.after);
@@ -138,39 +128,13 @@ export function IdleScreen() {
     return () => cancelAnimationFrame(raf);
   }, [on, tree, madz, painting, prefs.style]);
 
-  /* Madz's own screen (lib/idleMadz.ts): the same 24 frames a second, at most 2 device pixels per CSS pixel; it fades in over
-     the dusk colour once the picture is here. Less motion: one still frame. */
-  useEffect(() => {
-    if (!on || !madz) return;
-    const c = madzCanvas.current, ctx = c?.getContext("2d", { alpha: false });
-    if (!c || !ctx) return;
-    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-    let raf = 0, prev = 0, w = 0, h = 0, dpr = 1, gone = false;
-    import("@/lib/idleMadz").then((m: { drawMadz: typeof drawMadz; newMadzState: typeof import("@/lib/idleMadz").newMadzState }) => {
-      if (gone) return;
-      const st = m.newMadzState(), t0 = performance.now() - 26_000;
-      const frame = (now: number) => {
-        raf = still ? 0 : requestAnimationFrame(frame);
-        if (!still && now - prev < 41) return;
-        prev = now;
-        const r = c.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2);
-        if (r.width <= 4 || r.height <= 4) return;
-        if (r.width !== w || r.height !== h || d !== dpr) { w = r.width; h = r.height; dpr = d; c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
-        if (m.drawMadz(ctx, st, w, h, c.width / w, (now - t0) / 1000)) c.dataset.drawn = "true";
-        else if (still) raf = requestAnimationFrame(frame);   // still loading
-      };
-      raf = requestAnimationFrame(frame);
-    }).catch(() => { /* offline before it was ever fetched: the dusk colour, the clock and the robot */ });
-    return () => { gone = true; cancelAnimationFrame(raf); };
-  }, [on, madz]);
-
   if (!on) return null;
   return (
     <div role="button" tabIndex={-1} aria-label="Idle screen — tap to go back" data-idle-screen={prefs.picture}
       onClick={wake} onWheel={wake} onPointerMove={(e) => { if (e.pointerType === "mouse" && Math.abs(e.movementX) + Math.abs(e.movementY) > 2) wake(); }}
       onContextMenu={(e) => { e.preventDefault(); wake(); }}
-      className="fixed inset-0 h-[100dvh] w-screen cursor-none select-none touch-none" style={{ zIndex: 9995, background: madz ? "var(--madz-dusk)" : tree ? "#000" : painting ? PAINTING_BG[painting] : idleBackground("kitchen") }}>
-      {madz ? <><canvas key="madz" ref={madzCanvas} className="madz-idle block h-full w-full" aria-hidden /><MadzClock /></>
+      className="fixed inset-0 h-[100dvh] w-screen cursor-none select-none touch-none" style={{ zIndex: 9995, background: madz ? "var(--color-bg)" : tree ? "#000" : painting ? PAINTING_BG[painting] : idleBackground("kitchen") }}>
+      {madz ? <MadzIdle stay={stay} />
         : tree ? <canvas key="tree" ref={treeCanvas} className="block h-full w-full" aria-hidden />
         : <canvas key="flat" ref={canvas} className="block h-full w-full" aria-hidden />}
       <span className="idle-hint pointer-events-none absolute left-1/2 -translate-x-1/2 rounded-full bg-black/55 px-4 py-2 text-[13px] font-semibold text-white/80 whitespace-nowrap"

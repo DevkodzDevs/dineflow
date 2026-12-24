@@ -1062,10 +1062,11 @@ Checked in paper, dark, royal and ember at 1920, 1440 and 834, scrolled and at r
 - Every loop is transform or opacity (60 frames a second, no long tasks while listening); all of them stop under reduced motion.
   `.madz-face`, `.madz-eye` and `.madz-orbit` stay for Assist.
 
-## 2026-12-24 — Madz's own idle screen (`.madz-idle`, `.madz-clock`, `--madz-dusk`, end of `globals.css`)
-- The canvas fades in over `--madz-dusk` once the picture is there. The clock is `.num` (Oswald), 9.4vw (76–172 px), top left; on an upright screen it is
-  centred over the open sky. The picture is art, so its night colours are the same in every theme. (The evening street that was behind quiet
-  pages for a few hours the same day — `.scene-*`, `.sc-*` — is gone: the owner did not want it inside the app.)
+## 2026-12-24 — Madz's own idle screen (`components/shell/MadzIdle.module.css`)
+- Theme tokens only, so dark, paper, royal and ember each get their own; royal keeps its surfaces one solid colour. The clock is the app's `Flip`.
+- Every size is in container units (`cqw` / `cqh` of `.scene`), so the same component is the whole screen and the 86 px tile in My profile (`still`).
+- One turn is `--turn` (20 s); panel `--k` wakes at k/5 of it, and what is inside a panel (ticks, bars, the paid stamp) starts with it. Only transform and
+  opacity move. In a CSS module a rule needs a class of its own: `[data-k="f"] {…}` alone fails the build.
 
 ## 2026-12-24 — Madz × Assist (`.madz-vars`, `.link-*`, `.madz-chat`, end of `globals.css`)
 - `.madz-vars` gives Madz's three colours (and the `data-madz-tone` variants) to anything outside the bubble — its face and

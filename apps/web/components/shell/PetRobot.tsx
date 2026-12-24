@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useFeature } from "@/components/shell/Features";
 import { HEROES, PET_DEFAULT, PET_EVENT, dressForPath, noteSignIn, reactionFor, readPet, signInAllowed, type Outfit, type PetPrefs, type WorkOutfit } from "@/lib/petRobot";
 import { TOAST_EVENT } from "@/components/ui";
-import { IDLE_STATE, idleShowing } from "@/lib/idleScreen";
+import { IDLE_STATE, MADZ_IDLE, idleShowing } from "@/lib/idleScreen";
 import type { PetHost, PetState } from "@/lib/pet-robot/host";
 import { MadzTalk } from "@/components/shell/MadzTalk";
 import type { PetMode } from "@/lib/pet-robot/types";
@@ -22,7 +22,8 @@ const HERO_KEY = "df-pet-hero";
  * Appearance or My profile → This device). Then the engine is fetched and started in a worker of its own.
  *
  * It is drawn on a see-through layer that never takes a tap (pointer-events: none), under the phone's tab bar, every menu
- * and every dialog; on the idle screen it comes up over the picture, big, in a hero suit. On Auto its work dress follows the
+ * and every dialog; on its own idle screen (Madz) it comes up big, in a hero suit; over the
+ * four idle pictures it does not show at all (the owner, 2026-12-24) and rests. On Auto its work dress follows the
  * screen (dressForPath); a screen with no job keeps whoever was on duty. If the device cannot draw it, or it stopped
  * three times, it simply is not there for this visit.
  *
@@ -38,6 +39,8 @@ export function PetRobot({ place = "app" }: { place?: "app" | "sign-in" }) {
   const allowed = signIn ? noted && wide : feature;
   const [prefs, setPrefs] = useState<PetPrefs>(PET_DEFAULT);
   const [idle, setIdle] = useState(false);
+  /* one of the four idle pictures is up: out of sight, and the drawing paused, until it closes */
+  const [behind, setBehind] = useState(false);
   const [state, setState] = useState<PetState | null>(null);
   const path = usePathname() || "/";
   const box = useRef<HTMLDivElement>(null);
@@ -70,9 +73,10 @@ export function PetRobot({ place = "app" }: { place?: "app" | "sign-in" }) {
       i = (i + 1) % HEROES.length; hero.current = HEROES[i];
       try { localStorage.setItem(HERO_KEY, String(i)); } catch { /* this visit only */ }
     };
-    const onIdle = (e: Event) => { const v = !!(e as CustomEvent<boolean>).detail; if (v) nextHero(); setIdle(v); };
+    const show = (v: boolean) => { const own = v && document.querySelector<HTMLElement>("[data-idle-screen]")?.dataset.idleScreen === MADZ_IDLE.key; if (own) nextHero(); setIdle(own); setBehind(v && !own); };
+    const onIdle = (e: Event) => show(!!(e as CustomEvent<boolean>).detail);
     if (signIn) return;
-    if (idleShowing()) { nextHero(); setIdle(true); }
+    if (idleShowing()) show(true);
     window.addEventListener(IDLE_STATE, onIdle);
     return () => window.removeEventListener(IDLE_STATE, onIdle);
   }, [signIn]);
@@ -98,7 +102,7 @@ export function PetRobot({ place = "app" }: { place?: "app" | "sign-in" }) {
   if (work) lastWork.current = work;
   const mode: PetMode = signIn ? "sign-in" : idle ? "idle" : path === "/settings" || path.startsWith("/settings/") ? "settings" : MODE_OF[lastWork.current];
   const outfit: Outfit = prefs.dress !== "auto" ? prefs.dress : signIn ? "formal" : idle ? hero.current : lastWork.current;
-  const hidden = !signIn && !idle && away(path);
+  const hidden = !signIn && !idle && (behind || away(path));
 
   /* start it when it is wanted, stop it (and free everything) when it is not */
   const latest = useRef({ mode, outfit, size: prefs.size, pace: prefs.pace });

@@ -5,7 +5,7 @@ import { cn } from "@/components/ui";
 import { IDLE_AFTER, IDLE_DEFAULT, IDLE_EVENT, IDLE_PICTURES, IDLE_STYLES, MADZ_IDLE, isPainting, readIdle, setIdle, showIdle, type IdlePicture, type IdlePrefs, type IdleStyle } from "@/lib/idleScreen";
 import { drawIdle } from "@/lib/idleScenes";
 import { drawPainting, newPaintState } from "@/lib/idlePaintings";
-import { drawMadz, newMadzState } from "@/lib/idleMadz";
+import { MadzIdle } from "@/components/shell/MadzIdle";
 import { PET_EVENT, readPet } from "@/lib/petRobot";
 import { useFeature } from "@/components/shell/Features";
 import treeTile from "@/lib/idle-art/tree-tile.webp";
@@ -22,12 +22,12 @@ function drawTreeTile(ctx: CanvasRenderingContext2D, w: number, h: number): bool
 }
 
 /** A still of a picture, drawn at the tile's size (a painting once it has loaded), in the chosen style. */
-function Still({ picture, style }: { picture: IdlePicture; style: IdleStyle }) {
+function Still({ picture, style }: { picture: Exclude<IdlePicture, "madz">; style: IdleStyle }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = ref.current, ctx = c?.getContext("2d");
     if (!c || !ctx) return;
-    const st = newPaintState(), ms = newMadzState();
+    const st = newPaintState();
     let retry = 0;
     const paint = () => {
       window.clearTimeout(retry);
@@ -35,7 +35,6 @@ function Still({ picture, style }: { picture: IdlePicture; style: IdleStyle }) {
       if (r.width < 4 || r.height < 4) return;
       c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr);
       if (picture === "tree") { if (!drawTreeTile(ctx, c.width, c.height)) retry = window.setTimeout(paint, 150); return; }
-      if (picture === "madz") { if (!drawMadz(ctx, ms, r.width, r.height, c.width / r.width, 26)) retry = window.setTimeout(paint, 150); return; }
       if (!isPainting(picture)) { drawIdle(ctx, picture, r.width, r.height, dpr, 26); return; }
       if (!drawPainting(ctx, st, picture, style, r.width, r.height, c.width / r.width, 26)) retry = window.setTimeout(paint, 150);   // still loading
     };
@@ -85,9 +84,9 @@ export function IdlePicker() {
         {((allowed && robot) || madz) && (
           <button type="button" role="radio" aria-checked={madz} onClick={() => set({ picture: MADZ_IDLE.key })} data-idle-picture={MADZ_IDLE.key}
             className={cn("col-span-full min-w-0 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-3 text-left rounded-[16px] p-2 border transition-colors", madz ? "border-[var(--color-tint)] bg-[color-mix(in_srgb,var(--color-tint)_8%,var(--color-bg-2))]" : "border-[var(--color-separator)] bg-[var(--color-bg-2)] hover:bg-[var(--color-fill)]")}>
-            <span className="relative block min-w-0"><Still picture="madz" style={p.style} />
+            <span className="relative block h-[86px] min-w-0 overflow-hidden rounded-[10px]"><MadzIdle still />
               {/* eslint-disable-next-line @next/next/no-img-element -- a small still of the robot, as in Robot controls */}
-              <img src="/robot/dress-vaanam.webp?v=1" alt="" className="absolute bottom-0 left-[56%] h-[66%] w-auto" draggable={false} loading="lazy" /></span>
+              <img src="/robot/dress-vaanam.webp?v=1" alt="" className="absolute bottom-0 left-[58%] h-[70%] w-auto" draggable={false} loading="lazy" /></span>
             <span className="min-w-0"><span className="flex items-start gap-1.5 min-w-0"><span className="text-[13px] leading-tight font-bold flex-1 min-w-0">{MADZ_IDLE.label}</span>{madz && <Check size={14} strokeWidth={3} className="shrink-0 text-[var(--color-tint)]" aria-hidden />}</span>
               <span className="mt-0.5 block text-[11.5px] leading-tight text-[var(--color-label-2)]">{MADZ_IDLE.hint}</span></span>
           </button>

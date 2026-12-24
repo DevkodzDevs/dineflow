@@ -10,7 +10,7 @@
 
 A small 3-D robot that walks, flies and works along the bottom of the screens, dressed for the job of the screen it is on: chef
 in the Kitchen, waiter on Orders / Billing / Menu / Bar, front desk on Front desk / Rooms / Reservations, staff on Staff /
-Housekeeping / Inventory, manager on the Dashboard, Reports and Settings. On the idle screen it wears one of four hero suits;
+Housekeeping / Inventory, manager on the Dashboard, Reports and Settings. On its own idle screen it wears one of four hero suits;
 on `/login` it stands big beside the wall. It cheers when something saves, looks surprised at an error, dances when a bill is
 paid. Nothing waits on it. A tap goes through it, except on its own body: double-tap the robot and [Madz](madz.md)
 listens (it stands still), double-tap again and it stops; a single tap on its body reaches what is under it 300 ms later.
@@ -35,8 +35,9 @@ listens (it stands still), double-tap again and it stops; a single tap on its bo
   outfits in memory; it draws nothing while the tab is hidden (`visibilitychange`).
 - **Toasts.** `components/ui` `ToastProvider` also fires `window` `df-toast` (`TOAST_EVENT`, detail `{ text, tone }`);
   `reactionFor` maps it to saved / oops / paid / send; one reaction per 1.2 s.
-- **Idle screen.** `IdleScreen.tsx` fires `df-idle-state` (`IDLE_STATE`, `lib/idleScreen.ts`) on and off; the robot moves up
-  to 9996 and changes into a hero suit. It has a picture of its own to stand in, too: *Madz* (`lib/idleMadz.ts`, 2026-12-24), chosen in My profile → Idle screen.
+- **Idle screen.** `IdleScreen.tsx` fires `df-idle-state` (`IDLE_STATE`, `lib/idleScreen.ts`) on and off. On *Madz* (`MadzIdle.tsx`, chosen in
+  My profile → Idle screen) the robot moves up to 9996 and changes into a hero suit. On the four pictures it is not there at all (the owner, 2026-12-24):
+  `behind` in PetRobot.tsx hides it and pauses its drawing until the picture closes.
 - **Sign-in page.** `/login` has no property, so the app frame writes `df-pet-signin = "1"` while signed in to a property with
   the add-on and removes it otherwise (`noteSignIn`). `/login` shows the robot only with that note, the device switch on and a
   screen ≥ 1024 px wide (below that the form is the whole screen). Formal dress on Auto; it reads along the login id and looks

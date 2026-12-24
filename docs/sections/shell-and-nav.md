@@ -1677,13 +1677,12 @@ minute, and every job was held for a person. sw.js turned every 502/503/504 into
   while frames run over 26 ms; context asked with `failIfMajorPerformanceCaveat` and `low-power`. Closing it terminates the
   worker, deletes every GL object and loses the context, so the GPU memory is given back. No WebGL, no worker, an error or a
   build over 20 s → it shows **Calm night** instead (`treeFailed`). Tests: `lib/idle-tree/tree.test.ts`.
-- **2026-12-24 — Madz's own idle screen** (`MADZ_IDLE`, key `madz`; `lib/idleMadz.ts`). The robot's preview had an idle screen of its own, a clock and
-  the robot on plain dark; the owner asked for a good background for *that* one, and for the four pictures and the sign-in page to be left alone. It is a
-  fifth choice under the four (a wide tile, offered where this device's pet robot is on; the four tiles did not move): a tiled restaurant on a wet
-  courtyard at dusk, our own 3-D scene rendered once into `lib/idle-art/madz-wide.webp` / `madz-tall.webp`, with bulbs, lamps, steam, stars and
-  fireflies moving on top; the time in India and the day over the sky (`MadzClock`). Its code loads only when it is chosen; ~24 fps, at most 2×
-  device pixels; one still frame under reduced motion. `PLACES` in idleMadz.ts says where the bulbs, lamps and chimney are in each picture: render
-  a new picture and those numbers change with it. Nobody's saved choice changes.
+- **2026-12-24 — Madz's own idle screen** (`MADZ_IDLE`, key `madz`; `components/shell/MadzIdle.tsx` + `.module.css`). A fifth choice under the four pictures (a wide
+  tile, offered where this device's pet robot is on). It is DineFlow at rest: the mark, the app's flip clock (India's time) and the day, and a curved wall
+  of five panels with one line of light going from the order to the bill. `stay` (the layout passes `mods.includes("rooms")`) shows Rooms, Orders,
+  Kitchen, Cleaning, Bills; otherwise Orders, Tables, Kitchen, Stock, Bills. **No figures, names or amounts on it**: a guest may see it, and a drawing must not
+  be taken for today's numbers. Its code loads only when it is chosen; still under reduced motion. The robot stands in front here and on none of
+  the four pictures. (A 3-D restaurant courtyard was here first, for a few hours; the owner did not want it.)
 
 ## 2026-12-19 — Customers is gated; nobody is sent home to the page being refused; the logo goes to the person's home
 - **`/customers` is in `ROUTE_MODULE`** (`lib/routeModule.ts`). It was missing, so the page only asked for a sign-in: in the A-to-Z

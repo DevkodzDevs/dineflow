@@ -712,7 +712,3 @@ export function drawPainting(ctx: CanvasRenderingContext2D, st: PaintState, pain
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
   return true;
 }
-
-/* shared with Madz's own idle screen (lib/idleMadz.ts) */
-export { canvasOf, crop, ctx2d, glow, meteor };
-export type { Crop, Kind, Pt };
