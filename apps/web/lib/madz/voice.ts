@@ -15,6 +15,10 @@
  */
 import type { Lang } from "./commands";
 import { playClip, route, stopSound } from "./sound";
+import { pieces, shownAt, spoken } from "./say";
+
+/** how a line is said: done, news, something wrong, or on its way to press a button (the real voice acts it; lib/madz/eleven.ts) */
+export type Mood = "ok" | "info" | "err" | "go";
 
 const KEY = "df-madz-voice";
 export const VOICE_EVENT = "df-madz-voice";
@@ -53,16 +57,6 @@ export function voiceScore(v: { name: string; lang: string; localService?: boole
   return Math.max(0, n);
 }
 
-/** what a voice should say: no symbols read out as symbols */
-export function spoken(text: string, lang: Lang): string {
-  return text
-    .replace(/₹\s?([\d,]+)(?:\.(\d{1,2}))?/g, (_, r: string, p?: string) => `${r.replace(/,/g, "")}${p && Number(p) ? "." + p : ""} ${lang === "en" ? "rupees" : "ரூபாய்"}`)
-    .replace(/#\s?(\d)/g, (_, d: string) => `${lang === "en" ? "number" : "நம்பர்"} ${d}`)
-    .replace(/\s+—\s+|\s+-\s+/g, ", ")
-    .replace(/[“”"]/g, "")
-    .trim();
-}
-
 /* ── the real voice ─────────────────────────────────────────────────────────────────────────────────────────────── */
 let cloud = false, asked: Promise<boolean> | null = null;
 /** does this server have the real voice (and the ears)? Asked once a visit; a refused key turns it off for the visit */
@@ -82,12 +76,12 @@ export function saidAt(ends: number[], t: number): number {
   return lo / ends.length;
 }
 
-async function clipFor(line: string, lang: Lang): Promise<Clip | null> {
-  const key = `${lang}|${line}`, have = kept.get(key);
+async function clipFor(line: string, lang: Lang, mood: Mood): Promise<Clip | null> {
+  const key = `${lang}|${mood}|${line}`, have = kept.get(key);
   if (have) return have;
   const stop = new AbortController(), t = window.setTimeout(() => stop.abort(), 6000);   // slower than this: the device's voice instead
   try {
-    const r = await fetch("/api/madz/voice", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: line, lang }), signal: stop.signal });
+    const r = await fetch("/api/madz/voice", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: line, lang, mood }), signal: stop.signal });
     if (r.status === 503 || r.status === 403) cloud = false;
     if (!r.ok) return null;
     const d = (await r.json()) as { audio?: string; ends?: number[] };
@@ -101,20 +95,20 @@ async function clipFor(line: string, lang: Lang): Promise<Clip | null> {
 }
 
 /** Say it. Resolves true when it has finished, false at once when the device cannot speak or the voice is off. */
-export async function speak(say: string, en: string, lang: Lang, onProgress?: (p: number) => void): Promise<boolean> {
+export async function speak(say: string, en: string, lang: Lang, onProgress?: (p: number) => void, mood: Mood = "info"): Promise<boolean> {
   if (!voiceOn() || !say) return false;
   hush(); const mine = turn;
   speaking++;
-  try { return await sayWith(say, en, lang, mine, onProgress); } finally { speaking--; quietAt = performance.now(); }
+  try { return await sayWith(say, en, lang, mine, mood, onProgress); } finally { speaking--; quietAt = performance.now(); }
 }
 
-async function sayWith(say: string, en: string, lang: Lang, mine: number, onProgress?: (p: number) => void): Promise<boolean> {
+async function sayWith(say: string, en: string, lang: Lang, mine: number, mood: Mood, onProgress?: (p: number) => void): Promise<boolean> {
   if (await cloudReady()) {
     if (mine !== turn) return true;
-    const clip = await clipFor(spoken(say, lang), lang);
+    const said = pieces(say, lang), clip = await clipFor(spoken(say, lang), lang, mood);
     if (mine !== turn) return true;            // stopped, or something newer to say
     if (clip) {
-      const ok = await playClip(clip.bytes.slice(0), (t) => { if (mine === turn) onProgress?.(saidAt(clip.ends, t)); });
+      const ok = await playClip(clip.bytes.slice(0), (t) => { if (mine === turn) onProgress?.(shownAt(say, said, saidAt(clip.ends, t))); });
       if (ok) { if (mine === turn) onProgress?.(1); return true; }
     }
   }
@@ -128,22 +122,23 @@ async function deviceSpeak(say: string, en: string, lang: Lang, mine: number, on
   const best = (l: Lang) => all.map((v) => [v, voiceScore(v, l)] as const).filter(([, s]) => s >= 0).sort((a, b) => b[1] - a[1])[0]?.[0];
   let v = best(lang), text = say, as: Lang = lang;
   if (!v && lang !== "en") { v = best("en"); text = en; as = "en"; }
-  const line = spoken(text, as);
+  const line = spoken(text, as, true), said = pieces(text, as, true);   // in Tamil letters throughout: this voice cannot read English ones
+  const tell = (p: number) => { if (mine === turn) onProgress?.(shownAt(text, said, p)); };
   route("play");
   const once = () => new Promise<boolean>((res) => {
     const u = new SpeechSynthesisUtterance(line);
     if (v) { u.voice = v; u.lang = v.lang; } else u.lang = as === "en" ? "en-IN" : "ta-IN";
-    u.rate = 1; u.pitch = 1.05;
+    u.rate = 1.03; u.pitch = 1.15;
     let marks = false, began = 0, tick = 0;
     const est = Math.max(900, line.length * (as === "en" ? 62 : 85));   // about how long it takes to say, when the voice gives no marks
-    const done = (ok: boolean) => { window.clearTimeout(t); window.clearTimeout(stuck); window.clearInterval(tick); if (ok && mine === turn) onProgress?.(1); res(ok); };
+    const done = (ok: boolean) => { window.clearTimeout(t); window.clearTimeout(stuck); window.clearInterval(tick); if (ok) tell(1); res(ok); };
     const t = window.setTimeout(() => done(true), 15000);                       // a voice that never says it has ended
     const stuck = window.setTimeout(() => { if (!began) done(false); }, 2500);   // one that never starts (iOS keeps a stuck queue until it is cleared)
     u.onstart = () => {
       began = performance.now();
-      if (onProgress) tick = window.setInterval(() => { if (!marks && mine === turn) onProgress(Math.min(0.96, (performance.now() - began) / est)); }, 90);
+      if (onProgress) tick = window.setInterval(() => { if (!marks) tell(Math.min(0.96, (performance.now() - began) / est)); }, 90);
     };
-    u.onboundary = (e) => { if (e.name && e.name !== "word") return; marks = true; if (mine === turn) onProgress?.(Math.min(0.99, (e.charIndex + (e.charLength || 1)) / line.length)); };
+    u.onboundary = (e) => { if (e.name && e.name !== "word") return; marks = true; tell(Math.min(0.99, (e.charIndex + (e.charLength || 1)) / line.length)); };
     u.onend = () => done(true); u.onerror = () => done(began > 0 || mine !== turn);
     speechSynthesis.speak(u); try { speechSynthesis.resume(); } catch { /* none */ }
   });

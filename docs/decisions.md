@@ -240,3 +240,10 @@ detail.)
 - 2026-12-24 — **Madz gets a real voice from ElevenLabs, when the owner adds the key** (owner: "a good voice, like a real person").
   Reverses 2026-12-23's "no audio service, nothing sent away": with `ELEVENLABS_API_KEY` set, the line Madz says goes there, and on a
   browser that cannot listen by itself the few seconds of speech too. Without the key nothing is sent. [madz.md](sections/madz.md)
+- 2026-12-24 — **Madz's listening sign is one circle and one pill** (owner: "simple and better design"). Reverses the same day's pen-drawn waves,
+  bars and stars round its head. The cartoon answer bubble stays. [madz.md](sections/madz.md)
+- 2026-12-24 — **Madz talks like a cheerful colleague, in a young voice** (owner: "lively, cute, like a normal person, proper pronunciation"): answers
+  reworded in all three languages, numbers and English words written out as people say them, the voice acts each line. Default voice Janani
+  (Yazhini and Thendral offered; the owner has yet to choose). [madz.md](sections/madz.md)
+- 2026-12-24 — **With the robot on, a quiet page gets an evening street behind its cards** (owner: "idle, the background is plain — set a nice one").
+  Behind only, never over an order; gone at the first touch. [shell-and-nav.md](sections/shell-and-nav.md)

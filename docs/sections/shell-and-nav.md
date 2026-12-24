@@ -552,6 +552,12 @@ follows; More opens the sheet).
     40px` — a sticky box cannot leave its parent's content box). Works for every menu style (it lives in the card, not beside the
     menu), mouse (window scroll) and touch (frame scroll), `html[data-app]` included. The Settings save bar is `md:bottom-6` (was 4)
     so it clears the band. A phone (<768) is unchanged: no card margins, its floating tab bar is the foot.
+  - **The evening street behind a quiet page (2026-12-24, the owner: "when idle the background is just plain").** `IdleScene.tsx`, first child of
+    `main.deck-card`: with the pet robot on this device, ten seconds without a touch, key or scroll wheel bring a drawn street up behind the
+    cards; the first touch fades it and takes it off the page (0.45 s). Never in front of anything, takes no tap, not on a view-locked device,
+    not in a hidden tab, nothing without the robot. Not the idle screen (`IdleScreen.tsx`), which covers the page. The content box is
+    `relative` because of it. The same day `main.deck-card` became a column from 768px, so on a page shorter than the screen `.deck-foot` is
+    at the card's bottom edge; before, it lay where the content ended (a dark strip ~20px up on /kitchen). [design-system.md](design-system.md)
   Confirmed in Chrome's emulation only (`deck.mjs`); the bounce itself is WebKit's and has to be
   checked on the iPad once deployed.
 - **Gestures (`components/shell/Gestures.tsx`, mounted once in the `(app)` layout, coarse pointer

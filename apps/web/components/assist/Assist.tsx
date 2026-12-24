@@ -172,7 +172,7 @@ export function Assist() {
     const say = r.say || "OK", en = r.en || say;
     setMsgs((m) => m.map((x) => x.wait === id ? { ...x, wait: undefined, content: say, en, tone, lang, failed: tone === "err" } : x));
     send(LINK.mood, { name: MADZ_MOVE[tone] });
-    if (voiceOn()) void speak(say, en, lang);
+    if (voiceOn()) void speak(say, en, lang, undefined, tone);
   };
   /* the robot does it on the screen: the panel steps aside, a spark flies to the robot, its answer comes back to the chat */
   const madzDo = (t: string) => {

@@ -52,7 +52,7 @@ export async function press(act: Act, { path, go, host }: { path: string; go: (p
     if (moved && !btn.disabled && btn.isConnected && location.pathname === from && document.querySelector("[data-free-table]"))
       return D(false, "Pick a table first, then I'll send it.", "முதல்ல table-ஐ pick பண்ணுங்க, அப்புறம் அனுப்புறேன்.", "முதல்ல ஒரு மேசையைத் தேர்ந்தெடுங்க, அப்புறம் அனுப்புறேன்.");
     return moved ? D(true, "Sent to the kitchen!", "Kitchen-க்கு அனுப்பிட்டேன்!", "சமையலறைக்கு அனுப்பிட்டேன்!")
-      : D(false, "I pressed Send, but nothing moved. Check the screen.", "Send அழுத்தினேன், ஆனா எதுவும் நகரல. Screen-ஐ பாருங்க.", "அனுப்பு பொத்தானை அழுத்தினேன், ஆனா எதுவும் நகரல. திரையைப் பாருங்க.");
+      : D(false, "I pressed Send, but nothing moved. Take a look at the screen?", "Send அழுத்தினேன், ஆனா எதுவும் நகரலையே. Screen கொஞ்சம் பாருங்களேன்.", "அனுப்பு பொத்தானை அழுத்தினேன், ஆனா எதுவும் நகரல. திரையைப் பாருங்க.");
   }
 
   /* a kitchen ticket: open the board first if we are elsewhere */
@@ -83,8 +83,8 @@ export async function press(act: Act, { path, go, host }: { path: string; go: (p
   await reach(btn, act.what === "start" ? "Start cooking" : act.what === "ready" ? "Food ready" : "Served", host);
   btn.click();
   const moved = await until(() => { const c = document.querySelector<HTMLElement>(`[data-kot="${kot}"]`); return !c || c.dataset.kotStage !== stage; }, 5000);
-  if (!moved) return D(false, `I pressed it, but ${n} didn't move. Check the screen.`, `அழுத்தினேன், ஆனா ${n} நகரல. Screen-ஐ பாருங்க.`, `அழுத்தினேன், ஆனா ${n} நகரல. திரையைப் பாருங்க.`);
-  return act.what === "start" ? D(true, `${n} is on the fire!`, `${n} cooking start ஆயிடுச்சு!`, `${n} சமையல் தொடங்கியாச்சு!`)
-    : act.what === "ready" ? D(true, `${n} is ready — moved to the pass!`, `${n} ready — pass-க்கு move பண்ணிட்டேன்!`, `${n} தயார் — எடுத்துக் கொடுக்கும் இடத்துக்கு மாத்திட்டேன்!`)
-    : D(true, `${n} served. Nice work!`, `${n} served-னு போட்டுட்டேன். சூப்பர்!`, `${n} பரிமாறியாச்சு. அருமை!`);
+  if (!moved) return D(false, `I pressed it, but ${n} didn't move. Check the screen.`, `அழுத்தினேன், ஆனா ${n} நகரலையே. Screen கொஞ்சம் பாருங்களேன்.`, `அழுத்தினேன், ஆனா ${n} நகரல. திரையைப் பாருங்க.`);
+  return act.what === "start" ? D(true, `${n} is on the fire!`, `${n} அடுப்புல ஏறியாச்சு!`, `${n} சமையல் தொடங்கியாச்சு!`)
+    : act.what === "ready" ? D(true, `${n} is ready, come and get it!`, `${n} ready! எடுத்துட்டு போகலாம்!`, `${n} தயார்! எடுத்துட்டு போகலாம்!`)
+    : D(true, `${n} served. Nice work!`, `${n} serve ஆயிடுச்சு. சூப்பர்!`, `${n} பரிமாறியாச்சு. அருமை!`);
 }

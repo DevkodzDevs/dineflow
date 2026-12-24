@@ -1054,14 +1054,21 @@ Checked in paper, dark, royal and ember at 1920, 1440 and 834, scrolled and at r
 ## 2026-12-24 — Madz's cartoon (`.mz-*`, end of `globals.css`; the glass bubble of the same day redrawn)
 - `.mz-bub` is a comic speech bubble for [Madz](madz.md): `--mz-paper` / `--mz-ink` are the theme's panel and text colours,
   `--madz-a/b/c` the three accents (tint, cyan, violet; green / mint / cyan on `[data-madz-tone=ok]`, red / orange / violet on
-  `err`). `.mz-paper` (shadow, dots), two `.mz-line` outlines, `.mz-tail` or `.mz-puffs`, `.mz-tag` (sticker), `.mz-w` (one word;
+  `err`). `.mz-paper` (shadow, dots), two `.mz-line` outlines, `.mz-tail`, `.mz-tag` (sticker), `.mz-w` (one word;
   `[data-on]` said, `[data-key]` highlighted).
-- `.mz-head` holds the listening doodle: `.mz-ears` (`--mz-d` wide, centred on the head), `.mz-top` (bars above the hat, `--mz-up`),
-  `.mz-letter` (moved in from an edge by `--mz-lx`), `.mz-micon` (the small microphone). Each stroke lies on a `.mz-halo` of the
-  paper colour, so it reads on a dark sidebar and on a white card.
+- Listening, hearing, thinking (redrawn the same day, "simple and better"): `.mz-ring` (`--mz-d` wide; `.mz-disc` breathes, two `.mz-ripple`
+  while hearing) on a layer at z-index 28, behind the robot; `.mz-pill` above it (`.mz-dot` holds the microphone, `.mz-meter` or `.mz-think`,
+  then `.mz-words`); `.mz-micon` (the small microphone at its shoulder, `--mz-s`; `.mz-corner` holds it on a finished answer). `.mz-at` is a zero-size box the script moves.
 - The only place with its own typeface: *Baloo Thambi 2* (Latin and Tamil files by `unicode-range`), Madz only.
 - Every loop is transform or opacity (60 frames a second, no long tasks while listening); all of them stop under reduced motion.
   `.madz-face`, `.madz-eye` and `.madz-orbit` stay for Assist.
+
+## 2026-12-24 — The evening street behind a quiet page (`.scene-*`, `.sc-*`, `IdleScene.tsx`)
+- `.scene-hold` is the first box in `main.deck-card`: sticky and zero high (like `.deck-foot`), so it holds to the frame and moves nothing;
+  `.scene-box` in it is the visible frame, the picture at its foot. The content box after it is `relative`, so every card is drawn over it.
+- Colours: `--sc` (the page's own colour) with a part of cyan, violet, orange or red mixed in; the nearest row is darkened with black. Set
+  `--sc` to draw it on another surface. The art is one still SVG; the auto, steam, lamps, glow and fireflies are boxes over it, placed
+  in per cent, transform and opacity only, all still under reduced motion.
 
 ## 2026-12-24 — Madz × Assist (`.madz-vars`, `.link-*`, `.madz-chat`, end of `globals.css`)
 - `.madz-vars` gives Madz's three colours (and the `data-madz-tone` variants) to anything outside the bubble — its face and

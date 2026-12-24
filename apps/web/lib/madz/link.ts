@@ -67,9 +67,9 @@ export function madzKind(text: string): "say" | "do" | null {
 
 /** what Madz says when it passes a question on to Assist */
 export const TO_ASSIST: Record<Lang, string> = {
-  en: "That one's for Assist — asking now.",
-  mix: "இது Assist-க்கு தான் — இப்போ கேக்குறேன்.",
-  ta: "இதை Assist-இடம் கேட்கிறேன்.",
+  en: "Ooh, that's one for Assist. Asking now!",
+  mix: "இது Assist-க்கு தான் தெரியும், இதோ கேக்குறேன்!",
+  ta: "இது Assist-க்கு தான் தெரியும், இதோ கேக்குறேன்!",
 };
 
 const centre = (r: DOMRect) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });

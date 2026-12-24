@@ -1273,6 +1273,21 @@ nothing over). Gates: lint 0/0, typecheck, **1118 tests in 110 files**, build (5
   one on T9 from a v2 till run). Found 2026-12-24 because "is table 4 clean" said "needs cleaning"; the 9 rows were removed by
   id. A probe that frees a table also deletes the `table_cleanings` rows it caused (v2 does).
 
+## 2026-12-24 — Madz v6 (one circle and one pill, a livelier voice, the evening street behind an idle page): `say.test.ts`, `voice.test.ts`, `madz5/p5.mjs` + `p5d.mjs` + `themes.mjs` + `scene.mjs` (scratchpad), local staging
+- Unit: how each word is said (`say.ts`: room 102 → "one zero two", ₹1,240 → ஆயிரத்தி இருநூத்தி நாப்பது ரூபாய், 12 நிமிஷம் → பன்னெண்டு), and
+  the letter timings mapped back to the words on the screen. `npx vitest run`: **1169 passed**.
+- **A (22/22), B (12/12), C (13/13), press + speed (6/6), themes (20/20)** as for v5, on the new circle and pill; 60 fps, 0 long tasks.
+- **The street (30/30)**, six pages (1920 dark and 1194 royal dashboards, 1440 ember and 412 paper Kitchen, 834 dark Settings, 1440 paper
+  Rooms): it comes 10.1–11.0 s after the last touch, fills the card edge to edge, takes no tap, does not change the page's
+  size, a touch takes it away; 60 fps, 0 long tasks.
+- **Pronunciation:** the five real lines in Janani's voice went through ElevenLabs' own speech-to-text as a plain sound file. It wrote back every
+  number as meant; one word came back as a near variant (காணுமே for காணோமே). That is a machine's ear: whether it is *pleasant* is the owner's.
+- **Not proved:** a real iPhone, and the two voice routes with a real ElevenLabs key (none on staging).
+- Seen once: React #418 on /kitchen in one of three runs of part C. Then 0 in 62 loads (iPhone and plain phone, robot on and off, also with the
+  CPU slowed five times). The same now-and-then #418 is in this file from before Madz (second load in one browser profile). Still open.
+- Probe lessons: a transcription started from the *speech node* only hands the script back (0 credits, same timings), so upload the
+  sound as a file; a check that prints its text must also demand that the text is not empty (the "second ask" passed on "").
+
 ## 2026-12-24 — Madz v5 (double-tap on/off, pen-drawn ears, cartoon answers, a real voice): `commands.test.ts`, `voice.test.ts`, `ears.test.ts`, `madz5/p5.mjs` + `p5d.mjs` + `themes.mjs` (scratchpad), local staging
 - Unit: `meantForMadz` (overheard talk while it wanders is not for it; "pass me the salt" and "I am ready" press nothing), the
   end-of-speech detector, which browsers borrow Safari's engine, letter timings → words. `npx vitest run`: **1163 passed**.
