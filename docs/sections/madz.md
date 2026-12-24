@@ -104,7 +104,9 @@ is exactly as it was. If the robot never answers a hand-over (it went away, the 
   to `/api/madz/ears`. **Every browser on an iPhone or iPad except Safari needs the recorder** — `webkitSpeechRecognition` is
   there but always answers `service-not-allowed` — so without the voice key Madz says "open DineFlow in Safari". The same
   message comes when the voice service **refuses** (`heardBack`): a 503/403 from `/api/madz/ears` at once, any other failure twice
-  in a row; after that the page sends no more sound until it is reloaded. The routes answer 503 for a refusal that asking again
+  in a row; after that the page sends no more sound for a minute, then tries again (so a key or plan put right is used without a
+  reload; the voice's `cloudReady` likewise holds a "no" for `AGAIN_MS`, 60 s — 2026-12-25, the owner fixed key and plan and the
+  open page went on with the robot voice and "open Safari"). The routes answer 503 for a refusal that asking again
   will not change (`forGood` in eleven.ts: 401/402/403, or a 400 about the plan, the key, quota or the account) and log the
   service's own reason (`refusal`: its `detail` status and message, keys cut out). The ears are
   shut while Madz thinks and speaks, and while the page is in the background.

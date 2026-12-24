@@ -58,10 +58,17 @@ export function voiceScore(v: { name: string; lang: string; localService?: boole
 }
 
 /* ── the real voice ─────────────────────────────────────────────────────────────────────────────────────────────── */
-let cloud = false, asked: Promise<boolean> | null = null;
-/** does this server have the real voice (and the ears)? Asked once a visit; a refused key turns it off for the visit */
-export const cloudReady = (): Promise<boolean> => (asked ??= fetch("/api/madz", { cache: "no-store" })
-  .then(async (r) => (cloud = r.ok && !!((await r.json()) as { voice?: boolean }).voice)).catch(() => { asked = null; return false; })).then(() => cloud);
+let cloud = false, asked: Promise<boolean> | null = null, offAt = -1e9;
+/** how long a "no" holds before the server is asked again (2026-12-25: the owner put the key and the plan right, and the open
+    page went on with the robot voice and "open Safari", because a refusal held until a reload) */
+export const AGAIN_MS = 60_000;
+/** does this server have the real voice (and the ears)? A "no" — no key, or a refusal — holds for a minute, then it is asked again */
+export const cloudReady = (): Promise<boolean> => {
+  if (asked && !cloud && performance.now() - offAt > AGAIN_MS) asked = null;
+  return (asked ??= fetch("/api/madz", { cache: "no-store" })
+    .then(async (r) => { cloud = r.ok && !!((await r.json()) as { voice?: boolean }).voice; if (!cloud) offAt = performance.now(); return cloud; })
+    .catch(() => { asked = null; return false; })).then(() => cloud);
+};
 /** is a voice of ours sounding now, or was it a moment ago? The ears ignore what they hear then */
 let speaking = 0, quietAt = -1e9;
 export const talkingNow = () => speaking > 0 || performance.now() - quietAt < 600;
@@ -82,7 +89,7 @@ async function clipFor(line: string, lang: Lang, mood: Mood): Promise<Clip | nul
   const stop = new AbortController(), t = window.setTimeout(() => stop.abort(), 6000);   // slower than this: the device's voice instead
   try {
     const r = await fetch("/api/madz/voice", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: line, lang, mood }), signal: stop.signal });
-    if (r.status === 503 || r.status === 403) cloud = false;
+    if (r.status === 503 || r.status === 403) { cloud = false; offAt = performance.now(); }
     if (!r.ok) return null;
     const d = (await r.json()) as { audio?: string; ends?: number[] };
     if (!d.audio) return null;

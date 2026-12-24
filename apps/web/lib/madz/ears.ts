@@ -45,8 +45,10 @@ export function heardBack(status: number, fails: number): { gone: boolean; fails
   if (status === 0 || status === 429) return { gone: false, fails };
   return { gone: fails + 1 >= 2, fails: fails + 1 };
 }
-/** the server's ears refused for good on this page: the next double tap says so at once, nothing more is sent until a reload */
-let earsDown = false;
+/** when the server's ears last refused for good: for a minute the next double tap says so at once, then they are tried again —
+    a key or plan put right meanwhile is used without a reload (2026-12-25) */
+let earsDownAt = -1e9;
+const earsDown = () => performance.now() - earsDownAt < 60_000;
 
 /** a browser on iPhone / iPad other than Safari: it has the recognition's name but not the thing */
 export const borrowedSafari = (ua: string) => /CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|GSA\/|DuckDuckGo\/|YaBrowser|Instagram|FBAN|FBAV/i.test(ua) && /iPhone|iPad|iPod|Macintosh/i.test(ua);
@@ -122,7 +124,7 @@ export function openEars(ev: EarEvents, opt: { lang: () => "en" | "ta"; cloud: (
   async function recorder(why: Deaf) {
     const me = ++run, live = () => open && wanted && me === run;
     for (let i = 0; i < 12 && !audio(); i++) await new Promise((r) => window.setTimeout(r, 80));   // the finger has not lifted yet
-    if (earsDown || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined" || !audio() || !(await opt.cloud())) { if (live()) deaf(why); return; }
+    if (earsDown() || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined" || !audio() || !(await opt.cloud())) { if (live()) deaf(why); return; }
     if (!live()) return;
     route("talk");
     let mic: MediaStream;
@@ -145,7 +147,7 @@ export function openEars(ev: EarEvents, opt: { lang: () => "en" | "ta"; cloud: (
       ev.onWorking?.();
       let text = "", status = 0;
       try { const res = await fetch(`/api/madz/ears?lang=${opt.lang()}`, { method: "POST", headers: { "content-type": b.type || "audio/webm" }, body: b }); status = res.status; if (res.ok) text = String(((await res.json()) as { text?: string }).text ?? "").trim(); } catch { /* no line: nothing heard */ }
-      const v = heardBack(status, fails); fails = v.fails; if (v.gone) earsDown = true;
+      const v = heardBack(status, fails); fails = v.fails; if (v.gone) earsDownAt = performance.now();
       if (!live()) return;
       if (v.gone) deaf(why); else ev.onSaid(text);
     };
