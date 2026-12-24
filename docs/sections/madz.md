@@ -121,7 +121,7 @@ is exactly as it was. If the robot never answers a hand-over (it went away, the 
   voice (Janani, a young voice that talks like a friend; `MADZ_VOICE_ID` for another), the same on every device. The model is the acting one
   (`eleven_v4_turbo`): each kind of line carries a direction it does not say aloud — `[happy] [clearly]` done, `[warmly] [clearly]` for the rest
   (2026-12-24, "clearer": the first directions — cheerful, playful, surprised — acted the words out of shape); 128 kbit/s sound, stability 0.5 (`ACT`, `directed()` in eleven.ts; `mood` in the request) — and `eleven_flash_v2_5` without one if it is refused. On only when the server has `ELEVENLABS_API_KEY` (a **paid**
-  plan: the free one refuses library voices through the API). The line Madz says is sent there and nothing else; the last 30 lines
+  plan: the free one refuses library voices through the API — then the server asks again with `FREE_VOICE`, ElevenLabs's own Jessica, on `eleven_flash_v2_5`, which every plan may use: a natural voice with a light American accent instead of the device's robot one, or silence on an iPhone (2026-12-25, `planRefusesVoice`)). The line Madz says is sent there and nothing else; the last 30 lines
   are kept in the page; slower than 6 s or refused → the next. **(2) The device's own** speech synthesis: nothing sent anywhere. Tamil and Mix are
   both said by the Tamil voice, every English word written in Tamil letters first (`device` in say.ts; such a voice skips or spells Latin letters). It picks the most
   natural voice the device has for the language (`voiceScore`: Natural / Neural / Online first, Google next, India first). A device
@@ -182,6 +182,9 @@ is exactly as it was. If the robot never answers a hand-over (it went away, the 
   `/api/madz/ears` and ElevenLabs answered 400 (21 times in an hour, the voice too) — the account is still on the **free** plan.
   The route turned that into a 502 and the page took a 502 as "heard nothing": no answer, no message, the wave on. Now the reason
   is logged and Madz says "open DineFlow in Safari" after the refusals (above). Safari on iPad listens by itself, free.
+- 2026-12-25, the reasons, once logged: the key on Vercel was the key's **ID** (`api_key_id_used_as_api_key`); the new key lacked
+  the **speech_to_text** permission (`missing_permissions`, 401); and the free plan refuses Janani (402). A key needs Text to Speech
+  and Speech to Text; Janani needs a paid plan, until then Jessica speaks (above).
 - 2026-12-24: with one ticket on the board, "I am ready" or "pass me the salt" said by people nearby would have moved it, now that
   the microphone stays open. `meantForMadz`, and "pass me" is not the kitchen's pass.
 - 2026-12-24: the page hidden while an answer showed, the ears never opened again. Every return to waiting opens them (`hear`).

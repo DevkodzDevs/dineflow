@@ -17,6 +17,13 @@ export const voiceReady = () => key().length > 0;
 /** Janani: a young Tamil voice that talks like a friend, and says the English words in between as people here do
     (2026-12-24, the owner: "it sounds like an AI — I want a lively, cute voice, a normal person's pronunciation"; Velan before). */
 const VOICE = () => process.env.MADZ_VOICE_ID?.trim() || "wLIQpmGi7jT7aiEmDsE3";
+/** a voice every plan may use through the API — ElevenLabs's own Jessica (playful, bright, warm), speaking Tamil and English
+    through the multilingual model. Used when the plan refuses the chosen one (2026-12-25, the log: "402 payment_required: Free
+    users cannot use library voices via the API" — Janani is a library voice; the owner heard the device's robot voice, or
+    nothing on the iPhone). On a paid plan Janani speaks and this is never asked for. */
+export const FREE_VOICE = "cgSgspJ2msm6clMCkdW9";
+/** the plan refuses this voice: try the one every plan may use */
+export const planRefusesVoice = (status: number, why: string) => status === 402 || /library voice|upgrade your subscription/i.test(why);
 /** the acting model, quick enough to talk with (about a tenth of a second to begin); the plain one when it is refused */
 const MODEL = () => process.env.MADZ_VOICE_MODEL?.trim() || "eleven_v4_turbo", PLAIN = "eleven_flash_v2_5";
 /** how each kind of line is spoken: the v3 and v4 models read a word in square brackets as a direction, not aloud. Warm and
@@ -45,16 +52,20 @@ const reason = async (r: Response) => refusal(await r.json().catch(() => null));
 
 export type Said = { ok: true; audio: string; ends: number[] } | { ok: false; status: number; why: string };
 
-export async function sayAloud(text: string, mood: Mood = "info", model = MODEL()): Promise<Said> {
+export async function sayAloud(text: string, mood: Mood = "info", model = MODEL(), voice = VOICE()): Promise<Said> {
   const line = directed(text, mood, model);
   try {
-    const r = await fetch(`${BASE}/text-to-speech/${encodeURIComponent(VOICE())}/with-timestamps?output_format=mp3_44100_128`, {
+    const r = await fetch(`${BASE}/text-to-speech/${encodeURIComponent(voice)}/with-timestamps?output_format=mp3_44100_128`, {
       method: "POST", headers: { "xi-api-key": key(), "content-type": "application/json" },
       body: JSON.stringify({ text: line, model_id: model, voice_settings: { stability: 0.5, similarity_boost: 0.85 } }),
       signal: AbortSignal.timeout(8000), cache: "no-store",
     });
-    if (!r.ok && [400, 404, 422].includes(r.status) && model !== PLAIN) return sayAloud(text, mood, PLAIN);   // this voice or plan has no acting model
-    if (!r.ok) return { ok: false, status: r.status, why: await reason(r) };
+    if (!r.ok) {
+      const why = await reason(r);
+      if (voice !== FREE_VOICE && planRefusesVoice(r.status, why)) return sayAloud(text, mood, PLAIN, FREE_VOICE);   // the free plan
+      if ([400, 404, 422].includes(r.status) && model !== PLAIN) return sayAloud(text, mood, PLAIN, voice);          // this voice or plan has no acting model
+      return { ok: false, status: r.status, why };
+    }
     const d = (await r.json()) as { audio_base64?: string; alignment?: { character_end_times_seconds?: number[] } | null };
     if (!d.audio_base64) return { ok: false, status: 502, why: "no sound in the answer" };
     return { ok: true, audio: d.audio_base64, ends: (d.alignment?.character_end_times_seconds ?? []).slice(line.length - text.length).map((n) => Math.round(n * 1000) / 1000) };
