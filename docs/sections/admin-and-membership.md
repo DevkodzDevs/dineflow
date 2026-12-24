@@ -711,8 +711,12 @@ Act as a property, confirm the banner, do something, confirm the `admin_log` row
   light and dark, plus the password and staff emails — no overflow, the code one string; a real send arrived in the
   Inbox.
 - **The design, second pass (same day, the owner: "better still").** The app icon and name above a 28px-radius card; a
-  check badge, an eyebrow chip, a centred heading; the code as six digit tiles that are still ONE string (spans with nothing
-  between them — a selection copies `856885`, checked in Chrome); an expiry chip and a copy tip; three small fact cards;
+  check badge, an eyebrow chip, a centred heading; the code as ONE word in one box (`.df-code`, letter-spaced) that a single
+  tap selects whole — `user-select: all` (2026-12-25, the owner: "one click to copy the code"; it was six digit tiles, where
+  a tap selected nothing and a double-click was needed — checked with Playwright in Chrome: one click / one phone tap now
+  selects `482913`, the tiles selected `""`). An email cannot hold a working Copy button (no mail app runs a script); the
+  tip says "Tap the code once to select all of it, then Copy. On iPhone, DineFlow's code box offers it above the keyboard"
+  (every code field is `autocomplete="one-time-code"`). The digits stay out of the subject (spam score, above); an expiry chip; three small fact cards;
   the steps in a panel; "Keep it private." note; a footer saying why the address got the email. **Phone-first**: the
   default sizes fit a phone and `min-width:541px` grows them — with the `<style>` block stripped (Outlook, Gmail on another
   provider's account) the first version ran 80px past a 360px screen; now 0 (`mail-nostyle.mjs`). A top gradient strip
