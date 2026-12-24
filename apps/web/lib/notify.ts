@@ -8,6 +8,7 @@
  * (a phone, a hotel's desk, a restaurant's till) — see `guessStation`.
  */
 import { positionByKey } from "@dineflow/shared";
+import { want } from "./audioSession";
 
 export type NotifyKind = "online" | "reservation" | "booking" | "kot" | "ready" | "housekeeping" | "call" | "feedback" | "clean" | "assigned" | "roomdone" | "job" | "jobdone" | "taken" | "voice" | "leave" | "security" | "chat" | "announce";
 export type ToneId = "chime" | "bell" | "ticket" | "pop" | "marimba" | "rush";
@@ -187,7 +188,11 @@ function audio(): AudioContext | null {
      (navigator.audioSession, Safari 16.4+) — and, for older ones, playing a moment of silence through an <audio> element
      inside the tap — makes it play like media, through the switch.
    And iOS leaves a context "interrupted" (a call, the app in the background), not "suspended": anything but "running" is
-   resumed. */
+   resumed.
+   2026-12-25, the owner: a locked iPhone showed "Control room · DineFlow" as a player with a play button. The silent clip
+   played through an <audio> element made the page a media player, and the "playback" session asked for on every tap kept
+   it one. Now the session is asked for only while a tone sounds (lib/audioSession.ts) and given back after; the silent clip
+   is played only on an iPhone too old to have navigator.audioSession, and emptied once it has played. */
 let primed = false;
 function silentWav(): string {
   const n = 400, b = new DataView(new ArrayBuffer(44 + n * 2)); const w = (o: number, s: string) => { for (let i = 0; i < s.length; i++) b.setUint8(o + i, s.charCodeAt(i)); };
@@ -195,12 +200,18 @@ function silentWav(): string {
   b.setUint32(24, 8000, true); b.setUint32(28, 16000, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); w(36, "data"); b.setUint32(40, n * 2, true);
   return URL.createObjectURL(new Blob([b.buffer], { type: "audio/wav" }));
 }
-function playbackSession() {
-  try { const s = (navigator as unknown as { audioSession?: { type: string } }).audioSession; if (s && s.type !== "playback") s.type = "playback"; } catch { /* not this browser */ }
-  if (primed) return; primed = true;
-  try { const a = new Audio(silentWav()); a.setAttribute("playsinline", ""); void a.play().catch(() => { primed = false; }); } catch { primed = false; }
+const hasSession = () => { try { return !!(navigator as unknown as { audioSession?: unknown }).audioSession; } catch { return false; } };
+function primeOldIphone() {
+  if (primed || hasSession()) return; primed = true;
+  try {
+    const a = new Audio(silentWav()); a.setAttribute("playsinline", "");
+    // once played, emptied: an element with nothing in it is no player, and leaves the lock screen
+    const empty = () => { try { a.pause(); a.removeAttribute("src"); a.load(); } catch { /* gone */ } want("tone-prime", null); };
+    want("tone-prime", "playback"); a.addEventListener("ended", empty, { once: true });
+    void a.play().catch(() => { primed = false; empty(); });
+  } catch { primed = false; }
 }
-export function unlockAudio() { const c = audio(); if (!c) return; playbackSession(); if (c.state !== "running") void c.resume().catch(() => {}); }
+export function unlockAudio() { const c = audio(); if (!c) return; primeOldIphone(); if (c.state !== "running") void c.resume().catch(() => {}); }
 export const audioBlocked = () => { const c = audio(); return !c || c.state !== "running"; };
 /** Every gesture that may start sound unlocks it — kept for the whole visit, since iOS can suspend the context again. */
 export function armAudioUnlock(): () => void {
@@ -221,8 +232,10 @@ const PATTERNS: Record<ToneId, Note[]> = {
   rush: [{ f: 880, at: 0, dur: .12, type: "sawtooth", gain: .4 }, { f: 1175, at: .16, dur: .12, type: "sawtooth", gain: .4 }, { f: 1568, at: .32, dur: .22, type: "sawtooth", gain: .4 }],
 };
 
+let toneEnds = 0, toneTimer = 0;
 export function playTone(tone: ToneId, volume = 80) {
   const c = audio(); if (!c) return;
+  want("tone", "playback");          // through the ring switch, for as long as the tone lasts
   if (c.state !== "running") void c.resume().catch(() => {});
   const master = c.createGain(); master.gain.value = Math.max(0, Math.min(1, volume / 100)) * 0.5; master.connect(c.destination);
   const t0 = c.currentTime + 0.02;
@@ -236,4 +249,8 @@ export function playTone(tone: ToneId, volume = 80) {
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + n.at + n.dur);
     o.connect(g); g.connect(master); o.start(t0 + n.at); o.stop(t0 + n.at + n.dur + 0.05);
   }
+  const lasts = Math.max(...(PATTERNS[tone] ?? PATTERNS.chime).map((n) => n.at + n.dur)) * 1000 + 400;
+  toneEnds = Math.max(toneEnds, performance.now() + lasts);
+  window.clearTimeout(toneTimer);
+  toneTimer = window.setTimeout(() => want("tone", null), Math.max(0, toneEnds - performance.now()));
 }

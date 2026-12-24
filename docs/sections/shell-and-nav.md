@@ -662,9 +662,16 @@ board counts as pinned in Edit bar (it was filtered by modules and dropped).
   till or a hotel's front desk. Six tones are synthesised with WebAudio (no files); a browser makes
   sound only after a gesture, so the provider arms `armAudioUnlock()` (`lib/notify.ts`): pointerup, touchend, click and keydown
   for the whole visit — **not pointerdown**, which a touch screen does not count as a gesture (that was why phones and iPads
-  were silent, 2026-10-23). It also asks for a `playback` audio session (`navigator.audioSession`, with a moment of silence
-  through an `<audio>` element for older Safari) so an iPhone's silent switch does not mute the alerts, and resumes any
-  state that is not `running` (iOS leaves a context `interrupted`).
+  were silent, 2026-10-23). A tone asks for a `playback` audio session **only while it sounds** (`want("tone")` in
+  `lib/audioSession.ts`) so an iPhone's silent switch does not mute it, and resumes any state that is not `running` (iOS
+  leaves a context `interrupted`). **The lock screen (2026-12-25, the owner):** a locked iPhone showed "Control room ·
+  DineFlow" as a player with a play button — the moment of silence played through an `<audio>` element on the first tap,
+  and the `playback` session asked for on every tap, made the page a media player. Now every sound goes through
+  `lib/audioSession.ts`: `want(who, kind)` / `want(who, null)`; nobody left → the session is `auto`, `mediaSession` is
+  cleared and registered players (`onQuiet`; Madz's) suspend after 1.5 s; a hidden page lets go of all but `music` (the Staff
+  corner's songs, whose lock-screen controls are wanted). The silent `<audio>` is played only where `navigator.audioSession`
+  does not exist (iOS before 16.4) and is emptied once played. Madz's voice and ears ask the same way (`route()` in
+  `lib/madz/sound.ts`), and the ears let the microphone go when the page is hidden.
   On iPhone, system notifications need the Home Screen app. Nothing here is Web Push — a closed app
   hears nothing.
 - **The phone wordmark** "DineFlow" in the top bar is a link to `/dashboard`, like the sidebar's

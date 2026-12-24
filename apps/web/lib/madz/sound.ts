@@ -7,13 +7,21 @@
  * `route()` tells iOS what the sound is for: "play" uses the speaker at full volume and does not go quiet with the ring
  * switch; "talk" keeps the microphone open. Browsers without it ignore it.
  */
-type WithSession = Navigator & { audioSession?: { type: string } };
+import { onQuiet, want } from "../audioSession";
+
 let ctx: AudioContext | null = null, primed = false, playing: AudioBufferSourceNode | null = null;
 
 export const audio = () => ctx;
-export function route(to: "play" | "talk") {
-  try { const s = (navigator as WithSession).audioSession; const want = to === "play" ? "playback" : "play-and-record"; if (s && s.type !== want) s.type = want; } catch { /* not this browser */ }
+/** asked through lib/audioSession.ts, so the page is on the lock screen only while Madz speaks or listens — and given back:
+    "done" when it has finished speaking, "off" when it stops listening (2026-12-25, the owner's lock screen) */
+export function route(to: "play" | "talk" | "done" | "off") {
+  if (to === "play") want("madz-voice", "playback");
+  else if (to === "talk") want("madz-ears", "play-and-record");
+  else if (to === "done") want("madz-voice", null);
+  else want("madz-ears", null);
 }
+/* nobody needs sound: Madz's player sleeps (a double tap wakes it, and a clip resumes it before it plays) */
+if (typeof window !== "undefined") onQuiet(() => { if (ctx && ctx.state === "running" && !playing) void ctx.suspend().catch(() => {}); });
 
 /** Call from inside a tap (pointerup, touchend or click). Cheap, and safe to call again. */
 export function unlock() {
@@ -73,10 +81,10 @@ export async function playClip(bytes: ArrayBuffer, onTime?: (t: number) => void)
     const t0 = c.currentTime;
     await new Promise<void>((res) => {
       const tick = onTime ? window.setInterval(() => onTime(c.currentTime - t0), 80) : 0;
-      const done = () => { window.clearInterval(tick); window.clearTimeout(cap); if (playing === s) playing = null; res(); };
+      const done = () => { window.clearInterval(tick); window.clearTimeout(cap); if (playing === s) playing = null; route("done"); res(); };
       const cap = window.setTimeout(done, buf.duration * 1000 + 1500);   // a player that never says it has ended
       s.onended = done; s.start();
     });
     return true;
-  } catch { return false; }
+  } catch { route("done"); return false; }
 }

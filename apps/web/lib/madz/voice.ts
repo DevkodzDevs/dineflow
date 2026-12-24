@@ -106,7 +106,8 @@ export async function speak(say: string, en: string, lang: Lang, onProgress?: (p
   if (!voiceOn() || !say) return false;
   hush(); const mine = turn;
   speaking++;
-  try { return await sayWith(say, en, lang, mine, mood, onProgress); } finally { speaking--; quietAt = performance.now(); }
+  // finished, either voice: the sound is given back (lib/audioSession.ts), so the page leaves the lock screen
+  try { return await sayWith(say, en, lang, mine, mood, onProgress); } finally { speaking--; quietAt = performance.now(); if (!speaking) route("done"); }
 }
 
 async function sayWith(say: string, en: string, lang: Lang, mine: number, mood: Mood, onProgress?: (p: number) => void): Promise<boolean> {
