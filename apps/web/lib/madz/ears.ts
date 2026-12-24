@@ -9,7 +9,10 @@
  *    `webkitSpeechRecognition` is there but always answers "service-not-allowed". It listens for a voice (loudness only, on
  *    the device), and sends just those few seconds to /api/madz/ears. Only when the server has its voice key.
  *
- * The caller closes them for the time Madz thinks and speaks (`pause` / `resume`), so it never hears itself.
+ * The caller closes them for the time Madz thinks and speaks (`pause` / `resume`), so it never hears itself. The recorder keeps
+ * the microphone itself through a pause — muted, not let go — and lets it go only on `close` (2026-12-25, the owner: "the phone
+ * keeps saying microphone allowed, on and off — once I double-tap, keep it on"): asking for it again after every answer is
+ * what made Chrome on the iPad show its microphone banner each time.
  */
 import { audio, route } from "./sound";
 
@@ -75,6 +78,13 @@ export function makeVad() {
 
 export function openEars(ev: EarEvents, opt: { lang: () => "en" | "ta"; cloud: () => Promise<boolean> }): Ears {
   let open = true, wanted = false, stopNow: (() => void) | null = null, own = !!Ctor() && !borrowedSafari(navigator.userAgent), run = 0;
+  /** the microphone, kept from the first sentence to `close` */
+  let held: MediaStream | null = null;
+  const letGo = () => { held?.getTracks().forEach((x) => x.stop()); held = null; };
+  /* a locked screen or another app: the microphone is let go at once, so nothing shows outside the app (2026-12-25, the owner:
+     "not even me talking to the robot"); the next sentence asks for it again */
+  const hidden = () => { if (document.visibilityState === "hidden") { letGo(); route("off"); } };
+  document.addEventListener("visibilitychange", hidden);
   const deaf = (why: Deaf) => { if (!open) return; wanted = false; run++; stopNow?.(); stopNow = null; ev.onDeaf(why); };
 
   /* the browser's own recognition: one round after another for as long as it is wanted */
@@ -128,10 +138,17 @@ export function openEars(ev: EarEvents, opt: { lang: () => "en" | "ta"; cloud: (
     if (!live()) return;
     route("talk");
     let mic: MediaStream;
-    try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
-    catch { if (live()) deaf("denied"); return; }
+    if (held && micLive(held)) mic = held;
+    else {
+      letGo();
+      try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+      catch { if (live()) deaf("denied"); return; }
+      if (!open) { mic.getTracks().forEach((t) => t.stop()); return; }
+      held = mic;
+    }
+    mic.getAudioTracks().forEach((x) => { x.enabled = true; });
     const ctx = audio();
-    if (!live() || !ctx) { mic.getTracks().forEach((t) => t.stop()); return; }
+    if (!live() || !ctx) { mic.getAudioTracks().forEach((x) => { x.enabled = false; }); return; }
     if (ctx.state !== "running") void ctx.resume().catch(() => {});
     const src = ctx.createMediaStreamSource(mic), ear = ctx.createAnalyser(); ear.fftSize = 1024; src.connect(ear);
     const buf = new Float32Array(ear.fftSize), type = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus"].find((t) => MediaRecorder.isTypeSupported(t)) ?? "";
@@ -162,13 +179,17 @@ export function openEars(ev: EarEvents, opt: { lang: () => "en" | "ta"; cloud: (
         r.onstop = () => { void send(new Blob(mine, { type: kind })); }; r.stop(); rec = null; roll();
       } else if (!voice && now - since > 4000) roll();
     }, 50);
-    stopNow = () => { window.clearInterval(t); try { if (rec && rec.state !== "inactive") { rec.onstop = null; rec.stop(); } } catch { /* over */ } try { src.disconnect(); } catch { /* over */ } mic.getTracks().forEach((x) => x.stop()); };
+    // a pause mutes the microphone and keeps it; close lets it go
+    stopNow = () => { window.clearInterval(t); try { if (rec && rec.state !== "inactive") { rec.onstop = null; rec.stop(); } } catch { /* over */ } try { src.disconnect(); } catch { /* over */ } mic.getAudioTracks().forEach((x) => { x.enabled = false; }); };
   }
 
   function go() { if (own) browser(); else void recorder("browser"); }
   return {
     resume: () => { if (!open || wanted) return; wanted = true; go(); },
     pause: () => { if (!wanted) return; wanted = false; run++; stopNow?.(); stopNow = null; },
-    close: () => { open = false; wanted = false; run++; stopNow?.(); stopNow = null; },
+    close: () => { open = false; wanted = false; run++; stopNow?.(); stopNow = null; letGo(); route("off"); document.removeEventListener("visibilitychange", hidden); },
   };
 }
+
+/** a kept microphone can still be used: the device has not taken it away (a call, another app) */
+export const micLive = (m: { getAudioTracks: () => { readyState: string }[] }) => m.getAudioTracks().some((x) => x.readyState === "live");

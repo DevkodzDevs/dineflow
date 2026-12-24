@@ -177,6 +177,21 @@ export async function run(cmd: Cmd, { s, session, lang }: { s: DB; session: Sess
 
     case "summary": return summary(s, r, rooms, lang);
 
+    case "number": {
+      // "102" on its own (2026-12-25, the owner's "one zero two" went to Assist): a room if there is one by that number, else a
+      // table, else a bill — and if none, ask which
+      const n = cmd.no;
+      if (rooms && r.rooms) { const { data } = await s.from("rooms").select("id").eq("number", n).maybeSingle(); if (data) return run({ k: "room", no: n }, { s, session, lang }); }
+      if (r.floor) { const { data } = await s.from("dining_tables").select("name"); if ((data ?? []).some((t) => tableKey(String(t.name)) === tableKey(n))) return run({ k: "table", name: n }, { s, session, lang }); }
+      if (r.money && /^\d+$/.test(n)) { const { data } = await s.from("bills").select("id").eq("bill_no", Number(n)).limit(1).maybeSingle(); if (data) return run({ k: "bill", no: Number(n) }, { s, session, lang }); }
+      return A("info", `${n}? Is that a room, a table or a bill? Say "room ${n}", "table ${n}" or "bill ${n}".`,
+        `${n}-ஆ? Room-ஆ, table-ஆ, bill-ஆ? "room ${n}", "table ${n}", இல்ல "bill ${n}"-னு சொல்லுங்க.`,
+        `${n}-ஆ? அறையா, மேசையா, பில்லா? "அறை ${n}", "மேசை ${n}", இல்ல "பில் ${n}"-னு சொல்லுங்க.`);
+    }
+
+    case "thanks":
+      return A("ok", "You're welcome! Double-tap me any time.", "பரவாயில்லைங்க! எப்போ வேணும்னாலும் double-tap பண்ணுங்க.", "பரவாயில்லைங்க! எப்போ வேணும்னாலும் என்னைத் தட்டுங்க.");
+
     case "help":
       return A("info", `Hi, I'm Madz! Try "is room 102 clean?", "is bill 23 paid?", "join table 4 and 5" or "send to kitchen".`,
         `வணக்கம், நான் Madz! "room 102 clean-ஆ?", "bill 23 paid ஆச்சா?", "table 4, 5 join பண்ணு", "kitchen-க்கு அனுப்பு", இப்படி எதுவேணா கேளுங்க!`,

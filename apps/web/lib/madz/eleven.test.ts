@@ -44,10 +44,43 @@ describe("the free plan refuses Janani: Madz still speaks with a natural voice (
     const r = await sayAloud("Hi!", "ok");
     expect(r.ok).toBe(true);
     expect(calls.length).toBe(2);
-    expect(calls[0].url).toContain("wLIQpmGi7jT7aiEmDsE3");
+    expect(calls[0].url).toContain("RvpbZypoaZErwzD97MFv");   // Jez, the male voice (2026-12-25)
     expect(calls[1].url).toContain(FREE_VOICE);
     expect(calls[1].body.model_id).toBe("eleven_flash_v2_5");
     expect(calls[1].body.text).toBe("Hi!");                 // no acting directions on the plain model: they would be read aloud
     vi.unstubAllGlobals(); delete process.env.ELEVENLABS_API_KEY;
   });
 });
+
+describe("the ears hear Tamil and English together, numbers as digits, and the app's own words (2026-12-25)", () => {
+  it("asks scribe_v3 for both languages, digits and the keyterms", async () => {
+    const { earsForm, KEYTERMS } = await import("./eleven");
+    const f = earsForm(new Blob(["x"], { type: "audio/mp4" }), "ta", "scribe_v3");
+    expect(f.get("model_id")).toBe("scribe_v3");
+    expect(f.get("language_code")).toBe("ta");
+    expect(f.getAll("secondary_language_codes")).toEqual(["en"]);
+    expect(f.get("numbers_format")).toBe("digits");
+    expect(f.getAll("keyterms")).toEqual(KEYTERMS);
+    expect(KEYTERMS.length).toBeLessThan(100);                  // over 100 costs at least 20 s a clip
+    expect(KEYTERMS.every((k) => k.length <= 50 && k.split(" ").length <= 5)).toBe(true);
+    const v2 = earsForm(new Blob(["x"], { type: "audio/mp4" }), "en", "scribe_v2");
+    expect(v2.get("secondary_language_codes")).toBeNull(); expect(v2.get("numbers_format")).toBeNull();   // v3 only
+  });
+  it("falls back to scribe_v2 when v3 is refused, but not when the key or plan is", async () => {
+    const { hearWords } = await import("./eleven");
+    process.env.ELEVENLABS_API_KEY = "test-key";
+    const models: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_u: string, init: { body: FormData }) => {
+      const m = String(init.body.get("model_id")); models.push(m);
+      return m === "scribe_v3" ? new Response(JSON.stringify({ detail: { status: "invalid_parameters", message: "unknown model" } }), { status: 422 }) : new Response(JSON.stringify({ text: "room 102" }), { status: 200 });
+    }));
+    expect(await hearWords(new Blob(["x"], { type: "audio/mp4" }), "en")).toEqual({ ok: true, text: "room 102" });
+    expect(models).toEqual(["scribe_v3", "scribe_v2"]);
+    models.length = 0;
+    vi.stubGlobal("fetch", vi.fn(async (_u: string, init: { body: FormData }) => { models.push(String(init.body.get("model_id"))); return new Response(JSON.stringify({ detail: { status: "invalid_api_key", message: "bad" } }), { status: 401 }); }));
+    expect((await hearWords(new Blob(["x"], { type: "audio/mp4" }), "en")).ok).toBe(false);
+    expect(models).toEqual(["scribe_v3"]);
+    vi.unstubAllGlobals(); delete process.env.ELEVENLABS_API_KEY;
+  });
+});
+

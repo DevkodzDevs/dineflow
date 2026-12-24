@@ -93,3 +93,46 @@ describe("Madz understands everyday asks without a model (2026-12-23)", () => {
     expect(parse("pass me the salt please").k).toBe("unknown");
   });
 });
+
+describe("what the owner's iPad heard and Madz handed to Assist (2026-12-25)", () => {
+  it("a room said digit by digit, or a number on its own", () => {
+    expect(digits("one zero two")).toBe("102");
+    expect(digits("one hundred and two")).toBe("102");
+    expect(digits("two hundred")).toBe("200");
+    expect(parse("Is room one zero two clean?")).toEqual({ k: "room", no: "102" });
+    expect(parse("102")).toEqual({ k: "number", no: "102" });
+    expect(parse("one zero two")).toEqual({ k: "number", no: "102" });
+    expect(parse("102 enna aachu")).toEqual({ k: "number", no: "102" });
+    expect(parse("check 205")).toEqual({ k: "number", no: "205" });
+    expect(parse("join table 4 and 5")).toEqual({ k: "join_tables", a: "4", b: "5" });   // two numbers stay two
+  });
+  it("its own name, however the ears wrote it", () => {
+    expect(parse("Maths")).toEqual({ k: "help" });
+    expect(parse("Madz")).toEqual({ k: "help" });
+    expect(parse("மேட்ஸ்")).toEqual({ k: "help" });
+    expect(parse("hey Madz, open the menu")).toEqual({ k: "go", path: "/menu", name: "Menu" });
+    expect(parse("Maths is room 102 clean")).toEqual({ k: "room", no: "102" });
+    expect(meantForMadz("Maths, open orders")).toBe(true);
+  });
+  it("is there any order, how many bills — a question about the house", () => {
+    expect(parse("Order எதாவது இருக்கா check பண்ணு")).toEqual({ k: "summary" });
+    expect(parse("any pending orders?")).toEqual({ k: "summary" });
+    expect(parse("how many bills unpaid")).toEqual({ k: "summary" });
+    expect(parse("order ethavathu irukka")).toEqual({ k: "summary" });
+    expect(parse("check in")).toEqual({ k: "go", path: "/frontdesk", name: "Front desk" });   // not a question about orders
+  });
+  it("a screen with see / show in Tanglish or Tamil", () => {
+    expect(parse("menu")).toEqual({ k: "go", path: "/menu", name: "Menu" });
+    expect(parse("menu card ah konjam kaami")).toEqual({ k: "go", path: "/menu", name: "Menu" });
+    expect(parse("இன்னைக்கு menu பாக்கணும் கொஞ்சம்")).toEqual({ k: "go", path: "/menu", name: "Menu" });
+  });
+  it("a word in between, or a thank you, is not a question for Assist", () => {
+    expect(parse("அப்புறம்")).toEqual({ k: "help" });
+    expect(parse("okay")).toEqual({ k: "help" });
+    expect(parse("thank you")).toEqual({ k: "thanks" });
+    expect(parse("நன்றி")).toEqual({ k: "thanks" });
+    expect(meantForMadz("thank you")).toBe(false);
+    expect(meantForMadz("102")).toBe(false);          // people nearby saying a number is not an ask
+  });
+});
+

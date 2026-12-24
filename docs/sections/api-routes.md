@@ -114,6 +114,9 @@ Replay a webhook twice and confirm the second one changes nothing.
 model's reasoning summary — shown faint, folded under "How I worked it out"), `step` ("Reading Collections · This
 month"), `findings` (health-check cards), `doc` (a PDF's contents, drawn in the browser by `lib/tablePdf.ts`),
 `action` (a button), `error`. `mode: "insights"` is unchanged and now also returns the person's `topics`.
+A Claude failure becomes an `error` in words a waiter can act on (`say()`; 401/403 → "My link to Claude isn't set up") and, since
+2026-12-25, one log line with Claude's status and error kind (`assist: Claude answered 401 AuthenticationError …`, anything like a
+key cut out) — before that the log was silent and a refused `ANTHROPIC_API_KEY` looked like nothing at all.
 
 - **With `ANTHROPIC_API_KEY`:** Claude Opus 5.5 (`claude-opus-5-5`), adaptive thinking with `display: "summarized"`,
   effort `medium`, `fallbacks: "default"` (beta `server-side-fallback-2026-07-01`), a manual tool loop (≤ 8 turns,

@@ -14,9 +14,10 @@ const BASE = "https://api.elevenlabs.io/v1";
 const key = () => process.env.ELEVENLABS_API_KEY?.trim() || "";
 export const voiceReady = () => key().length > 0;
 
-/** Janani: a young Tamil voice that talks like a friend, and says the English words in between as people here do
-    (2026-12-24, the owner: "it sounds like an AI — I want a lively, cute voice, a normal person's pronunciation"; Velan before). */
-const VOICE = () => process.env.MADZ_VOICE_ID?.trim() || "wLIQpmGi7jT7aiEmDsE3";
+/** Jez: a calm, clear male Tamil voice that speaks English too, made for help desks and voice assistants (2026-12-25, the owner:
+    "Madz is a man's name — a male voice, a professional one"; Janani before, Velan before her). Another voice: MADZ_VOICE_ID. */
+export const MADZ_VOICE = "RvpbZypoaZErwzD97MFv";
+const VOICE = () => process.env.MADZ_VOICE_ID?.trim() || MADZ_VOICE;
 /** a voice every plan may use through the API — ElevenLabs's own Jessica (playful, bright, warm), speaking Tamil and English
     through the multilingual model. Used when the plan refuses the chosen one (2026-12-25, the log: "402 payment_required: Free
     users cannot use library voices via the API" — Janani is a library voice; the owner heard the device's robot voice, or
@@ -29,7 +30,7 @@ const MODEL = () => process.env.MADZ_VOICE_MODEL?.trim() || "eleven_v4_turbo", P
 /** how each kind of line is spoken: the v3 and v4 models read a word in square brackets as a direction, not aloud. Warm and
     clear, not acted (2026-12-24, the owner on the cheerful / playful / surprised acting: "more beautiful, clearer") */
 export type Mood = "ok" | "info" | "err" | "go";
-const ACT: Record<Mood, string> = { ok: "[happy] [clearly]", info: "[warmly] [clearly]", err: "[warmly] [clearly]", go: "[warmly] [clearly]" };
+const ACT: Record<Mood, string> = { ok: "[warmly] [clearly]", info: "[calmly] [clearly]", err: "[calmly] [clearly]", go: "[calmly] [clearly]" };
 export const isMood = (v: unknown): v is Mood => typeof v === "string" && v in ACT;
 export const directed = (text: string, mood: Mood, model: string) => /_v[34]/.test(model) ? `${ACT[mood]} ${text}` : text;
 
@@ -74,15 +75,37 @@ export async function sayAloud(text: string, mood: Mood = "info", model = MODEL(
 
 export type Heard = { ok: true; text: string } | { ok: false; status: number; why: string };
 
-export async function hearWords(sound: Blob, lang: Lang | "auto"): Promise<Heard> {
+/** the app's own words, so the ears write "KOT" and "Madz", not "coat" and "Maths" (2026-12-25). Keyterms cost 20 % more a
+    clip; under 100 of them, no minimum length is charged. */
+export const KEYTERMS = ["Madz", "DineFlow", "KOT", "table", "room", "bill", "order", "menu", "kitchen", "billing", "front desk",
+  "housekeeping", "reservation", "inventory", "dashboard", "join table", "send to kitchen", "served", "ready", "paid", "check in",
+  "check out", "clean", "free", "first floor", "terrace"];
+/** the form for one clip: scribe_v3 hears Tamil and English in the same sentence and writes numbers as digits; scribe_v2, the
+    plain one, is the fallback */
+export function earsForm(sound: Blob, lang: Lang | "auto", model: "scribe_v3" | "scribe_v2") {
   const form = new FormData();
-  form.append("model_id", "scribe_v2");
+  form.append("model_id", model);
   form.append("file", sound, sound.type.includes("mp4") ? "ask.mp4" : sound.type.includes("ogg") ? "ask.ogg" : "ask.webm");
   form.append("tag_audio_events", "false");
-  if (lang !== "auto") form.append("language_code", lang === "en" ? "en" : "ta");
+  form.append("no_verbatim", "true");                          // no "umm", no false starts
+  for (const k of KEYTERMS) form.append("keyterms", k);
+  if (lang !== "auto") {
+    const main = lang === "en" ? "en" : "ta";
+    form.append("language_code", main);
+    if (model === "scribe_v3") { form.append("secondary_language_codes", main === "ta" ? "en" : "ta"); form.append("numbers_format", "digits"); }
+  }
+  return form;
+}
+
+export async function hearWords(sound: Blob, lang: Lang | "auto", model: "scribe_v3" | "scribe_v2" = "scribe_v3"): Promise<Heard> {
+  const form = earsForm(sound, lang, model);
   try {
     const r = await fetch(`${BASE}/speech-to-text`, { method: "POST", headers: { "xi-api-key": key() }, body: form, signal: AbortSignal.timeout(12000), cache: "no-store" });
-    if (!r.ok) return { ok: false, status: r.status, why: await reason(r) };
+    if (!r.ok) {
+      const why = await reason(r);
+      if (model === "scribe_v3" && [400, 404, 422].includes(r.status) && !forGood(r.status, why)) return hearWords(sound, lang, "scribe_v2");   // this plan or region has no v3
+      return { ok: false, status: r.status, why };
+    }
     const d = (await r.json()) as { text?: string };
     return { ok: true, text: (d.text ?? "").replace(/\([^)]*\)|\[[^\]]*\]/g, " ").replace(/\s+/g, " ").trim().slice(0, 300) };
   } catch { return { ok: false, status: 504, why: "no answer in 12 s" }; }

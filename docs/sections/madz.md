@@ -109,7 +109,23 @@ is exactly as it was. If the robot never answers a hand-over (it went away, the 
   open page went on with the robot voice and "open Safari"). The routes answer 503 for a refusal that asking again
   will not change (`forGood` in eleven.ts: 401/402/403, or a 400 about the plan, the key, quota or the account) and log the
   service's own reason (`refusal`: its `detail` status and message, keys cut out). The ears are
-  shut while Madz thinks and speaks, and while the page is in the background.
+  shut while Madz thinks and speaks, and while the page is in the background. The recorder **keeps the microphone** from the
+  double tap to `close` (double tap off, 10 min, a refusal) or until the page is hidden (a locked screen lets it go at once, and the
+  sound session with it — `route("off")`, lib/audioSession.ts): a pause only mutes its track (`enabled = false`), and it asks the
+  device again only if the track ended (`micLive` — a call took it). 2026-12-25, the owner: Chrome on the iPad showed its
+  "microphone allowed" banner after every answer, because every sentence asked for the microphone afresh. The browser's own
+  recognition (Safari, computers) is the browser's to ask for. The words come from ElevenLabs `scribe_v3` (`earsForm`): the
+  reply language as `language_code` and the other as `secondary_language_codes` (Tamil and English in one sentence),
+  `numbers_format: digits`, `no_verbatim`, and `KEYTERMS` — the app's own words ("Madz", "KOT", "front desk"…; under 100,
+  +20 % a clip). A plan or region without v3 → `scribe_v2` with none of the v3 fields (a key or plan refusal is not retried).
+- **What it understands without a model** (`parse` in commands.ts; 2026-12-25 additions, from what the owner's iPad heard and
+  handed to Assist): numbers said digit by digit or with "hundred" ("one zero two" → 102; three or more single digits in a row are
+  one number); a **number on its own** ("102", "102 enna", "check 205") → `number`, and run.ts looks for a room by that number,
+  then a table, then a bill, else asks which; the robot's **name** however the ears write it (`NAME`: Madz, Maths, Mads,
+  மேட்ஸ்…) — alone it is a hello, in front of an ask it is dropped; "any / pending / how many / irukka / எதாவது / check" with
+  orders, bills or KOTs and no number → the summary; a screen's name with *see / kaami / paaru / பார் / காமி* opens it; a word in
+  between ("அப்புறம்", "okay") → what Madz can do; "thank you / நன்றி" → `thanks`. None of the new ones count as overheard asks
+  (`meantForMadz`). What is still not understood goes to the model (Assist's key) and then to Assist.
 - **Overheard talk.** While the robot is about its day (the small slow wave), people nearby are talking to each other:
   `meantForMadz` lets through only an ask with its name, a table, an order, a bill, a room or a screen to open. "I am ready" or
   "pass me the salt" moves nothing.
@@ -120,8 +136,9 @@ is exactly as it was. If the robot never answers a hand-over (it went away, the 
   other). `micOf` gives the microphone's language, `uiOf` the
   language of Madz's own words before an answer comes back.
 - **The voice** (`voice.ts`), best first. **(1) The real one**: `/api/madz/voice` — ElevenLabs, one natural Tamil-and-English
-  voice (Janani, a young voice that talks like a friend; `MADZ_VOICE_ID` for another), the same on every device. The model is the acting one
-  (`eleven_v4_turbo`): each kind of line carries a direction it does not say aloud — `[happy] [clearly]` done, `[warmly] [clearly]` for the rest
+  voice (**Jez**, `MADZ_VOICE`: a calm, clear male Tamil voice that speaks English too, made for help desks — 2026-12-25, the owner: "Madz is a
+  man's name, a professional voice"; Janani before, Velan before her; `MADZ_VOICE_ID` on Vercel for another), the same on every device. The model is the acting one
+  (`eleven_v4_turbo`): each kind of line carries a direction it does not say aloud — `[warmly] [clearly]` done, `[calmly] [clearly]` for the rest
   (2026-12-24, "clearer": the first directions — cheerful, playful, surprised — acted the words out of shape); 128 kbit/s sound, stability 0.5 (`ACT`, `directed()` in eleven.ts; `mood` in the request) — and `eleven_flash_v2_5` without one if it is refused. On only when the server has `ELEVENLABS_API_KEY` (a **paid**
   plan: the free one refuses library voices through the API — then the server asks again with `FREE_VOICE`, ElevenLabs's own Jessica, on `eleven_flash_v2_5`, which every plan may use: a natural voice with a light American accent instead of the device's robot one, or silence on an iPhone (2026-12-25, `planRefusesVoice`)). The line Madz says is sent there and nothing else; the last 30 lines
   are kept in the page; slower than 6 s or refused → the next. **(2) The device's own** speech synthesis: nothing sent anywhere. Tamil and Mix are
@@ -163,6 +180,11 @@ is exactly as it was. If the robot never answers a hand-over (it went away, the 
 
 ## Things that went wrong
 
+- 2026-12-25, the owner once the ears worked: "102" and "menu" went to Assist, and Assist answered "My link to Claude isn't set up".
+  Two things. The rules missed numbers said alone or digit by digit, "Maths" for Madz, and "is there any order" (fixed, above).
+  And `ANTHROPIC_API_KEY` on Vercel (set 2026-11-15, never changed) is refused by Anthropic (401/403) — the key the owner
+  changed was ElevenLabs's. It feeds both Assist and Madz's model, so Madz understood only its rules. The Assist route now logs
+  Claude's status and error kind (`assist: Claude answered …`, keys cut out). The fix is a working key from console.anthropic.com.
 - 2026-12-24, the owner on the first voice: "the reply feels like an AI, the words are pronounced badly". Three causes: a flat reading model; numbers and
   English words sent as written; two of the four demo lines spoken by the phone's own Tamil voice. Fixed by the acting model, say.ts, and
   answers worded the way a colleague talks (no dash, no "#", one thought to a sentence).

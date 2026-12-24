@@ -139,7 +139,11 @@ export async function POST(req: Request) {
       try {
         if (process.env.ANTHROPIC_API_KEY) await converse({ s, session, screen, ctx, errors, history, send, signal: req.signal, lang: readLang((await cookies()).get(LANG_COOKIE)?.value) });
         else await offline({ s, session, ctx, question: history[history.length - 1].content, send });
-      } catch (e) { send({ t: "error", d: say(e) }); }
+      } catch (e) {
+        /* the reason in the log, never the key (2026-12-25: the owner saw "My link to Claude isn't set up" and the log said nothing) */
+        if (e instanceof Anthropic.APIError) console.error("assist: Claude answered", e.status ?? "no status", e.constructor.name, (e.message || "").replace(/\bsk-ant-[A-Za-z0-9_-]{6,}/g, "sk-ant-…").slice(0, 200));
+        send({ t: "error", d: say(e) });
+      }
       ctrl.close();
     },
   });
