@@ -33,6 +33,21 @@ export type EarEvents = {
 };
 export type Ears = { resume: () => void; pause: () => void; close: () => void };
 
+/**
+ * What the server's answer to a recorded sentence means (2026-12-25: on the owner's iPad every sentence came back refused,
+ * and Madz took each as "heard nothing" and waited on in silence, all night). 503 / 403: the server's ears are off — say so.
+ * Any other failure twice in a row: the service keeps refusing — say so too. A slow-down (429) or a lost connection (0) is
+ * waited out; a sentence that came back clears the count.
+ */
+export function heardBack(status: number, fails: number): { gone: boolean; fails: number } {
+  if (status === 503 || status === 403) return { gone: true, fails };
+  if (status >= 200 && status < 300) return { gone: false, fails: 0 };
+  if (status === 0 || status === 429) return { gone: false, fails };
+  return { gone: fails + 1 >= 2, fails: fails + 1 };
+}
+/** the server's ears refused for good on this page: the next double tap says so at once, nothing more is sent until a reload */
+let earsDown = false;
+
 /** a browser on iPhone / iPad other than Safari: it has the recognition's name but not the thing */
 export const borrowedSafari = (ua: string) => /CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|GSA\/|DuckDuckGo\/|YaBrowser|Instagram|FBAN|FBAV/i.test(ua) && /iPhone|iPad|iPod|Macintosh/i.test(ua);
 
@@ -107,7 +122,7 @@ export function openEars(ev: EarEvents, opt: { lang: () => "en" | "ta"; cloud: (
   async function recorder(why: Deaf) {
     const me = ++run, live = () => open && wanted && me === run;
     for (let i = 0; i < 12 && !audio(); i++) await new Promise((r) => window.setTimeout(r, 80));   // the finger has not lifted yet
-    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined" || !audio() || !(await opt.cloud())) { if (live()) deaf(why); return; }
+    if (earsDown || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined" || !audio() || !(await opt.cloud())) { if (live()) deaf(why); return; }
     if (!live()) return;
     route("talk");
     let mic: MediaStream;
@@ -118,7 +133,7 @@ export function openEars(ev: EarEvents, opt: { lang: () => "en" | "ta"; cloud: (
     if (ctx.state !== "running") void ctx.resume().catch(() => {});
     const src = ctx.createMediaStreamSource(mic), ear = ctx.createAnalyser(); ear.fftSize = 1024; src.connect(ear);
     const buf = new Float32Array(ear.fftSize), type = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus"].find((t) => MediaRecorder.isTypeSupported(t)) ?? "";
-    const vad = makeVad(); let rec: MediaRecorder | null = null, bits: Blob[] = [], since = 0, voice = false;
+    const vad = makeVad(); let rec: MediaRecorder | null = null, bits: Blob[] = [], since = 0, voice = false, fails = 0;
     const roll = () => {      // always recording, thrown away every 4 s of no voice, so the first syllable is never cut off
       const old = rec; if (old && old.state !== "inactive") { old.ondataavailable = null; old.onstop = null; old.stop(); }
       const mine: Blob[] = []; bits = mine; since = performance.now();
@@ -128,10 +143,11 @@ export function openEars(ev: EarEvents, opt: { lang: () => "en" | "ta"; cloud: (
     };
     const send = async (b: Blob) => {
       ev.onWorking?.();
-      let text = "", gone = false;
-      try { const res = await fetch(`/api/madz/ears?lang=${opt.lang()}`, { method: "POST", headers: { "content-type": b.type || "audio/webm" }, body: b }); gone = res.status === 503 || res.status === 403; if (res.ok) text = String(((await res.json()) as { text?: string }).text ?? "").trim(); } catch { /* no line: nothing heard */ }
+      let text = "", status = 0;
+      try { const res = await fetch(`/api/madz/ears?lang=${opt.lang()}`, { method: "POST", headers: { "content-type": b.type || "audio/webm" }, body: b }); status = res.status; if (res.ok) text = String(((await res.json()) as { text?: string }).text ?? "").trim(); } catch { /* no line: nothing heard */ }
+      const v = heardBack(status, fails); fails = v.fails; if (v.gone) earsDown = true;
       if (!live()) return;
-      if (gone) deaf(why); else ev.onSaid(text);
+      if (v.gone) deaf(why); else ev.onSaid(text);
     };
     roll();
     const t = window.setInterval(() => {

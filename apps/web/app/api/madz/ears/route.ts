@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { allow } from "@/lib/ratelimit";
 import { featureOn, requireSession } from "@/lib/auth";
-import { hearWords, voiceReady } from "@/lib/madz/eleven";
+import { forGood, hearWords, voiceReady } from "@/lib/madz/eleven";
 
 /**
  * Madz's ears for a browser that cannot listen by itself (2026-12-24 — Chrome, Firefox and Edge on an iPhone or iPad): the
@@ -25,6 +25,8 @@ export async function POST(req: Request) {
   if (bytes.byteLength > MAX) return no(413);
   const l = new URL(req.url).searchParams.get("lang");
   const r = await hearWords(new Blob([bytes], { type: type.split(";")[0] }), l === "en" || l === "ta" ? l : "auto");
-  if (!r.ok) { console.error("madz ears: the voice service answered", r.status); return no(r.status === 401 || r.status === 402 || r.status === 403 ? 503 : 502); }
+  /* the service's own reason goes in the log (2026-12-25: "400" alone hid a whole night of refusals); a refusal for good (plan, key,
+     account) is 503, so the page says it cannot listen instead of waiting on, and stops sending */
+  if (!r.ok) { console.error("madz ears: the voice service answered", r.status, r.why || "(no reason given)"); return no(forGood(r.status, r.why) ? 503 : 502); }
   return NextResponse.json({ text: r.text }, { headers: { "cache-control": "no-store" } });
 }

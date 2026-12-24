@@ -39,7 +39,7 @@ const SAY: Record<string, T3> = {
   offline: { en: "Oh no, I can't reach the server. Try once more?", mix: "அச்சோ, net கொஞ்சம் சரியில்ல போல. இன்னொரு தடவை சொல்லுங்களேன்?", ta: "அச்சோ, இணைப்பு கொஞ்சம் சரியில்ல போல. இன்னொரு தடவை சொல்லுங்களேன்?" },
   denied: { en: "My mic is off. Allow it in the browser, then double-tap me!", mix: "Mic off-ல இருக்குங்க. Browser-ல allow பண்ணிட்டு என்னை double tap பண்ணுங்க!", ta: "மைக் அனுமதி இல்லைங்க. அனுமதி குடுத்துட்டு என்னை ரெண்டு தடவை தட்டுங்க!" },
   browser: { en: "This browser can't listen. Open DineFlow in Safari or Chrome's own app, then double-tap me.", mix: "இந்த browser-ல எனக்கு கேக்காது. வேற browser-ல DineFlow open பண்ணி double-tap பண்ணுங்க.", ta: "இந்த உலாவியில எனக்குக் கேட்காது. வேற உலாவியில திறந்து ரெண்டு தடவை தட்டுங்க." },
-  iphone: { en: "Chrome on iPhone can't listen yet. Open DineFlow in Safari and double-tap me.", mix: "iPhone Chrome-ல எனக்கு கேக்காது. Safari-ல DineFlow open பண்ணி double-tap பண்ணுங்க.", ta: "ஐபோன் குரோம்ல எனக்குக் கேட்காது. சஃபாரியில திறந்து ரெண்டு தடவை தட்டுங்க." },
+  iphone: { en: "Chrome on iPhone and iPad can't listen yet. Open DineFlow in Safari and double-tap me.", mix: "iPhone, iPad Chrome-ல எனக்கு கேக்காது. Safari-ல DineFlow open பண்ணி double-tap பண்ணுங்க.", ta: "ஐபோன், ஐபேட் குரோம்ல எனக்குக் கேட்காது. சஃபாரியில திறந்து ரெண்டு தடவை தட்டுங்க." },
 };
 const WORD: Record<string, T3> = {
   listening: { en: "I'm listening…", mix: "சொல்லுங்க…", ta: "சொல்லுங்க…" },

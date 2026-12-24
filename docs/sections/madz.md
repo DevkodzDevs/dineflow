@@ -2,7 +2,7 @@
 
 **Routes** `POST /api/madz`, `GET /api/madz` (is there a real voice?), `POST /api/madz/voice`, `POST /api/madz/ears` · no screen of its own: a small speech bubble over the [pet robot](pet-robot.md)'s head
 **Files** `components/shell/MadzTalk.tsx` (the double tap) · `components/shell/MadzBubble.tsx` (the bubble, its own chunk) ·
-`components/shell/MadzListen.tsx` (the one wave) · `lib/madz/say.ts` (+ `.test.ts`, how each word is pronounced) · `lib/madz/ears.ts` (+ `.test.ts`) · `lib/madz/sound.ts` · `lib/madz/eleven.ts` (server only) ·
+`components/shell/MadzListen.tsx` (the one wave) · `lib/madz/say.ts` (+ `.test.ts`, how each word is pronounced) · `lib/madz/ears.ts` (+ `.test.ts`) · `lib/madz/sound.ts` · `lib/madz/eleven.ts` (server only, + `.test.ts`) ·
 `components/shell/MadzFace.tsx` (its face, shared with Assist) · `lib/madz/link.ts` (+ `.test.ts`, working with Assist) ·
 `lib/madz/commands.ts` (+ `.test.ts`) · `lib/madz/run.ts` · `lib/madz/press.ts` (the robot presses a button) ·
 `lib/madz/voice.ts` (+ `.test.ts`) · `lib/madz/reply.ts` (the reply language) · `lib/madz/tamil.ts` (+ `.test.ts`, dates in
@@ -102,7 +102,11 @@ is exactly as it was. If the robot never answers a hand-over (it went away, the 
 - **The ears** (`ears.ts`). First the browser's own speech recognition, started again after each round; where that does not work,
   a recorder: loudness is judged on the device (`makeVad` learns the room's own hum), and only the seconds with a voice in them go
   to `/api/madz/ears`. **Every browser on an iPhone or iPad except Safari needs the recorder** — `webkitSpeechRecognition` is
-  there but always answers `service-not-allowed` — so without the voice key Madz says "open DineFlow in Safari". The ears are
+  there but always answers `service-not-allowed` — so without the voice key Madz says "open DineFlow in Safari". The same
+  message comes when the voice service **refuses** (`heardBack`): a 503/403 from `/api/madz/ears` at once, any other failure twice
+  in a row; after that the page sends no more sound until it is reloaded. The routes answer 503 for a refusal that asking again
+  will not change (`forGood` in eleven.ts: 401/402/403, or a 400 about the plan, the key, quota or the account) and log the
+  service's own reason (`refusal`: its `detail` status and message, keys cut out). The ears are
   shut while Madz thinks and speaks, and while the page is in the background.
 - **Overheard talk.** While the robot is about its day (the small slow wave), people nearby are talking to each other:
   `meantForMadz` lets through only an ask with its name, a table, an order, a bill, a room or a screen to open. "I am ready" or
@@ -174,6 +178,10 @@ is exactly as it was. If the robot never answers a hand-over (it went away, the 
 - 2026-12-24, the owner's iPhone: "The mic is blocked" — it was not: Chrome for iPhone has no working speech recognition (above). The
   message now says what is wrong and what to do.
 - 2026-12-24: no voice came out on the iPhone — it was started after the answer arrived, not by the tap (`sound.ts`).
+- 2026-12-24/25, the owner's iPad (Chrome, so the recorder): "it doesn't listen, doesn't answer". Every sentence went to
+  `/api/madz/ears` and ElevenLabs answered 400 (21 times in an hour, the voice too) — the account is still on the **free** plan.
+  The route turned that into a 502 and the page took a 502 as "heard nothing": no answer, no message, the wave on. Now the reason
+  is logged and Madz says "open DineFlow in Safari" after the refusals (above). Safari on iPad listens by itself, free.
 - 2026-12-24: with one ticket on the board, "I am ready" or "pass me the salt" said by people nearby would have moved it, now that
   the microphone stays open. `meantForMadz`, and "pass me" is not the kitchen's pass.
 - 2026-12-24: the page hidden while an answer showed, the ears never opened again. Every return to waiting opens them (`hear`).

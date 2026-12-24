@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { allow } from "@/lib/ratelimit";
 import { featureOn, requireSession } from "@/lib/auth";
-import { isMood, sayAloud, voiceReady } from "@/lib/madz/eleven";
+import { forGood, isMood, sayAloud, voiceReady } from "@/lib/madz/eleven";
 
 /**
  * Madz's real voice (2026-12-24): one short line in, its sound and the time each letter ends out. Only for a signed-in person
@@ -21,6 +21,7 @@ export async function POST(req: Request) {
   if (!text) return no(400);
   if (text.length > 400) return no(413);
   const r = await sayAloud(text, isMood(body.mood) ? body.mood : "info");
-  if (!r.ok) { console.error("madz voice: the voice service answered", r.status); return no(r.status === 401 || r.status === 402 || r.status === 403 ? 503 : 502); }
+  /* refused for good (the free plan refuses library voices, a wrong key): 503, and the page uses the device's own voice from then on */
+  if (!r.ok) { console.error("madz voice: the voice service answered", r.status, r.why || "(no reason given)"); return no(forGood(r.status, r.why) ? 503 : 502); }
   return NextResponse.json({ audio: r.audio, ends: r.ends }, { headers: { "cache-control": "no-store" } });
 }

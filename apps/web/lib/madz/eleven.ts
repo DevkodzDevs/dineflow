@@ -26,7 +26,24 @@ const ACT: Record<Mood, string> = { ok: "[happy] [clearly]", info: "[warmly] [cl
 export const isMood = (v: unknown): v is Mood => typeof v === "string" && v in ACT;
 export const directed = (text: string, mood: Mood, model: string) => /_v[34]/.test(model) ? `${ACT[mood]} ${text}` : text;
 
-export type Said = { ok: true; audio: string; ends: number[] } | { ok: false; status: number };
+/**
+ * Why the voice service said no, in its own words (2026-12-25: the owner's iPad heard nothing for a night, and the log said only
+ * "400" — the free plan, a wrong key and an unreadable clip all answer 400). Its `detail` status and message, short, with
+ * anything that looks like a key cut out. Never the key; never what was said.
+ */
+export function refusal(body: unknown): string {
+  const d = body && typeof body === "object" ? (body as { detail?: unknown }).detail : undefined;
+  let t = "";
+  if (typeof d === "string") t = d;
+  else if (d && typeof d === "object") { const o = d as Record<string, unknown>; t = [o.status ?? o.code ?? o.type, o.message].filter((x) => typeof x === "string" && x).join(": "); }
+  return t.replace(/\b(sk|xi)_[A-Za-z0-9]{8,}/g, "$1_…").replace(/\s+/g, " ").trim().slice(0, 200);
+}
+/** a refusal that will not change by asking again — the plan, the key, the account: the page stops asking until it is reloaded */
+export const forGood = (status: number, why: string) =>
+  status === 401 || status === 402 || status === 403 || (status === 400 && /quota|plan|payment|subscri|api.?key|unusual|permission|free|voice_not|not.?allowed|credit/i.test(why));
+const reason = async (r: Response) => refusal(await r.json().catch(() => null));
+
+export type Said = { ok: true; audio: string; ends: number[] } | { ok: false; status: number; why: string };
 
 export async function sayAloud(text: string, mood: Mood = "info", model = MODEL()): Promise<Said> {
   const line = directed(text, mood, model);
@@ -37,14 +54,14 @@ export async function sayAloud(text: string, mood: Mood = "info", model = MODEL(
       signal: AbortSignal.timeout(8000), cache: "no-store",
     });
     if (!r.ok && [400, 404, 422].includes(r.status) && model !== PLAIN) return sayAloud(text, mood, PLAIN);   // this voice or plan has no acting model
-    if (!r.ok) return { ok: false, status: r.status };
+    if (!r.ok) return { ok: false, status: r.status, why: await reason(r) };
     const d = (await r.json()) as { audio_base64?: string; alignment?: { character_end_times_seconds?: number[] } | null };
-    if (!d.audio_base64) return { ok: false, status: 502 };
+    if (!d.audio_base64) return { ok: false, status: 502, why: "no sound in the answer" };
     return { ok: true, audio: d.audio_base64, ends: (d.alignment?.character_end_times_seconds ?? []).slice(line.length - text.length).map((n) => Math.round(n * 1000) / 1000) };
-  } catch { return { ok: false, status: 504 }; }
+  } catch { return { ok: false, status: 504, why: "no answer in 8 s" }; }
 }
 
-export type Heard = { ok: true; text: string } | { ok: false; status: number };
+export type Heard = { ok: true; text: string } | { ok: false; status: number; why: string };
 
 export async function hearWords(sound: Blob, lang: Lang | "auto"): Promise<Heard> {
   const form = new FormData();
@@ -54,8 +71,8 @@ export async function hearWords(sound: Blob, lang: Lang | "auto"): Promise<Heard
   if (lang !== "auto") form.append("language_code", lang === "en" ? "en" : "ta");
   try {
     const r = await fetch(`${BASE}/speech-to-text`, { method: "POST", headers: { "xi-api-key": key() }, body: form, signal: AbortSignal.timeout(12000), cache: "no-store" });
-    if (!r.ok) return { ok: false, status: r.status };
+    if (!r.ok) return { ok: false, status: r.status, why: await reason(r) };
     const d = (await r.json()) as { text?: string };
     return { ok: true, text: (d.text ?? "").replace(/\([^)]*\)|\[[^\]]*\]/g, " ").replace(/\s+/g, " ").trim().slice(0, 300) };
-  } catch { return { ok: false, status: 504 }; }
+  } catch { return { ok: false, status: 504, why: "no answer in 12 s" }; }
 }

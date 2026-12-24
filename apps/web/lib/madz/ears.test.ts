@@ -92,3 +92,16 @@ describe("the ears stay open between two double taps", () => {
     const y = make(); y.ears.resume(); now().onerror?.({ error: "service-not-allowed" }); await vi.advanceTimersByTimeAsync(1500); expect(y.deaf).toEqual(["browser"]);
   });
 });
+
+describe("the server's ears refusing (2026-12-25, the owner's iPad: every sentence refused, Madz silent all night)", () => {
+  it("off at once on 503 or 403; off after two other refusals in a row; a slow-down or a lost line is waited out", async () => {
+    const { heardBack } = await import("./ears");
+    expect(heardBack(503, 0)).toEqual({ gone: true, fails: 0 });
+    expect(heardBack(403, 0)).toEqual({ gone: true, fails: 0 });
+    expect(heardBack(502, 0)).toEqual({ gone: false, fails: 1 });
+    expect(heardBack(502, 1)).toEqual({ gone: true, fails: 2 });
+    expect(heardBack(200, 1)).toEqual({ gone: false, fails: 0 });
+    expect(heardBack(429, 1)).toEqual({ gone: false, fails: 1 });
+    expect(heardBack(0, 1)).toEqual({ gone: false, fails: 1 });
+  });
+});
