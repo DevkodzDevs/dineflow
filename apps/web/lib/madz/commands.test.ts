@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { digits, isPref, langOf, nextNames, parse, replyLang, tableKey } from "./commands";
+import { digits, isPref, langOf, nextNames, parse, replyLang, tableKey, meantForMadz } from "./commands";
 
 describe("Madz understands everyday asks without a model (2026-12-23)", () => {
   it("joins two tables, however they are named", () => {
@@ -83,5 +83,13 @@ describe("Madz understands everyday asks without a model (2026-12-23)", () => {
     expect(parse("மேசை 4, 5 இணை")).toEqual({ k: "join_tables", a: "4", b: "5" });
     expect(parse("சமையலறைக்கு அனுப்பு")).toMatchObject({ k: "press", what: "send" });
     expect(parse("சமையலறையைத் திற")).toEqual({ k: "go", path: "/kitchen", name: "Kitchen" });
+  });
+
+  it("overheard talk moves nothing; an ask with a table, an order, a screen or its name does (2026-12-24)", () => {
+    for (const t of ["pass me the salt please", "I am ready", "start the car", "okay ready", "send him home", "saapadu ready", "help me with this box", "food is good", "please start now", "serve him some water"])
+      expect(meantForMadz(t), t).toBe(false);
+    for (const t of ["table two food ready", "order 650 served", "send this order to kitchen", "open billing", "is room 102 clean", "is bill 23 paid", "join table 4 and 5", "what is happening", "madz, ready", "Madz help"])
+      expect(meantForMadz(t), t).toBe(true);
+    expect(parse("pass me the salt please").k).toBe("unknown");
   });
 });

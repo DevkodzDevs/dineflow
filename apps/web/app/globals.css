@@ -2816,30 +2816,73 @@ html[data-palette="ember"] .deck { --deck-bg: #0a0a0c; }
   }
 }
 
-/* Madz's speech bubble over the robot's head (components/shell/MadzBubble.tsx; redrawn 2026-12-24): a small glass bubble
-   inside a living colour ring (a conic gradient that turns while Madz listens, thinks or works, and rests while it answers),
-   Madz's face, the answer's words lighting up as they are said, and a trail of thought dots down to the robot (--tail, from
-   the left). --madz-a/b/c are the ring's three colours: tint/cyan/violet, green when done, red when something failed.
-   data-under: no room above the head, so it hangs under the robot's feet and the trail points up.
-   Everything that loops moves only transform or opacity, on a box (design-system.md, *What moves on its own*). */
-.madz-bubble { --r: 22px; --madz-a: var(--color-tint); --madz-b: var(--color-cyan); --madz-c: var(--color-violet);
-  border-radius: var(--r); transform-origin: var(--tail, 50%) calc(100% + 26px);
-  box-shadow: 0 16px 36px -14px color-mix(in srgb, var(--madz-a) 55%, transparent), 0 2px 10px color-mix(in srgb, var(--color-ink) 16%, transparent); }
-.madz-bubble[data-madz-tone="ok"] { --madz-a: var(--color-green); --madz-b: var(--color-mint); --madz-c: var(--color-cyan); }
-.madz-bubble[data-madz-tone="err"] { --madz-a: var(--color-red); --madz-b: var(--color-orange); --madz-c: var(--color-violet); }
-.madz-bubble[data-under="1"] { transform-origin: var(--tail, 50%) -26px; }
-.madz-ring { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; }
-.madz-ring::before { content: ""; position: absolute; left: 50%; top: 50%; width: 170%; aspect-ratio: 1; margin: -85% 0 0 -85%;
-  background: conic-gradient(from 0deg, var(--madz-a), var(--madz-b), var(--madz-c), var(--madz-a)); animation: madz-spin 2.6s linear infinite; }
-.madz-bubble:is([data-madz-state="reply"], [data-madz-state="typing"]) .madz-ring::before { animation-play-state: paused; }
-.madz-glass { margin: 1.5px; border-radius: calc(var(--r) - 1.5px); color: var(--color-label); overflow: hidden;
-  background: color-mix(in srgb, var(--color-bg-2) 92%, transparent); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); }
-.madz-glass::before { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: -1;
-  background: radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--madz-a) 13%, transparent), transparent 60%),
-    radial-gradient(90% 80% at 100% 100%, color-mix(in srgb, var(--madz-c) 10%, transparent), transparent 60%); }
-.madz-status { color: var(--madz-a); }
-.madz-hint { color: var(--color-label-2); }
-/* Madz's face: two eyes that blink; they look up while it listens, about while it thinks, squint happily when done */
+/* Talking with Madz (components/shell/MadzBubble.tsx, MadzDoodle.tsx; a cartoon since 2026-12-24, the owner: "creative, like
+   a cartoon"). Paper and ink from the theme: --mz-paper is the panel colour, --mz-ink the text colour, --madz-a/b/c the
+   accents (tint / cyan / violet, green when done, red when something failed). The outline is drawn twice by a slightly
+   different hand and swapped, like a cartoon's boiling line. Its lettering is Baloo Thambi 2 (one hand for Tamil and
+   English, SIL OFL), fetched only when a bubble first shows. data-under: no room above the head, so it hangs under the
+   robot's feet. Everything that loops moves only transform or opacity, on a box (design-system.md, *What moves on its own*). */
+@font-face { font-family: "Baloo Thambi 2"; src: url("/fonts/BalooThambi2-latin.woff2") format("woff2"); font-weight: 500 800; font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215; }
+@font-face { font-family: "Baloo Thambi 2"; src: url("/fonts/BalooThambi2-tamil.woff2") format("woff2"); font-weight: 500 800; font-display: swap;
+  unicode-range: U+0964-0965, U+0B82-0BFA, U+200C-200D, U+20B9, U+25CC; }
+.mz-bub, .mz-head { --mz-ink: var(--color-label); --mz-paper: var(--color-bg-2); font-family: "Baloo Thambi 2", var(--font-sans); color: var(--mz-ink); }
+.mz-bub { --mz-r: 30px 24px 32px 22px / 26px 32px 22px 30px; position: relative; width: max-content; max-width: min(300px, 82vw); padding: 11px 18px 8px;
+  transform-origin: var(--tail, 50%) calc(100% + 30px); animation: mz-in .42s cubic-bezier(.2, .9, .3, 1.35) both; }
+.mz-bub[data-under="1"] { transform-origin: var(--tail, 50%) -30px; }
+.mz-paper, .mz-line { position: absolute; inset: 0; border-radius: var(--mz-r); pointer-events: none; }
+/* the paper: a hard comic-book shadow, and printer's dots fading in from one corner */
+.mz-paper { background: var(--mz-paper); box-shadow: 5px 6px 0 -1px var(--madz-a), 0 14px 28px -12px rgb(0 0 0 / .42); overflow: hidden; }
+.mz-paper::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle, var(--madz-a) 1.5px, transparent 1.8px) 0 0 / 8px 8px; opacity: .3;
+  -webkit-mask: linear-gradient(315deg, #000, transparent 42%); mask: linear-gradient(315deg, #000, transparent 42%); }
+.mz-line { border: 2.6px solid var(--mz-ink); animation: mz-boil .5s steps(1) infinite; }
+.mz-line[data-hand="1"] { border-radius: 25px 31px 23px 30px / 31px 24px 30px 23px; transform: rotate(-.5deg) scale(1.004, 1.012); animation-delay: -.25s; }
+.mz-say { position: relative; font-size: 18.5px; line-height: 1.24; font-weight: 700; letter-spacing: 0; text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
+/* each word jumps in as the voice says it; a number or an amount gets a highlighter stroke */
+.mz-w { display: inline-block; position: relative; opacity: .12; }
+.mz-w[data-on] { opacity: 1; animation: mz-pop .34s cubic-bezier(.2, .9, .3, 1.5); }
+.mz-w[data-key] { z-index: 0; padding: 0 2px; }
+.mz-w[data-key]::before { content: ""; position: absolute; z-index: -1; left: -1px; right: -1px; top: 46%; bottom: 8%; border-radius: 3px 8px 4px 7px; background: var(--madz-a); opacity: .34; transform: scaleX(0) rotate(-1.4deg); transform-origin: left; }
+.mz-w[data-key][data-on]::before { transform: scaleX(1) rotate(-1.4deg); transition: transform .28s .08s ease-out; }
+/* the sticker on the corner: Done!, Oops!, On it! */
+.mz-tag { position: absolute; z-index: 1; left: -10px; top: -17px; padding: 3px 11px 1px; border: 2.4px solid var(--mz-ink); border-radius: 11px 15px 9px 14px / 14px 10px 15px 11px;
+  background: var(--madz-a); color: var(--color-on-tint); font-size: 14.5px; line-height: 1.25; font-weight: 800; transform: rotate(-7deg); animation: mz-stick .5s .1s cubic-bezier(.2, .9, .3, 1.7) both; }
+.mz-bub:has(.mz-tag) { padding-top: 15px; }
+/* the tail, drawn over the outline so the two are one line; it leans the way the robot stands */
+.mz-tail { position: absolute; left: var(--tail, 50%); top: calc(100% - 3px); width: 36px; height: 33px; margin-left: -12px; overflow: visible; filter: drop-shadow(4px 4px 0 var(--madz-a)); }
+.mz-tail-paper { fill: var(--mz-paper); } .mz-tail-line { fill: none; stroke: var(--mz-ink); stroke-width: 3.1; stroke-linejoin: round; stroke-linecap: round; }
+.mz-bub[data-lean="r"] .mz-tail { transform: scaleX(-1); margin-left: -24px; filter: drop-shadow(-4px 4px 0 var(--madz-a)); }
+.mz-bub[data-under="1"] .mz-tail { top: auto; bottom: calc(100% - 3px); transform: scaleY(-1); filter: none; }
+/* a thought and the words being heard: a lighter bubble with two puffs instead of a tail */
+.mz-bub:is([data-madz-state="thinking"], [data-madz-state="bye"], [data-madz-state="hearing"]) { padding: 7px 16px 4px; --mz-r: 24px; }
+.mz-bub[data-madz-state="hearing"] { max-width: min(260px, 76vw); }
+.mz-bub[data-madz-state="hearing"] .mz-line { border-style: dashed; border-width: 2px; } .mz-bub[data-madz-state="hearing"] .mz-line[data-hand="1"] { display: none; }
+.mz-bub[data-madz-state="hearing"] .mz-line { animation: none; } .mz-bub[data-madz-state="hearing"] .mz-paper { box-shadow: none; }
+.mz-heard { font-size: 16px; font-weight: 600; }
+.mz-hmm span { display: inline-flex; gap: 4px; margin-left: 7px; } .mz-hmm i { width: 8px; height: 8px; border-radius: 50%; background: var(--madz-a); animation: mz-hop .5s ease-in-out infinite alternate; }
+.mz-hmm i:nth-child(2) { background: var(--madz-b); animation-delay: .14s; } .mz-hmm i:nth-child(3) { background: var(--madz-c); animation-delay: .28s; }
+.mz-puffs { position: absolute; left: var(--tail, 50%); top: 100%; } .mz-puffs i { position: absolute; border: 2.4px solid var(--mz-ink); border-radius: 50%; background: var(--mz-paper); }
+.mz-puffs i:first-child { width: 13px; height: 12px; left: -8px; top: 3px; } .mz-puffs i:last-child { width: 8px; height: 7px; left: -2px; top: 17px; }
+.mz-bub[data-madz-state="hearing"] .mz-puffs { display: none; } .mz-bub[data-under="1"] .mz-puffs { top: auto; bottom: 100%; transform: scaleY(-1); }
+/* the doodle around the head: its box is --mz-d wide and sits centred on the head */
+.mz-head { width: 0; height: 0; transition: transform .2s linear, opacity .15s; }
+.mz-ears { position: absolute; width: var(--mz-d, 120px); height: var(--mz-d, 120px); left: calc(var(--mz-d, 120px) / -2); top: calc(var(--mz-d, 120px) / -2); animation: mz-in .4s cubic-bezier(.2, .9, .3, 1.35) both; }
+.mz-boil { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; animation: mz-boil .3s steps(1) infinite; } .mz-boil[data-hand="1"] { animation-delay: -.15s; }
+.mz-pen { fill: none; stroke: var(--madz-a); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.mz-pen .mz-bar { stroke: var(--madz-c); transform-box: fill-box; transform-origin: 50% 100%; transform: scaleY(.35); animation: mz-bar .9s ease-in-out infinite alternate; }
+.mz-wave { opacity: .15; transform-box: view-box; transform-origin: 100px 104px; animation: mz-wave 1.5s ease-in infinite; } .mz-wave:nth-child(2) { stroke: var(--madz-b); }
+.mz-pen .mz-halo { stroke: var(--mz-paper); stroke-width: 11; opacity: .8; }
+.mz-stars { fill: var(--color-orange); } .mz-stars path { opacity: 0; transform-box: fill-box; transform-origin: center; }
+.mz-ears[data-mode="hearing"] { scale: 1.12; } .mz-ears[data-mode="hearing"] .mz-pen { stroke-width: 7; } .mz-ears[data-mode="hearing"] .mz-wave { animation-duration: .72s; }
+.mz-ears[data-mode="hearing"] .mz-bar { animation-duration: .3s; } .mz-ears[data-mode="hearing"] .mz-stars path { animation: mz-star 1.2s ease-out infinite; }
+.mz-top { position: absolute; left: 50%; bottom: calc(50% + var(--mz-up, 40px) + 2px); width: 40%; margin-left: -20%; overflow: visible; }
+.mz-letter { position: absolute; left: var(--mz-lx, 0px); bottom: calc(var(--mz-up, 40px) + var(--mz-d, 120px) * .22 + 8px); translate: -50% 0; white-space: nowrap; font-size: 17px; line-height: 1.1; font-weight: 800; color: var(--mz-ink); rotate: -3deg;
+  -webkit-text-stroke: 5px var(--mz-paper); paint-order: stroke fill; animation: mz-in .4s .1s cubic-bezier(.2, .9, .3, 1.35) both; }
+.mz-head[data-low="1"] .mz-letter { bottom: auto; top: calc(var(--mz-d, 120px) * .5); } .mz-head[data-low="1"] .mz-top { display: none; }
+.mz-micon { position: absolute; left: calc(var(--mz-d, 120px) * .24); top: calc(var(--mz-d, 120px) * -.34); width: 30px; height: 30px; border-radius: 50%; background: var(--mz-paper); border: 2.2px solid var(--mz-ink); animation: mz-in .4s both; }
+.mz-micon::after { content: ""; position: absolute; inset: -2px; border-radius: 50%; border: 2.4px solid var(--madz-a); animation: mz-ping 2s ease-out infinite; }
+.mz-micon svg { position: absolute; inset: 2px; } .mz-micon .mz-pen { stroke: var(--mz-ink); stroke-width: 2.8; } .mz-micon .mz-fill { fill: var(--madz-a); }
+/* Madz's face in the Assist panel (MadzFace.tsx): two eyes that blink, look about while it thinks, smile when done */
 .madz-face { flex-shrink: 0; width: 26px; height: 26px; border-radius: 9px; display: flex; align-items: center; justify-content: center; gap: 4px;
   background: linear-gradient(140deg, var(--madz-a), var(--madz-c)); box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--color-ink) 20%, transparent); }
 .madz-eye { width: 4.5px; height: 8px; border-radius: 3px; background: var(--color-on-tint); transform-origin: 50% 60%; animation: madz-blink 3.6s infinite; }
@@ -2848,51 +2891,26 @@ html[data-palette="ember"] .deck { --deck-bg: #0a0a0c; }
 .madz-face[data-mood="ok"] .madz-eye { animation: none; height: 5px; border-radius: 4px 4px 1px 1px; }
 .madz-face[data-mood="err"] .madz-eye { animation: none; height: 4px; width: 5px; }
 .madz-face[data-mood="talk"] { animation: madz-bob .45s ease-in-out infinite alternate; }
-/* the reply-language pill (a 44 px target, drawn smaller) and the picker under it */
-.madz-pill { position: relative; color: var(--color-label); }
-.madz-pill::before { content: ""; position: absolute; inset: 9px 0; z-index: -1; border-radius: 999px; background: color-mix(in srgb, var(--madz-a) 15%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--madz-a) 30%, transparent); }
-.madz-pill[aria-expanded="true"]::before { background: color-mix(in srgb, var(--madz-a) 26%, transparent); }
-.madz-seg { background: color-mix(in srgb, var(--color-label) 7%, transparent); }
-.madz-seg button { color: var(--color-label-2); transition: background-color .15s, color .15s; }
-.madz-seg button[aria-checked="true"] { background: var(--color-bg); color: var(--madz-a); box-shadow: 0 1px 4px color-mix(in srgb, var(--color-ink) 18%, transparent); }
-/* listening wave, thinking orbit, speaking equaliser, working bar */
-.madz-wave { display: flex; align-items: center; gap: 3px; height: 22px; flex-shrink: 0; }
-.madz-wave i { width: 3.5px; height: 20px; border-radius: 2px; background: linear-gradient(var(--madz-a), var(--madz-c)); animation: madz-bar .62s ease-in-out infinite alternate; }
 .madz-orbit { position: relative; flex-shrink: 0; width: 20px; height: 20px; animation: madz-spin 1.1s linear infinite; }
 .madz-orbit i { position: absolute; width: 6px; height: 6px; border-radius: 99px; background: var(--madz-a); left: 7px; top: 0; }
 .madz-orbit i:nth-child(2) { background: var(--madz-b); left: 0; top: auto; bottom: 1px; }
 .madz-orbit i:nth-child(3) { background: var(--madz-c); left: auto; right: 0; top: auto; bottom: 1px; }
-.madz-eq { display: flex; align-items: flex-end; gap: 2px; height: 14px; flex-shrink: 0; }
-.madz-eq i { width: 3px; height: 14px; border-radius: 2px; background: var(--madz-a); transform-origin: bottom; animation: madz-bar .5s ease-in-out infinite alternate; }
-.madz-eq i:nth-child(2) { animation-delay: .17s; } .madz-eq i:nth-child(3) { animation-delay: .08s; } .madz-eq i:nth-child(4) { animation-delay: .26s; }
-.madz-busy { height: 3px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, var(--madz-a) 16%, transparent); }
-.madz-busy i { display: block; height: 100%; width: 40%; border-radius: inherit; background: linear-gradient(90deg, var(--madz-a), var(--madz-c)); animation: madz-slide 1.1s ease-in-out infinite; }
-/* the answer, word by word: dim until the voice reaches it, the word being said in the ring's colour */
-.madz-w { opacity: .3; transition: opacity .18s ease, color .18s ease; }
-.madz-w[data-on] { opacity: 1; }
-.madz-w[data-now] { opacity: 1; color: var(--madz-a); }
-.madz-input { color: var(--color-label); background: color-mix(in srgb, var(--color-label) 6%, transparent); border: 1.5px solid color-mix(in srgb, var(--madz-a) 40%, transparent); }
-.madz-input:focus { border-color: var(--madz-a); }
-.madz-send { background: linear-gradient(140deg, var(--madz-a), var(--madz-c)); color: var(--color-on-tint); }
-/* thought dots down to the robot's head */
-.madz-trail { position: absolute; left: var(--tail, 50%); top: 100%; width: 0; height: 26px; pointer-events: none; }
-.madz-trail i { position: absolute; border-radius: 99px; background: var(--color-bg-2); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--madz-a) 75%, transparent);
-  animation: madz-float 1.6s ease-in-out infinite alternate; }
-.madz-trail i:nth-child(1) { width: 11px; height: 11px; left: -9px; top: 4px; }
-.madz-trail i:nth-child(2) { width: 7px; height: 7px; left: -4px; top: 16px; animation-delay: .2s; }
-.madz-trail i:nth-child(3) { width: 4px; height: 4px; left: -1px; top: 23px; animation-delay: .4s; }
-.madz-bubble[data-under="1"] .madz-trail { top: auto; bottom: 100%; transform: scaleY(-1); }
 @keyframes madz-spin { to { transform: rotate(1turn); } }
-@keyframes madz-bar { from { transform: scaleY(.25); } to { transform: scaleY(1); } }
 @keyframes madz-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
 @keyframes madz-look { 0%, 100% { translate: -1.5px 0; } 50% { translate: 1.5px -1px; } }
 @keyframes madz-bob { from { transform: translateY(0); } to { transform: translateY(-1.5px) rotate(-3deg); } }
-@keyframes madz-slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
-@keyframes madz-float { from { transform: translateY(0); } to { transform: translateY(-2.5px); } }
+@keyframes mz-in { from { transform: scale(.3) rotate(-5deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes mz-pop { 0% { transform: translateY(5px) scale(.5) rotate(-6deg); } 60% { transform: translateY(-3px) scale(1.14) rotate(2deg); } 100% { transform: none; } }
+@keyframes mz-stick { from { transform: rotate(14deg) scale(2.1); opacity: 0; } to { transform: rotate(-7deg) scale(1); opacity: 1; } }
+@keyframes mz-boil { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+@keyframes mz-hop { from { transform: translateY(2px); } to { transform: translateY(-5px); } }
+@keyframes mz-bar { from { transform: scaleY(.35); } to { transform: scaleY(1.15); } }
+@keyframes mz-wave { 0% { opacity: 0; transform: scale(1.16); } 45% { opacity: 1; } 100% { opacity: 0; transform: scale(.92); } }
+@keyframes mz-star { 0% { opacity: 0; transform: scale(.2) rotate(-40deg); } 40% { opacity: 1; transform: scale(1.15) rotate(8deg); } 100% { opacity: 0; transform: scale(.7) rotate(30deg); } }
+@keyframes mz-ping { from { transform: scale(1); opacity: .9; } to { transform: scale(1.7); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .madz-ring::before, .madz-eye, .madz-face, .madz-wave i, .madz-orbit, .madz-eq i, .madz-busy i, .madz-trail i { animation: none !important; }
-  .madz-w { transition: none; }
+  .madz-eye, .madz-face, .madz-orbit, .mz-bub, .mz-bub *, .mz-bub *::before, .mz-ears, .mz-ears *, .mz-letter, .mz-micon, .mz-micon::after { animation: none !important; transition: none !important; }
+  .mz-line[data-hand="1"], .mz-boil[data-hand="1"] { display: none; } .mz-wave, .mz-stars path { opacity: 1; } .mz-pen .mz-bar { transform: scaleY(.8); }
 }
 
 /* Madz × Assist (2026-12-24 — lib/madz/link.ts, components/assist/Assist.tsx): the robot and the Assist panel work together.

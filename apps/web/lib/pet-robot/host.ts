@@ -19,6 +19,8 @@ export type PetHost = {
   react: (kind: ReactKind, x: number, y: number, label?: string) => void; perform: (name: string) => void;
   /** Madz: go to (x, y) (its feet), point; resolves when it is there — or after 7 s whatever happens */
   visit: (x: number, y: number, label: string) => Promise<void>;
+  /** Madz is listening: stop on the spot and do nothing else (true), or carry on with its day (false) */
+  listen: (on: boolean) => void;
   stats: () => Promise<(PetStats & { kind: string }) | { st: "loading" | "off"; kind: string }>; pause: (b: boolean) => void; stop: () => void;
 };
 type Port = { kind: "worker" | "page"; send: (m: ToEngine, tr?: Transferable[]) => void; kill?: () => void };
@@ -36,7 +38,7 @@ const MAX_RECTS = 1500;
 export function startPetRobot(box: HTMLElement, first: { mode: PetMode; want: Outfit; psize: PetSize; pace: PetPace }, onState?: (s: PetState) => void): PetHost {
   const cur = { ...first };
   let port: Port | null = null, stopped = false, paused = false, drawing = false, lastBeat = 0, restarts = 0, statsWait: ((m: Extract<FromEngine, { t: "stats" }>) => void)[] = [];   // every caller waiting for the next answer (Madz and a probe may ask at once)
-  const errands = new Map<number, () => void>(); let errandNo = 0;   // Madz visits waiting for "arrived"
+  let hearing = false; const errands = new Map<number, () => void>(); let errandNo = 0;   // Madz visits waiting for "arrived"
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const nav = navigator as Navigator & { deviceMemory?: number };
   /* a small device (2 GB of memory or less, or two cores or less) starts lighter and keeps fewer outfits loaded */
@@ -211,6 +213,7 @@ export function startPetRobot(box: HTMLElement, first: { mode: PetMode; want: Ou
       watcher.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "hidden", "open"] });
     }
     view(); vis(); snapSoon(); lookNow();
+    if (hearing) send({ t: "listen", on: true });   // started again while Madz was listening
   }
 
   start();
@@ -228,6 +231,7 @@ export function startPetRobot(box: HTMLElement, first: { mode: PetMode; want: Ou
       errands.set(id, () => { clearTimeout(t); res(); });
       send({ t: "visit", x, y, id, label });
     }),
+    listen: (on) => { if (on === hearing) return; hearing = on; send({ t: "listen", on }); },
     pause: (b) => { if (b === paused) return; paused = b; vis(); if (!b) snapSoon(); },
     stats: () => new Promise((res) => {
       const kind = port?.kind || "none";

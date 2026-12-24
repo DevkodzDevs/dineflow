@@ -6,6 +6,7 @@ import { aiEnabled } from "@/lib/ai";
 import { isPref, parse, replyLang, type Lang } from "@/lib/madz/commands";
 import { aiPick } from "@/lib/madz/ai";
 import { run } from "@/lib/madz/run";
+import { voiceReady } from "@/lib/madz/eleven";
 
 /**
  * Madz (2026-12-23): the pet robot takes one spoken or typed request and carries it out — lib/madz/. The everyday asks are
@@ -14,6 +15,12 @@ import { run } from "@/lib/madz/run";
  * own sign-in and role.
  */
 export const dynamic = "force-dynamic";
+
+/** Asked once when Madz starts listening: does this server have the real voice (and ears for a browser without its own)? */
+export async function GET() {
+  const session = await requireSession();
+  return NextResponse.json({ voice: featureOn(session, "pet-robot") && voiceReady() }, { headers: { "cache-control": "no-store" } });
+}
 
 export async function POST(req: Request) {
   const session = await requireSession();

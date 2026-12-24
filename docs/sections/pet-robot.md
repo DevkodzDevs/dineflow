@@ -13,14 +13,14 @@ in the Kitchen, waiter on Orders / Billing / Menu / Bar, front desk on Front des
 Housekeeping / Inventory, manager on the Dashboard, Reports and Settings. On the idle screen it wears one of four hero suits;
 on `/login` it stands big beside the wall. It cheers when something saves, looks surprised at an error, dances when a bill is
 paid. Nothing waits on it. A tap goes through it, except on its own body: double-tap the robot and [Madz](madz.md)
-listens; a single tap on its body reaches what is under it 300 ms later.
+listens (it stands still), double-tap again and it stops; a single tap on its body reaches what is under it 300 ms later.
 
 ## How it works
 
 - **Two switches, both off by default.** The property needs the `pet-robot` add-on (Master control, group *Extras*,
   `on: false` in `packages/shared/src/features.ts`; no migration). Then each device turns it on for itself in
   **Settings → Appearance** or **My profile → This device** (`RobotControls` — since 2026-12-24 also *Madz replies in*: Auto / EN /
-  தமிழ் / Mix, `[data-pet-reply]`, [madz.md](madz.md); `[data-pet-switch]`, dress cards
+  தமிழ் / Mix, `[data-pet-reply]`, and *Madz's voice*: Speaks / Silent, `[data-pet-voice]`, [madz.md](madz.md); `[data-pet-switch]`, dress cards
   `[data-pet-dress]`, size `[data-pet-size]`, lively `[data-pet-pace]`). Without the add-on the controls are not drawn and
   nothing of the robot is fetched — `PetRobot` imports `lib/pet-robot/host` only when both are on.
 - **Mount.** `app/(app)/layout.tsx` draws `<PetRobot />` (not on a view-locked display); `app/(auth)/layout.tsx` draws
@@ -58,6 +58,8 @@ listens; a single tap on its body reaches what is under it 300 ms later.
 - `host.visit(x, y, label)` (2026-12-23, Madz) sends the robot to a point — it flies, perches with its feet there, points
   ("Pressing Send to kitchen") and the engine answers `{ t: "arrived", id }`; the promise also resolves after 7 s, with reduced
   motion, with the robot asleep for the visit, or when a new screen's mode replaces the errand. A new visit ends the last one.
+- `host.listen(on)` (2026-12-24, Madz) holds the robot where it is, facing the person; the host remembers it and sends it again
+  after a restart. Anything new that moves the robot by itself must ask `listening` first (`stats().listening` tells a probe).
 - The model files carry the supplier's branding; check the licence before shipping new ones.
 
 ## Verify

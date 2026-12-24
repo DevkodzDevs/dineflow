@@ -6,9 +6,11 @@ import { useFeature } from "@/components/shell/Features";
 import { OUTFITS, PET_DEFAULT, PET_EVENT, readPet, setPet, type Dress, type PetPace, type PetPrefs, type PetSize } from "@/lib/petRobot";
 import { PREFS, type ReplyPref } from "@/lib/madz/commands";
 import { readReply, REPLY_EVENT, REPLY_LABEL, setReply } from "@/lib/madz/reply";
+import { setVoice, VOICE_EVENT, voiceOn } from "@/lib/madz/voice";
 
 const SIZES: { key: PetSize; label: string }[] = [{ key: "small", label: "Small" }, { key: "medium", label: "Medium" }];
 const PACES: { key: PetPace; label: string }[] = [{ key: "calm", label: "Calm" }, { key: "normal", label: "Normal" }, { key: "lively", label: "Lively" }];
+const VOICES: { key: "on" | "off"; label: string }[] = [{ key: "on", label: "Speaks" }, { key: "off", label: "Silent" }];
 const REPLIES: { key: ReplyPref; label: string }[] = PREFS.map((k) => ({ key: k, label: REPLY_LABEL[k].short }));
 
 /** A picture card for one dress (or Auto). */
@@ -46,12 +48,15 @@ function Seg<T extends string>({ label, items, value, onPick, data }: { label: s
  * Robot controls (the `pet-robot` add-on, lib/petRobot.ts): on Settings → Appearance and My profile → This device. Drawn only
  * while the property has the add-on. Everything is for this device: on or off, the dress (Auto, one of five work dresses or
  * one of four hero suits, each with its picture), its size on work screens, how lively it is, and the language Madz answers
- * in when you talk to it (lib/madz/reply.ts, 2026-12-24). Changes apply at once.
+ * in when you talk to it (lib/madz/reply.ts, 2026-12-24) and whether it answers aloud — here only, no longer in the bubble.
+ * Changes apply at once.
  */
 export function RobotControls() {
   const allowed = useFeature("pet-robot");
   const [p, setP] = useState<PetPrefs>(PET_DEFAULT);
   const [reply, setReplyState] = useState<ReplyPref>("auto");
+  const [voice, setVoiceState] = useState<"on" | "off">("on");
+  useEffect(() => { const sync = () => setVoiceState(voiceOn() ? "on" : "off"); sync(); window.addEventListener(VOICE_EVENT, sync); return () => window.removeEventListener(VOICE_EVENT, sync); }, []);
   useEffect(() => { const sync = () => setP(readPet()); sync(); window.addEventListener(PET_EVENT, sync); return () => window.removeEventListener(PET_EVENT, sync); }, []);
   useEffect(() => { const sync = () => setReplyState(readReply()); sync(); window.addEventListener(REPLY_EVENT, sync); return () => window.removeEventListener(REPLY_EVENT, sync); }, []);
   if (!allowed) return null;
@@ -94,10 +99,17 @@ export function RobotControls() {
               <Seg label="How lively" items={PACES} value={p.pace} onPick={(v) => set({ pace: v })} data="pace" />
             </div>
           </div>
-          <div className="min-w-0 sm:max-w-[calc(50%-8px)]">
+          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="min-w-0">
             <div className="mb-1 text-[13px] font-semibold text-[var(--color-label-2)]">Madz replies in</div>
-            <p className="mb-2 text-[12px] text-steel">Double-tap the robot to talk to it. Auto answers in the language you ask in; Mix is Tamil with the English words kept.</p>
+            <p className="mb-2 text-[12px] text-steel">Double-tap the robot to talk to it, double-tap again to stop. Auto answers in the language you ask in; Mix is Tamil with the English words kept.</p>
             <Seg label="Madz replies in" items={REPLIES} value={reply} onPick={(v) => { setReply(v); setReplyState(v); }} data="reply" />
+          </div>
+          <div className="min-w-0">
+            <div className="mb-1 text-[13px] font-semibold text-[var(--color-label-2)]">Madz’s voice</div>
+            <p className="mb-2 text-[12px] text-steel">Speaks its answers aloud, or only shows them.</p>
+            <Seg label="Madz's voice" items={VOICES} value={voice} onPick={(v) => { setVoice(v === "on"); setVoiceState(v); }} data="voice" />
+          </div>
           </div>
         </div>
       )}

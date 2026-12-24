@@ -1273,6 +1273,20 @@ nothing over). Gates: lint 0/0, typecheck, **1118 tests in 110 files**, build (5
   one on T9 from a v2 till run). Found 2026-12-24 because "is table 4 clean" said "needs cleaning"; the 9 rows were removed by
   id. A probe that frees a table also deletes the `table_cleanings` rows it caused (v2 does).
 
+## 2026-12-24 — Madz v5 (double-tap on/off, pen-drawn ears, cartoon answers, a real voice): `commands.test.ts`, `voice.test.ts`, `ears.test.ts`, `madz5/p5.mjs` + `p5d.mjs` + `themes.mjs` (scratchpad), local staging
+- Unit: `meantForMadz` (overheard talk while it wanders is not for it; "pass me the salt" and "I am ready" press nothing), the
+  end-of-speech detector, which browsers borrow Safari's engine, letter timings → words. `npx vitest run`: **1163 passed**.
+- **A (22/22):** double-tap listens, double-tap again stops; no pill, speaker or text box in the bubble; it stays where it is; hears,
+  answers, takes a second ask with no new tap; 10.0 s of quiet → it wanders with the small mic; ignores chatter; stops where it is
+  when spoken to. **B (12/12):** open a screen and keep listening, Esc, hand-over to Assist, Settings → Speaks / Silent, the
+  microphone closes with a hidden page and comes back. **C (13/13):** Chrome on iPhone (user agent only): no key → says so; key
+  (**stubbed**) → a recorded voice goes through the real recorder, one clip sent, the sample voice plays from a player opened inside the
+  tap, it does not hear itself; microphone refused. **Press + speed (6/6):** flew to a dummy ticket's button and pressed it; 60 fps,
+  0 long tasks while listening. **Themes (20/20):** 1920 paper, 1194 royal, 834 ember, 412 paper, restaurant and hotel; dark by eye.
+- **Not proved:** a real iPhone, and `/api/madz/voice` + `/api/madz/ears` with a real ElevenLabs key (none on staging).
+- Probe lessons: speech within 0.6 s of the robot's own voice is ignored as echo, so pause first; StrictMode mounts the bubble twice in
+  dev; a login brings its own theme back, so pin `data-theme`; staging has no fresh kitchen tickets, so inject one into the page.
+
 ## 2026-12-24 — Madz × Assist (the chat box and the robot together): `link.test.ts` (4), `madz/probe4.mjs` (scratchpad), local staging
 - Unit: `madzKind` — bill / room / table / "what's happening" (English, Tanglish, Tamil) are Madz's to answer; open a screen,
   send to kitchen, ready, join and create tables are the robot's to do; a dish question, a poem, a PDF, "hello" and the health

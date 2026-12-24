@@ -232,3 +232,11 @@ detail.)
   the chat, screen asks done by the robot after the panel steps aside; one Madz can't handle goes to Assist. Typing the ask is
   the tap: Assist's own actions still wait for a tap on their button. The panel opens out of the orb instead of sliding in.
   [madz.md](sections/madz.md) · [shell-and-nav.md](sections/shell-and-nav.md)
+- 2026-12-24 — **Double-tap switches Madz's listening on, double-tap again switches it off** (owner). In between it listens ask after
+  ask and stands still; after 10 quiet seconds the robot goes about its day with the microphone still on, and stops where it is when
+  spoken to. Ours: off by itself after 10 minutes, and overheard talk is ignored unless it is clearly an ask. [madz.md](sections/madz.md)
+- 2026-12-24 — **Madz is drawn as a cartoon; no text box, language or speaker button on the bubble** (owner). Reverses the same day's
+  glass bubble and its language pill: reply language and voice are in Settings → Appearance only. [madz.md](sections/madz.md)
+- 2026-12-24 — **Madz gets a real voice from ElevenLabs, when the owner adds the key** (owner: "a good voice, like a real person").
+  Reverses 2026-12-23's "no audio service, nothing sent away": with `ELEVENLABS_API_KEY` set, the line Madz says goes there, and on a
+  browser that cannot listen by itself the few seconds of speech too. Without the key nothing is sent. [madz.md](sections/madz.md)

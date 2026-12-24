@@ -1,0 +1,68 @@
+/**
+ * Sound on a phone (2026-12-24, the owner: "no voice comes out"). iPhone and iPad play sound only when a finger's own tap
+ * started it — and Madz answers after a trip to the server, long after the tap. So the double tap itself wakes the sound:
+ * `unlock()` (called from the tap's pointerup / click, MadzTalk.tsx) opens one audio player with a moment of silence and
+ * lets the device's own voice say nothing once; everything after that may speak when it likes.
+ *
+ * `route()` tells iOS what the sound is for: "play" uses the speaker at full volume and does not go quiet with the ring
+ * switch; "talk" keeps the microphone open. Browsers without it ignore it.
+ */
+type WithSession = Navigator & { audioSession?: { type: string } };
+let ctx: AudioContext | null = null, primed = false, playing: AudioBufferSourceNode | null = null;
+
+export const audio = () => ctx;
+export function route(to: "play" | "talk") {
+  try { const s = (navigator as WithSession).audioSession; const want = to === "play" ? "playback" : "play-and-record"; if (s && s.type !== want) s.type = want; } catch { /* not this browser */ }
+}
+
+/** Call from inside a tap (pointerup, touchend or click). Cheap, and safe to call again. */
+export function unlock() {
+  if (typeof window === "undefined") return;
+  try {
+    const C = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!ctx && C) ctx = new C();
+    if (ctx) {
+      if (ctx.state !== "running") void ctx.resume().catch(() => {});
+      const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, 22050); s.connect(ctx.destination); s.start(0);
+    }
+  } catch { /* no player: the device's voice is still tried */ }
+  if (primed) return; primed = true;
+  try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } catch { /* no device voice */ }
+}
+
+/** two soft notes: up when Madz starts listening, down when it stops — so the double tap is answered without looking */
+export function blip(up: boolean) {
+  if (!ctx || ctx.state !== "running") return;
+  try {
+    const t = ctx.currentTime;
+    (up ? [587, 880] : [784, 494]).forEach((f, i) => {
+      const o = ctx!.createOscillator(), g = ctx!.createGain(), s = t + i * 0.09;
+      o.type = "sine"; o.frequency.value = f; g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(0.12, s + 0.015); g.gain.exponentialRampToValueAtTime(0.0008, s + 0.16);
+      o.connect(g); g.connect(ctx!.destination); o.start(s); o.stop(s + 0.18);
+    });
+  } catch { /* no sound */ }
+}
+
+export function stopSound() { const p = playing; playing = null; try { p?.stop(); } catch { /* already over */ } }
+
+/** Play one clip; `onTime` hears the seconds played, about 12 times a second. True once it has played to its end (or been
+    stopped), false when this device would not play it — the caller then uses the device's own voice. */
+export async function playClip(bytes: ArrayBuffer, onTime?: (t: number) => void): Promise<boolean> {
+  if (!ctx) return false;
+  try {
+    route("play");
+    if (ctx.state !== "running") await Promise.race([ctx.resume(), new Promise((r) => window.setTimeout(r, 500))]);
+    if (ctx.state !== "running") return false;
+    const buf = await ctx.decodeAudioData(bytes), c = ctx;
+    stopSound();
+    const s = c.createBufferSource(); s.buffer = buf; s.connect(c.destination); playing = s;
+    const t0 = c.currentTime;
+    await new Promise<void>((res) => {
+      const tick = onTime ? window.setInterval(() => onTime(c.currentTime - t0), 80) : 0;
+      const done = () => { window.clearInterval(tick); window.clearTimeout(cap); if (playing === s) playing = null; res(); };
+      const cap = window.setTimeout(done, buf.duration * 1000 + 1500);   // a player that never says it has ended
+      s.onended = done; s.start();
+    });
+    return true;
+  } catch { return false; }
+}

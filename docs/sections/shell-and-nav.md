@@ -387,6 +387,8 @@ follows; More opens the sheet).
   in the chat (`[data-assist-msg=madz]`, said aloud, *Read it aloud* to hear it again); one that changes the screen closes
   the panel, a spark flies to the robot and the robot does it — its answer lands in the chat (`wait` until then, 25 s at
   most). Suggestion buttons always go to the model. With the robot off none of this shows and every ask goes to the model.
+- **The microphone** (2026-12-24): Madz keeps it open between two double taps on the robot, on any work screen, across page changes
+  ([madz.md](madz.md)); it shows a sign on the robot all that time and shuts it in the background.
 - **`FlipRow` was deleted (2026-10-10).** It was imported by nothing — `StatTile` covers the screens
   that needed split-flap tiles. Do not bring back a third way to do the same thing.
 

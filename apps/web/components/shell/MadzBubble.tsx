@@ -1,144 +1,179 @@
 "use client";
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Languages, SendHorizontal, Volume2, VolumeX } from "lucide-react";
 import { tap } from "@/components/ui";
 import type { PetHost } from "@/lib/pet-robot/host";
-import { hush, setVoice, speak, voiceOn } from "@/lib/madz/voice";
+import { cloudReady, hush, speak, talkingNow, voiceOn } from "@/lib/madz/voice";
+import { blip } from "@/lib/madz/sound";
+import { openEars, type Deaf, type Ears } from "@/lib/madz/ears";
 import { press, type Act } from "@/lib/madz/press";
-import { PREFS, type Lang, type ReplyPref } from "@/lib/madz/commands";
-import { micOf, readReply, REPLY_EVENT, REPLY_LABEL, setReply, uiOf } from "@/lib/madz/reply";
+import { meantForMadz, type Lang, type ReplyPref } from "@/lib/madz/commands";
+import { micOf, readReply, REPLY_EVENT, uiOf } from "@/lib/madz/reply";
+import { wakeIdle } from "@/lib/idleScreen";
 import type { RobotSpot } from "./MadzTalk";
-import { MadzFace } from "./MadzFace";
+import { MadzDoodle } from "./MadzDoodle";
 import { assistHere, centreOf, land, LINK, send, spark, TO_ASSIST, type AssistAsk, type MadzAsk, type MadzSaid } from "@/lib/madz/link";
 
 export type MadzBubbleProps = {
   host: RefObject<PetHost | null>;
   /** where the robot stands now; `watch` calls back each time it moves (5 times a second) */
   spot: RefObject<RobotSpot | null>; watch: (f: (s: RobotSpot | null) => void) => () => void;
-  /** goes up by one with each double tap on the robot: listen again */
+  /** true between the double tap that starts listening and the one that stops it */
+  on: boolean;
+  /** goes up by one with each start (and each ask handed over from Assist) */
   again: number; onClose: () => void;
-  /** an ask handed over from the Assist panel: carry it out instead of listening (lib/madz/link.ts) */
+  /** an ask handed over from the Assist panel: carry it out (lib/madz/link.ts) */
   asked?: MadzAsk | null;
 };
 type Tone = "ok" | "info" | "err";
-type Phase = "listening" | "thinking" | "doing" | "reply" | "typing";
-type Rec = { lang: string; interimResults: boolean; continuous: boolean; start: () => void; stop: () => void; abort: () => void;
-  onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null;
-  onend: (() => void) | null; onerror: ((e: { error?: string }) => void) | null };
+/** listening: waiting for you · hearing: you are speaking · roaming: quiet for 10 s, the robot is about its day, the
+    microphone still on · thinking / doing / reply: an ask · bye: just switched off · rest: nothing to show */
+type Phase = "listening" | "hearing" | "roaming" | "thinking" | "doing" | "reply" | "bye" | "rest";
 type Reply = { say?: string; en?: string; tone?: Tone; go?: string; act?: Act; lang?: Lang; cmd?: string };
 
-const Ctor = () => {
-  if (typeof window === "undefined") return null;
-  const w = window as unknown as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec };
-  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
-};
+/** quiet this long and the robot goes back to its day (the owner, 2026-12-24); this long with nothing asked and the mic goes off */
+const QUIET_MS = 10_000, FORGOTTEN_MS = 10 * 60_000, STAY_MS = 3800;
 const MOVE: Record<Tone, string> = { ok: "Excited", info: "Happy", err: "Surprised" };
 type T3 = Record<Lang, string>;
 const SAY: Record<string, T3> = {
-  listen: { en: "Go on — “is room 102 clean?”", mix: "சொல்லுங்க — “room 102 clean-ஆ?”", ta: "சொல்லுங்க — “அறை 102 சுத்தமா?”" },
-  type: { en: "Ask Madz…", mix: "Madz-கிட்ட கேளுங்க…", ta: "Madz-இடம் கேளுங்க…" },
   offline: { en: "I couldn't reach the server. Try again.", mix: "Server-ஐ அடைய முடியல. மறுபடி try பண்ணுங்க.", ta: "சர்வரை அடைய முடியல. மறுபடி முயற்சி பண்ணுங்க." },
-  blocked: { en: "The mic is blocked. Type instead.", mix: "Mic block ஆயிருக்கு. Type பண்ணுங்க.", ta: "மைக் தடுக்கப்பட்டிருக்கு. எழுதிக் கேளுங்க." },
-  quiet: { en: "I didn't catch that. Double-tap me again.", mix: "சரியா கேக்கல. மறுபடி double-tap பண்ணுங்க.", ta: "சரியா கேட்கல. மறுபடி ரெண்டு தடவை தட்டுங்க." },
+  denied: { en: "The mic is off for DineFlow. Allow it in the browser, then double-tap me.", mix: "DineFlow-க்கு mic off-ல இருக்கு. Browser-ல allow பண்ணிட்டு என்னை double-tap பண்ணுங்க.", ta: "மைக் அனுமதி இல்ல. அனுமதி குடுத்துட்டு என்னை ரெண்டு தடவை தட்டுங்க." },
+  browser: { en: "This browser can't listen. Open DineFlow in Safari or Chrome's own app, then double-tap me.", mix: "இந்த browser-ல எனக்கு கேக்காது. வேற browser-ல DineFlow open பண்ணி double-tap பண்ணுங்க.", ta: "இந்த உலாவியில எனக்குக் கேட்காது. வேற உலாவியில திறந்து ரெண்டு தடவை தட்டுங்க." },
+  iphone: { en: "Chrome on iPhone can't listen yet. Open DineFlow in Safari and double-tap me.", mix: "iPhone Chrome-ல எனக்கு கேக்காது. Safari-ல DineFlow open பண்ணி double-tap பண்ணுங்க.", ta: "ஐபோன் குரோம்ல எனக்குக் கேட்காது. சஃபாரியில திறந்து ரெண்டு தடவை தட்டுங்க." },
 };
-/** the small word next to Madz's name: what it is doing */
-const STATUS: Record<string, T3> = {
-  listening: { en: "Listening", mix: "கேக்குறேன்", ta: "கேட்கிறேன்" },
-  thinking: { en: "Thinking", mix: "யோசிக்கிறேன்", ta: "யோசிக்கிறேன்" },
-  doing: { en: "On it", mix: "செய்றேன்", ta: "செய்கிறேன்" },
-  speaking: { en: "Speaking", mix: "பேசுறேன்", ta: "பேசுகிறேன்" },
-  ok: { en: "Done", mix: "முடிஞ்சது", ta: "முடிந்தது" },
-  err: { en: "Oops", mix: "அச்சோ", ta: "அச்சோ" },
-  info: { en: "Madz", mix: "Madz", ta: "Madz" },
-  typing: { en: "Type it", mix: "Type பண்ணுங்க", ta: "எழுதுங்க" },
+const WORD: Record<string, T3> = {
+  listening: { en: "I'm listening…", mix: "சொல்லுங்க…", ta: "சொல்லுங்க…" },
+  hmm: { en: "Hmm…", mix: "ம்ம்…", ta: "ம்ம்…" },
+  ok: { en: "Done!", mix: "முடிஞ்சது!", ta: "முடிந்தது!" },
+  err: { en: "Oops!", mix: "அச்சோ!", ta: "அச்சோ!" },
+  doing: { en: "On it!", mix: "இதோ!", ta: "இதோ!" },
+  bye: { en: "Bye! Mic off.", mix: "சரி, mic off!", ta: "சரி, நிறுத்திட்டேன்!" },
+  mic: { en: "Madz is listening", mix: "Madz கேக்குது", ta: "Madz கேட்கிறது" },
 };
 
 /**
- * Madz's speech bubble (2026-12-23; redrawn 2026-12-24, the owner: "make it more creative and modern, and let me set the reply
- * language"). A small glass bubble over the robot's head with a living colour ring, Madz's face and a word for what it is
- * doing; it follows the robot as it moves and never takes the page's taps except on itself. Double-tap the robot: it
- * listens. The answer lights up word by word as it is spoken, then fades a few seconds after the voice ends; tap the bubble
- * to close it sooner. The language pill picks the reply language (Auto, English, தமிழ், Mix) — lib/madz/reply.ts.
- * When the answer is "I'll do it", the robot flies to the real button on the screen and presses it (lib/madz/press.ts).
+ * Talking with Madz (2026-12-23; a cartoon since 2026-12-24, the owner: "creative, like a cartoon"). Double-tap the robot:
+ * it stops where it is and listens, with a pen-drawn doodle at its head. It goes on listening, ask after ask, until it is
+ * double-tapped again. The answer comes in a comic-book speech bubble, each word popping in as the voice says it; numbers
+ * and money are marked with a highlighter. Quiet for ten seconds: the robot goes back to its day with a small microphone
+ * beside its head, and stops on the spot the moment somebody speaks.
+ *
+ * No text box, language button or speaker button here (the owner): the reply language and the voice are in Settings →
+ * Appearance → Robot. Typing an ask is what the Assist box is for.
  */
-export function MadzBubble({ host, spot, watch, again, onClose, asked }: MadzBubbleProps) {
+export function MadzBubble({ host, spot, watch, on, again, onClose, asked }: MadzBubbleProps) {
   const router = useRouter(), path = usePathname();
-  const [phase, setPhase] = useState<Phase>("listening");
-  const [pref, setPrefState] = useState<ReplyPref>(readReply);
-  const [picking, setPicking] = useState(false);
+  const [phase, setPhaseState] = useState<Phase>("rest");
+  const [pref, setPref] = useState<ReplyPref>(readReply);
   const [heard, setHeard] = useState("");
   const [msg, setMsg] = useState<{ text: string; tone: Tone; lang: Lang }>({ text: "", tone: "info", lang: "en" });
-  const [lit, setLit] = useState(1);              // how much of the answer has been said, 0–1 (the words light up)
+  const [lit, setLit] = useState(1);              // how much of the answer has been said, 0–1 (the words pop in)
   const [talking, setTalking] = useState(false);
-  const [text, setText] = useState("");
-  const [voice, setVoiceState] = useState(voiceOn);
-  const wrap = useRef<HTMLDivElement>(null), bub = useRef<HTMLDivElement>(null), input = useRef<HTMLInputElement>(null);
-  const rec = useRef<Rec | null>(null), hide = useRef<number | null>(null), hover = useRef(false), job = useRef(0);
-  const pathRef = useRef(path), prefRef = useRef(pref), askedRef = useRef(asked);
-  useEffect(() => { pathRef.current = path; prefRef.current = pref; askedRef.current = asked; });
+  const wrap = useRef<HTMLDivElement>(null), bub = useRef<HTMLDivElement>(null), head = useRef<HTMLDivElement>(null);
+  const ears = useRef<Ears | null>(null), hide = useRef<number | null>(null), quiet = useRef<number | null>(null), forgotten = useRef<number | null>(null);
+  const job = useRef(0), away = useRef(false), phaseRef = useRef<Phase>("rest");
+  const live = useRef({ path, pref, asked, on, onClose });
+  useEffect(() => { live.current = { path, pref, asked, on, onClose }; });
+  const setPhase = useCallback((p: Phase) => { phaseRef.current = p; setPhaseState(p); }, []);
   const ui = uiOf(pref);
   const move = useCallback((name: string) => { try { host.current?.perform(name); } catch { /* restarting */ } }, [host]);
+  const hold = useCallback((b: boolean) => { try { host.current?.listen(b); } catch { /* restarting */ } }, [host]);
 
-  /* follow the robot's head */
+  /* two balanced lines are narrower than the box they were given: shrink the paper to the words, so there is no empty side */
+  useLayoutEffect(() => {
+    const b = bub.current, p = b?.querySelector<HTMLElement>(".mz-say"); if (!b || !p) return;
+    b.style.width = "";
+    if (phase !== "reply" && phase !== "doing") return;
+    let l = Infinity, r = -Infinity;
+    p.querySelectorAll<HTMLElement>(".mz-w").forEach((w) => { l = Math.min(l, w.offsetLeft); r = Math.max(r, w.offsetLeft + w.offsetWidth); });
+    const spare = p.clientWidth - (r - l);
+    if (spare > 6) b.style.width = `${Math.ceil(b.offsetWidth - spare + 3)}px`;
+  }, [phase, msg]);
+
+  /* follow the robot's head: the doodle sits around it, the bubble above it (under its feet when there is no room above) */
   useEffect(() => {
     const place = (s: RobotSpot | null) => {
-      const w = wrap.current, b = bub.current; if (!w || !b) return;
+      const w = wrap.current, b = bub.current, d = head.current;
+      if (d) {
+        d.style.opacity = s ? "1" : "0";
+        if (s) {
+          const size = Math.round(Math.max(96, Math.min(200, s.h * 1.5))), cy = s.y - s.h * 0.68, up = cy - (s.y - s.h * (s.top ?? 1.06));   // up: from the middle of the head to the top of its hat
+          d.style.setProperty("--mz-d", `${size}px`); d.style.setProperty("--mz-up", `${Math.round(up)}px`);
+          d.style.transform = `translate(${Math.round(s.x)}px, ${Math.round(cy)}px)`;
+          d.dataset.low = cy - up - size * 0.22 - 28 < 4 ? "1" : "";       // no room over the hat: the words go under its feet
+          d.style.setProperty("--mz-lx", `${Math.round(Math.max(72, Math.min(innerWidth - 72, s.x)) - s.x)}px`);   // by an edge: the words stay on the screen
+        }
+      }
+      if (!w || !b) return;
       if (!s) { w.style.opacity = "0"; return; }
-      const vw = innerWidth, bw = b.offsetWidth, bh = b.offsetHeight;
-      const headTop = s.y - s.h * 0.92, under = headTop - bh - 30 < 8;     // no room above: hang under the feet instead
-      const left = Math.max(8, Math.min(vw - bw - 8, s.x - bw / 2));
-      const top = under ? Math.min(innerHeight - bh - 8, s.y + 24) : headTop - bh - 26;
+      const vw = innerWidth, bw = b.offsetWidth, bh = b.offsetHeight, gap = b.dataset.madzState === "hearing" ? Math.max(30, s.h * 0.36) : b.dataset.madzState === "thinking" || b.dataset.madzState === "bye" ? 24 : 32;
+      const headTop = s.y - s.h * (s.top ?? 1.06), under = headTop - bh - gap < 8;     // no room above: hang under the feet instead
+      const left = Math.max(10, Math.min(vw - bw - 14, s.x - bw / 2));
+      const top = under ? Math.min(innerHeight - bh - 12, s.y + 28) : headTop - bh - gap;
       w.style.opacity = "1";
       w.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
-      b.style.setProperty("--tail", `${Math.max(22, Math.min(bw - 22, s.x - left))}px`);
+      b.style.setProperty("--tail", `${Math.max(30, Math.min(bw - 30, s.x - left))}px`);
       b.dataset.under = under ? "1" : "";
+      b.dataset.lean = s.x - left > bw / 2 ? "r" : "l";
     };
     place(spot.current);
     return watch(place);
-  }, [spot, watch, phase, msg, heard, picking]);
+  }, [spot, watch, phase, msg, heard]);
 
-  /* the reply language changed in Settings (or another bubble) */
+  /* the reply language changed in Settings */
   useEffect(() => {
-    const sync = () => setPrefState(readReply());
+    const sync = () => setPref(readReply());
     window.addEventListener(REPLY_EVENT, sync);
     return () => window.removeEventListener(REPLY_EVENT, sync);
   }, []);
 
-  const later = useCallback((ms: number) => {
-    if (hide.current) window.clearTimeout(hide.current);
-    hide.current = window.setTimeout(function tick() { if (hover.current) { hide.current = window.setTimeout(tick, 1500); return; } onClose(); }, ms);
-  }, [onClose]);
-  const stopLater = () => { if (hide.current) { window.clearTimeout(hide.current); hide.current = null; } };
+  const drop = (t: RefObject<number | null>) => { if (t.current) { window.clearTimeout(t.current); t.current = null; } };
 
-  /** light the words of `say` as it is spoken; with no voice, light them as if read at a quick pace */
+  /* ── listening ─────────────────────────────────────────────────────────────────────────────────────────────────── */
+  /** ten quiet seconds from now the robot may go about its day; the ears stay open */
+  const armQuiet = useCallback(() => {
+    drop(quiet);
+    quiet.current = window.setTimeout(() => {
+      if (phaseRef.current !== "listening" && phaseRef.current !== "hearing") return;
+      hold(false); setHeard(""); setPhase("roaming");
+    }, QUIET_MS);
+  }, [hold, setPhase]);
+  /** open the ears (nothing happens when they are open already); never while the page is in the background */
+  const hear = useCallback(() => { if (!document.hidden) ears.current?.resume(); }, []);
+  /** ready for the next sentence (`counting`: the ten quiet seconds began when the answer ended, they do not begin again) */
+  const wait = useCallback((counting?: boolean) => { setHeard(""); setPhase("listening"); hold(true); hear(); if (!counting || !quiet.current) armQuiet(); }, [armQuiet, hear, hold, setPhase]);
+
+  /* ── answering ─────────────────────────────────────────────────────────────────────────────────────────────────── */
+  /** pop the words of `say` as it is spoken; with no voice, at a quick reading pace */
   const sayIt = useCallback(async (say: string, en: string, l: Lang, n: number) => {
     setLit(0); setTalking(true);
     const spokeIt = await speak(say, en, l, (p) => { if (n === job.current) setLit(p); });
     if (!spokeIt && n === job.current) {
       const steps = Math.min(40, Math.max(8, Math.round(say.length / 3)));
-      for (let i = 1; i <= steps && n === job.current; i++) { setLit(i / steps); await new Promise((r) => window.setTimeout(r, 24)); }
+      for (let i = 1; i <= steps && n === job.current; i++) { setLit(i / steps); await new Promise((r) => window.setTimeout(r, 34)); }
     }
     if (n === job.current) { setLit(1); setTalking(false); }
   }, []);
 
-  /* show and say one answer */
   const answer = useCallback(async (say: string, en: string, tone: Tone, l: Lang, n: number) => {
     if (n !== job.current) return;
-    setMsg({ text: say, tone, lang: l }); setPhase("reply"); setPicking(false); move(MOVE[tone]);
-    bub.current?.animate([{ transform: "translateY(8px) scale(.82)", opacity: 0 }, { transform: "translateY(-2px) scale(1.03)", opacity: 1, offset: 0.62 }, { transform: "none", opacity: 1 }],
-      { duration: 380, easing: "cubic-bezier(.2,.9,.3,1.2)" });
-    stopLater();
+    drop(hide); setMsg({ text: say, tone, lang: l }); setPhase("reply"); move(MOVE[tone]);
     await sayIt(say, en, l, n);
-    if (n === job.current) later(tone === "err" ? 6000 : 4000);
-  }, [later, move, sayIt]);
+    if (n !== job.current) return;
+    /* the bubble stays a moment; while it does, the ears are already open for the next ask */
+    if (live.current.on && ears.current) { hear(); armQuiet(); }
+    hide.current = window.setTimeout(() => {
+      if (n !== job.current || phaseRef.current !== "reply") return;
+      if (live.current.on && ears.current) wait(true); else { hold(false); live.current.onClose(); }
+    }, tone === "err" ? STAY_MS + 1800 : STAY_MS);
+  }, [armQuiet, hear, hold, move, sayIt, setPhase, wait]);
 
   const ask = useCallback(async (said: string, id?: string) => {
-    const q = said.trim(); if (!q) { setPhase("typing"); return; }
+    const q = said.trim(); if (!q) return;
     /* what Madz said in the end goes back to the Assist chat it came from */
     const tell = (say: string, en: string, tone: Tone, lang: Lang) => { if (id) send<MadzSaid>(LINK.madzSaid, { id, say, en, tone, lang }); };
-    const n = ++job.current, p = prefRef.current, u = uiOf(p);
-    stopLater(); hush(); setText(""); setHeard(q); setPhase("thinking"); setPicking(false); move("Thinking");
+    const n = ++job.current, p = live.current.pref, u = uiOf(p);
+    ears.current?.pause(); drop(hide); drop(quiet); hush(); hold(true); setTalking(false); setPhase("thinking"); move("Thinking");
     let r: Reply;
     try { r = await (await fetch("/api/madz", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: q, lang: p }) })).json(); }
     catch { r = { say: SAY.offline[u], en: SAY.offline.en, tone: "err", lang: u }; }
@@ -149,7 +184,7 @@ export function MadzBubble({ host, spot, watch, again, onClose, asked }: MadzBub
     if (r.act) {
       setMsg({ text: said2, tone: "info", lang: l }); setPhase("doing"); setLit(1);
       void speak(said2, en, l);
-      const done = await press(r.act, { path: pathRef.current, go: (to) => router.push(to), host });
+      const done = await press(r.act, { path: live.current.path, go: (to) => router.push(to), host });
       if (n !== job.current) return;
       tell(done[l], done.en, done.ok ? "ok" : "err", l);
       await answer(done[l], done.en, done.ok ? "ok" : "err", l, n);
@@ -167,145 +202,125 @@ export function MadzBubble({ host, spot, watch, again, onClose, asked }: MadzBub
     }
     tell(said2, en, tone, l);
     void answer(said2, en, tone, l, n);
-    if (r.go && /^\/[a-z0-9/-]*$/.test(r.go) && r.go !== pathRef.current) { const go = r.go; window.setTimeout(() => router.push(go), 700); }
-  }, [answer, host, move, router]);
+    if (r.go && /^\/[a-z0-9/-]*$/.test(r.go) && r.go !== live.current.path) { const go = r.go; window.setTimeout(() => router.push(go), 700); }
+  }, [answer, hold, host, move, router, setPhase]);
 
-  const listen = useCallback(() => {
-    const C = Ctor(); stopLater(); hush(); ++job.current; setTalking(false);
-    if (!C) { setPhase("typing"); window.setTimeout(() => input.current?.focus(), 30); return; }
-    { const old = rec.current; rec.current = null; try { old?.abort(); } catch { /* none */ } }
-    { const saved = readReply(); if (saved !== prefRef.current) { prefRef.current = saved; setPrefState(saved); } }   // changed on another screen or tab
-    const u = uiOf(prefRef.current);
-    const r = new C(); r.lang = micOf(prefRef.current) === "ta" ? "ta-IN" : "en-IN"; r.interimResults = true; r.continuous = false; rec.current = r;
-    let final = "", failed = false;
-    r.onresult = (e) => {
-      let t = ""; for (let i = 0; i < e.results.length; i++) { t += e.results[i][0].transcript; if (e.results[i].isFinal) final = t; }
-      setHeard(t);
-    };
-    r.onerror = (e) => {
-      if (rec.current !== r) return;                // stopped on purpose (a new language, typing instead)
-      failed = true;
-      if (e.error === "not-allowed" || e.error === "service-not-allowed" || e.error === "audio-capture") {
-        setPhase("typing"); setMsg({ text: SAY.blocked[u], tone: "err", lang: u }); window.setTimeout(() => input.current?.focus(), 30);
-      } else void answer(SAY.quiet[u], SAY.quiet.en, "info", u, job.current);
-    };
-    r.onend = () => {
-      if (rec.current !== r) return;
-      rec.current = null;
-      if (final) void ask(final); else if (!failed) void answer(SAY.quiet[u], SAY.quiet.en, "info", u, job.current);
-    };
-    setHeard(""); setMsg({ text: "", tone: "info", lang: u }); setPhase("listening"); tap();
-    try { r.start(); } catch { setPhase("typing"); }
-  }, [answer, ask]);
+  /** switched off: by the second double tap, by Esc, or because nobody has asked anything for ten minutes */
+  const stop = useCallback((say: boolean) => {
+    const n = ++job.current;
+    ears.current?.close(); ears.current = null; hush(); drop(hide); drop(quiet); drop(forgotten); setTalking(false); setHeard(""); hold(false);
+    if (!say) { live.current.onClose(); return; }
+    tap(); if (voiceOn()) blip(false); setPhase("bye");
+    hide.current = window.setTimeout(() => { if (n === job.current) live.current.onClose(); }, 1300);
+  }, [hold, setPhase]);
 
-  /* each double tap on the robot: wave once at the start, then listen */
+  const start = useCallback(() => {
+    ++job.current; hush(); drop(hide); ears.current?.close(); away.current = false;
+    const remember = () => { drop(forgotten); forgotten.current = window.setTimeout(() => stop(true), FORGOTTEN_MS); };
+    const deaf = (why: Deaf) => {
+      const n = ++job.current, p = uiOf(live.current.pref), k = why === "denied" ? "denied" : /CriOS/i.test(navigator.userAgent) ? "iphone" : "browser";
+      ears.current?.close(); ears.current = null; drop(quiet);
+      void answer(SAY[k][p], SAY[k].en, "err", p, n);
+    };
+    ears.current = openEars({
+      onVoice: () => {
+        if (talkingNow()) return;                                    // that was one of our own voices
+        wakeIdle(); drop(hide); away.current = phaseRef.current === "roaming";
+        hold(true); setHeard(""); setPhase("hearing"); armQuiet();   // it stops wherever it is
+      },
+      onWords: (t) => { if (talkingNow()) return; setHeard(t); armQuiet(); },
+      onWorking: () => { if (phaseRef.current === "hearing") { drop(quiet); setPhase("thinking"); } },
+      onSaid: (t) => {
+        if (!t || talkingNow()) { wait(); return; }
+        /* it was wandering and heard people talking among themselves: only something it understands, or its name, is for it */
+        if (away.current && !meantForMadz(t)) { wait(); return; }
+        away.current = false; remember(); void ask(t);
+      },
+      onDeaf: deaf,
+    }, { lang: () => micOf(readReply()), cloud: cloudReady });
+    void cloudReady();
+    tap(); if (voiceOn()) window.setTimeout(() => blip(true), 140);   // once the finger has lifted
+    remember(); wait();
+  }, [answer, armQuiet, ask, hold, setPhase, stop, wait]);
+
+  /* the double taps, and asks handed over from Assist */
+  const was = useRef({ on: false, again: 0 });
   useEffect(() => {
-    const handed = askedRef.current;
-    if (handed) { move("Thinking"); const t = window.setTimeout(() => void ask(handed.text, handed.id), 60); return () => window.clearTimeout(t); }
-    if (again <= 1) move("Waving");
-    const t = window.setTimeout(listen, 200);
-    return () => window.clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- a new double tap (or hand-over), not a new `listen`
-  }, [again]);
+    const before = was.current; was.current = { on, again };
+    if (before.on === on && before.again === again) return;
+    const handed = live.current.asked;
+    if (handed) { const t = window.setTimeout(() => void ask(handed.text, handed.id), 60); return () => window.clearTimeout(t); }
+    if (on) start(); else if (before.on) stop(true);
+  }, [on, again, ask, start, stop]);
+
+  /* the page went to the background: the microphone goes with it, and comes back with it */
+  useEffect(() => {
+    const seen = () => {
+      const e = ears.current; if (!e) return;
+      if (document.hidden) { e.pause(); return; }
+      if (phaseRef.current === "listening" || phaseRef.current === "hearing") wait();
+      else if (phaseRef.current === "roaming" || (phaseRef.current === "reply" && !talkingNow())) hear();
+    };
+    document.addEventListener("visibilitychange", seen);
+    return () => document.removeEventListener("visibilitychange", seen);
+  }, [hear, wait]);
 
   useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    const jobs = job;   // the same box for the whole life of the bubble
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") stop(!!ears.current); };
     window.addEventListener("keydown", key);
-    return () => { window.removeEventListener("keydown", key); stopLater(); hush(); ++jobs.current; const r = rec.current; rec.current = null; try { r?.abort(); } catch { /* none */ } };
-  }, [onClose]);
+    return () => window.removeEventListener("keydown", key);
+  }, [stop]);
+  useEffect(() => {
+    const jobs = job, h = host, e = ears;   // the same boxes for the whole life of the bubble
+    return () => { ++jobs.current; was.current = { on: false, again: 0 }; drop(hide); drop(quiet); drop(forgotten); hush(); e.current?.close(); e.current = null; try { h.current?.listen(false); } catch { /* gone */ } };
+  }, [host]);
 
-  const pickPref = (p: ReplyPref) => {
-    const micChanged = micOf(p) !== micOf(prefRef.current);
-    setPrefState(p); prefRef.current = p; setReply(p); setPicking(false); tap();
-    if (phase === "listening" && micChanged) { const r = rec.current; rec.current = null; try { r?.abort(); } catch { /* none */ } window.setTimeout(listen, 60); }
-    if (phase === "reply") later(4000);
-  };
-  const openPicker = () => { setPicking((v) => !v); stopLater(); };
-
-  const toggleVoice = () => { const on = !voice; setVoice(on); setVoiceState(on); if (!on) { setTalking(false); setLit(1); } };
+  /** a tap on the answer puts it away; Madz goes on listening */
   const tapBubble = () => {
-    if (picking) { setPicking(false); return; }
-    if (phase === "reply") { onClose(); return; }
-    if (phase === "listening") { const r = rec.current; rec.current = null; try { r?.abort(); } catch { /* none */ } setPhase("typing"); window.setTimeout(() => input.current?.focus(), 30); }
+    if (phase !== "reply") return;
+    ++job.current; hush(); drop(hide); setTalking(false);
+    if (on && ears.current) wait(); else { hold(false); onClose(); }
   };
 
-  const status = phase === "reply" ? (talking ? STATUS.speaking : STATUS[msg.tone]) : STATUS[phase];
-  const statusLang = phase === "reply" || phase === "doing" ? msg.lang : ui;
-  const mood = phase === "reply" ? (talking ? "talk" : msg.tone) : phase;
-  /* the answer as words, each lit once the voice has reached it */
+  const doodle = phase === "listening" || phase === "hearing" || phase === "roaming" ? phase : on && ears.current && phase === "reply" && !talking ? "roaming" : null;
+  const speech = phase === "reply" || phase === "doing";
+  const sticker = phase === "doing" ? "doing" : phase === "reply" && msg.tone !== "info" ? msg.tone : null;
   const parts = msg.text.split(/(\s+)/), total = msg.text.length || 1;
   let at = 0;
-  const icon = "grid size-11 shrink-0 place-items-center rounded-full";
 
   return (
-    <div ref={wrap} className="pointer-events-none fixed left-0 top-0 z-40" style={{ opacity: 0, transition: "transform .2s linear, opacity .15s" }} aria-live="polite">
-      <div ref={bub} data-madz-bubble data-madz-state={phase} data-madz-tone={phase === "reply" ? msg.tone : undefined} data-madz-talking={talking ? "1" : undefined} role="status"
-        onClick={(e) => { if ((e.target as HTMLElement).closest("button, input, form")) return; tapBubble(); }}
-        onPointerEnter={() => { hover.current = true; }} onPointerLeave={() => { hover.current = false; }}
-        className="madz-bubble pointer-events-auto relative w-max min-w-[236px] max-w-[min(312px,84vw)]">
-        <span className="madz-ring" aria-hidden />
-        <div className="madz-glass relative px-3 pb-2.5 pt-1">
-          {/* Madz, what it is doing, the reply language, the voice */}
-          <div className="flex h-11 items-center gap-2">
-            <MadzFace mood={mood} />
-            <span className="min-w-0 flex-1 truncate text-[12.5px] leading-none">
-              <b className="font-extrabold tracking-[.02em]">Madz</b>
-              {status[statusLang] !== "Madz" && <span className="madz-status ml-1.5 font-semibold" data-madz-status>{status[statusLang]}</span>}
-            </span>
-            {talking && <span className="madz-eq -mr-0.5" aria-hidden><i /><i /><i /><i /></span>}
-            <button type="button" onClick={openPicker} aria-expanded={picking} aria-label={`Reply language: ${REPLY_LABEL[pref].long}`} data-madz-langpill={pref}
-              className="madz-pill -my-1.5 flex h-11 shrink-0 items-center gap-1 rounded-full px-2.5 text-[12px] font-bold">
-              <Languages size={13} aria-hidden />{REPLY_LABEL[pref].short}
-            </button>
-            <button type="button" onClick={toggleVoice} aria-pressed={voice} aria-label={voice ? "Turn Madz's voice off" : "Turn Madz's voice on"} data-madz-voice
-              className={icon + " -my-1.5 -mr-2 opacity-75 hover:opacity-100"}>{voice ? <Volume2 size={16} /> : <VolumeX size={16} />}</button>
-          </div>
-
-          {picking && (
-            <div className="madz-seg mb-1 grid grid-cols-4 gap-1 rounded-[14px] p-1" role="radiogroup" aria-label="Madz replies in" data-madz-picker>
-              {PREFS.map((p) => (
-                <button key={p} type="button" role="radio" aria-checked={pref === p} aria-label={REPLY_LABEL[p].aria} onClick={() => pickPref(p)} data-madz-reply-lang={p}
-                  className="min-h-11 min-w-0 rounded-[11px] px-1 text-[12.5px] font-bold">{REPLY_LABEL[p].short}</button>
-              ))}
-            </div>
-          )}
-
-          {phase === "listening" && (
-            <div className="flex min-h-[26px] items-center gap-2.5">
-              <span className="madz-wave" aria-hidden>{[0, 1, 2, 3, 4].map((i) => <i key={i} style={{ animationDelay: `${i * 0.09}s` }} />)}</span>
-              <span className={"min-w-0 text-[14.5px] font-semibold leading-snug" + (heard ? "" : " madz-hint")} data-madz-heard>{heard || SAY.listen[ui]}</span>
-            </div>
-          )}
-          {phase === "thinking" && (
-            <div className="flex min-h-[26px] items-center gap-2.5">
-              <span className="madz-orbit" aria-hidden><i /><i /><i /></span>
-              <span className="madz-hint min-w-0 truncate text-[14px] font-medium italic">“{heard}”</span>
-            </div>
-          )}
-          {(phase === "doing" || phase === "reply") && (
-            <p className="text-[15px] font-semibold leading-snug" data-madz-reply={phase === "reply" ? msg.tone : undefined}>
-              {parts.map((w, i) => {
-                if (!w.trim()) { at += w.length; return w; }
-                const start = at; at += w.length;
-                const on = phase === "doing" || lit >= 1 || (start + w.length) / total <= lit + 0.001;
-                const now = talking && !on && start / total <= lit + 0.04;
-                return <span key={i} className="madz-w" data-on={on ? "1" : undefined} data-now={now ? "1" : undefined}>{w}</span>;
-              })}
-            </p>
-          )}
-          {phase === "doing" && <span className="madz-busy mt-2 block" aria-hidden><i /></span>}
-          {phase === "typing" && (
-            <form className="flex items-center gap-1.5" onSubmit={(e) => { e.preventDefault(); void ask(text); }}>
-              <input ref={input} value={text} onChange={(e) => setText(e.target.value)} maxLength={300} placeholder={msg.text || SAY.type[ui]} aria-label="Type to Madz" data-madz-input
-                className="madz-input h-11 min-w-0 flex-1 rounded-full px-3.5 text-[14px] font-medium outline-none" />
-              <button type="submit" disabled={!text.trim()} aria-label="Send" data-madz-send className={icon + " madz-send disabled:opacity-35"}><SendHorizontal size={17} /></button>
-            </form>
-          )}
+    <>
+      {doodle && (
+        <div ref={head} className="mz-head madz-vars pointer-events-none fixed left-0 top-0 z-40" style={{ opacity: 0 }}>
+          <MadzDoodle mode={doodle} label={WORD.mic[ui]} />
+          {phase === "listening" && <span className="mz-letter" data-madz-status="listening">{WORD.listening[ui]}</span>}
         </div>
-        {/* a trail of thought dots down to the robot's head */}
-        <span className="madz-trail" aria-hidden><i /><i /><i /></span>
+      )}
+      <div ref={wrap} className="pointer-events-none fixed left-0 top-0 z-40" style={{ opacity: 0, transition: "transform .2s linear, opacity .12s" }} aria-live="polite">
+        {(speech || phase === "thinking" || phase === "bye" || (phase === "hearing" && heard)) && (
+          <div key={speech ? `say${job.current}` : phase} ref={bub} data-madz-bubble data-madz-state={phase} data-madz-tone={phase === "reply" ? msg.tone : undefined} data-madz-talking={talking ? "1" : undefined}
+            role="status" onClick={tapBubble} className={"mz-bub madz-vars" + (speech ? " pointer-events-auto cursor-pointer" : "")}>
+            <span className="mz-paper" aria-hidden /><span className="mz-line" aria-hidden /><span className="mz-line" data-hand="1" aria-hidden />
+            {sticker && <span className="mz-tag" data-madz-tag={sticker}>{WORD[sticker][msg.lang]}</span>}
+            {speech && (
+              <p className="mz-say" data-madz-reply={phase === "reply" ? msg.tone : undefined}>
+                {parts.map((w, i) => {
+                  if (!w.trim()) { at += w.length; return w; }
+                  const start = at; at += w.length;
+                  const said = phase === "doing" || lit >= 1 || start / total <= lit;
+                  return <span key={i} className="mz-w" data-on={said ? "1" : undefined} data-key={/[\d₹]/.test(w) ? "1" : undefined}>{w}</span>;
+                })}
+              </p>
+            )}
+            {phase === "thinking" && <p className="mz-say mz-hmm">{WORD.hmm[ui]}<span aria-hidden><i /><i /><i /></span></p>}
+            {phase === "bye" && <p className="mz-say">{WORD.bye[ui]}</p>}
+            {phase === "hearing" && <p className="mz-say mz-heard" data-madz-heard>{heard.length > 90 ? "…" + heard.slice(-88) : heard}</p>}
+            {speech
+              ? <svg className="mz-tail" viewBox="0 0 44 40" aria-hidden><path className="mz-tail-paper" d="M4 0 C 9 12, 13 24, 9 37 C 22 31, 33 17, 36 0 Z" /><path className="mz-tail-line" d="M4 2 C 9 13, 13 24, 9 37 C 22 31, 33 17, 36 2" /></svg>
+              : <span className="mz-puffs" aria-hidden><i /><i /></span>}
+          </div>
+        )}
       </div>
-    </div>
+    </>
   );
 }

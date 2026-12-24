@@ -12,6 +12,7 @@ import { MadzFace } from "@/components/shell/MadzFace";
 import { centreOf, LINK, listen as onLink, madzHead, madzHere, madzKind, present, send, spark, type AssistAsk, type MadzAsk, type MadzSaid } from "@/lib/madz/link";
 import { readReply } from "@/lib/madz/reply";
 import { hush, speak, voiceOn } from "@/lib/madz/voice";
+import { unlock } from "@/lib/madz/sound";
 import type { Lang } from "@/lib/madz/commands";
 
 type Msg = { role: "user" | "assistant"; content: string; think?: string; steps?: string[]; findings?: Finding[]; fixed?: string[]; docs?: AssistDoc[]; actions?: Act[]; done?: string; text?: string; failed?: boolean;
@@ -186,6 +187,7 @@ export function Assist() {
   /* what was typed or said into the box: Madz's if it is one of Madz's asks and the robot is here, else Assist's */
   const submit = (text: string) => {
     const t = text.trim(); if (!t || busy) return;
+    if (madz) unlock();   // Madz answers aloud after a trip to the server; a phone lets it only if this tap woke the sound
     const k = madz ? madzKind(t) : null;
     if (k === "say") void madzSay(t); else if (k === "do") madzDo(t); else void ask(t);
   };

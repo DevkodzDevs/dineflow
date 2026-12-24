@@ -109,7 +109,7 @@ const HELP = /^(help|hi|hello|hey|vanakkam|madz)\b|வணக்கம்|உத�
 const SEND = /\b(send|anuppu|anupu|fire|kot ?podu)\b|அனுப்பு|சென்ட்|அனுப்பி/;
 const TO_KITCHEN = /\b(kitchen|kot|order)\b|கிச்சன|ஆர்டர்|சமையல/;
 const SERVED = /\b(served|serve (?:it|pannu|panniten|pannitom|pannidu|done)|delivered|handed over|kuduthachu|koduthachu)\b|சர்வ் பண்ண|பரிமாறியாச்சு|சர்வ்ட்|கொடுத்தாச்சு/;
-const READY = /\b(ready|pass|serving)\b|ரெடி|பாஸ்|சர்விங்/;
+const READY = /\b(ready|pass(?! (?:me|us|him|her)\b)|serving)\b|ரெடி|பாஸ்|சர்விங்/;
 const START = /\b(start(?: cooking)?|cook (?:it|this|pannu)|samaika|samaikka)\b|ஸ்டார்ட்|சமைக்க|சமைக்க ஆரம்பி/;
 
 /** Which order or table a kitchen ask is about: "order 650", "#650", "T2", "table 2". */
@@ -153,6 +153,19 @@ export function parse(said: string): Cmd {
   if (screen && (GO.test(t) || t.split(" ").length <= 3)) return { k: "go", path: screen.path, name: screen.name };
   if (HELP.test(t)) return { k: "help" };
   return { k: "unknown" };
+}
+
+/**
+ * Is an overheard sentence meant for Madz? Asked only while the robot is about its day with the microphone still on (quiet for
+ * ten seconds): people nearby are then talking to each other, and "I am ready" must not move a kitchen ticket. Its name always
+ * counts. Without it: a button only when the table or order (or the kitchen) is said too, a screen only with "open", "show"…
+ */
+export function meantForMadz(said: string): boolean {
+  if (/\bma[dt]+[sz]\b|மேட்ஸ்|மாட்ஸ்|மேட்ச்/i.test(said)) return true;
+  const c = parse(said);
+  if (c.k === "press") return c.what === "send" || !!c.table || !!c.order;
+  if (c.k === "go") return GO.test(said.toLowerCase());
+  return c.k !== "unknown" && c.k !== "help";
 }
 
 /** Table names as people write them, compared loosely: "4", "T4", "Table 4", "t-4" are one table. */

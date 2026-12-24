@@ -1,12 +1,13 @@
-# Madz — talk to the robot (2026-12-23; glass bubble, reply language and Assist 2026-12-24)
+# Madz — talk to the robot (2026-12-23; a cartoon with a listening switch and a real voice since 2026-12-24)
 
-**Routes** `POST /api/madz` · no screen of its own: a small speech bubble over the [pet robot](pet-robot.md)'s head
+**Routes** `POST /api/madz`, `GET /api/madz` (is there a real voice?), `POST /api/madz/voice`, `POST /api/madz/ears` · no screen of its own: a small speech bubble over the [pet robot](pet-robot.md)'s head
 **Files** `components/shell/MadzTalk.tsx` (the double tap) · `components/shell/MadzBubble.tsx` (the bubble, its own chunk) ·
+`components/shell/MadzDoodle.tsx` (the listening doodle) · `lib/madz/ears.ts` (+ `.test.ts`) · `lib/madz/sound.ts` · `lib/madz/eleven.ts` (server only) ·
 `components/shell/MadzFace.tsx` (its face, shared with Assist) · `lib/madz/link.ts` (+ `.test.ts`, working with Assist) ·
 `lib/madz/commands.ts` (+ `.test.ts`) · `lib/madz/run.ts` · `lib/madz/press.ts` (the robot presses a button) ·
 `lib/madz/voice.ts` (+ `.test.ts`) · `lib/madz/reply.ts` (the reply language) · `lib/madz/tamil.ts` (+ `.test.ts`, dates in
-Tamil words) · `lib/madz/ai.ts` · `app/api/madz/route.ts` · one line in `PetRobot.tsx` · the `.madz-*`
-styles at the end of `app/globals.css` · the *Madz replies in* row in `RobotControls.tsx` · the Madz parts of `components/assist/Assist.tsx` · three `data-kot-*` attributes on the Kitchen ticket (`KitchenClient.tsx`)
+Tamil words) · `lib/madz/ai.ts` · `app/api/madz/route.ts` · one line in `PetRobot.tsx` · the `.mz-*` and `.madz-*`
+styles at the end of `app/globals.css` · the *Madz replies in* and *Madz's voice* rows in `RobotControls.tsx` · the Madz parts of `components/assist/Assist.tsx` · three `data-kot-*` attributes on the Kitchen ticket (`KitchenClient.tsx`)
 **Reads** with the signed-in person's own sign-in: `dining_tables`, `table_cleanings`, `orders` (+ `order_items`), `bills`
 (+ `payments`), `kots`, `rooms` (+ `room_types`), `bookings` (+ `guests`), `housekeeping_tasks`
 **Writes** two things itself, with the person's own sign-in and rights: new `dining_tables` rows (owner / manager), and
@@ -15,9 +16,21 @@ real button on the screen (below), so the write is that button's own.
 
 ## What it is
 
-Double-tap (or double-click) the robot on any work screen: a small glass bubble pops up over its head and it listens.
-Say it (or tap the bubble and type). The answer is short — "Clean and free.", "Bill 23 is paid." — shown in the bubble **and
-spoken**, its words lighting up as the voice reaches them. It answers in the **reply language** the person picked (2026-12-24):
+**Double-tap (or double-click) the robot: it listens. Double-tap it again: it stops** (Esc also stops it). In between it goes on
+listening, ask after ask, with no more taps:
+
+| What you see | When |
+| --- | --- |
+| pen-drawn sound waves at both ears, five dancing bars on its hat, "I'm listening…" | waiting for you. The robot stands still (or hovers) where it was and faces you |
+| the same, bigger and quicker, with stars; your words in a dashed bubble | you are speaking |
+| "Hmm…" with three hopping dots | it is working the answer out |
+| a comic speech bubble with an *On it!* sticker | it is pressing a button for you |
+| the answer, each word popping in as it is said, numbers under a highlighter, *Done!* or *Oops!* on the corner | it is answering |
+| only a small microphone beside its head | **10 s** with nobody speaking: the robot goes about its day. The microphone is still on; speak and it stops where it is |
+| "Bye! Mic off." | switched off |
+
+With nothing asked for **10 minutes** it switches itself off. The answer is short — "Clean and free.", "Bill 23 is paid." — shown
+**and spoken**. It answers in the **reply language** the person picked:
 
 | Reply language | Answers in | The mic listens in |
 | --- | --- | --- |
@@ -26,9 +39,10 @@ spoken**, its words lighting up as the voice reaches them. It answers in the **r
 | **தமிழ்** | Tamil only — no English words; dates in Tamil words ("டிசம்பர் 19, மாலை 6:49") | Tamil (ta-IN) |
 | **Mix** | Tamil the way people talk here, the English words left in ("Bill #656 void பண்ணியாச்சு") | Tamil (ta-IN) |
 
-It is picked in the bubble (the language pill) or in Settings → Appearance → *Madz replies in* (and My profile → This device),
-kept per device in `df-madz-reply`. The bubble follows the robot, fades a few seconds after the voice ends, and closes on a tap
-or Esc. A double tap while it is open listens again.
+There is no text box, language button or speaker button on the bubble (the owner, 2026-12-24): typing is Assist's job, and both
+settings are in Settings. The language is picked in Settings → Appearance → *Madz replies in* (and My profile → This device),
+kept per device in `df-madz-reply`; next to it *Madz's voice*: Speaks / Silent (`df-madz-voice`, `[data-pet-voice]`). A tap on an
+answer puts it away; Madz goes on listening.
 
 When you ask it to *do* something on the screen, the robot flies to that button, lands on it, points — and presses it:
 
@@ -68,30 +82,43 @@ is exactly as it was. If the robot never answers a hand-over (it went away, the 
   refuses with 403 without the add-on. Not on `/login`, not on the idle screen, not on the pages where the robot waits away.
 - **The double tap.** The robot's layer never takes a tap (`pointer-events: none`), so `MadzTalk` asks the robot where it stands
   five times a second (`host.stats()`, a tiny message to its worker) and watches taps go by. A tap on the robot's **body** (a narrow
-  box, `onRobot`) belongs to the robot: two within 420 ms open the bubble; a single one is handed on 300 ms later to whatever is
+  box, `onRobot`) belongs to the robot: two within 420 ms switch the listening on or off
+  (`host.listen` at once, before the bubble's chunk has loaded); a single one is handed on 300 ms later to whatever is
   under the robot (`elementFromPoint` → focus / `click()`). A tap on a menu, sheet, dialog or the tab bar (z-index 29 or above) is
   never touched. The same 5×/s position feeds the bubble (`watch`), which moves with a 200 ms linear glide — no second poll.
-- **The bubble** (`MadzBubble`, loaded on the first double tap; redrawn 2026-12-24 — the owner: "more creative, modern"): a
-  glass panel (`--color-bg-2` at 92 % with a backdrop blur) inside a 1.5 px **colour ring** — a conic gradient of tint, cyan and
-  violet that turns while Madz listens, thinks or works and rests while it answers; green when done, red when something failed.
-  A head row: Madz's **face** (two eyes that blink, look up while listening, look about while thinking, squint when done, bob
-  while speaking), the name and a word for what it is doing (*Listening / Thinking / On it / Speaking / Done / Oops*, in the
-  reply language), an equaliser while it speaks, the **language pill** (`[data-madz-langpill]`; a tap opens four choices,
-  `[data-madz-reply-lang=auto|en|ta|mix]`) and the speaker button (voice on / off, `df-madz-voice`). Then the body: a wave and
-  the words as heard (listening), an orbit and the ask in quotes (thinking), the answer with a running bar (doing), the answer
-  **word by word** (reply: dim until said, the word being said in the ring's colour), or the text box (typing). A trail of three
-  thought dots runs down to the robot's head (`--tail`); under its feet when there is no room above. Buttons are 40 px with a
-  mouse and 44 px to a finger (the app's own floors). Wrapper `pointer-events: none`; only the bubble itself takes taps.
-- **Words lit as spoken.** `speak(say, en, lang, onProgress)` reports how far the voice has got: from the voice's word marks
+- **Standing still** (`listen(on)` in `host.ts` / `engine.ts`). On: it stops on the spot — standing, or hovering without drift —
+  faces the person, head a little to one side, and starts nothing by itself: no walk, nap, hop away from a finger or cheer for a
+  toast. Caught half over an edge it glides in, so its head and the doodle are on the screen. A press (*visit*) still flies, then
+  it stays there. A new screen or a restarted robot keeps listening. Off: on with its day within 0.6 s.
+- **The bubble** (`MadzBubble`, loaded on the first double tap; a cartoon since 2026-12-24 — the owner: "creative, like a
+  cartoon"): paper and ink from the theme, two hand-drawn outlines swapped twice a second, a hard comic shadow in `--madz-a`,
+  printer's dots in one corner, a tail to the robot's hat (`--tail`; under its feet when there is no room above), the rounded
+  *Baloo Thambi 2* letters for Latin and Tamil (`public/fonts`, 69 KB, fetched only when Madz first speaks; SIL Open Font
+  License). At most 300 px wide, shrunk to its words. States: `[data-madz-state]`; doodle: `[data-madz-doodle]`.
+- **The ears** (`ears.ts`). First the browser's own speech recognition, started again after each round; where that does not work,
+  a recorder: loudness is judged on the device (`makeVad` learns the room's own hum), and only the seconds with a voice in them go
+  to `/api/madz/ears`. **Every browser on an iPhone or iPad except Safari needs the recorder** — `webkitSpeechRecognition` is
+  there but always answers `service-not-allowed` — so without the voice key Madz says "open DineFlow in Safari". The ears are
+  shut while Madz thinks and speaks, and while the page is in the background.
+- **Overheard talk.** While the robot is about its day (the small microphone), people nearby are talking to each other:
+  `meantForMadz` lets through only an ask with its name, a table, an order, a bill, a room or a screen to open. "I am ready" or
+  "pass me the salt" moves nothing.
+- **Words popped as spoken.** `speak(say, en, lang, onProgress)` reports how far the voice has got: from the real voice's letter times (`saidAt`), or the voice's word marks
   (`onboundary`) when it gives them, else from the time (many online voices give none; about 62 ms a character in English, 85 in
   Tamil, held at 96 % until the voice ends). With the voice off the words light at reading pace.
 - **The reply language** (`reply.ts`): `readReply` / `setReply` (`df-madz-reply`, an event so the bubble and Settings follow each
-  other); the bubble also reads it again each time it starts listening. `micOf` gives the microphone's language, `uiOf` the
+  other). `micOf` gives the microphone's language, `uiOf` the
   language of Madz's own words before an answer comes back.
-- **The voice** (`voice.ts`): the browser's own speech synthesis — nothing downloaded, nothing sent anywhere. Tamil and Mix are
+- **The voice** (`voice.ts`), best first. **(1) The real one**: `/api/madz/voice` — ElevenLabs, one natural Tamil-and-English
+  voice (Velan; `MADZ_VOICE_ID` for another), the same on every device. On only when the server has `ELEVENLABS_API_KEY` (a **paid**
+  plan: the free one refuses library voices through the API). The line Madz says is sent there and nothing else; the last 30 lines
+  are kept in the page; slower than 6 s or refused → the next. **(2) The device's own** speech synthesis: nothing sent anywhere. Tamil and Mix are
   both said by the Tamil voice. It picks the most
   natural voice the device has for the language (`voiceScore`: Natural / Neural / Online first, Google next, India first). A device
   with **no Tamil voice** says the English answer (`en`) while the bubble still shows the Tamil one. "#5" is read "number 5".
+- **Sound on a phone** (`sound.ts`). iPhone and iPad play sound only when a finger's tap started it, and Madz answers after a trip
+  to the server. So the lift of the double tap (`unlock`; a press *down* does not count on touch) opens the page's one player and
+  wakes the device's voice; Assist's send button does the same.
 - **The API** (`/api/madz`): signed in, add-on on, 40 asks per 10 minutes per person, 300 characters. Body `{ text, lang }`, `lang`
   the reply language picked (`auto | en | ta | mix`, anything else is Auto); `replyLang` turns Auto into English or Mix by the
   ask (`langOf`: Tamil script or Tanglish). Rules first, the model only for what the rules did not catch. Answers
@@ -128,6 +155,14 @@ is exactly as it was. If the robot never answers a hand-over (it went away, the 
 - 2026-12-24: a reply language changed while the bubble was open (another tab, Settings) was not used — the bubble had read it
   once. It reads `df-madz-reply` again each time it starts listening.
 - The Tamil word for the kitchen (சமையலறை) does not contain "சமையல்" (virama): match the stem `சமையல`, as with `கிச்சன`.
+- 2026-12-24, the owner's iPhone: "The mic is blocked" — it was not: Chrome for iPhone has no working speech recognition (above). The
+  message now says what is wrong and what to do.
+- 2026-12-24: no voice came out on the iPhone — it was started after the answer arrived, not by the tap (`sound.ts`).
+- 2026-12-24: with one ticket on the board, "I am ready" or "pass me the salt" said by people nearby would have moved it, now that
+  the microphone stays open. `meantForMadz`, and "pass me" is not the kitchen's pass.
+- 2026-12-24: the page hidden while an answer showed, the ears never opened again. Every return to waiting opens them (`hear`).
+- In development React mounts the bubble twice; the first one's clean-up let the robot go. The clean-up also forgets the switch
+  (`was`), so the second mount starts again.
 - The owner's first look (2026-12-23) at the v1 card: "I didn't ask for a big message box." v1 was a 360 px chat card; it is the
   small bubble now, with voice.
 
@@ -137,8 +172,9 @@ is exactly as it was. If the robot never answers a hand-over (it went away, the 
   function, a table the person may already write, or **the real button on the screen**; it is listed here and in decisions.md.
 - A new button Madz presses gets a stable data attribute on the screen (additive) and a line in this note.
 - Records are data. Nothing read from the database is ever taken as an instruction.
-- Keep the bubble in tokens, small (max 312 px wide), above the robot (z-40); keep the robot's hit box narrow.
-- Anything in the bubble that loops moves only transform or opacity (design-system.md); the ring rests while it answers.
+- The microphone is never on without a sign on the screen (the doodle or the small microphone), and never for ever (10 minutes).
+- No text box, language or speaker button on the bubble. Keep it in tokens, small (max 300 px wide), above the robot (z-40); keep the robot's hit box narrow.
+- Anything in the bubble that loops moves only transform or opacity (design-system.md).
 - A new answer is written in all three languages; the தமிழ் one has no English words (names, numbers and ₹ excepted).
 - A new command is sorted in `madzKind` too: an ask that writes or changes the screen is *do* (the robot, once), never *say*.
 
@@ -146,7 +182,7 @@ is exactly as it was. If the robot never answers a hand-over (it went away, the 
 
 - `pnpm vitest run lib/madz` — the parser (English, Tanglish, Tamil, numbers in words, table names, presses, language, the
   reply language, the pure-Tamil asks its help suggests), the voice picker and Tamil dates.
-- On local staging: the scratchpad `madz/probe3.mjs` (see testing-and-gates.md, 2026-12-24 Madz v3) — a fake microphone and
-  voice in the page, real presses on the till and the Kitchen board, the database checked and put back.
+- On local staging: the scratchpad `madz5/p5.mjs` parts A–C, `p5d.mjs`, `themes.mjs` (testing-and-gates.md, 2026-12-24 Madz v5) —
+  a fake microphone and voice in the page, a recorded voice into the real microphone path, the voice service stubbed.
 - With Assist: `madz/probe4.mjs` (testing-and-gates.md, 2026-12-24 Madz × Assist) — the Assist model stubbed, the routing both
   ways, the spark, the orbit, the robot off.

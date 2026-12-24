@@ -1,0 +1,52 @@
+import "server-only";
+import type { Lang } from "./commands";
+
+/**
+ * Madz's real voice and its second pair of ears (2026-12-24, the owner: "no voice comes out — a good voice, like a real
+ * person" and "The mic is blocked" on Chrome for iPhone, where the browser's own speech recognition does not work at all).
+ * One service, ElevenLabs, one key: `ELEVENLABS_API_KEY` on the server. Without it both are simply off — Madz speaks with
+ * the device's own voice and listens with the browser's own recognition, as before. The key never reaches the page.
+ *
+ * What is sent: the one line Madz says; and, only on a device whose browser cannot listen by itself, the few seconds of
+ * sound in which someone spoke. Nothing is stored by DineFlow.
+ */
+const BASE = "https://api.elevenlabs.io/v1";
+const key = () => process.env.ELEVENLABS_API_KEY?.trim() || "";
+export const voiceReady = () => key().length > 0;
+
+/** Velan: a warm, friendly Tamil voice that says the English words in between as people do. */
+const VOICE = () => process.env.MADZ_VOICE_ID?.trim() || "LIy6YYVCIXMyh2xV3uBa";
+/** the quick model: about a tenth of a second to begin, 32 languages, Tamil among them */
+const MODEL = () => process.env.MADZ_VOICE_MODEL?.trim() || "eleven_flash_v2_5";
+
+export type Said = { ok: true; audio: string; ends: number[] } | { ok: false; status: number };
+
+export async function sayAloud(text: string): Promise<Said> {
+  try {
+    const r = await fetch(`${BASE}/text-to-speech/${encodeURIComponent(VOICE())}/with-timestamps?output_format=mp3_44100_64`, {
+      method: "POST", headers: { "xi-api-key": key(), "content-type": "application/json" },
+      body: JSON.stringify({ text, model_id: MODEL(), voice_settings: { stability: 0.45, similarity_boost: 0.8, style: 0.2 } }),
+      signal: AbortSignal.timeout(8000), cache: "no-store",
+    });
+    if (!r.ok) return { ok: false, status: r.status };
+    const d = (await r.json()) as { audio_base64?: string; alignment?: { character_end_times_seconds?: number[] } | null };
+    if (!d.audio_base64) return { ok: false, status: 502 };
+    return { ok: true, audio: d.audio_base64, ends: (d.alignment?.character_end_times_seconds ?? []).map((n) => Math.round(n * 1000) / 1000) };
+  } catch { return { ok: false, status: 504 }; }
+}
+
+export type Heard = { ok: true; text: string } | { ok: false; status: number };
+
+export async function hearWords(sound: Blob, lang: Lang | "auto"): Promise<Heard> {
+  const form = new FormData();
+  form.append("model_id", "scribe_v2");
+  form.append("file", sound, sound.type.includes("mp4") ? "ask.mp4" : sound.type.includes("ogg") ? "ask.ogg" : "ask.webm");
+  form.append("tag_audio_events", "false");
+  if (lang !== "auto") form.append("language_code", lang === "en" ? "en" : "ta");
+  try {
+    const r = await fetch(`${BASE}/speech-to-text`, { method: "POST", headers: { "xi-api-key": key() }, body: form, signal: AbortSignal.timeout(12000), cache: "no-store" });
+    if (!r.ok) return { ok: false, status: r.status };
+    const d = (await r.json()) as { text?: string };
+    return { ok: true, text: (d.text ?? "").replace(/\([^)]*\)|\[[^\]]*\]/g, " ").replace(/\s+/g, " ").trim().slice(0, 300) };
+  } catch { return { ok: false, status: 504 }; }
+}

@@ -78,9 +78,9 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
     mode: "orders", want: "waiter", psize: "small", pace: "normal", pet: true, vis: true, W: 800, H: 500, dpr: 1, pad: 0, reduce: false, files: {}, low: false,
     hold: 0, look: null, lid: false, rects: new Float32Array(0), perches: [],
   };
-  let said = "", labelled = "";
+  let said = "", labelled = "", listening = false;
   type Api = { react: (k: ReactKind, x: number, y: number, l?: string) => void; mode: (k: PetMode) => void; enter: () => void; resize: () => void; pace: () => void;
-    wear: (o: Outfit, why?: string) => void; perform: (n: string) => void; visit: (x: number, y: number, id: number, l: string) => void; ptr: (m: Extract<ToEngine, { t: "ptr" }>) => void; key: () => void; loop: () => void;
+    wear: (o: Outfit, why?: string) => void; perform: (n: string) => void; visit: (x: number, y: number, id: number, l: string) => void; listen: (on: boolean) => void; ptr: (m: Extract<ToEngine, { t: "ptr" }>) => void; key: () => void; loop: () => void;
     stats: () => PetStats; kill: () => void; lose: () => void };
   let E: Api | null = null, unpacker: ReturnType<typeof workerDecoder> | null = null;
   const say = (t: string) => { if (t && t !== said) { said = t; port.post({ t: "say", s: t }); } };
@@ -101,6 +101,7 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
       case "react": E?.react(m.kind, m.x, m.y, m.label); return;
       case "perform": E?.perform(m.name); return;
       case "visit": if (E) E.visit(m.x, m.y, m.id, m.label); else port.post({ t: "arrived", id: m.id }); return;
+      case "listen": listening = m.on; E?.listen(m.on); return;
       case "ptr": E?.ptr(m); return;
       case "key": E?.key(); return;
       case "stats": port.post({ t: "stats", ...(E ? E.stats() : { st: "loading" as const }) }); return;
@@ -419,7 +420,7 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
       /* R: where it is and what it is doing. v: walking speed; F: the flight in progress; D: the drift of a hover */
       const R = { x: 0, y: 0, yaw: 0, h: 80, st: "idle", t: 2, tx: 0, ty: 0, kind: "", dest: "", run: false, perch: "", ly: 0, lp: 0, look: null as Pt | null, lookUntil: 0,
         scan: [] as (Pt & { t: number })[], queued: null as { name: string; msg?: string } | null, still: 0, v: 0, vx: 0, vy: 0, spin: 0,
-        errand: null as { id: number; label: string } | null };
+        errand: null as { id: number; label: string } | null, tilt: 0 };
       const D = { x: 0, y: 0, ph: 0 };
       let F: { x0: number; y0: number; x1: number; y1: number; x2: number; y2: number; x3: number; y3: number; t: number; T: number } | null = null, bank = 0;
       let M: Mode = MODES.orders, P: Pt | null = null, lastMove = 0, lastIn = performance.now();
@@ -554,7 +555,29 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
       const REACT: Record<ReactKind, [string | null, string]> = { add: ["Happy", "Watching you add {l}"], send: ["Pointing", "Order sent to the kitchen"], paid: ["Excited", "Bill paid: cheering"], oops: ["Surprised", "Oops"],
         look: ["Thinking", "Looking at {l}"], login: ["Excited", "Signed in: welcome back!"], wake: ["Waving", "Good to see you"],
         ready: ["Happy", "Order up: {l} is ready"], checkin: ["Waving", "Welcoming the guest to {l}"], clockin: ["Happy", "{l} clocked in: have a good shift"], task: ["Happy", "Task done: {l}"], saved: ["Happy", "Done"] };
+      /* Madz is listening (2026-12-24, the owner: "while I talk it must do nothing else, only listen — and when I start again it
+         stops wherever it is"). On: it stops on the spot — standing on the floor or a card, or hovering where it was in the
+         air — faces the person, its head a little to one side, and starts nothing by itself: no walk, no nap, no hop away from
+         a finger, no cheer for a toast. An errand Madz sent it on (a button to press) still finishes. Off: on with its day. */
+      function hold() {
+        R.queued = null; R.scan = []; R.look = null; R.spin = 0; R.still = 0; R.yaw = wrap(R.yaw);
+        if (R.errand) return;
+        if (R.st === "fly" || R.st === "hover") {
+          F = null; R.vx = R.vy = 0; R.perch = "";
+          if (R.y - fy() > -2) { R.y = fy(); return stand(1, "Listening"); }
+          if (R.st === "fly") D.ph = Math.random() * 6;
+          R.st = "hover"; R.t = 1; say("Listening"); return;
+        }
+        R.v = 0; if (R.st !== "idle") play("Standing", { fade: 0.2 }); R.st = "idle"; R.t = 1; say("Listening");
+      }
+      function listen(on: boolean) {
+        lastIn = performance.now(); if (S.reduce) return;
+        if (on) return hold();
+        if (R.st === "hover") R.t = 0.4; else if (R.st === "idle") R.t = Math.min(R.t, 0.6);
+      }
+
       function react(kind: ReactKind, x: number, y: number, lbl?: string) {
+        if (listening) return;
         lastIn = performance.now(); R.look = { x, y }; R.lookUntil = lastIn + 3500;
         if (S.reduce) return;
         const [clip, msg] = REACT[kind] || [null, ""], text = msg.replace("{l}", lbl || "");
@@ -572,6 +595,7 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
       }
 
       function mode(k: PetMode) {
+        const stay = listening && M.perch && (MODES[k] || MODES.orders).perch && R.y > 0 && !S.reduce, x0 = R.x, y0 = R.y;   // a new screen while it listens: it stays where it is
         M = MODES[k] || MODES.orders;
         R.h = M.size(W(), H()); R.x = W() * M.start; R.y = fy();
         if (R.errand) { port.post({ t: "arrived", id: R.errand.id }); R.errand = null; }
@@ -579,6 +603,7 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
         D.x = D.y = 0; F = null; bank = 0; FX.clear(); lastIn = performance.now();
         showLabel();
         if (S.reduce) { play("Standing"); say("Motion is reduced on this device, so the robot stands still"); return; }
+        if (stay) { R.x = x0; if (y0 < fy() - 2) { R.y = y0; R.st = "hover"; R.t = 1; play("Flying", { fade: 0.2 }); say("Listening"); } else stand(1, "Listening"); return; }
         if (M.enter) perform(M.enter[0], M.enter[1], M.enter[2]); else stand(1.2, M.wander);
       }
       function enter() {
@@ -596,6 +621,7 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
         P = { x: m.x, y: m.y }; lastMove = t;
         if (m.k === "move") { if (m.mouse) lastIn = t; if (R.st === "nap") wake(); return; }
         lastIn = t;
+        if (listening) return;   // the second half of the double tap that woke it, or a tap to stop: not a tickle
         if (R.st === "nap") { wake(); return; }
         if (!S.reduce && grounded() && Math.abs(m.x - R.x) < R.h * 0.3 && m.y < R.y && m.y > R.y - R.h) {
           R.spin = 0;
@@ -619,12 +645,15 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
 
       function tick(dt: number, now: number) {
         if (S.reduce) return;
+        if (listening) lastIn = now;
+        R.tilt += ((listening && R.st !== "fly" ? 0.2 : 0) - R.tilt) * ease(dt * 5);
         if (R.st === "idle" && (now - lastIn) / 1000 > M.nap) { R.st = "nap"; R.t = rnd(8, 14); play("Sleepy", { fade: 0.6 }); say("A short nap: nobody has touched the screen for " + M.nap + " s"); }
         if (R.st === "nap") { R.t -= dt; if (R.t <= 0) { lastIn = now; perform("Happy", 1, "Woke up by itself, carrying on"); } }
         if (R.scan.length && now > R.scan[0].t) R.scan.shift();
         let L: Look = null;
         if (R.st !== "nap") {
-          if (M.login) L = S.look;
+          if (listening && !R.errand) L = null;   // straight at the person
+          else if (M.login) L = S.look;
           if (!L && R.look && now < R.lookUntil) L = R.look;
           if (!L && R.scan.length) L = R.scan[0];
           if (!L && P && now - lastMove < 4000) L = P;
@@ -649,16 +678,20 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
         } else if (R.st === "idle" || R.st === "act") {
           if (R.spin > 0) { const s = Math.min(R.spin, dt); R.yaw += s * Math.PI * 2 / 1.2; R.spin -= s; if (R.spin <= 0) R.yaw = wrap(R.yaw); }
           else turnTo(L && L !== "away" ? clamp(Math.atan2(L.x - R.x, R.h * 1.7) * 0.75, -1.1, 1.1) : 0, dt, 3);
-          if (R.st === "idle") { R.t -= dt; if (R.t <= 0) next(); }
+          if (R.st === "idle" && !listening) { R.t -= dt; if (R.t <= 0) next(); }
         } else if (R.st === "hover") {
-          turnTo(0, dt, 2); R.t -= dt;
+          turnTo(0, dt, 2); if (!listening) R.t -= dt;
+          else { /* caught half over an edge: it glides in, so its head and the listening doodle are all on the screen */
+            const [x0, x1] = M.xr(W(), H(), R.h), k = ease(dt * 4);
+            R.x += (clamp(R.x, x0 + R.h * 0.15, x1 - R.h * 0.15) - R.x) * k; R.y += (clamp(R.y, Math.min(fy(), R.h * 1.35), fy()) - R.y) * k;
+          }
           if (R.t <= 0) {
             if (Math.random() < 0.25) return goTo(airSpot(), "hover", "Another loop in the air");
             const p = M.perch && Math.random() < 0.45 ? perchSpot(P) : null;
             goTo(p || floorSpot(P), p ? "perch" : "floor", p ? "Flying over to " + p.name : "Coming back down");
           }
         } else if (R.st === "nap") turnTo(0, dt, 2);
-        if (M.avoid && P && now - lastMove < 1500 && (R.st === "idle" || R.st === "hover")) {
+        if (!listening && M.avoid && P && now - lastMove < 1500 && (R.st === "idle" || R.st === "hover")) {
           if (Math.abs(P.x - R.x) < R.h * 0.8 && P.y > R.y - R.h * 1.15 && P.y < R.y + R.h * 0.2) {
             if (onFloor()) goTo(floorSpot(P), "floor", "Stepping out of your way", true);
             else { const p = Math.random() < 0.5 ? perchSpot(P) : null; goTo(p || floorSpot(P), p ? "perch" : "floor", "Flying out of your way"); }
@@ -674,10 +707,10 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
         if (neck) neck.quaternion.copy(neckQ0);
         eyes.forEach((e, i) => { if (eyeP0[i]) e.position.copy(eyeP0[i]); });
         mixer?.update(S.reduce ? 0 : dt);
-        eLook.set(R.lp, R.ly, 0); qLook.setFromEuler(eLook); neck?.quaternion.multiply(qLook);
+        eLook.set(R.lp, R.ly, R.tilt); qLook.setFromEuler(eLook); neck?.quaternion.multiply(qLook);
         eyes.forEach((e) => { e.position.x += R.ly * 0.06; e.position.y -= R.lp * 0.05; });
         const t = now / 1000, hov = R.st === "hover";
-        const dxT = hov ? Math.sin(t * 0.7 + D.ph) * R.h * 0.2 : 0, dyT = hov ? Math.sin(t * 1.3 + D.ph) * R.h * 0.06 : 0;
+        const dxT = hov && !listening ? Math.sin(t * 0.7 + D.ph) * R.h * 0.2 : 0, dyT = hov ? Math.sin(t * 1.3 + D.ph) * R.h * 0.06 : 0;
         const kd = ease(dt * 2.5); D.x += (dxT - D.x) * kd; D.y += (dyT - D.y) * kd;
         const bT = R.st === "fly" ? clamp(-R.vx / (R.h * 6), -0.26, 0.26) : hov ? clamp(-Math.cos(t * 0.7 + D.ph) * 0.06, -0.1, 0.1) : 0;
         bank += (bT - bank) * ease(dt * 4);
@@ -743,6 +776,7 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
         const gap = last ? now - last : 16.7; last = now;
         if (now - beat > 2000) { beat = now; port.post({ t: "beat" }); }
         if (R.st !== stWas) { stWas = R.st; stSince = now; }
+        else if (listening) stSince = now;
         else if (now - stSince > 45000 && (R.st === "act" || R.st === "walk" || R.st === "fly" || R.st === "hover") && !S.reduce) {
           /* a move that never ended: back on its feet and carry on (never seen in testing; it is here so it can never stay stuck) */
           rescued++; stSince = now; D.x = D.y = 0; F = null; bank = 0; R.perch = ""; R.y = fy(); R.v = 0; outer.rotation.z = 0; stand(0.5, "Back on its feet");
@@ -771,6 +805,7 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
           if (S.reduce) { play("Standing"); say(line); return; }
           if (R.st === "nap") { play("Sleepy"); say(line); return; }
           if (R.st === "fly" || R.st === "hover") { play("Flying"); say(line); return; }
+          if (listening && !R.errand) { play("Standing"); R.st = "idle"; return; }
           if (R.st === "walk") { play(R.run ? "Running" : "Walking", { speed: R.run ? 1.15 : 1.3 }); say(line); return; }
           perform("Happy", 1, line);
         });
@@ -788,6 +823,7 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
       }
       function performCmd(name: string) {
         lastIn = performance.now(); if (S.reduce || !acts[name]) return; /* only moves the model has */
+        if (listening && (!grounded() || R.st === "walk" || name === "Flying" || name === "Walking" || name === "Running")) return; /* while it listens: a small gesture on the spot, never a trip */
         if (name === "Flying") return goTo(airSpot(), "hover", "Taking off");
         if (name === "Walking" || name === "Running") return goTo(floorSpot(null, true), "floor", name === "Running" ? "Running along the bottom" : "Walking along the bottom", name === "Running");
         if (!grounded()) { R.queued = { name }; return goTo(floorSpot(null), "floor", "Coming down first"); }
@@ -795,7 +831,7 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
       }
       function stats(): PetStats {
         const i = renderer.info.render;
-        return { st: R.st, x: Math.round(R.x), y: Math.round(R.y), h: Math.round(R.h), wearing, kept: kept.join(","), rescued, low: S.low, geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures, fps: Q.fps, work: +Q.work.toFixed(1), busy: Q.busy, tier: Q.tier, cap: Q.cap, pr: +renderer.getPixelRatio().toFixed(2), calls: i.calls, tris: i.triangles, said, worker: inWorker };
+        return { st: R.st, x: Math.round(R.x), y: Math.round(R.y), h: Math.round(R.h), wearing, kept: kept.join(","), rescued, low: S.low, geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures, fps: Q.fps, work: +Q.work.toFixed(1), busy: Q.busy, tier: Q.tier, cap: Q.cap, pr: +renderer.getPixelRatio().toFixed(2), calls: i.calls, tris: i.triangles, said, worker: inWorker, listening };
       }
 
       function pace() {
@@ -806,7 +842,7 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
       }
       function kill() { try { renderer.dispose(); } catch { /* already gone */ } }
       function lose() { renderer.getContext().getExtension("WEBGL_lose_context")?.loseContext(); }
-      E = { react, mode, enter, resize: size, pace, wear: dressAs, perform: performCmd, visit, ptr, key, loop: schedule, stats, kill, lose };
+      E = { react, mode, enter, resize: size, pace, wear: dressAs, perform: performCmd, visit, listen, ptr, key, loop: schedule, stats, kill, lose };
       port.post({ t: "ready" });
       size(); enter(); schedule();
     }

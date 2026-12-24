@@ -1,0 +1,30 @@
+import { NextResponse } from "next/server";
+import { allow } from "@/lib/ratelimit";
+import { featureOn, requireSession } from "@/lib/auth";
+import { hearWords, voiceReady } from "@/lib/madz/eleven";
+
+/**
+ * Madz's ears for a browser that cannot listen by itself (2026-12-24 — Chrome, Firefox and Edge on an iPhone or iPad): the
+ * few seconds in which someone spoke in, the words out. Only for a signed-in person of a property with the robot, 60 per
+ * 10 minutes, 1.5 MB. The sound is passed on and forgotten; nothing is stored. 503 when the server has no voice key.
+ */
+export const dynamic = "force-dynamic";
+const MAX = 1_500_000;
+const no = (status: number) => NextResponse.json({ off: true }, { status, headers: { "cache-control": "no-store" } });
+
+export async function POST(req: Request) {
+  const session = await requireSession();
+  if (!featureOn(session, "pet-robot")) return no(403);
+  if (!voiceReady()) return no(503);
+  if (!allow(`madz-ears:${session.profile.id ?? session.restaurant.id}`, 60, 10 * 60_000)) return no(429);
+  const type = (req.headers.get("content-type") ?? "").toLowerCase();
+  if (!/^audio\/(webm|mp4|ogg)/.test(type)) return no(415);
+  if (Number(req.headers.get("content-length") ?? 0) > MAX) return no(413);
+  const bytes = await req.arrayBuffer();
+  if (!bytes.byteLength) return no(400);
+  if (bytes.byteLength > MAX) return no(413);
+  const l = new URL(req.url).searchParams.get("lang");
+  const r = await hearWords(new Blob([bytes], { type: type.split(";")[0] }), l === "en" || l === "ta" ? l : "auto");
+  if (!r.ok) { console.error("madz ears: the voice service answered", r.status); return no(r.status === 401 || r.status === 402 || r.status === 403 ? 503 : 502); }
+  return NextResponse.json({ text: r.text }, { headers: { "cache-control": "no-store" } });
+}

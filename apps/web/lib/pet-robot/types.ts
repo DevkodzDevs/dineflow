@@ -34,6 +34,8 @@ export type ToEngine =
   | { t: "perform"; name: string }
   /** Madz: fly to (x, y) — its feet there — point at it, then answer "arrived" with the same id (lib/madz/press.ts) */
   | { t: "visit"; x: number; y: number; id: number; label: string }
+  /** Madz is listening: stop right where it is, face the person and do nothing else, until told it may carry on */
+  | { t: "listen"; on: boolean }
   | { t: "ptr"; k: "move" | "down" | "leave"; x?: number; y?: number; mouse?: boolean }
   | { t: "key" }
   | { t: "stats" }
@@ -43,7 +45,7 @@ export type ToEngine =
 
 export type PetStats = {
   st: string; x: number; y: number; h: number; wearing: string; kept: string; rescued: number; low: boolean; geo: number; tex: number;
-  fps: number; work: number; busy: boolean; tier: number; cap: boolean; pr: number; calls: number; tris: number; said: string; worker: boolean;
+  fps: number; work: number; busy: boolean; tier: number; cap: boolean; pr: number; calls: number; tris: number; said: string; worker: boolean; listening: boolean;
 };
 
 export type FromEngine =

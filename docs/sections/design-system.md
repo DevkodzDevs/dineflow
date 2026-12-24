@@ -1051,16 +1051,17 @@ Checked in paper, dark, royal and ember at 1920, 1440 and 834, scrolled and at r
 - `globals.css` has `@source not "../public/robot";` — Tailwind's scanner must not read the robot's 31 MB of 3-D files (the build
   ran out of memory without it). Keep it if `@source` lines are reordered.
 
-## 2026-12-24 — Madz's speech bubble (`.madz-*`, end of `globals.css`; the 2026-12-23 paper bubble redrawn)
-- `.madz-bubble` is a small glass bubble for [Madz](madz.md). `--madz-a/b/c` are its three colours (tint, cyan, violet; green /
-  mint / cyan on `[data-madz-tone=ok]`, red / orange / violet on `err`). `.madz-ring::before` is a conic gradient turned by
-  `transform` (it pauses in the reply and typing states); `.madz-glass` sits 1.5 px inside it (`--color-bg-2` at 92 %,
-  `-webkit-backdrop-filter` **before** `backdrop-filter` — the other order loses the standard one in the build).
-- Parts: `.madz-face` / `.madz-eye` (moods by `data-mood`; blink is `transform`, looking about is `translate`), `.madz-pill` (a
-  44 px button drawn as a smaller pill by `::before`), `.madz-seg` (the four reply languages), `.madz-wave`, `.madz-orbit`,
-  `.madz-eq`, `.madz-busy`, `.madz-w` (one word of the answer: dim, `[data-on]` lit, `[data-now]` in `--madz-a`), `.madz-input`,
-  `.madz-send`, `.madz-trail` (three dots placed by `--tail`; flipped by `[data-under="1"]`).
-- Every loop is transform or opacity on a box; all of them stop under reduced motion. Nothing else uses these classes.
+## 2026-12-24 — Madz's cartoon (`.mz-*`, end of `globals.css`; the glass bubble of the same day redrawn)
+- `.mz-bub` is a comic speech bubble for [Madz](madz.md): `--mz-paper` / `--mz-ink` are the theme's panel and text colours,
+  `--madz-a/b/c` the three accents (tint, cyan, violet; green / mint / cyan on `[data-madz-tone=ok]`, red / orange / violet on
+  `err`). `.mz-paper` (shadow, dots), two `.mz-line` outlines, `.mz-tail` or `.mz-puffs`, `.mz-tag` (sticker), `.mz-w` (one word;
+  `[data-on]` said, `[data-key]` highlighted).
+- `.mz-head` holds the listening doodle: `.mz-ears` (`--mz-d` wide, centred on the head), `.mz-top` (bars above the hat, `--mz-up`),
+  `.mz-letter` (moved in from an edge by `--mz-lx`), `.mz-micon` (the small microphone). Each stroke lies on a `.mz-halo` of the
+  paper colour, so it reads on a dark sidebar and on a white card.
+- The only place with its own typeface: *Baloo Thambi 2* (Latin and Tamil files by `unicode-range`), Madz only.
+- Every loop is transform or opacity (60 frames a second, no long tasks while listening); all of them stop under reduced motion.
+  `.madz-face`, `.madz-eye` and `.madz-orbit` stay for Assist.
 
 ## 2026-12-24 — Madz × Assist (`.madz-vars`, `.link-*`, `.madz-chat`, end of `globals.css`)
 - `.madz-vars` gives Madz's three colours (and the `data-madz-tone` variants) to anything outside the bubble — its face and
