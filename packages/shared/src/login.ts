@@ -93,10 +93,16 @@ export const loginAddressProblem = (raw: string): string | null => {
  * address is tried as it is. A bare id is tried on the house domain first and then on the old one, so a person
  * whose id was issued as name@dineflow.local still signs in by typing just "name". 0130 refuses a new id whose
  * name already exists on the old domain, so the two can never mean different accounts.
+ *
+ * Our own name on another ending — "manoh@dineflow.in", "@dineflow.com" — is the house id mistyped (2026-12-25: the owner asked
+ * for a reset code for manoh@dineflow.in, no such login exists, and nothing was sent). It is tried as the bare id. No login is
+ * made on those endings: the database gives every new id @dineflow.cloud, and dineflow.in is not even ours.
  */
 export const loginCandidates = (raw: string): string[] => {
-  const v = (raw ?? "").trim().toLowerCase();
+  let v = (raw ?? "").trim().toLowerCase();
   if (!v) return [];
+  const typo = /^([^@\s]+)@dineflow\.(?!cloud$|local$)[a-z.]{2,}$/.exec(v);
+  if (typo) v = typo[1];
   const first = toLoginAddress(v);
   if (v.includes("@") && !v.endsWith("@")) return [first];
   const house = `@${DINEFLOW_DOMAIN}`;

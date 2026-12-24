@@ -12,6 +12,13 @@ describe("sign-in ids on @dineflow.cloud (0130)", () => {
     expect(loginCandidates("owner@gmail.com")).toEqual(["owner@gmail.com"]);
     expect(loginCandidates("tan-resort@dineflow.local")).toEqual(["tan-resort@dineflow.local"]);
   });
+  it("our name on another ending is the house id mistyped (2026-12-25, manoh@dineflow.in)", () => {
+    expect(loginCandidates("Manoh@DineFlow.in")).toEqual(["manoh@dineflow.cloud", "manoh@dineflow.local"]);
+    expect(loginCandidates("manoh@dineflow.com")).toEqual(["manoh@dineflow.cloud", "manoh@dineflow.local"]);
+    expect(loginCandidates("manoh@dineflow.co.in")).toEqual(["manoh@dineflow.cloud", "manoh@dineflow.local"]);
+    expect(loginCandidates("manoh@dineflow.cloud")).toEqual(["manoh@dineflow.cloud"]);
+    expect(loginCandidates("manoh@mydineflow.in")).toEqual(["manoh@mydineflow.in"]);     // somebody else's domain stays as typed
+  });
   it("nothing typed is nothing to try", () => {
     expect(loginCandidates("  ")).toEqual([]);
   });

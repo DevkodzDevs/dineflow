@@ -151,6 +151,15 @@ pnpm --filter @dineflow/web build
   `SUPABASE_SERVICE_ROLE_KEY` on Vercel**.
   Still true: Supabase's *Secure password change* (Auth settings) decides whether a session can change
   its password through the Auth API without signing in again — turn it on.
+- **Where the reset code goes, said on the screen (2026-12-25).** The owner asked for a code for `manoh@dineflow.in` and read
+  "If manoh@dineflow.in has an email on file, a code is on its way" as the code going to the login id. It never does:
+  `request_password_reset` sends to `profiles.contact_email`, the person's own address given when the login was made (live,
+  2026-12-25: no account's contact address is its login id or on a DineFlow domain). That login is `manoh@dineflow.cloud`, so
+  nothing was sent at all. Now: `loginCandidates` reads our name on another ending (`@dineflow.in`, `.com`, `.co.in` — never
+  issued) as the house id; the screen says the code goes "to the person's own email, the one given when the login was made.
+  Not to the login ID", plus "Nothing in a minute? Look in spam, and check the login ID: ours end in @dineflow.cloud" — the
+  same words for every id, so it still never says whether a login exists. Most staff logins made before 0196 (248 of 258 on
+  2026-12-25, mostly demo and test properties) have no contact address and so cannot reset by email; Master control resets them.
 - **Forgot password says "mail is not set up" up front, for every id alike.** It used to say so only
   after finding a real account, which told a stranger which ids exist. A send that fails for a real
   account is logged and answered like any other request.
