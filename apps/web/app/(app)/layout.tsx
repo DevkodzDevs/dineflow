@@ -12,7 +12,6 @@ import { parseLock, allowedFor, lockHref, LOCK_COOKIE } from "@/lib/displayLock"
 import { TopBar } from "@/components/shell/TopBar";
 import { Gestures } from "@/components/shell/Gestures";
 import { IdleScreen } from "@/components/shell/IdleScreen";
-import { IdleScene } from "@/components/shell/IdleScene";
 import { PetRobot } from "@/components/shell/PetRobot";
 import { DeckScroll } from "@/components/shell/DeckScroll";
 import { KeyboardFit } from "@/components/shell/KeyboardFit";
@@ -130,10 +129,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <ThemeSync pref={s.theme} />
     <div className="flex min-h-dvh deck" style={s.restaurant.brand_colour ? { ["--color-tint" as string]: s.restaurant.brand_colour } : undefined}>
       {!lock && <Sidebar home={`/${home}`} name={s.profile.full_name} role={s.profile.role} dept={dept} restaurant={s.restaurant.name} type={s.restaurant.property_type} membership={s.membership} daysLeft={dl} isAdmin={s.isAdmin} grants={s.profile.grants ?? null} features={s.features} enabled={s.restaurant.enabled_modules ?? null} allowed={s.profile.allowed_modules ?? null} logo={s.restaurant.logo_url ?? null} accountHref={accountHref} attend={attend} ember={ember} />}
-      <main className="deck-card flex-1 min-w-0 px-4 md:px-8 2xl:px-12 pt-4 pb-[calc(var(--tabbar)+28px)] md:pb-0 md:my-3 md:mr-3">
-        {/* ten quiet seconds with the pet robot on: an evening street behind the cards (IdleScene.tsx). The content is `relative` so it is drawn over it */}
-        {lock?.mode !== "view" && <IdleScene />}
-        <div className="deck-body relative mx-auto max-w-[var(--page-max)]">
+      <main className="deck-card flex-1 min-w-0 px-4 md:px-8 2xl:px-12 pt-4 pb-[calc(var(--tabbar)+28px)] md:pb-0 md:my-3 md:mr-3"><div className="mx-auto max-w-[var(--page-max)]">
         {/* Master mode is for Master control credentials only: the person must be a platform
             admin AND be standing inside a property they opened from Master control. */}
         {/* one head: Master mode's band over the top bar — on a phone they stay at the top together (.app-head, globals.css) */}
@@ -145,7 +141,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         {!lock && <UpdateNotice />}
         <ModuleGate gate={gate}>{lock ? <div data-lock-area={lock.mode}>{children}</div> : children}</ModuleGate>
       </div>
-      {/* the card's bottom edge: round, 12px in, the way its top bar starts — pinned to the frame's foot while the page scrolls under it (.deck-foot, globals.css). It carries the card's 40px bottom padding (md:pb-0 above), because a sticky box cannot leave its parent's content box; on a short page it sits at the card's own bottom (margin-top: auto) */}
+      {/* the card's bottom edge: round, 12px in, the way its top bar starts — pinned to the frame's foot while the page scrolls under it (.deck-foot, globals.css). It carries the card's 40px bottom padding (md:pb-0 above), because a sticky box cannot leave its parent's content box */}
       <div className="deck-foot" aria-hidden="true" />
       </main>
       {!lock && <BottomNav role={s.profile.role} type={s.restaurant.property_type} dept={dept} enabled={s.restaurant.enabled_modules ?? null} allowed={s.profile.allowed_modules ?? null}

@@ -1273,6 +1273,17 @@ nothing over). Gates: lint 0/0, typecheck, **1118 tests in 110 files**, build (5
   one on T9 from a v2 till run). Found 2026-12-24 because "is table 4 clean" said "needs cleaning"; the 9 rows were removed by
   id. A probe that frees a table also deletes the `table_cleanings` rows it caused (v2 does).
 
+## 2026-12-24 — Madz v7 (one small wave, a clearer voice, the robot's own idle screen; the street taken out of the pages): `idleScreen.test.ts`, `madz5/p5.mjs` + `themes.mjs`, `madz7/idle.mjs` + `places.mjs` + `fps.mjs` (scratchpad), local staging
+- Unit: a saved "madz" idle choice is kept, the four pictures are still four. `npx vitest run`: **1170 passed in 118 files**.
+- **A (23/23), B (12/12), C (13/13), themes (20/20)**: as for v6, with the wave (46×26 px over the head) and no circle, pill or street.
+- **The robot's idle screen: 1440 9/9, 412 8/8, 1920 + 1194 + 834 24/24**: offered under the four pictures only while the robot is on, the
+  picture drawn, the clock in India's time, one touch or key closes it, 60 fps, 0 long tasks.
+- **Not disturbed:** the sign-in page and the four pictures, photographed before and after, differ only in the robot's pose and the clock.
+- **Not proved:** a real iPhone, a real ElevenLabs key, and a listen-back of the new samples (the free speech-to-text was busy three times).
+- Probe lessons: measure fps in one browser alone (two sharing the GPU read 11–17 on a screen that runs at 60); `back.test.ts` reads every
+  screen file and hits its 5 s limit when a dev server and other work are using the disk (it passes on a quiet machine); "the robot's idle screen" meant the
+  Idle tab of the approved preview (clock + robot on plain dark), not the sign-in page and not the four pictures — ask the picture, not the word.
+
 ## 2026-12-24 — Madz v6 (one circle and one pill, a livelier voice, the evening street behind an idle page): `say.test.ts`, `voice.test.ts`, `madz5/p5.mjs` + `p5d.mjs` + `themes.mjs` + `scene.mjs` (scratchpad), local staging
 - Unit: how each word is said (`say.ts`: room 102 → "one zero two", ₹1,240 → ஆயிரத்தி இருநூத்தி நாப்பது ரூபாய், 12 நிமிஷம் → பன்னெண்டு), and
   the letter timings mapped back to the words on the screen. `npx vitest run`: **1169 passed**.

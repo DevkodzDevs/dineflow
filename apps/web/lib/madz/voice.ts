@@ -128,7 +128,7 @@ async function deviceSpeak(say: string, en: string, lang: Lang, mine: number, on
   const once = () => new Promise<boolean>((res) => {
     const u = new SpeechSynthesisUtterance(line);
     if (v) { u.voice = v; u.lang = v.lang; } else u.lang = as === "en" ? "en-IN" : "ta-IN";
-    u.rate = 1.03; u.pitch = 1.15;
+    u.rate = 0.95; u.pitch = 1.06;   // unhurried and close to the voice's own pitch: fast and high is what made it sound like a machine
     let marks = false, began = 0, tick = 0;
     const est = Math.max(900, line.length * (as === "en" ? 62 : 85));   // about how long it takes to say, when the voice gives no marks
     const done = (ok: boolean) => { window.clearTimeout(t); window.clearTimeout(stuck); window.clearInterval(tick); if (ok) tell(1); res(ok); };

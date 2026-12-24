@@ -45,6 +45,20 @@ export function blip(up: boolean) {
 
 export function stopSound() { const p = playing; playing = null; try { p?.stop(); } catch { /* already over */ } }
 
+/** A phone's small speaker, a kitchen's noise: the voice goes through a light polish so each word stays clear (2026-12-24, the
+    owner: "clear pronunciation, a clear reply"). The rumble below a voice is taken out, the band the consonants live in is
+    lifted a little, and the quiet ends of words are brought up to the loud ones. */
+function polish(c: BaseAudioContext): AudioNode {
+  const low = c.createBiquadFilter(); low.type = "highpass"; low.frequency.value = 95;
+  const words = c.createBiquadFilter(); words.type = "peaking"; words.frequency.value = 3200; words.Q.value = 0.8; words.gain.value = 3;
+  const even = c.createDynamicsCompressor(); even.threshold.value = -22; even.knee.value = 12; even.ratio.value = 2.5; even.attack.value = 0.005; even.release.value = 0.16;
+  const out = c.createGain(); out.gain.value = 0.92;
+  low.connect(words); words.connect(even); even.connect(out); out.connect(c.destination);
+  return low;
+}
+let polished: { c: BaseAudioContext; node: AudioNode } | null = null;
+const speaker = (c: BaseAudioContext) => (polished?.c === c ? polished : (polished = { c, node: polish(c) })).node;
+
 /** Play one clip; `onTime` hears the seconds played, about 12 times a second. True once it has played to its end (or been
     stopped), false when this device would not play it — the caller then uses the device's own voice. */
 export async function playClip(bytes: ArrayBuffer, onTime?: (t: number) => void): Promise<boolean> {
@@ -55,7 +69,7 @@ export async function playClip(bytes: ArrayBuffer, onTime?: (t: number) => void)
     if (ctx.state !== "running") return false;
     const buf = await ctx.decodeAudioData(bytes), c = ctx;
     stopSound();
-    const s = c.createBufferSource(); s.buffer = buf; s.connect(c.destination); playing = s;
+    const s = c.createBufferSource(); s.buffer = buf; s.connect(speaker(c)); playing = s;
     const t0 = c.currentTime;
     await new Promise<void>((res) => {
       const tick = onTime ? window.setInterval(() => onTime(c.currentTime - t0), 80) : 0;

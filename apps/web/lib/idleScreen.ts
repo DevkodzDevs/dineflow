@@ -10,6 +10,8 @@
  * The Autumn tree (2026-12-23, approved as an artifact) is a moving point cloud drawn with WebGL (lib/idle-tree/): its code
  * loads only when it comes on, its points are built in a worker, and a device that cannot draw it shows Calm night. It never shows over the pages below, an open dialog,
  * a view-locked device or a hidden tab, and a new alert closes it at once (`wakeIdle`, from the Notifier).
+ * Madz's own idle screen (2026-12-24): a clock, the robot and a courtyard at dusk behind it (lib/idleMadz.ts). It is offered
+ * on a device whose pet robot is on; the four pictures are as they were.
  */
 export const IDLE_AFTER = [
   { key: "off", label: "Off", ms: 0 },
@@ -27,7 +29,9 @@ export const IDLE_PICTURES = [
   { key: "ronin", label: "Crimson ronin", hint: "Red maple, moon", painting: true },
   { key: "tree", label: "Autumn tree", hint: "A red tree in the wind", painting: false },
 ] as const;
-export type IdlePicture = (typeof IDLE_PICTURES)[number]["key"];
+/** The robot's own screen: not one of the four pictures above, offered beside them only where the robot is on. */
+export const MADZ_IDLE = { key: "madz", label: "Madz", hint: "The robot, a clock and a courtyard at dusk" } as const;
+export type IdlePicture = (typeof IDLE_PICTURES)[number]["key"] | typeof MADZ_IDLE.key;
 export const IDLE_STYLES = [
   { key: "paint", label: "Painting" },
   { key: "letters", label: "Letters" },
@@ -53,7 +57,7 @@ export function parseIdle(raw: string | null | undefined): IdlePrefs {
   try {
     const v = JSON.parse(raw) as Partial<IdlePrefs>;
     const after = IDLE_AFTER.some((a) => a.key === v.after) ? (v.after as IdleAfter) : IDLE_DEFAULT.after;
-    const picture = IDLE_PICTURES.some((p) => p.key === v.picture) ? (v.picture as IdlePicture) : IDLE_DEFAULT.picture;
+    const picture = v.picture === MADZ_IDLE.key || IDLE_PICTURES.some((p) => p.key === v.picture) ? (v.picture as IdlePicture) : IDLE_DEFAULT.picture;
     const style = IDLE_STYLES.some((p) => p.key === v.style) ? (v.style as IdleStyle) : IDLE_DEFAULT.style;
     return { after, picture, style };
   } catch { return IDLE_DEFAULT; }

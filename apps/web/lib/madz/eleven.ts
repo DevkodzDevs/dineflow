@@ -19,9 +19,10 @@ export const voiceReady = () => key().length > 0;
 const VOICE = () => process.env.MADZ_VOICE_ID?.trim() || "wLIQpmGi7jT7aiEmDsE3";
 /** the acting model, quick enough to talk with (about a tenth of a second to begin); the plain one when it is refused */
 const MODEL = () => process.env.MADZ_VOICE_MODEL?.trim() || "eleven_v4_turbo", PLAIN = "eleven_flash_v2_5";
-/** how each kind of line is acted: the v3 and v4 models read a word in square brackets as a direction, not aloud */
+/** how each kind of line is spoken: the v3 and v4 models read a word in square brackets as a direction, not aloud. Warm and
+    clear, not acted (2026-12-24, the owner on the cheerful / playful / surprised acting: "more beautiful, clearer") */
 export type Mood = "ok" | "info" | "err" | "go";
-const ACT: Record<Mood, string> = { ok: "[cheerful]", info: "[warmly]", err: "[surprised]", go: "[playful]" };
+const ACT: Record<Mood, string> = { ok: "[happy] [clearly]", info: "[warmly] [clearly]", err: "[warmly] [clearly]", go: "[warmly] [clearly]" };
 export const isMood = (v: unknown): v is Mood => typeof v === "string" && v in ACT;
 export const directed = (text: string, mood: Mood, model: string) => /_v[34]/.test(model) ? `${ACT[mood]} ${text}` : text;
 
@@ -30,9 +31,9 @@ export type Said = { ok: true; audio: string; ends: number[] } | { ok: false; st
 export async function sayAloud(text: string, mood: Mood = "info", model = MODEL()): Promise<Said> {
   const line = directed(text, mood, model);
   try {
-    const r = await fetch(`${BASE}/text-to-speech/${encodeURIComponent(VOICE())}/with-timestamps?output_format=mp3_44100_64`, {
+    const r = await fetch(`${BASE}/text-to-speech/${encodeURIComponent(VOICE())}/with-timestamps?output_format=mp3_44100_128`, {
       method: "POST", headers: { "xi-api-key": key(), "content-type": "application/json" },
-      body: JSON.stringify({ text: line, model_id: model, voice_settings: { stability: 0.4, similarity_boost: 0.8 } }),
+      body: JSON.stringify({ text: line, model_id: model, voice_settings: { stability: 0.5, similarity_boost: 0.85 } }),
       signal: AbortSignal.timeout(8000), cache: "no-store",
     });
     if (!r.ok && [400, 404, 422].includes(r.status) && model !== PLAIN) return sayAloud(text, mood, PLAIN);   // this voice or plan has no acting model

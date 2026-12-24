@@ -247,3 +247,10 @@ detail.)
   (Yazhini and Thendral offered; the owner has yet to choose). [madz.md](sections/madz.md)
 - 2026-12-24 — **With the robot on, a quiet page gets an evening street behind its cards** (owner: "idle, the background is plain — set a nice one").
   Behind only, never over an order; gone at the first touch. [shell-and-nav.md](sections/shell-and-nav.md)
+- 2026-12-24 — **No picture behind the app's own pages; the robot's own idle screen gets the background instead** (owner: "not inside the application"; "the
+  robot had an idle screen of its own, that is the one I meant; do not disturb the login screen or the four pictures"). Reverses the line above, never
+  shipped. *Madz* is a fifth idle picture: a clock and the robot in a courtyard at dusk. [shell-and-nav.md](sections/shell-and-nav.md)
+- 2026-12-24 — **Madz's listening sign is one small wave, nothing else** (owner: "even simpler and smaller, just one wave or a vibration"). Reverses the same
+  day's circle and pill; the words being heard are no longer shown. [madz.md](sections/madz.md)
+- 2026-12-24 — **Madz speaks warmly and clearly, not acted** (owner: "more beautiful, clear pronunciation"): calmer directions, finer sound, a light polish for
+  small speakers. Voices offered: Janani (default), Gayathri, Sumadhura; the owner has yet to choose. [madz.md](sections/madz.md)

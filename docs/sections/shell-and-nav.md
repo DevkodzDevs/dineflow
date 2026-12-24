@@ -552,12 +552,6 @@ follows; More opens the sheet).
     40px` — a sticky box cannot leave its parent's content box). Works for every menu style (it lives in the card, not beside the
     menu), mouse (window scroll) and touch (frame scroll), `html[data-app]` included. The Settings save bar is `md:bottom-6` (was 4)
     so it clears the band. A phone (<768) is unchanged: no card margins, its floating tab bar is the foot.
-  - **The evening street behind a quiet page (2026-12-24, the owner: "when idle the background is just plain").** `IdleScene.tsx`, first child of
-    `main.deck-card`: with the pet robot on this device, ten seconds without a touch, key or scroll wheel bring a drawn street up behind the
-    cards; the first touch fades it and takes it off the page (0.45 s). Never in front of anything, takes no tap, not on a view-locked device,
-    not in a hidden tab, nothing without the robot. Not the idle screen (`IdleScreen.tsx`), which covers the page. The content box is
-    `relative` because of it. The same day `main.deck-card` became a column from 768px, so on a page shorter than the screen `.deck-foot` is
-    at the card's bottom edge; before, it lay where the content ended (a dark strip ~20px up on /kitchen). [design-system.md](design-system.md)
   Confirmed in Chrome's emulation only (`deck.mjs`); the bounce itself is WebKit's and has to be
   checked on the iPad once deployed.
 - **Gestures (`components/shell/Gestures.tsx`, mounted once in the `(app)` layout, coarse pointer
@@ -1683,6 +1677,13 @@ minute, and every job was held for a person. sw.js turned every 502/503/504 into
   while frames run over 26 ms; context asked with `failIfMajorPerformanceCaveat` and `low-power`. Closing it terminates the
   worker, deletes every GL object and loses the context, so the GPU memory is given back. No WebGL, no worker, an error or a
   build over 20 s → it shows **Calm night** instead (`treeFailed`). Tests: `lib/idle-tree/tree.test.ts`.
+- **2026-12-24 — Madz's own idle screen** (`MADZ_IDLE`, key `madz`; `lib/idleMadz.ts`). The robot's preview had an idle screen of its own, a clock and
+  the robot on plain dark; the owner asked for a good background for *that* one, and for the four pictures and the sign-in page to be left alone. It is a
+  fifth choice under the four (a wide tile, offered where this device's pet robot is on; the four tiles did not move): a tiled restaurant on a wet
+  courtyard at dusk, our own 3-D scene rendered once into `lib/idle-art/madz-wide.webp` / `madz-tall.webp`, with bulbs, lamps, steam, stars and
+  fireflies moving on top; the time in India and the day over the sky (`MadzClock`). Its code loads only when it is chosen; ~24 fps, at most 2×
+  device pixels; one still frame under reduced motion. `PLACES` in idleMadz.ts says where the bulbs, lamps and chimney are in each picture: render
+  a new picture and those numbers change with it. Nobody's saved choice changes.
 
 ## 2026-12-19 — Customers is gated; nobody is sent home to the page being refused; the logo goes to the person's home
 - **`/customers` is in `ROUTE_MODULE`** (`lib/routeModule.ts`). It was missing, so the page only asked for a sign-in: in the A-to-Z

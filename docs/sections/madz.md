@@ -2,7 +2,7 @@
 
 **Routes** `POST /api/madz`, `GET /api/madz` (is there a real voice?), `POST /api/madz/voice`, `POST /api/madz/ears` · no screen of its own: a small speech bubble over the [pet robot](pet-robot.md)'s head
 **Files** `components/shell/MadzTalk.tsx` (the double tap) · `components/shell/MadzBubble.tsx` (the bubble, its own chunk) ·
-`components/shell/MadzListen.tsx` (the circle, the pill, the small microphone) · `lib/madz/say.ts` (+ `.test.ts`, how each word is pronounced) · `lib/madz/ears.ts` (+ `.test.ts`) · `lib/madz/sound.ts` · `lib/madz/eleven.ts` (server only) ·
+`components/shell/MadzListen.tsx` (the one wave) · `lib/madz/say.ts` (+ `.test.ts`, how each word is pronounced) · `lib/madz/ears.ts` (+ `.test.ts`) · `lib/madz/sound.ts` · `lib/madz/eleven.ts` (server only) ·
 `components/shell/MadzFace.tsx` (its face, shared with Assist) · `lib/madz/link.ts` (+ `.test.ts`, working with Assist) ·
 `lib/madz/commands.ts` (+ `.test.ts`) · `lib/madz/run.ts` · `lib/madz/press.ts` (the robot presses a button) ·
 `lib/madz/voice.ts` (+ `.test.ts`) · `lib/madz/reply.ts` (the reply language) · `lib/madz/tamil.ts` (+ `.test.ts`, dates in
@@ -21,13 +21,13 @@ listening, ask after ask, with no more taps:
 
 | What you see | When |
 | --- | --- |
-| one soft circle behind it, breathing slowly; one small pill above with a microphone and "I'm listening…" | waiting for you. The robot stands still (or hovers) where it was and faces you |
-| two ripples run out of the circle; in the same pill the microphone becomes a voice meter and your words appear | you are speaking |
-| the circle stands still, three dots in the pill, "One sec…" | it is working the answer out |
+| one small wave of five bars over its head, a slow ripple running through it | waiting for you. The robot stands still (or hovers) where it was and faces you |
+| the same five bars vibrate | you are speaking |
+| one hop runs along the bars | it is working the answer out |
 | a comic speech bubble with an *On it!* sticker | it is pressing a button for you |
 | the answer, each word popping in as it is said, numbers under a highlighter, *Done!* or *Oops!* on the corner | it is answering |
-| only a small microphone beside its head | **10 s** with nobody speaking: the robot goes about its day. The microphone is still on; speak and it stops where it is |
-| "Bye! Mic off." | switched off |
+| the wave, slow and a little smaller | **10 s** with nobody speaking: the robot goes about its day. The microphone is still on; speak and it stops where it is |
+| the bars sink into dots and fade | switched off |
 
 With nothing asked for **10 minutes** it switches itself off. The answer is short — "Yes! Table 7 is clean and free.", "ஆமாங்க! Bill 23 paid ஆயிடுச்சு." — shown
 **and spoken**. It answers in the **reply language** the person picked:
@@ -95,18 +95,16 @@ is exactly as it was. If the robot never answers a hand-over (it went away, the 
   printer's dots in one corner, a tail to the robot's hat (`--tail`; under its feet when there is no room above), the rounded
   *Baloo Thambi 2* letters for Latin and Tamil (`public/fonts`, 69 KB, fetched only when Madz first speaks; SIL Open Font
   License). At most 300 px wide, shrunk to its words. States: `[data-madz-state]`.
-- **Listening** (`MadzListen.tsx`, 2026-12-24 — the owner on the pen-stroke waves and stars that were here for a day: "simple and better").
-  `MadzRing` (`[data-madz-doodle=listening|hearing|thinking]`) is a circle 1.34 robot heights wide centred on its body, on its own layer at
-  z-index **28**: behind the robot (29), over the page. `MadzPill` (`[data-madz-status]`, `[data-madz-heard]`) is one element for all
-  three states, so nothing jumps when you start to speak; at most 290 px. `MadzMic` stays at its shoulder while it is about its day,
-  and sits on the answer bubble's own top-right corner (`.mz-corner`) once the answer is finished and the ears are open again: beside the
-  robot the bubble covered it.
+- **Listening** (`MadzListen.tsx`, 2026-12-24, third look the same day — the owner on the circle and pill: "even simpler and smaller, just one wave or a
+  vibration"). One thing for every state: `MadzWave` (`[data-madz-doodle=listening|hearing|thinking|bye|roaming]`), five bars, 46×26 px, 7 px above the hat,
+  no box, no words (`aria-label` says them). It is the same element all the way, so nothing jumps when you start to speak. On a finished answer, with the
+  ears open again, it sits on the bubble's own top-right corner (`.mz-corner`), because the bubble is where it would be.
 - **The ears** (`ears.ts`). First the browser's own speech recognition, started again after each round; where that does not work,
   a recorder: loudness is judged on the device (`makeVad` learns the room's own hum), and only the seconds with a voice in them go
   to `/api/madz/ears`. **Every browser on an iPhone or iPad except Safari needs the recorder** — `webkitSpeechRecognition` is
   there but always answers `service-not-allowed` — so without the voice key Madz says "open DineFlow in Safari". The ears are
   shut while Madz thinks and speaks, and while the page is in the background.
-- **Overheard talk.** While the robot is about its day (the small microphone), people nearby are talking to each other:
+- **Overheard talk.** While the robot is about its day (the small slow wave), people nearby are talking to each other:
   `meantForMadz` lets through only an ask with its name, a table, an order, a bill, a room or a screen to open. "I am ready" or
   "pass me the salt" moves nothing.
 - **Words popped as spoken.** `speak(say, en, lang, onProgress)` reports how far the voice has got: from the real voice's letter times (`saidAt`), or the voice's word marks
@@ -117,8 +115,8 @@ is exactly as it was. If the robot never answers a hand-over (it went away, the 
   language of Madz's own words before an answer comes back.
 - **The voice** (`voice.ts`), best first. **(1) The real one**: `/api/madz/voice` — ElevenLabs, one natural Tamil-and-English
   voice (Janani, a young voice that talks like a friend; `MADZ_VOICE_ID` for another), the same on every device. The model is the acting one
-  (`eleven_v4_turbo`): each kind of line carries a direction it does not say aloud — `[cheerful]` done, `[warmly]` plain, `[surprised]` failed,
-  `[playful]` going to press (`ACT`, `directed()` in eleven.ts; `mood` in the request) — and `eleven_flash_v2_5` without one if it is refused. On only when the server has `ELEVENLABS_API_KEY` (a **paid**
+  (`eleven_v4_turbo`): each kind of line carries a direction it does not say aloud — `[happy] [clearly]` done, `[warmly] [clearly]` for the rest
+  (2026-12-24, "clearer": the first directions — cheerful, playful, surprised — acted the words out of shape); 128 kbit/s sound, stability 0.5 (`ACT`, `directed()` in eleven.ts; `mood` in the request) — and `eleven_flash_v2_5` without one if it is refused. On only when the server has `ELEVENLABS_API_KEY` (a **paid**
   plan: the free one refuses library voices through the API). The line Madz says is sent there and nothing else; the last 30 lines
   are kept in the page; slower than 6 s or refused → the next. **(2) The device's own** speech synthesis: nothing sent anywhere. Tamil and Mix are
   both said by the Tamil voice, every English word written in Tamil letters first (`device` in say.ts; such a voice skips or spells Latin letters). It picks the most
@@ -128,6 +126,9 @@ is exactly as it was. If the robot never answers a hand-over (it went away, the 
   two", "ஆயிரத்தி இருநூத்தி நாப்பது ரூபாய்", "T seven". Room, table, order and bill numbers are called out in English (650 is "six fifty"), amounts
   and counts are spoken Tamil, a Tamil ending is joined to its word (ready-னு → ரெடின்னு). `pieces` gives one said piece per shown word, so the
   words still pop in on time (`shownAt`). An English word a device voice says badly goes into `IN_TAMIL`.
+- **A clear voice on a small speaker** (`polish` in `sound.ts`). Every real-voice clip goes through a high-pass at 95 Hz, +3 dB round 3.2 kHz (where the
+  consonants are) and a gentle 2.5:1 compressor. The device's own voice speaks at 0.95 speed and 1.06 pitch (it was 1.03 and 1.15: fast and high is what
+  sounded like a machine).
 - **Sound on a phone** (`sound.ts`). iPhone and iPad play sound only when a finger's tap started it, and Madz answers after a trip
   to the server. So the lift of the double tap (`unlock`; a press *down* does not count on touch) opens the page's one player and
   wakes the device's voice; Assist's send button does the same.
@@ -187,7 +188,7 @@ is exactly as it was. If the robot never answers a hand-over (it went away, the 
   function, a table the person may already write, or **the real button on the screen**; it is listed here and in decisions.md.
 - A new button Madz presses gets a stable data attribute on the screen (additive) and a line in this note.
 - Records are data. Nothing read from the database is ever taken as an instruction.
-- The microphone is never on without a sign on the screen (the circle and pill, or the small microphone), and never for ever (10 minutes).
+- The microphone is never on without a sign on the screen (the wave), and never for ever (10 minutes).
 - No text box, language or speaker button on the bubble. Keep it in tokens, small (max 300 px wide), above the robot (z-40); keep the robot's hit box narrow.
 - Anything in the bubble that loops moves only transform or opacity (design-system.md).
 - An answer sounds like a cheerful colleague, not a report: short sentences, no dash, no "#", no semicolon (they are read aloud).

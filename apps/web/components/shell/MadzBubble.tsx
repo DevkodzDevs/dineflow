@@ -11,7 +11,7 @@ import { meantForMadz, type Lang, type ReplyPref } from "@/lib/madz/commands";
 import { micOf, readReply, REPLY_EVENT, uiOf } from "@/lib/madz/reply";
 import { wakeIdle } from "@/lib/idleScreen";
 import type { RobotSpot } from "./MadzTalk";
-import { MadzMic, MadzPill, MadzRing } from "./MadzListen";
+import { MadzWave } from "./MadzListen";
 import { assistHere, centreOf, land, LINK, send, spark, TO_ASSIST, type AssistAsk, type MadzAsk, type MadzSaid } from "@/lib/madz/link";
 
 export type MadzBubbleProps = {
@@ -44,20 +44,19 @@ const SAY: Record<string, T3> = {
 const WORD: Record<string, T3> = {
   listening: { en: "I'm listening…", mix: "சொல்லுங்க…", ta: "சொல்லுங்க…" },
   hearing: { en: "I hear you…", mix: "கேக்குறேன்…", ta: "கேக்குறேன்…" },
-  hmm: { en: "One sec…", mix: "ஒரு நிமிஷம்…", ta: "ஒரு நிமிஷம்…" },
+  thinking: { en: "One sec…", mix: "ஒரு நிமிஷம்…", ta: "ஒரு நிமிஷம்…" },
   ok: { en: "Done!", mix: "முடிஞ்சது!", ta: "முடிஞ்சது!" },
   err: { en: "Oops!", mix: "அச்சோ!", ta: "அச்சோ!" },
   doing: { en: "On it!", mix: "இதோ!", ta: "இதோ!" },
   bye: { en: "Bye! Mic off.", mix: "சரி, mic off!", ta: "சரி, நிறுத்திட்டேன்!" },
-  mic: { en: "Madz is listening", mix: "Madz கேக்குது", ta: "Madz கேக்குது" },
+  roaming: { en: "Madz is listening", mix: "Madz கேக்குது", ta: "Madz கேக்குது" },
 };
 
 /**
  * Talking with Madz (2026-12-23; a cartoon since 2026-12-24, the owner: "creative, like a cartoon"). Double-tap the robot:
- * it stops where it is and listens, a soft spotlight behind it and one small pill above (MadzListen.tsx). It goes on
- * listening, ask after ask, until it is double-tapped again. The answer comes in a comic-book speech bubble, each word popping in as the voice says it; numbers
- * and money are marked with a highlighter. Quiet for ten seconds: the robot goes back to its day with a small microphone
- * beside its head, and stops on the spot the moment somebody speaks.
+ * it stops where it is and listens, one small wave over its head (MadzListen.tsx). It goes on listening, ask after ask, until it is double-tapped again. The answer comes in a comic-book speech bubble, each word popping in as the voice says it; numbers
+ * and money are marked with a highlighter. Quiet for ten seconds: the robot goes back to its day, the little wave still over
+ * its head, and stops on the spot the moment somebody speaks.
  *
  * No text box, language button or speaker button here (the owner): the reply language and the voice are in Settings →
  * Appearance → Robot. Typing an ask is what the Assist box is for.
@@ -66,11 +65,10 @@ export function MadzBubble({ host, spot, watch, on, again, onClose, asked }: Mad
   const router = useRouter(), path = usePathname();
   const [phase, setPhaseState] = useState<Phase>("rest");
   const [pref, setPref] = useState<ReplyPref>(readReply);
-  const [heard, setHeard] = useState("");
   const [msg, setMsg] = useState<{ text: string; tone: Tone; lang: Lang }>({ text: "", tone: "info", lang: "en" });
   const [lit, setLit] = useState(1);              // how much of the answer has been said, 0–1 (the words pop in)
   const [talking, setTalking] = useState(false);
-  const wrap = useRef<HTMLDivElement>(null), bub = useRef<HTMLDivElement>(null), ring = useRef<HTMLDivElement>(null), mic = useRef<HTMLDivElement>(null);
+  const wrap = useRef<HTMLDivElement>(null), bub = useRef<HTMLDivElement>(null);
   const ears = useRef<Ears | null>(null), hide = useRef<number | null>(null), quiet = useRef<number | null>(null), forgotten = useRef<number | null>(null);
   const job = useRef(0), away = useRef(false), phaseRef = useRef<Phase>("rest");
   const live = useRef({ path, pref, asked, on, onClose });
@@ -91,24 +89,16 @@ export function MadzBubble({ host, spot, watch, on, again, onClose, asked }: Mad
     if (spare > 6) b.style.width = `${Math.ceil(b.offsetWidth - spare + 3)}px`;
   }, [phase, msg]);
 
-  /* follow the robot: the spotlight stands behind it, the pill or the bubble above it (under its feet when there is no room above) */
+  /* follow the robot: the wave or the bubble stands above it (under its feet when there is no room above) */
   useEffect(() => {
     const place = (s: RobotSpot | null) => {
       const w = wrap.current, b = bub.current;
-      const size = s ? Math.round(Math.max(100, Math.min(210, s.h * 1.34))) : 0, mid = s ? s.y - s.h * 0.5 : 0;
-      for (const el of [ring.current, mic.current]) if (el) {
-        el.style.opacity = s ? "1" : "0";
-        if (!s) continue;
-        el.style.setProperty("--mz-d", `${size}px`);
-        el.style.transform = `translate(${Math.round(s.x)}px, ${Math.round(el === mic.current ? s.y - s.h * 0.78 : mid)}px)`;
-        el.style.setProperty("--mz-s", `${Math.round(s.h * 0.3 + 8) * (s.x + s.h * 0.3 + 44 > innerWidth ? -1 : 1)}px`);   // the mic at the shoulder with room beside it
-      }
       if (!w || !b) return;
       if (!s) { w.style.opacity = "0"; return; }
-      const vw = innerWidth, bw = b.offsetWidth, bh = b.offsetHeight, pill = !!b.dataset.madzPill, gap = pill ? 14 : 32;
-      const hat = s.y - s.h * (s.top ?? 1.06), headTop = pill ? Math.min(hat, mid - size / 2) : hat, under = headTop - bh - gap < 8;     // no room above: hang under the feet instead
+      const vw = innerWidth, bw = b.offsetWidth, bh = b.offsetHeight, wave = !!b.dataset.madzWave, gap = wave ? 7 : 32;
+      const hat = s.y - s.h * (s.top ?? 1.06), under = hat - bh - gap < 8;     // no room above: hang under the feet instead
       const left = Math.max(10, Math.min(vw - bw - 14, s.x - bw / 2));
-      const top = under ? Math.min(innerHeight - bh - 12, pill ? Math.max(s.y, mid + size / 2) + 10 : s.y + 28) : headTop - bh - gap;
+      const top = under ? Math.min(innerHeight - bh - 12, s.y + (wave ? 8 : 28)) : hat - bh - gap;
       w.style.opacity = "1";
       w.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
       b.style.setProperty("--tail", `${Math.max(30, Math.min(bw - 30, s.x - left))}px`);
@@ -117,7 +107,7 @@ export function MadzBubble({ host, spot, watch, on, again, onClose, asked }: Mad
     };
     place(spot.current);
     return watch(place);
-  }, [spot, watch, phase, msg, heard]);
+  }, [spot, watch, phase, msg]);
 
   /* the reply language changed in Settings */
   useEffect(() => {
@@ -134,13 +124,13 @@ export function MadzBubble({ host, spot, watch, on, again, onClose, asked }: Mad
     drop(quiet);
     quiet.current = window.setTimeout(() => {
       if (phaseRef.current !== "listening" && phaseRef.current !== "hearing") return;
-      hold(false); setHeard(""); setPhase("roaming");
+      hold(false); setPhase("roaming");
     }, QUIET_MS);
   }, [hold, setPhase]);
   /** open the ears (nothing happens when they are open already); never while the page is in the background */
   const hear = useCallback(() => { if (!document.hidden) ears.current?.resume(); }, []);
   /** ready for the next sentence (`counting`: the ten quiet seconds began when the answer ended, they do not begin again) */
-  const wait = useCallback((counting?: boolean) => { setHeard(""); setPhase("listening"); hold(true); hear(); if (!counting || !quiet.current) armQuiet(); }, [armQuiet, hear, hold, setPhase]);
+  const wait = useCallback((counting?: boolean) => { setPhase("listening"); hold(true); hear(); if (!counting || !quiet.current) armQuiet(); }, [armQuiet, hear, hold, setPhase]);
 
   /* ── answering ─────────────────────────────────────────────────────────────────────────────────────────────────── */
   /** pop the words of `say` as it is spoken; with no voice, at a quick reading pace */
@@ -207,7 +197,7 @@ export function MadzBubble({ host, spot, watch, on, again, onClose, asked }: Mad
   /** switched off: by the second double tap, by Esc, or because nobody has asked anything for ten minutes */
   const stop = useCallback((say: boolean) => {
     const n = ++job.current;
-    ears.current?.close(); ears.current = null; hush(); drop(hide); drop(quiet); drop(forgotten); setTalking(false); setHeard(""); hold(false);
+    ears.current?.close(); ears.current = null; hush(); drop(hide); drop(quiet); drop(forgotten); setTalking(false); hold(false);
     if (!say) { live.current.onClose(); return; }
     tap(); if (voiceOn()) blip(false); setPhase("bye");
     hide.current = window.setTimeout(() => { if (n === job.current) live.current.onClose(); }, 1300);
@@ -225,9 +215,9 @@ export function MadzBubble({ host, spot, watch, on, again, onClose, asked }: Mad
       onVoice: () => {
         if (talkingNow()) return;                                    // that was one of our own voices
         wakeIdle(); drop(hide); away.current = phaseRef.current === "roaming";
-        hold(true); setHeard(""); setPhase("hearing"); armQuiet();   // it stops wherever it is
+        hold(true); setPhase("hearing"); armQuiet();   // it stops wherever it is
       },
-      onWords: (t) => { if (talkingNow()) return; setHeard(t); armQuiet(); },
+      onWords: () => { if (!talkingNow()) armQuiet(); },
       onWorking: () => { if (phaseRef.current === "hearing") { drop(quiet); setPhase("thinking"); } },
       onSaid: (t) => {
         if (!t || talkingNow()) { wait(); return; }
@@ -281,9 +271,9 @@ export function MadzBubble({ host, spot, watch, on, again, onClose, asked }: Mad
     if (on && ears.current) wait(); else { hold(false); onClose(); }
   };
 
-  const ear = phase === "listening" || phase === "hearing" || phase === "thinking" || phase === "bye" ? phase : null;
-  /** the ears are open again under a finished answer: the sign sits on the bubble's own corner, not beside the robot, where the bubble would cover it */
-  const micOn = phase === "roaming", micHere = on && !!ears.current && phase === "reply" && !talking;
+  const ear = phase === "listening" || phase === "hearing" || phase === "thinking" || phase === "bye" || phase === "roaming" ? phase : null;
+  /** the ears are open again under a finished answer: the wave sits on the bubble's own corner, because the bubble is where it would be */
+  const micHere = on && !!ears.current && phase === "reply" && !talking;
   const speech = phase === "reply" || phase === "doing";
   const sticker = phase === "doing" ? "doing" : phase === "reply" && msg.tone !== "info" ? msg.tone : null;
   const parts = msg.text.split(/(\s+)/), total = msg.text.length || 1;
@@ -291,21 +281,16 @@ export function MadzBubble({ host, spot, watch, on, again, onClose, asked }: Mad
 
   return (
     <>
-      {/* behind the robot (its layer is 29), over the page */}
-      {ear && ear !== "bye" && <div ref={ring} className="mz-at madz-vars pointer-events-none fixed left-0 top-0" style={{ opacity: 0, zIndex: 28 }}><MadzRing mode={ear} label={WORD.mic[ui]} /></div>}
-      {micOn && <div ref={mic} className="mz-at madz-vars pointer-events-none fixed left-0 top-0 z-40" style={{ opacity: 0 }}><MadzMic label={WORD.mic[ui]} /></div>}
       <div ref={wrap} className="pointer-events-none fixed left-0 top-0 z-40" style={{ opacity: 0, transition: "transform .2s linear, opacity .12s" }} aria-live="polite">
         {ear && (
-          <div key="pill" ref={bub} data-madz-bubble data-madz-pill="1" data-madz-state={ear} role="status" className="mz-tip madz-vars">
-            <MadzPill mode={ear} text={ear === "listening" ? WORD.listening[ui] : ear === "thinking" ? WORD.hmm[ui] : ear === "bye" ? WORD.bye[ui] : !heard ? WORD.hearing[ui] : heard.length > 64 ? "…" + heard.slice(-62) : heard} />
-          </div>
+          <div key="wave" ref={bub} data-madz-bubble data-madz-wave="1" data-madz-state={ear} role="status" className="mz-tip madz-vars"><MadzWave mode={ear} label={WORD[ear][ui]} /></div>
         )}
         {speech && (
           <div key={`say${job.current}`} ref={bub} data-madz-bubble data-madz-state={phase} data-madz-tone={phase === "reply" ? msg.tone : undefined} data-madz-talking={talking ? "1" : undefined}
             role="status" onClick={tapBubble} className="mz-bub madz-vars pointer-events-auto cursor-pointer">
             <span className="mz-paper" aria-hidden /><span className="mz-line" aria-hidden /><span className="mz-line" data-hand="1" aria-hidden />
             {sticker && <span className="mz-tag" data-madz-tag={sticker}>{WORD[sticker][msg.lang]}</span>}
-            {micHere && <span className="mz-corner"><MadzMic label={WORD.mic[ui]} /></span>}
+            {micHere && <span className="mz-corner"><MadzWave mode="roaming" label={WORD.roaming[ui]} /></span>}
               <p className="mz-say" data-madz-reply={phase === "reply" ? msg.tone : undefined}>
                 {parts.map((w, i) => {
                   if (!w.trim()) { at += w.length; return w; }
