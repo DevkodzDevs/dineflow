@@ -489,6 +489,10 @@ made in between is silently undone.
   (an `alter policy` loop over `pg_policies`; idempotent): 2.1 ms. Its dry run counted every one of
   83 RLS tables as owner, staff, another property's owner, master-acting and anon — identical before
   and after. A new migration that adds a policy should use the wrapped form from the start.
+  They did not: by 2026-12-23 the self-test counted **47** bare policies again, added after 0091.
+  **0247** re-runs the same loop (idempotent). Staging dry run: 13 callers (anon + owner, manager,
+  cashier, waiter of three properties) × 149 tables — 1 924 row counts identical before and after,
+  bare policies 47 → 0.
 - **Don't add up rows in Node.** PostgREST returns at most 1000 rows a request, so a page that sums
   what it fetched is silently wrong past 1000 — and slow long before. Count in SQL: **0089**
   `invoice_summary(p_days, p_kind)` (Invoices' tiles and six-month strip) and **0090**
