@@ -82,7 +82,8 @@ export function LabourClient({ today, labourers, attendance, payments, tab, open
               <Card lift className={cn("h-full", a && "border-mint")}>
                 <div className="flex items-start gap-3"><span className={cn("h-11 w-11 rounded-2xl grid place-items-center font-display text-lg", a ? "bg-mint-2 text-ink" : "bg-ink text-on-label")}>{l.full_name.slice(0, 1)}</span>
                   <div className="flex-1 min-w-0"><div className="font-semibold truncate">{l.full_name}</div><div className="text-xs text-steel">{l.skill} · <span className="num">{l.code}</span> · {formatINR(Number(l.daily_wage))}/day</div></div>
-                  <button onClick={() => setEdit(l)} className="text-steel hover:text-ink"><Pencil size={14} /></button></div>
+                  {/* named and finger-sized (2026-12-23, Testing: "5 unnamed buttons" — a bare 14px pencil per worker) */}
+                  <button type="button" onClick={() => setEdit(l)} aria-label={`Edit ${l.full_name}`} title={`Edit ${l.full_name}`} className="icon-btn -mr-2 -mt-1 shrink-0 text-steel hover:text-ink"><Pencil size={15} aria-hidden /></button></div>
                 <div className="mt-3 flex items-center gap-2 text-xs">{a ? <><Pill tone="ready">present</Pill><span className="num text-steel min-w-0 truncate" data-times>{a.in_at ? hhmm(a.in_at) : ""}{a.out_at ? ` → ${hhmm(a.out_at)} · ${a.hours} h` : ""}{a.method_in && HOW[a.method_in] ? ` · ${HOW[a.method_in].label}` : ""}</span></> : <Pill tone="pending">absent</Pill>}
                   <span className="ml-auto num text-steel">{byL(l.id).length} day{byL(l.id).length === 1 ? "" : "s"} this month</span></div>
                 {showCal && <MonthDots days={byL(l.id).map((x) => x.work_date)} today={today} />}

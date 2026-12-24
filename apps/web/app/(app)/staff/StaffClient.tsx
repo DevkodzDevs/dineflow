@@ -317,7 +317,9 @@ export function StaffClient({ me, myRole, myModules, type, enabled, staff, invit
         <div className="flex flex-col md:flex-row md:items-end gap-4 md:gap-6">
           <div className="min-w-0 flex-1">
             <div className="text-[12px] font-bold uppercase tracking-[0.16em] text-steel">Your team</div>
-            <div role="heading" aria-level={1} className="font-display text-[40px] sm:text-[52px] leading-[1.02] mt-1">Staff</div>
+            {/* a real h1 (2026-12-23, Testing: "no heading" — a div with role=heading is not found as the page's h1); the
+                weight and spacing the div had are kept, so it looks the same */}
+            <h1 className="font-display font-normal tracking-[-0.006em] text-[40px] sm:text-[52px] leading-[1.02] mt-1">Staff</h1>
             <p className="text-[14.5px] text-[var(--color-label-2)] mt-2 max-w-xl">Roles, teams and access</p>
           </div>
           <div className={cn("grid md:flex gap-2 shrink-0", canIssue ? "grid-cols-2" : "grid-cols-1")}>

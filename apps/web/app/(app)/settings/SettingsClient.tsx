@@ -234,7 +234,7 @@ export function SettingsClient({ restaurant, tables, gateway, signInId, contactE
             {isHotel && (
               <Card>
                 <Section icon={<BedDouble size={16} />} title="Rooms & stays" description="Check-in and housekeeping">
-                  <Field label="Check-in and check-out" hint="Shown on bookings"><div className="grid grid-cols-2 gap-2"><input name="check_in_time" type="time" defaultValue={restaurant.check_in_time?.slice(0, 5)} className="num" /><input name="check_out_time" type="time" defaultValue={restaurant.check_out_time?.slice(0, 5)} className="num" /></div></Field>
+                  <Field label="Check-in and check-out" hint="Shown on bookings"><div className="grid grid-cols-2 gap-2"><input name="check_in_time" type="time" aria-label="Check-in time" defaultValue={restaurant.check_in_time?.slice(0, 5)} className="num" /><input name="check_out_time" type="time" aria-label="Check-out time" defaultValue={restaurant.check_out_time?.slice(0, 5)} className="num" /></div></Field>{/* one label, two boxes: each named (2026-12-23, Testing: "2 unlabelled fields" on a resort's Settings) */}
                   <label className="flex items-start gap-2.5 normal-case tracking-normal text-sm">
                     <input type="checkbox" name="hk_inspect_required" className="mt-0.5" defaultChecked={restaurant.hk_inspect_required ?? false} />
                     <span>Inspect rooms before sale<span className="block text-xs text-steel mt-0.5">Supervisor approves each clean</span></span>
