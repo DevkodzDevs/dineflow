@@ -33,6 +33,9 @@ type Mode = {
 type FlameMesh = THREE.Mesh<THREE.CylinderGeometry, THREE.ShaderMaterial>;
 type Jet = { g: THREE.Group; fl: THREE.Group; noz: THREE.Group; outerF: FlameMesh; core: FlameMesh; glow: THREE.Sprite; seed: number; acc: number; last: THREE.Vector3 | null; lean: THREE.Vector3; burst: number };
 
+type Bone = { o: THREE.Object3D; q: THREE.Quaternion; p: THREE.Vector3 };
+/** the joints the sleeping pose turns */
+const BONES = ["Hips", "Hip_L", "Hip_R", "Knee_L", "Knee_R", "Shoulder_L", "Shoulder_R"];
 /** the parts each outfit file measures once: kept beside the file, not on it */
 const restOf = new WeakMap<GLTF, Rest>(), cullOf = new WeakMap<GLTF, THREE.Mesh[]>();
 const textures = (mat: THREE.Material): THREE.Texture[] => {
@@ -79,7 +82,7 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
     hold: 0, look: null, lid: false, rects: new Float32Array(0), perches: [],
   };
   let said = "", labelled = "", listening = false;
-  type Api = { react: (k: ReactKind, x: number, y: number, l?: string) => void; mode: (k: PetMode) => void; enter: () => void; resize: () => void; pace: () => void;
+  type Api = { react: (k: ReactKind, x: number, y: number, l?: string) => void; mode: (k: PetMode) => void; enter: () => void; resize: (force?: boolean) => void; pace: () => void;
     wear: (o: Outfit, why?: string) => void; perform: (n: string) => void; visit: (x: number, y: number, id: number, l: string) => void; listen: (on: boolean) => void; ptr: (m: Extract<ToEngine, { t: "ptr" }>) => void; key: () => void; loop: () => void;
     stats: () => PetStats; kill: () => void; lose: () => void };
   let E: Api | null = null, unpacker: ReturnType<typeof workerDecoder> | null = null;
@@ -91,7 +94,7 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
       case "init": return init(m.canvas, m.s);
       case "dom": S.rects = m.rects; S.perches = m.perches; return;
       case "look": S.look = m.v; S.lid = m.lid; return;
-      case "view": S.W = m.W; S.H = m.H; S.dpr = m.dpr; S.pad = m.pad; E?.resize(); return;
+      case "view": S.W = m.W; S.H = m.H; S.dpr = m.dpr; S.pad = m.pad; E?.resize(m.force); return;
       case "vis": S.vis = m.v; E?.loop(); return;
       case "pet": S.pet = m.on; if (E) { if (m.on) E.enter(); E.loop(); } return;
       case "mode": S.mode = m.k; E?.mode(m.k); return;
@@ -342,8 +345,10 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
       const sh = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshBasicMaterial({ map: canvasTex(128, 128, (x) => { const r = x.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, "rgba(0,0,0,.55)"); r.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = r; x.fillRect(0, 0, 128, 128); }), transparent: true, depthWrite: false }));
       sh.rotation.x = -Math.PI / 2; sh.position.y = 0.005; sh.renderOrder = -1; outer.add(sh);
       const qLook = new THREE.Quaternion(), eLook = new THREE.Euler(0, 0, 0, "YXZ");
+      let moved = false;
       let shrink: THREE.Mesh[] = [], root: THREE.Object3D | null = null, mixer: THREE.AnimationMixer | null = null, acts: Record<string, THREE.AnimationAction> = {};
       let neck: THREE.Object3D | null = null, neckQ0 = new THREE.Quaternion(), eyes: THREE.Object3D[] = [], eyeP0: THREE.Vector3[] = [];
+      let bones: Record<string, Bone> = {};
       let jets: ReturnType<typeof boosters> | null = null, MH = 1, wearing: Outfit = o0;
       let curA: THREE.AnimationAction | null = null, curName = "Standing", onDone: (() => void) | null = null;
       /* body height without the chef hat or cap, so every outfit stands the same size */
@@ -374,6 +379,7 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
         g.animations.forEach((c) => { acts[c.name] = mx.clipAction(c); });
         mx.addEventListener("finished", (e) => { if (e.action === curA && onDone) { const d = onDone; onDone = null; d(); } });
         neck = N("Neck") || null; eyes = [N("Eye_L"), N("Eye_R")].filter((e): e is THREE.Object3D => !!e); neckQ0 = u.neck; eyeP0 = u.eyes;
+        bones = {}; for (const k of BONES) { const o = N(k); if (o) bones[k] = { o, q: o.quaternion.clone(), p: o.position.clone() }; } moved = false;
         /* the parts a move can shrink to nothing: listed once per outfit, skipped while they are too small to see */
         let cl = cullOf.get(g); if (!cl) { cl = listShrinkable(r); cullOf.set(g, cl); } shrink = cl;
         jets = boosters(N);
@@ -388,6 +394,31 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
         a.setEffectiveWeight(1); a.play();
         if (curA && curA !== a) a.crossFadeFrom(curA, o.fade ?? 0.3, false);
         curA = a; onDone = o.reps ? (o.done || null) : null;
+      }
+      /* asleep it lies down or sits (2026-12-25, the owner: "it must never sleep standing"). The model has a sleepy clip but no
+         lying one, so while that clip plays the body is laid on its side with the knees drawn up, or sat down with the legs
+         out (over the edge, on a card), and stood up again as it wakes. The clip's own values are put back before each
+         update: a clip writes only what changed, so without that every frame's turn would add to the last. */
+      const nap = { k: 0, how: "lie" as "lie" | "sit", side: 1, perch: false }, qA = new THREE.Quaternion(), eA = new THREE.Euler();
+      const unpose = () => { if (!moved) return; moved = false; for (const k in bones) { const b = bones[k]; b.o.quaternion.copy(b.q); b.o.position.copy(b.p); } };
+      const bend = (k: string, x: number, y: number, z: number, w: number) => { const b = bones[k]; if (b) b.o.quaternion.slerp(qA.setFromEuler(eA.set(x, y, z)), w); };
+      function repose(dt: number) {
+        const asleep = curName === "Sleepy" && !S.reduce;
+        if (asleep && nap.k < 0.02) { nap.perch = !!R.perch && !onFloor(); nap.how = nap.perch || Math.random() < 0.35 ? "sit" : "lie"; nap.side = R.x > W() / 2 ? 1 : -1; }
+        nap.k += ((asleep ? 1 : 0) - nap.k) * ease(dt * (asleep ? 3 : 8));
+        if (nap.k < 0.004) { nap.k = 0; return; }
+        moved = true; for (const k in bones) { const b = bones[k]; b.q.copy(b.o.quaternion); b.p.copy(b.o.position); }
+        const w = nap.k, s = nap.side, hips = bones.Hips; if (!hips) return;
+        const y0 = hips.p.y;
+        if (nap.how === "lie") {
+          bend("Hips", 0, 0, s * 1.36, w); hips.o.position.y = y0 + (0.87 - y0) * w; hips.o.position.x = hips.p.x + s * 0.45 * w;
+          bend("Hip_L", -1.0, 0, 0, w); bend("Hip_R", -0.75, 0, 0, w); bend("Knee_L", 1.35, 0, 0, w); bend("Knee_R", 1.1, 0, 0, w);
+          bend(s > 0 ? "Shoulder_L" : "Shoulder_R", -1.1, 0, 0, w);
+        } else {
+          hips.o.position.y = y0 + ((nap.perch ? 0.27 : 0.52) - y0) * w; bend("Hips", 0.06, 0, 0, w);
+          bend("Hip_L", -1.42, 0.12, 0, w); bend("Hip_R", -1.42, -0.12, 0, w);
+          const kn = nap.perch ? 1.35 : 0.12; bend("Knee_L", kn, 0, 0, w); bend("Knee_R", kn, 0, 0, w);
+        }
       }
       wear(g0, o0);
 
@@ -439,6 +470,8 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
         if (kind === "floor" && onFloor() && R.st !== "fly" && R.st !== "hover") {
           if (R.st !== "walk") R.v = 0;
           R.st = "walk"; play(run ? "Running" : "Walking", { speed: run ? 1.15 : 1.3, fade: 0.25 });
+        } else if (R.errand && onFloor() && grounded() && Math.abs(p.y - fy()) < R.h * 0.6 && Math.abs(p.x - R.x) < R.h * 4.5) {
+          R.st = "walk"; R.v = 0; R.ty = fy(); R.run = true; play("Running", { speed: 1.7, fade: 0.15 });   // close by: it runs there
         } else fly();
         if (why) say(why);
       }
@@ -449,23 +482,42 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
         const lift = Math.min(H() * 0.22, d * 0.3 + R.h * 0.35), top = R.h * 1.05;
         const cy = (y: number) => Math.max(top, y);
         F = { x0, y0, x1: x0 + (x3 - x0) * 0.12, y1: cy(Math.min(y0, y3) - lift), x2: x3 - (x3 - x0) * 0.12, y2: cy(Math.min(y0, y3) - lift * 0.75), x3, y3, t: 0, T: 1 };
-        F.T = clamp((d + lift * 1.4) / (M.fly * R.h), 0.9, 4.5);
+        F.T = R.errand ? clamp((d + lift * 1.4) / (M.fly * 2.6 * R.h), 0.6, 1.7) : clamp((d + lift * 1.4) / (M.fly * R.h), 0.9, 4.5);   // someone is waiting for the button
         if (R.st !== "fly") play("Flying", { fade: 0.35 });
         R.st = "fly"; R.perch = "";
       }
       const bez = (a: number, b: number, c: number, d: number, u: number) => { const v = 1 - u; return v * v * v * a + 3 * v * v * u * b + 3 * v * u * u * c + u * u * u * d; };
       function arrive() {
-        if (R.st === "walk") { if (R.queued) return doQueued(); return stand(undefined, M.login ? "Keeping you company" : "Watching the screen"); }
+        if (R.st === "walk") { if (R.errand) return pressIt(); if (R.queued) return doQueued(); return stand(undefined, M.login ? "Keeping you company" : "Watching the screen"); }
         F = null;
+        if (R.errand) { R.perch = R.dest; return pressIt(); }
         if (R.kind === "hover") { R.st = "hover"; R.t = rnd(2, 4.5) * Math.min(1.3, Math.max(0.7, PF())); D.ph = Math.random() * 6; say("Flying about"); return; }
         R.perch = R.kind === "perch" ? R.dest || "a card" : "";
         /* touch down: a short landing, then on with the day */
         const then = () => {
-          if (R.errand) { const e = R.errand; R.errand = null; R.spin = 0; port.post({ t: "arrived", id: e.id }); return perform("Pointing", 1, "Pressing " + e.label, () => stand(rnd(2, 3))); }
           if (R.queued) return doQueued(); stand(rnd(0.8, 2), R.perch ? "Sitting on " + R.perch : "Landed on the floor");
         };
         R.st = "act"; play("Landing", { reps: 1, restart: true, speed: 2.2, fade: 0.2, done: then });
         say(R.perch ? "Landing on " + R.perch : "Landing");
+      }
+      /* the press (2026-12-25, the owner: "different, creative ways of clicking"): never the same way twice running. `at` is how far
+         into the move the button goes down — the page presses it then, so the move and the button read as one. */
+      const PRESSES: { clip: string; speed: number; at: number; spin?: number; line: string }[] = [
+        { clip: "Pointing", speed: 1.3, at: 260, line: "Pressing " },
+        { clip: "Jumping", speed: 1.5, at: 520, line: "Jumping on " },
+        { clip: "Landing", speed: 1.6, at: 140, line: "Stamping on " },
+        { clip: "Happy", speed: 1.3, at: 420, spin: 0.6, line: "A spin, and pressing " },
+        { clip: "Excited", speed: 1.4, at: 320, line: "Pressing with both hands: " },
+        { clip: "Wink", speed: 1.3, at: 300, line: "A wink, and pressing " },
+      ];
+      let lastPress = -1;
+      function pressIt() {
+        const e = R.errand; if (!e) return stand(1);
+        R.errand = null;
+        let i = Math.floor(Math.random() * PRESSES.length); if (i === lastPress) i = (i + 1) % PRESSES.length; lastPress = i;
+        const p = PRESSES[i]; R.spin = p.spin ? 1.2 : 0;
+        setTimeout(() => port.post({ t: "arrived", id: e.id }), p.at);
+        perform(p.clip, 1, p.line + e.label, () => stand(rnd(2, 3)), p.speed);
       }
       function doQueued() { const q = R.queued!; R.queued = null; perform(q.name, loopy(q.name) ? 2 : 1, q.msg || LINES[q.name]); }
 
@@ -647,7 +699,7 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
         if (S.reduce) return;
         if (listening) lastIn = now;
         R.tilt += ((listening && R.st !== "fly" ? 0.2 : 0) - R.tilt) * ease(dt * 5);
-        if (R.st === "idle" && (now - lastIn) / 1000 > M.nap) { R.st = "nap"; R.t = rnd(8, 14); play("Sleepy", { fade: 0.6 }); say("A short nap: nobody has touched the screen for " + M.nap + " s"); }
+        if (R.st === "idle" && (now - lastIn) / 1000 > M.nap) { R.st = "nap"; R.t = rnd(20, 40); play("Sleepy", { fade: 0.6 }); say("A short nap: nobody has touched the screen for " + M.nap + " s"); }
         if (R.st === "nap") { R.t -= dt; if (R.t <= 0) { lastIn = now; perform("Happy", 1, "Woke up by itself, carrying on"); } }
         if (R.scan.length && now > R.scan[0].t) R.scan.shift();
         let L: Look = null;
@@ -660,14 +712,14 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
         }
         if (R.st === "walk") {
           /* speeds up from a stand, slows into the stop; the steps keep time with the speed so the feet never slide */
-          const dx = R.tx - R.x, d = Math.abs(dx), vmax = (R.run ? 1.15 : M.walk) * R.h, acc = vmax * 4;
+          const dx = R.tx - R.x, d = Math.abs(dx), vmax = (R.errand ? 4 : R.run ? 1.15 : M.walk) * R.h, acc = vmax * 4;
           const want = Math.max(vmax * 0.2, Math.min(vmax, Math.sqrt(2 * acc * d)));
           R.v = Math.min(want, R.v + acc * dt);
           const step = R.v * dt;
           if (d <= Math.max(0.75, step)) { R.x = R.tx; R.v = 0; arrive(); }
           else {
             R.x += Math.sign(dx) * step; turnTo(Math.sign(dx) * 1.35, dt, 9);
-            if (curA) curA.timeScale = (R.run ? 1.15 : 1.3) * clamp(R.v / vmax, 0.4, 1);
+            if (curA) curA.timeScale = (R.errand ? 1.7 : R.run ? 1.15 : 1.3) * clamp(R.v / vmax, 0.4, 1);
           }
         } else if (R.st === "fly" && F) {
           F.t += dt; const k = Math.min(1, F.t / F.T), u = k * k * (3 - 2 * k);
@@ -706,7 +758,7 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
       function pose(dt: number, now: number) {
         if (neck) neck.quaternion.copy(neckQ0);
         eyes.forEach((e, i) => { if (eyeP0[i]) e.position.copy(eyeP0[i]); });
-        mixer?.update(S.reduce ? 0 : dt);
+        unpose(); mixer?.update(S.reduce ? 0 : dt); repose(dt);
         eLook.set(R.lp, R.ly, R.tilt); qLook.setFromEuler(eLook); neck?.quaternion.multiply(qLook);
         eyes.forEach((e) => { e.position.x += R.ly * 0.06; e.position.y -= R.lp * 0.05; });
         const t = now / 1000, hov = R.st === "hover";
@@ -723,13 +775,14 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
       }
 
       let sw = 0, shh = 0, spr = 0, spad = 0;
-      function size() {
+      /* force: back from the background the graphics may have been let go or left at another size, whatever we last asked for */
+      function size(force?: boolean) {
         const w = W(), h = H(); R.h = M.size(w, h); showLabel();
-        const p = pr(); if (w === sw && h === shh && p === spr && S.pad === spad) return;
-        const first = !sw, moved = w !== sw || h !== shh || S.pad !== spad; sw = w; shh = h; spr = p; spad = S.pad;
+        const p = pr(); if (!force && w === sw && h === shh && p === spr && S.pad === spad) return;
+        const first = !sw, shifted = w !== sw || h !== shh || S.pad !== spad; sw = w; shh = h; spr = p; spad = S.pad;
         renderer.setPixelRatio(p); renderer.setSize(w, h, false); FX.pr(renderer.getPixelRatio());
         cam.right = w; cam.bottom = -h; cam.updateProjectionMatrix();
-        if (!moved) return;
+        if (!shifted) return;
         const [x0, x1] = M.xr(w, h, R.h); R.x = clamp(R.x, x0, x1);
         if (!first && !onFloor()) { R.y = fy(); R.perch = ""; F = null; stand(1); }
       }
@@ -737,12 +790,12 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
       /* the frame loop: it sleeps while the robot is off or out of sight, and steps its quality down on a slow device:
          fewer pixels first, then 30 frames a second */
       const raf = typeof requestAnimationFrame === "function" ? (f: FrameRequestCallback) => requestAnimationFrame(f) : (f: FrameRequestCallback) => setTimeout(() => f(performance.now()), 16);
-      let queued = false, last = 0, skip = false, beat = 0, stWas = "", stSince = 0, rescued = 0;
+      let queued = false, last = 0, skip = false, half = false, beat = 0, stWas = "", stSince = 0, rescued = 0;
       function schedule() { if (!queued && S.pet && S.vis) { queued = true; raf(frame); } }
       function watch(gap: number, now: number) {
         Q.frames++; if (!Q.f0) Q.f0 = now; if (now - Q.f0 >= 1000) { Q.fps = Math.round(Q.frames * 1000 / (now - Q.f0)); Q.frames = 0; Q.f0 = now; }
         if (gap > 250) return;
-        Q.n++; if (gap > (Q.cap ? 45 : 27)) Q.slow++;
+        Q.n++; if (gap > (half ? 45 : 27)) Q.slow++;
         if (!Q.t0) Q.t0 = now; if (now - Q.t0 < 2000) return;
         const f = Q.slow / Q.n; Q.n = Q.slow = 0; Q.t0 = now;
         if (!inWorker) { const b = Q.busy ? Q.work > 3 : Q.work > 6; if (b !== Q.busy) { Q.busy = b; Q.cap = Q.tier >= 3 || Q.busy; return; } }
@@ -772,7 +825,8 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
         if (!S.pet || !S.vis) { last = 0; return; }
         schedule();
         if (now < S.hold) { last = 0; return; } /* stepping aside for the app; carries on from where it was */
-        if (Q.cap && (skip = !skip)) return;
+        half = Q.cap || R.st === "nap" || (R.st === "idle" && !listening);   // standing about or asleep: half the frames look the same and cost half
+        if (half && (skip = !skip)) return;
         const gap = last ? now - last : 16.7; last = now;
         if (now - beat > 2000) { beat = now; port.post({ t: "beat" }); }
         if (R.st !== stWas) { stWas = R.st; stSince = now; }

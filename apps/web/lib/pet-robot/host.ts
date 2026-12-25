@@ -10,6 +10,7 @@
  * it is stopped and started again on a fresh canvas — twice at most; then it rests for this visit and the app carries on.
  * On this thread it steps aside for every tap and key (that frame is all the app's) and for 300 ms after any busy moment.
  */
+import { onReturn } from "@/lib/resume";
 import { OUTFITS, type Outfit, type PetPace, type PetSize } from "@/lib/petRobot";
 import type { EnginePort, FromEngine, Look, PetEnv, PetFile, PetMode, PetStats, ReactKind, ToEngine } from "./types";
 
@@ -17,7 +18,7 @@ export type PetState = "loading" | "ready" | "resting" | "failed";
 export type PetHost = {
   mode: (k: PetMode) => void; wear: (o: Outfit, why?: string) => void; size: (v: PetSize) => void; pace: (v: PetPace) => void;
   react: (kind: ReactKind, x: number, y: number, label?: string) => void; perform: (name: string) => void;
-  /** Madz: go to (x, y) (its feet), point; resolves when it is there — or after 7 s whatever happens */
+  /** Madz: go to (x, y) (its feet), point; resolves when it is there — or after 4.5 s whatever happens */
   visit: (x: number, y: number, label: string) => Promise<void>;
   /** Madz is listening: stop on the spot and do nothing else (true), or carry on with its day (false) */
   listen: (on: boolean) => void;
@@ -50,10 +51,10 @@ export function startPetRobot(box: HTMLElement, first: { mode: PetMode; want: Ou
   const freshCanvas = () => {
     box.querySelector("canvas")?.remove();
     const c = document.createElement("canvas");
-    c.setAttribute("aria-hidden", "true"); c.style.cssText = "display:block;width:100%;height:100%;pointer-events:none";
+    c.setAttribute("aria-hidden", "true"); c.style.cssText = "display:block;width:100%;height:100%;pointer-events:none;object-fit:cover;object-position:0 100%";   // never stretched: a drawing of another size is cropped until the next one
     box.appendChild(c); return c;
   };
-  let canvas = freshCanvas();
+  let canvas = freshCanvas(), owed = false, shownAt = -1e9;   // owed: it lost its graphics while hidden and starts again on the return
 
   /* the phone's tab bar: the robot walks above it, never over its buttons */
   const pad = () => {
@@ -114,8 +115,11 @@ export function startPetRobot(box: HTMLElement, first: { mode: PetMode; want: Ou
     try { old.send({ t: "kill" }); } catch { /* gone */ }
     old.kill?.();
     canvas = freshCanvas();
-    if (++restarts > 2) { canvas.remove(); setState("resting"); return; }
-    setTimeout(() => { if (!port && !stopped) start(); }, 1500);
+    /* iOS takes the graphics away from a page in the background: that is not the robot's fault, and does not count */
+    const background = document.hidden || performance.now() - shownAt < 6000;
+    if (!background && ++restarts > 2) { canvas.remove(); setState("resting"); return; }
+    if (document.hidden) { owed = true; return; }
+    setTimeout(() => { if (!port && !stopped) start(); }, background ? 300 : 1500);
   }
   /* drawing: a frame at least every 12 s; loading: some progress at least every 25 s */
   const dog = setInterval(() => {
@@ -129,7 +133,16 @@ export function startPetRobot(box: HTMLElement, first: { mode: PetMode; want: Ou
   try { longObs = new PerformanceObserver((l) => { if (l.getEntries().some((e) => e.duration > 50)) stepAside(300); }); longObs.observe({ type: "longtask" }); } catch { longObs = null; }
 
   const vis = () => { lastBeat = performance.now(); send({ t: "vis", v: !document.hidden && !paused }); };
-  const view = () => { send({ t: "view", W: box.clientWidth || innerWidth, H: box.clientHeight || innerHeight, dpr: devicePixelRatio || 1, pad: pad() }); snapSoon(); };
+  const view = (force?: boolean) => { if (document.hidden) return; send({ t: "view", W: box.clientWidth || innerWidth, H: box.clientHeight || innerHeight, dpr: devicePixelRatio || 1, pad: pad(), force }); snapSoon(); };
+  /* Squashed after the app was minimised and opened again (2026-12-25, the owner's iPad). iOS gives the page other sizes while
+     it is away and does not always say "resize" when it puts the right one back, so the drawing stayed at the wrong shape
+     and was stretched into the box. Now the box itself is watched, sizes are not read while hidden, and after a return (or
+     a turn of the device) it is measured again as the page settles — the first times whether or not it seems changed. */
+  let settles: ReturnType<typeof setTimeout>[] = [];
+  const settle = () => { settles.forEach(clearTimeout); settles = [[0, true], [150, false], [500, true], [1400, false]].map(([ms, f]) => setTimeout(() => view(f as boolean), ms as number)); };
+  const onVis = () => { if (document.hidden) { vis(); return; } shownAt = lastBeat = performance.now(); settle(); if (owed) { owed = false; start(); } };
+  const onView = () => view(), sizes = typeof ResizeObserver === "function" ? new ResizeObserver(onView) : null;
+  let offReturn: (() => void) | null = null;
 
   /* the measure: after a burst of changes it waits for 350 ms of quiet and at least 1.5 s since the last one, then for an idle
      moment — never between a tap and its frame — and stops early if the moment runs out */
@@ -202,8 +215,8 @@ export function startPetRobot(box: HTMLElement, first: { mode: PetMode; want: Ou
     lastBeat = performance.now();
     if (!begun) {
       begun = true;
-      addEventListener("resize", view, { passive: true });
-      document.addEventListener("visibilitychange", vis);
+      addEventListener("resize", onView, { passive: true }); addEventListener("orientationchange", settle); addEventListener("pageshow", settle); sizes?.observe(box);
+      document.addEventListener("visibilitychange", onVis); offReturn = onReturn(vis, "robot");   // the app first, then the 3-D
       addEventListener("pointermove", onMove, { capture: true, passive: true });
       addEventListener("pointerdown", onDown, { capture: true, passive: true });
       document.documentElement.addEventListener("pointerleave", onLeave, { passive: true });
@@ -227,7 +240,7 @@ export function startPetRobot(box: HTMLElement, first: { mode: PetMode; want: Ou
     perform: (name) => send({ t: "perform", name }),
     visit: (x, y, label) => new Promise<void>((res) => {
       if (!port) return res();
-      const id = ++errandNo, t = setTimeout(() => { errands.delete(id); res(); }, 7000);
+      const id = ++errandNo, t = setTimeout(() => { errands.delete(id); res(); }, 4500);
       errands.set(id, () => { clearTimeout(t); res(); });
       send({ t: "visit", x, y, id, label });
     }),
@@ -242,7 +255,8 @@ export function startPetRobot(box: HTMLElement, first: { mode: PetMode; want: Ou
     stop: () => {
       if (stopped) return; stopped = true;
       clearInterval(dog); clearTimeout(snapT); clearTimeout(pendT); longObs?.disconnect(); watcher.disconnect();
-      removeEventListener("resize", view); document.removeEventListener("visibilitychange", vis);
+      removeEventListener("resize", onView); removeEventListener("orientationchange", settle); removeEventListener("pageshow", settle); sizes?.disconnect(); settles.forEach(clearTimeout);
+      document.removeEventListener("visibilitychange", onVis); offReturn?.();
       removeEventListener("pointermove", onMove, { capture: true }); removeEventListener("pointerdown", onDown, { capture: true });
       document.documentElement.removeEventListener("pointerleave", onLeave); removeEventListener("keydown", onKey, { capture: true });
       removeEventListener("scroll", onScroll, { capture: true });

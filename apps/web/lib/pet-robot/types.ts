@@ -23,7 +23,7 @@ export type ToEngine =
   | { t: "init"; canvas: HTMLCanvasElement | OffscreenCanvas; s: PetEnv }
   | { t: "dom"; rects: Float32Array; perches: Perch[] }
   | { t: "look"; v: Look; lid: boolean }
-  | { t: "view"; W: number; H: number; dpr: number; pad: number }
+  | { t: "view"; W: number; H: number; dpr: number; pad: number; force?: boolean }
   | { t: "vis"; v: boolean }
   | { t: "pet"; on: boolean }
   | { t: "mode"; k: PetMode }
