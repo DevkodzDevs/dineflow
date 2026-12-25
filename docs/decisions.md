@@ -259,3 +259,10 @@ detail.)
   day's circle and pill; the words being heard are no longer shown. [madz.md](sections/madz.md)
 - 2026-12-24 — **Madz speaks warmly and clearly, not acted** (owner: "more beautiful, clear pronunciation"): calmer directions, finer sound, a light polish for
   small speakers. Voices offered: Janani (default), Gayathri, Sumadhura; the owner has yet to choose. [madz.md](sections/madz.md)
+- 2026-12-25 — **Madz switches itself off after 3 minutes with nothing asked, and when the app was away for more than 25 seconds** (owner: "it must not disturb
+  the iPad's other apps"). Reverses 10 minutes (2026-12-24). [madz.md](sections/madz.md)
+- 2026-12-25 — **Madz never presses, by voice, what deletes, cancels, refunds, takes money, confirms or signs out.** Everything else on the screen it may press
+  (owner: "it must do nearly everything itself"). [madz.md](sections/madz.md)
+- 2026-12-25 — **The robot lies down or sits to sleep, never standing** (owner). [pet-robot.md](sections/pet-robot.md)
+- 2026-12-25 — **After the app is reopened, its parts re-read in turns, the screen first** — the bell, chat and version check come up to 4 s later.
+  [shell-and-nav.md](sections/shell-and-nav.md)

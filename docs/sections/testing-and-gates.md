@@ -1390,3 +1390,17 @@ nothing over). Gates: lint 0/0, typecheck, **1118 tests in 110 files**, build (5
   before sign-in — set `df-theme` in the page, then the attributes (Theme.tsx's observer reads the cookie); the till's dish
   button is covered by its `+` disc — call `click()` on it in the page.
 - Gates: lint 0/0, typecheck, **1144 tests in 114 files**, build clean.
+
+## Madz round 8 (2026-12-25, local staging, Docker)
+
+- `talk` 8/8 (misheard Pulse with no server call, take an order at a table, dishes, Send to kitchen, second double tap closes the
+  microphone), `kit` 10/10 (start / ready / served with misheard words, parcel, back, Expenses, three refusals, a button by name),
+  `misc` 8/8 (sound player asleep, microphone let go on minimise, off after a minute away, no wake lock), `hide` 15/15 (not on the four
+  pictures), `wide` 9/9 (1920, 1440, 1194, 834, 412, 768×1024, 844×390, restaurant and hotel), four themes by eye.
+- `back`: an iOS-like return (passing sizes while hidden) leaves the old code's robot at 0.49 of its right shape, the new at 1.0.
+- Frame rate 60 with the robot on and off, no long tasks.
+- Probe traps: a sentence "said" within 0.6 s of Madz's own voice is dropped on purpose (the echo guard) — wait 700 ms; the app
+  puts its own theme back — pin `data-theme` / `data-palette` (paper + royal, dark + ember) and read back a colour.
+- Gates: lint 0/0, typecheck, **1203 tests in 122 files**, build clean.
+- Worktree trap: with `node_modules` linked to the main folder, `@dineflow/shared` is the **main folder's** copy; `login.test.ts` failed
+  until it was aliased to this tree's `packages/shared/src/index.ts`.

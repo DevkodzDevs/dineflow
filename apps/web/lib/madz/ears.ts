@@ -58,7 +58,7 @@ export const borrowedSafari = (ua: string) => /CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|GS
 
 /**
  * When is someone speaking? Fed the loudness (0–1) many times a second. It learns how loud the room is, so a busy kitchen's
- * hum is not a voice: a voice is well above the room for 120 ms; it has ended after 900 ms of no voice.
+ * hum is not a voice: a voice is well above the room for 120 ms; it has ended after 650 ms of no voice.
  */
 export function makeVad() {
   let room = 0.01, up = 0, down = 0, on = false, began = 0;
@@ -71,12 +71,12 @@ export function makeVad() {
       return null;
     }
     if (level > Math.max(0.014, room * 1.8)) down = 0; else if (!down) down = now;
-    if ((down && now - down >= 900) || now - began >= 12000) { on = false; up = 0; return "end"; }
+    if ((down && now - down >= 650) || now - began >= 12000) { on = false; up = 0; return "end"; }
     return null;
   };
 }
 
-export function openEars(ev: EarEvents, opt: { lang: () => "en" | "ta"; cloud: () => Promise<boolean> }): Ears {
+export function openEars(ev: EarEvents, opt: { lang: () => "en" | "ta"; cloud: () => Promise<boolean>; /** are these words already a whole ask? then it does not wait for more */ full?: (t: string) => boolean }): Ears {
   let open = true, wanted = false, stopNow: (() => void) | null = null, own = !!Ctor() && !borrowedSafari(navigator.userAgent), run = 0;
   /** the microphone, kept from the first sentence to `close` */
   let held: MediaStream | null = null;
@@ -108,7 +108,7 @@ export function openEars(ev: EarEvents, opt: { lang: () => "en" | "ta"; cloud: (
       quick = 0; words = t;
       if (!voiced) { voiced = true; ev.onVoice(); }
       ev.onWords(t.trim());
-      window.clearTimeout(settle); settle = window.setTimeout(commit, done ? 350 : 1500);   // a pause for breath is not the end
+      window.clearTimeout(settle); settle = window.setTimeout(commit, done ? 220 : opt.full?.(t) ? 700 : 1250);   // a pause for breath is not the end
     };
     r.onerror = (e) => {
       if (!live()) return;

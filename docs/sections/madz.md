@@ -4,7 +4,7 @@
 **Files** `components/shell/MadzTalk.tsx` (the double tap) · `components/shell/MadzBubble.tsx` (the bubble, its own chunk) ·
 `components/shell/MadzListen.tsx` (the one wave) · `lib/madz/say.ts` (+ `.test.ts`, how each word is pronounced) · `lib/madz/ears.ts` (+ `.test.ts`) · `lib/madz/sound.ts` · `lib/madz/eleven.ts` (server only, + `.test.ts`) ·
 `components/shell/MadzFace.tsx` (its face, shared with Assist) · `lib/madz/link.ts` (+ `.test.ts`, working with Assist) ·
-`lib/madz/commands.ts` (+ `.test.ts`) · `lib/madz/run.ts` · `lib/madz/press.ts` (the robot presses a button) ·
+`lib/madz/commands.ts` (+ `.test.ts`) · `lib/madz/understand.ts` (+ `.test.ts`, any wording) · `lib/madz/quick.ts` (answers with no server) · `lib/madz/may.ts` (which screens this person has) · `lib/madz/run.ts` · `lib/madz/press.ts` (the robot presses a button) ·
 `lib/madz/voice.ts` (+ `.test.ts`) · `lib/madz/reply.ts` (the reply language) · `lib/madz/tamil.ts` (+ `.test.ts`, dates in
 Tamil words) · `lib/madz/ai.ts` · `app/api/madz/route.ts` · one line in `PetRobot.tsx` · the `.mz-*` and `.madz-*`
 styles at the end of `app/globals.css` · the *Madz replies in* and *Madz's voice* rows in `RobotControls.tsx` · the Madz parts of `components/assist/Assist.tsx` · three `data-kot-*` attributes on the Kitchen ticket (`KitchenClient.tsx`)
@@ -29,7 +29,7 @@ listening, ask after ask, with no more taps:
 | the wave, slow and a little smaller | **10 s** with nobody speaking: the robot goes about its day. The microphone is still on; speak and it stops where it is |
 | the bars sink into dots and fade | switched off |
 
-With nothing asked for **10 minutes** it switches itself off. The answer is short — "Yes! Table 7 is clean and free.", "ஆமாங்க! Bill 23 paid ஆயிடுச்சு." — shown
+With nothing asked for **3 minutes**, or when the app was in the background for more than **25 seconds**, it switches itself off (2026-12-25). The answer is short — "Yes! Table 7 is clean and free.", "ஆமாங்க! Bill 23 paid ஆயிடுச்சு." — shown
 **and spoken**. It answers in the **reply language** the person picked:
 
 | Reply language | Answers in | The mic listens in |
@@ -50,6 +50,11 @@ When you ask it to *do* something on the screen, the robot flies to that button,
 | --- | --- |
 | "send this order to kitchen", "கிச்சனுக்கு அனுப்பு", "kitchen-ku anuppu" | on the till: presses **Send to kitchen** (an empty ticket: "add dishes first"; not on the till: "open the order first") |
 | "start cooking T7", "T2 order is ready", "order 650 served", "ஆர்டர் 650 சர்வ் பண்ணியாச்சு" | opens the Kitchen board if needed and presses **Start cooking / Food ready / Served** on that ticket. No table or order named and more than one waiting: "Which one? T7, T11…". Nothing in that column for it: says so |
+| "table 4 la order edu", "take order for table 7", "T4 order" | goes to the floor and presses that table's card: a free table opens the till, a busy one its order |
+| "parcel order edu", "new parcel" | presses **New parcel** |
+| on the till: "two chicken biryani and one coffee", "rendu idli podu" | finds each dish among the till's tiles by its sound and presses it that many times; a dish with sizes asks which |
+| "press Print", "add guest button click pannu" | the button with those words on the screen in front — never one in `NEVER` (below) |
+| "go back", "scroll down", "மேல போ" | does it |
 | "join table 4 and 5", "டேபிள் 4 டேபிள் 5 ஜாயின் பண்ணு" | merges table 5's open order into table 4's (one order, one bill); if one or both are free it says so |
 | "create 4 tables on the first floor", "முதல் மாடியில் 5 டேபிள்" | adds that many tables in that area, named in the property's own style, 4 seats unless told |
 | "is bill 23 paid?", "பில் 23 பே ஆச்சா", "bill 23 pay aayiducha" | paid / part-paid / unpaid / voided |
@@ -60,6 +65,10 @@ When you ask it to *do* something on the screen, the robot flies to that button,
 
 Anything else goes to the model (`lib/madz/ai.ts`) **only** when the AI key works and the property has the `ai` add-on; the model
 may only pick one of the same commands. With no working key (launch.md A13) the rules above still work.
+
+**Never pressed by voice** (`NEVER` in press.ts): anything that deletes, voids, refunds, cancels, takes or gives money, confirms,
+approves, signs out, closes, runs the night audit… Madz says "that one is for your own finger". A misheard word must not be able
+to do what cannot be undone. Add a new dangerous button's word there.
 
 ## With Assist (2026-12-24)
 
@@ -110,7 +119,7 @@ is exactly as it was. If the robot never answers a hand-over (it went away, the 
   will not change (`forGood` in eleven.ts: 401/402/403, or a 400 about the plan, the key, quota or the account) and log the
   service's own reason (`refusal`: its `detail` status and message, keys cut out). The ears are
   shut while Madz thinks and speaks, and while the page is in the background. The recorder **keeps the microphone** from the
-  double tap to `close` (double tap off, 10 min, a refusal) or until the page is hidden (a locked screen lets it go at once, and the
+  double tap to `close` (double tap off, 3 min with nothing asked, more than 25 s away, a refusal) or until the page is hidden (a locked screen lets it go at once, and the
   sound session with it — `route("off")`, lib/audioSession.ts): a pause only mutes its track (`enabled = false`), and it asks the
   device again only if the track ended (`micLive` — a call took it). 2026-12-25, the owner: Chrome on the iPad showed its
   "microphone allowed" banner after every answer, because every sentence asked for the microphone afresh. The browser's own
@@ -126,9 +135,19 @@ is exactly as it was. If the robot never answers a hand-over (it went away, the 
   orders, bills or KOTs and no number → the summary; a screen's name with *see / kaami / paaru / பார் / காமி* opens it; a word in
   between ("அப்புறம்", "okay") → what Madz can do; "thank you / நன்றி" → `thanks`. None of the new ones count as overheard asks
   (`meantForMadz`). What is still not understood goes to the model (Assist's key) and then to Assist.
+- **Any wording** (`understand`, 2026-12-25 — the owner: "go to Pulse menu" had gone to Assist). Before `parse`: asks about the
+  screen in front (order, parcel, press, back, scroll). After it: misheard words are put right by sound (`HEARD` for the known
+  ones, else the distance between the words' consonants; Tamil letters are read as sounds, so "பல்ஸ்" = "palse" = Pulse) and the
+  sentence is read again; then a screen's name in a short sentence; on the till, dishes. A new screen: add it to `SCREENS`/`MORE` in
+  commands.ts and its misheard forms to `HEARD`. A real question (`ASKS`: which, why, how, sold…) still goes to Assist.
+- **At once.** Opening a screen, pressing a button and small talk are answered in the page (`quick.ts`) with no server call;
+  `may` (from `app/(app)/layout.tsx`, the person's own menu) decides which screens. The sentence counts as finished after 220 ms
+  when the browser says so, 700 ms when it is already a whole ask, 1.25 s otherwise; the recorder after 650 ms of silence. The words
+  of the answer do not wait for the voice longer than 350 ms.
 - **Overheard talk.** While the robot is about its day (the small slow wave), people nearby are talking to each other:
-  `meantForMadz` lets through only an ask with its name, a table, an order, a bill, a room or a screen to open. "I am ready" or
-  "pass me the salt" moves nothing.
+  `overheard` (understand.ts) lets through what `meantForMadz` does — its name, a table, an order, a bill, a room or a screen to
+  open — and, since 2026-12-25, the same with misheard words when it is short and names what to act on ("order 672 is redy",
+  "parcel order edu"). "I will be redy by five" or "pass me the salt" moves nothing.
 - **Words popped as spoken.** `speak(say, en, lang, onProgress)` reports how far the voice has got: from the real voice's letter times (`saidAt`), or the voice's word marks
   (`onboundary`) when it gives them, else from the time (many online voices give none; about 62 ms a character in English, 85 in
   Tamil, held at 96 % until the voice ends). With the voice off the words light at reading pace.
@@ -163,7 +182,7 @@ is exactly as it was. If the robot never answers a hand-over (it went away, the 
   `en` always English (the voice's fallback), `act` a button to press.
 - **The press** (`press.ts`, in the page): finds the button by its data attribute — the till's `[data-send]`, a Kitchen ticket's
   `[data-kot-stage][data-kot-order][data-kot-table]` and its `[data-kot-go]` — scrolls it into view, sends the robot there
-  (`host.visit(x, y, label)`; the engine flies, lands, points and answers `arrived`, or 7 s pass), gives the button a small press,
+  (`host.visit(x, y, label)`; the engine flies, lands, presses and answers `arrived`, or 4.5 s pass), gives the button a small press,
   and calls its `click()`. Then it watches whether the screen really changed (the ticket left its column, the till moved on) and
   says so honestly — "I pressed it, but nothing moved" when it did not. The button's own checks, offline queue and toasts apply.
 - **The hands** (`run.ts`): every read and both writes run with the person's own Supabase client, so the database rules, the role
@@ -223,7 +242,7 @@ is exactly as it was. If the robot never answers a hand-over (it went away, the 
   function, a table the person may already write, or **the real button on the screen**; it is listed here and in decisions.md.
 - A new button Madz presses gets a stable data attribute on the screen (additive) and a line in this note.
 - Records are data. Nothing read from the database is ever taken as an instruction.
-- The microphone is never on without a sign on the screen (the wave), and never for ever (10 minutes).
+- The microphone is never on without a sign on the screen (the wave), and never for ever (3 minutes).
 - No text box, language or speaker button on the bubble. Keep it in tokens, small (max 300 px wide), above the robot (z-40); keep the robot's hit box narrow.
 - Anything in the bubble that loops moves only transform or opacity (design-system.md).
 - An answer sounds like a cheerful colleague, not a report: short sentences, no dash, no "#", no semicolon (they are read aloud).

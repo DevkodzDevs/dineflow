@@ -9,8 +9,9 @@
  */
 
 export type Screen = { path: string; name: string };
-/** the buttons Madz can press: the till's Send to kitchen, and a kitchen ticket's Start / Food ready / Served */
-export type Press = "send" | "start" | "ready" | "serve";
+/** what Madz can press: the till's Send to kitchen, a kitchen ticket's Start / Food ready / Served, a table to take its order,
+    Parcel, a dish on the till, any other button by its name, and back / scroll (lib/madz/press.ts) */
+export type Press = "send" | "start" | "ready" | "serve" | "order" | "parcel" | "dish" | "tap" | "back" | "down" | "up";
 /** The language Madz answers in: English, pure Tamil, or Tamil with the English words left in English (how people talk here). */
 export type Lang = "en" | "ta" | "mix";
 /** What the person picked (2026-12-24): one of those, or Auto — answer in the language the ask came in. */
@@ -26,6 +27,55 @@ export const langOf = (said: string): "en" | "ta" =>
  *  spoken here (Mix), since that is how the asks come in. */
 export const replyLang = (pref: ReplyPref, said: string): Lang => pref !== "auto" ? pref : langOf(said) === "ta" ? "mix" : "en";
 
+/** The rest of the menu (2026-12-25: "go to Pulse" went to Assist, because only fifteen screens were known). */
+const MORE: { path: string; name: string; words: RegExp }[] = [
+  { path: "/pulse", name: "Pulse", words: /\b(pulse|waiting list|waitlist|queue)\b|பல்ஸ்|பல்சு?/ },
+  { path: "/pulse/qr", name: "Join by QR", words: /\b(join by qr|queue qr)\b/ },
+  { path: "/online-orders", name: "Online orders", words: /\b(online orders?|swiggy|zomato)\b|ஆன்லைன் ஆர்டர்/ },
+  { path: "/online-orders/payouts", name: "Payouts", words: /\bpayouts?\b/ },
+  { path: "/customers", name: "Customers", words: /\bcustomers?\b|கஸ்டமர்|வாடிக்கையாளர்/ },
+  { path: "/kitchen/board", name: "Order board", words: /\border board\b|ஆர்டர் போர்ட/ },
+  { path: "/invoices", name: "Invoices", words: /\binvoices?\b|இன்வாய்ஸ்/ },
+  { path: "/inventory/leaks", name: "Leaks", words: /\b(stock leaks?|leaks)\b/ },
+  { path: "/labour", name: "Labour", words: /\blabou?r\b/ },
+  { path: "/proof", name: "Proof of business", words: /\bproof(?: of business)?\b/ },
+  { path: "/neighbours", name: "Neighbours", words: /\bneighbou?rs\b/ },
+  { path: "/channels", name: "Channels", words: /\bchannels\b/ },
+  { path: "/tax", name: "Tax & GST", words: /\b(tax|gst)\b/ },
+  { path: "/tomorrow", name: "Tomorrow", words: /\btomorrow\b/ },
+  { path: "/scan", name: "Scan", words: /\bscan(?:ner)?\b|ஸ்கேன்/ },
+  { path: "/facilities", name: "Facilities", words: /\bfacilit(?:y|ies)\b/ },
+  { path: "/connections", name: "Connections", words: /\bconnections?\b/ },
+  { path: "/intelligence", name: "Intelligence", words: /\bintelligence\b/ },
+  { path: "/controls", name: "Cash & controls", words: /\b(cash (?:and |& )?controls?|cash ?up)\b/ },
+  { path: "/audit", name: "Audit trail", words: /\b(audit trail|audit)\b/ },
+  { path: "/frontdesk/night-audit", name: "Night audit", words: /\bnight audit\b|நைட் ஆடிட்/ },
+  { path: "/security", name: "Security", words: /\bsecurity\b/ },
+  { path: "/chain", name: "Outlets", words: /\b(outlets|branches)\b/ },
+  { path: "/payroll", name: "Payroll", words: /\b(payroll|salary|sambalam)\b|சம்பளம்/ },
+  { path: "/expenses", name: "Expenses", words: /\b(expenses?|selavu)\b|செலவு/ },
+  { path: "/tasks", name: "Checklists", words: /\bcheck ?lists?\b/ },
+  { path: "/cleaning", name: "Cleaning", words: /\bcleaning (?:list|page|screen|board|menu)\b/ },
+  { path: "/work-records", name: "Work records", words: /\bwork records?\b/ },
+  { path: "/work", name: "Work", words: /\bwork (?:list|page|screen|board|menu)\b|\bopen work\b/ },
+  { path: "/lock", name: "Display lock", words: /\bdisplay lock\b/ },
+  { path: "/files", name: "File Manager", words: /\b(file manager|files)\b/ },
+  { path: "/bar", name: "Bar", words: /\bbar\b/ },
+  { path: "/corner", name: "Staff corner", words: /\b(staff corner|games)\b/ },
+  { path: "/me", name: "My profile", words: /\b(my )?profile\b/ },
+  { path: "/voice", name: "Feedback", words: /\b(feedback|complaints)\b/ },
+  { path: "/help", name: "Help & support", words: /\b(help (?:and |& )?support|support)\b/ },
+  { path: "/chat", name: "Chat", words: /\bchat\b|சாட்/ },
+  { path: "/home", name: "My day", words: /\bmy day\b/ },
+  { path: "/orders/phone", name: "Phone order", words: /\bphone orders?\b/ },
+  { path: "/settings/printers", name: "Printers", words: /\bprinters?\b|பிரிண்டர்/ },
+  { path: "/settings/screens", name: "Screens", words: /\b(?:settings screens|tv screens)\b/ },
+  { path: "/settings/signage", name: "TV signage", words: /\bsignage\b/ },
+  { path: "/settings/table-qr", name: "Table QR", words: /\btable qr\b/ },
+  { path: "/settings/room-qr", name: "Room QR", words: /\broom qr\b/ },
+  { path: "/settings/booking-page", name: "Booking page", words: /\bbooking page\b/ },
+  { path: "/settings/storefront", name: "Storefront", words: /\bstore ?front\b/ },
+];
 /** The screens Madz can open, and the words for each (English, Tanglish, Tamil script). */
 export const SCREENS: { path: string; name: string; words: RegExp }[] = [
   { path: "/orders", name: "Orders", words: /\b(orders?|till|pos)\b|ஆர்டர்/ },
@@ -43,7 +93,19 @@ export const SCREENS: { path: string; name: string; words: RegExp }[] = [
   { path: "/staff", name: "Staff", words: /\bstaff\b|ஸ்டாஃப்|ஊழியர்/ },
   { path: "/settings", name: "Settings", words: /\bsettings?\b|செட்டிங்/ },
   { path: "/dashboard", name: "Control room", words: /\b(dashboard|home|control room)\b|டாஷ்போர்டு|முகப்பு/ },
+  ...MORE,
 ];
+/** words that name no screen by themselves when another one is named: "Pulse menu", "orders page" */
+const PLAIN = /^(?:menu|மெனு)$/;
+/** the screen a sentence names: the longest name in it wins ("online orders" over "orders", "Pulse menu" is Pulse) */
+export function screenIn(t: string): { path: string; name: string; at: string; more: boolean } | null {
+  let best: { path: string; name: string; at: string; more: boolean } | null = null;
+  for (const s of SCREENS) {
+    const at = s.words.exec(t)?.[0]; if (!at) continue;
+    if (!best || (PLAIN.test(best.at) && !PLAIN.test(at)) || (!PLAIN.test(at) && at.length > best.at.length)) best = { path: s.path, name: s.name, at, more: MORE.includes(s) };
+  }
+  return best;
+}
 
 export type Cmd =
   | { k: "go"; path: string; name: string }
@@ -53,7 +115,7 @@ export type Cmd =
   | { k: "room"; no: string }
   | { k: "table"; name: string }
   /** press a button on the screen, the way a person would: the robot goes to it and presses it (lib/madz/press.ts) */
-  | { k: "press"; what: Press; table?: string; order?: number }
+  | { k: "press"; what: Press; table?: string; order?: number; label?: string; items?: { name: string; qty: number }[] }
   | { k: "summary" }
   | { k: "help" }
   /** a number said on its own ("102", "one zero two"): a room, a table or a bill — run.ts looks for each in turn */
@@ -113,7 +175,7 @@ const tableRefs = (t: string): string[] => {
 
 const JOIN = /\b(join|merge|combine|club|serthu|serkka|sethu|joint)\b|சேர்|இணை|ஜாயின்|மெர்ஜ்/;
 const MAKE = /\b(create|add|make|new|set ?up|podu|pottu|uruvaakku)\b|உருவாக்கு|க்ரியேட்|போடு|சேர்க்க|புதிய|ஆட்/;
-const GO = /\b(open|go|show|take me|navigate|po|poi|kaattu|kattu|thira)\b|போ|காட்டு|திற|ஓபன்|செல்/;
+export const GO = /\b(open|go|show|take me|navigate|po|poi|kaattu|kaatu|kattu|kaami|thira)\b|போ|காட்டு|திற|ஓபன்|செல்/;
 const SUMMARY = /\b(what'?s happening|what is happening|what'?s going on|status|update|summary|overview|how (are|is) (we|things|it) (doing|going)|enna nadakuthu|enna nadakkudhu|nilavaram)\b|என்ன நடக்குது|என்ன நடக்கிறது|நிலவரம்|சுருக்கம்/;
 const HELP = /^(help|hi|hello|hey|vanakkam|madz)\b|வணக்கம்|உதவி/;
 /** Madz's name as the ears write it (2026-12-25: the owner's "Madz" came back as "Maths") */
@@ -140,12 +202,13 @@ function ticketRef(t: string): { table?: string; order?: number } {
   return tb ? { table: tb[1].toUpperCase() } : {};
 }
 
+/** the words of an ask, small letters, numbers as digits; "hey Madz, …": the name and a greeting in front are not part of it */
+export const clean = (said: string) => digits(said.toLowerCase().replace(/[.,!?।]/g, " ")).replace(new RegExp(`^(?:(?:hi|hello|hey|ok|okay)\\s+)?(?:${NAME.source})\\s*`), "").trim();
+
 /** What was said, as one command. */
 export function parse(said: string): Cmd {
-  const all = digits(said.toLowerCase().replace(/[.,!?।]/g, " "));
-  if (!all) return { k: "unknown" };
-  // "hey Madz, …": the name and a greeting in front are not part of the ask
-  const t = all.replace(new RegExp(`^(?:(?:hi|hello|hey|ok|okay)\\s+)?(?:${NAME.source})\\s*`), "").trim();
+  if (!said.replace(/[.,!?।]/g, " ").trim()) return { k: "unknown" };
+  const t = clean(said);
   if (!t || (NAME.test(t) && t.split(" ").length === 1) || FILLER.test(t)) return { k: "help" };
   if (THANKS.test(t) && t.split(" ").length <= 4 && !/\d/.test(t)) return { k: "thanks" };
 
@@ -164,6 +227,8 @@ export function parse(said: string): Cmd {
   if (bill) return { k: "bill", no: Number(bill[1]) };
   const room = /(?:\broom|ரூம்|அறை)\s*(?:no\.?|number|#)?\s*([a-z]?\d{1,4}[a-z]?)\b/.exec(t);
   if (room) return { k: "room", no: room[1].toUpperCase() };
+  const screen = screenIn(t);
+  if (screen && GO.test(t) && screen.at.includes(" ")) return { k: "go", path: screen.path, name: screen.name };   // "open order board", "show room qr": a name of two words is the screen
   if (SUMMARY.test(t)) return { k: "summary" };
   // "Order எதாவது இருக்கா check பண்ணு", "any pending orders?", "how many bills unpaid" — no number: how the house is doing
   if (ASKING.test(t) && BUSY.test(t) && !/\d/.test(t)) return { k: "summary" };
@@ -172,11 +237,12 @@ export function parse(said: string): Cmd {
   if (SERVED.test(t)) return { k: "press", what: "serve", ...ticketRef(t) };
   if (READY.test(t) && !/\broom|ரூம்/.test(t)) return { k: "press", what: "ready", ...ticketRef(t) };
   if (START.test(t)) return { k: "press", what: "start", ...ticketRef(t) };
-  const screen = SCREENS.find((s) => s.words.test(t));
   // "table 7" on its own is a question about that table; "open tables" is the screen
   const oneTable = /(?:\btable|டேபிள்)\s*(\d{1,3}[a-z]?)\b/.exec(t);
   if (oneTable && !GO.test(t)) return { k: "table", name: oneTable[1].toUpperCase() };
-  if (screen && (GO.test(t) || SEE.test(t) || t.split(" ").length <= 3)) return { k: "go", path: screen.path, name: screen.name };
+  /* the newer names count without "open" only when nothing else is said: "payroll this month" may be a question for Assist */
+  const short = screen && (screen.more ? !t.replace(screen.at, " ").replace(/\b(menu|page|screen|section|the|please|ku|ah)\b/g, " ").trim() : t.split(" ").length <= 3);
+  if (screen && (GO.test(t) || SEE.test(t) || short)) return { k: "go", path: screen.path, name: screen.name };
   // a number on its own, "102", "102 enna", "check 205": run.ts finds whether it is a room, a table or a bill
   const bare = t.replace(new RegExp(ASKING.source, "g"), " ").replace(/\b(status|please|pls|enna|aachu|achu|sir|madam|nga|ah|aa|na|number|no)\b|என்ன|ஆச்சு/g, " ").replace(/\s+/g, " ").trim();
   if (/^#?\s?\d{1,5}[a-z]?$/.test(bare)) return { k: "number", no: bare.replace(/^#\s?/, "").toUpperCase() };

@@ -15,6 +15,7 @@ const MODE_OF: Record<WorkOutfit, PetMode> = { chef: "kitchen", waiter: "orders"
 const AWAY = ["/corner/play", "/scan", "/pulse/qr", "/lock", "/voice"];
 const away = (path: string) => AWAY.some((p) => path === p || path.startsWith(p + "/"));
 const HERO_KEY = "df-pet-hero";
+const NONE: string[] = [];
 
 /**
  * The pet robot in the app's frame (the `pet-robot` add-on, 2026-12-23 — lib/petRobot.ts, lib/pet-robot/). Nothing of it
@@ -31,7 +32,8 @@ const HERO_KEY = "df-pet-hero";
  * property with the add-on (noteSignIn), only beside the wall (1024 px and wider — on a phone the form is the whole screen),
  * big, in the front-desk dress on Auto, reading along as the login id is typed and looking away from the password.
  */
-export function PetRobot({ place = "app" }: { place?: "app" | "sign-in" }) {
+/** `may`: the screens this person's menu reaches, for Madz (lib/madz/may.ts) */
+export function PetRobot({ place = "app", may }: { place?: "app" | "sign-in"; may?: string[] }) {
   const signIn = place === "sign-in";
   const feature = useFeature("pet-robot");
   const [noted, setNoted] = useState(false);
@@ -127,6 +129,6 @@ export function PetRobot({ place = "app" }: { place?: "app" | "sign-in" }) {
 
   if (!on || state === "failed" || state === "resting") return null;
   /* Madz (lib/madz/): double-tap the robot on a work screen and it listens — not on the sign-in page, not on the idle screen (a tap there goes back) */
-  return <>{!signIn && !idle && !hidden && state === "ready" && <MadzTalk host={host} />}<div ref={box} aria-hidden data-pet-robot={state ?? "starting"} data-pet-mode={mode} data-pet-outfit={outfit}
+  return <>{!signIn && !idle && !hidden && state === "ready" && <MadzTalk host={host} may={may ?? NONE} />}<div ref={box} aria-hidden data-pet-robot={state ?? "starting"} data-pet-mode={mode} data-pet-outfit={outfit}
     className="pointer-events-none fixed inset-0 h-[100dvh] w-screen" style={{ zIndex: idle ? 9996 : signIn ? 1 : 29, visibility: hidden ? "hidden" : undefined }} /></>;
 }

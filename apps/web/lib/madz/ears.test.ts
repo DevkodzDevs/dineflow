@@ -19,11 +19,11 @@ describe("hearing a voice above the room", () => {
     for (let t = from; t < from + ms; t += 50) { const w = vad(level, t); if (w) out.push({ what: w, t }); }
     return out;
   };
-  it("starts on a voice and ends 0.9 s after it stops", () => {
+  it("starts on a voice and ends 0.65 s after it stops", () => {
     const vad = makeVad();
     expect(play(vad, 0, 2000, 0.006)).toEqual([]);
     const start = play(vad, 2000, 1500, 0.09); expect(start.map((x) => x.what)).toEqual(["start"]); expect(start[0].t).toBeLessThanOrEqual(2150);
-    const end = play(vad, 3500, 2000, 0.006); expect(end.map((x) => x.what)).toEqual(["end"]); expect(end[0].t).toBeGreaterThanOrEqual(4400); expect(end[0].t).toBeLessThanOrEqual(4500);
+    const end = play(vad, 3500, 2000, 0.006); expect(end.map((x) => x.what)).toEqual(["end"]); expect(end[0].t).toBeGreaterThanOrEqual(4150); expect(end[0].t).toBeLessThanOrEqual(4250);
   });
   it("a click is not a voice, and a loud kitchen is only the room", () => {
     const vad = makeVad(); play(vad, 0, 1000, 0.006);

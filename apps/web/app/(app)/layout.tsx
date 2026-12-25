@@ -7,6 +7,7 @@ import { LiveScopeProvider } from "@/components/shell/LiveScope";
 import { createClient } from "@/lib/supabase/server";
 import { Sidebar, BottomNav } from "@/components/shell/Nav";
 import { deptOf, sectionByKey } from "@/components/shell/sections";
+import { mayOpen } from "@/lib/madz/may";
 import { DisplayLock, StaleLock, type ShownLock } from "@/components/shell/DisplayLock";
 import { parseLock, allowedFor, lockHref, LOCK_COOKIE } from "@/lib/displayLock";
 import { TopBar } from "@/components/shell/TopBar";
@@ -159,7 +160,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {/* the idle screen (2026-12-21, lib/idleScreen.ts): per device, off until chosen; never on a view-locked display */}
       {lock?.mode !== "view" && <IdleScreen stay={mods.includes("rooms")} />}
       {/* the pet robot (2026-12-23): only with the property's add-on and this device's switch; never on a view-locked display */}
-      {lock?.mode !== "view" && <PetRobot />}
+      {lock?.mode !== "view" && <PetRobot may={s.features?.includes("pet-robot") ? mayOpen({ modules: mods, role: s.profile.role, dept, grants: s.profile.grants ?? null, features: s.features }) : undefined} />}
       <Gestures />
       {/* on an iPad-size touch screen the frame scrolls, not the page: back/forward land where you were */}
       <DeckScroll />

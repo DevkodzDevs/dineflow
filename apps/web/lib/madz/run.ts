@@ -5,7 +5,9 @@ import type { createClient } from "@/lib/supabase/server";
 import type { Session } from "@/lib/auth";
 import { modulesOf, reach } from "@/lib/assist/data";
 import { fmtDate, fmtTime } from "@/lib/format";
-import { nextNames, tableKey, type Cmd, type Lang, type Press } from "./commands";
+import { nextNames, tableKey, type Cmd, type Lang } from "./commands";
+import type { Act } from "./press";
+import { quick } from "./quick";
 import { tamilWhen } from "./tamil";
 
 /**
@@ -24,8 +26,6 @@ import { tamilWhen } from "./tamil";
 
 type DB = Awaited<ReturnType<typeof createClient>>;
 export type Tone = "ok" | "info" | "err";
-/** a button for the page to press: the till's Send to kitchen, or a kitchen ticket's next step */
-export type Act = { what: Press; table?: string; order?: number };
 /** What Madz says back (in the asker's language, and in English for a device with no Tamil voice), where to go after, what to press. */
 export type Reply = { say: string; en: string; tone: Tone; go?: string; act?: Act; did?: string };
 
@@ -37,10 +37,8 @@ const agoEn = (iso: string) => { const m = mins(iso); return m < 60 ? `${m} min 
 const agoTaPure = (iso: string) => { const m = mins(iso); return m < 60 ? `${m} நிமிஷம் முன்னாடி` : m < 24 * 60 ? `${Math.round(m / 60)} மணி நேரம் முன்னாடி` : `${tamilWhen(iso)}-க்கு`; };
 const agoTa = (iso: string) => { const m = mins(iso); return m < 60 ? `${m} நிமிஷம் முன்னாடி` : m < 24 * 60 ? `${Math.round(m / 60)} மணி நேரம் முன்னாடி` : `${fmtDate(iso)} ${fmtTime(iso)}-க்கு`; };
 
-/** The screen a path belongs to, as the app's module key ("tables" lives under Orders). */
-const moduleOf = (path: string) => { const m = path.split("/")[1] || "dashboard"; return m === "tables" ? "orders" : m; };
-
-export async function run(cmd: Cmd, { s, session, lang }: { s: DB; session: Session; lang: Lang }): Promise<Reply> {
+export async function run(cmd: Cmd, { s, session, lang, may }: { s: DB; session: Session; lang: Lang; may: string[] }): Promise<Reply> {
+  const now = quick(cmd, lang, may); if (now) return now;
   const mods = modulesOf(session), r = reach(mods), role = session.profile.role;
   const rooms = session.restaurant.property_type !== "restaurant";
   /** one answer in English, Mix and Tamil; `say` is the one the person picked */
@@ -48,11 +46,6 @@ export async function run(cmd: Cmd, { s, session, lang }: { s: DB; session: Sess
   const no = (en: string, mix: string, ta: string) => A("err", `Oh! ${en} isn't open to your role.`, `அச்சோ! ${mix} உங்க role-க்கு open இல்லையே.`, `அச்சோ! ${ta} உங்களுக்கு அனுமதி இல்லையே.`);
 
   switch (cmd.k) {
-    case "go": {
-      if (!mods.includes(moduleOf(cmd.path)) && cmd.path !== "/dashboard") return no(cmd.name, cmd.name, `${cmd.name} பார்க்க`);
-      return A("ok", `Here you go, opening ${cmd.name}!`, `இதோ, ${cmd.name} open பண்றேன்!`, `இதோ, ${cmd.name} திறக்கிறேன்!`, { go: cmd.path });
-    }
-
     case "create_tables": {
       if (!BOSS.includes(role)) return A("err", "Only the owner or a manager can add tables.", "Tables add பண்ண owner இல்ல manager தான் முடியும்.", "மேசைகள் சேர்க்க உரிமையாளர் அல்லது மேலாளரால் மட்டும் தான் முடியும்.");
       const count = Math.min(20, Math.max(1, Math.round(cmd.count))), seats = Math.min(30, Math.max(1, Math.round(cmd.seats ?? 4)));
@@ -160,42 +153,19 @@ export async function run(cmd: Cmd, { s, session, lang }: { s: DB; session: Sess
         `${t.name}-ல ஆர்டர் ${o.order_no} ஓடிட்டு இருக்கு. ${items.length} உணவுகள், ${waiting ? `இன்னும் ${waiting} பரிமாறணும்` : "எல்லாம் பரிமாறியாச்சு"}.`, { go: `/orders/${o.id}` });
     }
 
-    case "press": {
-      if (cmd.what === "send") {
-        if (!r.floor) return A("err", "Sending orders isn't open to your role.", "Order அனுப்புறது உங்க role-க்கு இல்ல.", "ஆர்டர் அனுப்ப உங்களுக்கு அனுமதி இல்ல.");
-        return A("info", "Okay okay, off to the kitchen it goes!", "சரி சரி! இதோ kitchen-க்கு அனுப்புறேன்!", "சரி சரி! இதோ சமையலறைக்கு அனுப்புறேன்!", { act: { what: "send" } });
-      }
-      if (!r.kitchen && !r.floor) return no("The kitchen board", "Kitchen board", "சமையலறைப் பலகை பார்க்க");
-      const who = cmd.table ? cmd.table.replace(/^(\d)/, "T$1") : cmd.order ? `order ${cmd.order}` : "the ticket";
-      const whoMix = cmd.table ? cmd.table.replace(/^(\d)/, "T$1") : cmd.order ? `order ${cmd.order}` : "ticket";
-      const whoTa = cmd.table ? cmd.table.replace(/^(\d)/, "T$1") : cmd.order ? `ஆர்டர் ${cmd.order}` : "டிக்கெட்டை";
-      const [en, mix, ta] = cmd.what === "start" ? [`Okay, starting ${who}!`, `சரி சரி! ${whoMix} cooking start பண்றேன்!`, `சரி சரி! ${whoTa} சமைக்கத் தொடங்குறேன்!`]
-        : cmd.what === "ready" ? [`Okay, ${who} is ready, moving it on!`, `சரி சரி! ${whoMix} ready-னு மாத்திடுறேன்!`, `சரி சரி! ${whoTa} தயார்னு மாத்திடுறேன்!`]
-        : [`Okay, marking ${who} served!`, `சரி சரி! ${whoMix} served-னு மாத்திடுறேன்!`, `சரி சரி! ${whoTa} பரிமாறியாச்சுன்னு மாத்திடுறேன்!`];
-      return A("info", en, mix, ta, { act: { what: cmd.what, table: cmd.table, order: cmd.order } });
-    }
-
     case "summary": return summary(s, r, rooms, lang);
 
     case "number": {
       // "102" on its own (2026-12-25, the owner's "one zero two" went to Assist): a room if there is one by that number, else a
       // table, else a bill — and if none, ask which
       const n = cmd.no;
-      if (rooms && r.rooms) { const { data } = await s.from("rooms").select("id").eq("number", n).maybeSingle(); if (data) return run({ k: "room", no: n }, { s, session, lang }); }
-      if (r.floor) { const { data } = await s.from("dining_tables").select("name"); if ((data ?? []).some((t) => tableKey(String(t.name)) === tableKey(n))) return run({ k: "table", name: n }, { s, session, lang }); }
-      if (r.money && /^\d+$/.test(n)) { const { data } = await s.from("bills").select("id").eq("bill_no", Number(n)).limit(1).maybeSingle(); if (data) return run({ k: "bill", no: Number(n) }, { s, session, lang }); }
+      if (rooms && r.rooms) { const { data } = await s.from("rooms").select("id").eq("number", n).maybeSingle(); if (data) return run({ k: "room", no: n }, { s, session, lang, may }); }
+      if (r.floor) { const { data } = await s.from("dining_tables").select("name"); if ((data ?? []).some((t) => tableKey(String(t.name)) === tableKey(n))) return run({ k: "table", name: n }, { s, session, lang, may }); }
+      if (r.money && /^\d+$/.test(n)) { const { data } = await s.from("bills").select("id").eq("bill_no", Number(n)).limit(1).maybeSingle(); if (data) return run({ k: "bill", no: Number(n) }, { s, session, lang, may }); }
       return A("info", `${n}? Is that a room, a table or a bill? Say "room ${n}", "table ${n}" or "bill ${n}".`,
         `${n}-ஆ? Room-ஆ, table-ஆ, bill-ஆ? "room ${n}", "table ${n}", இல்ல "bill ${n}"-னு சொல்லுங்க.`,
         `${n}-ஆ? அறையா, மேசையா, பில்லா? "அறை ${n}", "மேசை ${n}", இல்ல "பில் ${n}"-னு சொல்லுங்க.`);
     }
-
-    case "thanks":
-      return A("ok", "You're welcome! Double-tap me any time.", "பரவாயில்லைங்க! எப்போ வேணும்னாலும் double-tap பண்ணுங்க.", "பரவாயில்லைங்க! எப்போ வேணும்னாலும் என்னைத் தட்டுங்க.");
-
-    case "help":
-      return A("info", `Hi, I'm Madz! Try "is room 102 clean?", "is bill 23 paid?", "join table 4 and 5" or "send to kitchen".`,
-        `வணக்கம், நான் Madz! "room 102 clean-ஆ?", "bill 23 paid ஆச்சா?", "table 4, 5 join பண்ணு", "kitchen-க்கு அனுப்பு", இப்படி எதுவேணா கேளுங்க!`,
-        `வணக்கம், நான் Madz! "அறை 102 சுத்தமா?", "பில் 23 செலுத்தியாச்சா?", "மேசை 4, 5 இணை", "சமையலறைக்கு அனுப்பு", இப்படி எதுவேணா கேளுங்க!`);
 
     default:
       return A("info", `Oops, I missed that. Once more? Like "is bill 23 paid?"`, `அச்சோ, சரியா கேக்கல! இன்னொரு தடவை சொல்லுங்களேன்? "bill 23 paid ஆச்சா" மாதிரி.`,

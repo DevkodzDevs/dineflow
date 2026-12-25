@@ -7,7 +7,9 @@ import { cloudReady, hush, speak, talkingNow, voiceOn } from "@/lib/madz/voice";
 import { blip } from "@/lib/madz/sound";
 import { openEars, type Deaf, type Ears } from "@/lib/madz/ears";
 import { press, type Act } from "@/lib/madz/press";
-import { meantForMadz, type Lang, type ReplyPref } from "@/lib/madz/commands";
+import { replyLang, type Lang, type ReplyPref } from "@/lib/madz/commands";
+import { overheard, understand } from "@/lib/madz/understand";
+import { quick } from "@/lib/madz/quick";
 import { micOf, readReply, REPLY_EVENT, uiOf } from "@/lib/madz/reply";
 import { wakeIdle } from "@/lib/idleScreen";
 import type { RobotSpot } from "./MadzTalk";
@@ -24,6 +26,8 @@ export type MadzBubbleProps = {
   again: number; onClose: () => void;
   /** an ask handed over from the Assist panel: carry it out (lib/madz/link.ts) */
   asked?: MadzAsk | null;
+  /** the screens this person's menu reaches */
+  may: string[];
 };
 type Tone = "ok" | "info" | "err";
 /** listening: waiting for you · hearing: you are speaking · roaming: quiet for 10 s, the robot is about its day, the
@@ -32,7 +36,9 @@ type Phase = "listening" | "hearing" | "roaming" | "thinking" | "doing" | "reply
 type Reply = { say?: string; en?: string; tone?: Tone; go?: string; act?: Act; lang?: Lang; cmd?: string };
 
 /** quiet this long and the robot goes back to its day (the owner, 2026-12-24); this long with nothing asked and the mic goes off */
-const QUIET_MS = 10_000, FORGOTTEN_MS = 10 * 60_000, STAY_MS = 3800;
+const QUIET_MS = 10_000, FORGOTTEN_MS = 3 * 60_000, STAY_MS = 3800;
+/** away from the app longer than this and it is switched off, not listening again on the return (2026-12-25) */
+const AWAY_MS = 25_000;
 const MOVE: Record<Tone, string> = { ok: "Excited", info: "Happy", err: "Surprised" };
 type T3 = Record<Lang, string>;
 const SAY: Record<string, T3> = {
@@ -61,7 +67,7 @@ const WORD: Record<string, T3> = {
  * No text box, language button or speaker button here (the owner): the reply language and the voice are in Settings →
  * Appearance → Robot. Typing an ask is what the Assist box is for.
  */
-export function MadzBubble({ host, spot, watch, on, again, onClose, asked }: MadzBubbleProps) {
+export function MadzBubble({ host, spot, watch, on, again, onClose, asked, may }: MadzBubbleProps) {
   const router = useRouter(), path = usePathname();
   const [phase, setPhaseState] = useState<Phase>("rest");
   const [pref, setPref] = useState<ReplyPref>(readReply);
@@ -71,8 +77,8 @@ export function MadzBubble({ host, spot, watch, on, again, onClose, asked }: Mad
   const wrap = useRef<HTMLDivElement>(null), bub = useRef<HTMLDivElement>(null);
   const ears = useRef<Ears | null>(null), hide = useRef<number | null>(null), quiet = useRef<number | null>(null), forgotten = useRef<number | null>(null);
   const job = useRef(0), away = useRef(false), phaseRef = useRef<Phase>("rest");
-  const live = useRef({ path, pref, asked, on, onClose });
-  useEffect(() => { live.current = { path, pref, asked, on, onClose }; });
+  const live = useRef({ path, pref, asked, on, onClose, may });
+  useEffect(() => { live.current = { path, pref, asked, on, onClose, may }; });
   const setPhase = useCallback((p: Phase) => { phaseRef.current = p; setPhaseState(p); }, []);
   const ui = uiOf(pref);
   const move = useCallback((name: string) => { try { host.current?.perform(name); } catch { /* restarting */ } }, [host]);
@@ -136,11 +142,15 @@ export function MadzBubble({ host, spot, watch, on, again, onClose, asked }: Mad
   /** pop the words of `say` as it is spoken; with no voice, at a quick reading pace */
   const sayIt = useCallback(async (say: string, en: string, l: Lang, n: number, tone: Tone) => {
     setLit(0); setTalking(true);
-    const spokeIt = await speak(say, en, l, (p) => { if (n === job.current) setLit(p); }, tone);
-    if (!spokeIt && n === job.current) {
+    /* the words do not wait for the voice: if it has not begun in a third of a second they come at a reading pace (2026-12-25) */
+    let heard = false;
+    const pace = (async () => {
+      await new Promise((r) => window.setTimeout(r, 350));
       const steps = Math.min(40, Math.max(8, Math.round(say.length / 3)));
-      for (let i = 1; i <= steps && n === job.current; i++) { setLit(i / steps); await new Promise((r) => window.setTimeout(r, 34)); }
-    }
+      for (let i = 1; i <= steps && n === job.current && !heard; i++) { const to = i / steps; setLit((v) => Math.max(v, to)); await new Promise((r) => window.setTimeout(r, 34)); }
+    })();
+    const spokeIt = await speak(say, en, l, (p) => { if (n !== job.current) return; heard = true; setLit((v) => Math.max(v, p)); }, tone);
+    if (!spokeIt && n === job.current) await pace;
     if (n === job.current) { setLit(1); setTalking(false); }
   }, []);
 
@@ -162,10 +172,14 @@ export function MadzBubble({ host, spot, watch, on, again, onClose, asked }: Mad
     /* what Madz said in the end goes back to the Assist chat it came from */
     const tell = (say: string, en: string, tone: Tone, lang: Lang) => { if (id) send<MadzSaid>(LINK.madzSaid, { id, say, en, tone, lang }); };
     const n = ++job.current, p = live.current.pref, u = uiOf(p);
-    ears.current?.pause(); drop(hide); drop(quiet); hush(); hold(true); setTalking(false); setPhase("thinking"); move("Thinking");
+    ears.current?.pause(); drop(hide); drop(quiet); hush(); hold(true); setTalking(false);
+    /* what needs nothing from the server is answered here, at once */
+    const cmd = understand(q, live.current.path), l0 = replyLang(p, q), fast = live.current.may.length ? quick(cmd, l0, live.current.may) : null;
     let r: Reply;
-    try { r = await (await fetch("/api/madz", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: q, lang: p }) })).json(); }
-    catch { r = { say: SAY.offline[u], en: SAY.offline.en, tone: "err", lang: u }; }
+    if (fast) r = { ...fast, lang: l0, cmd: cmd.k };
+    else { setPhase("thinking"); move("Thinking");
+    try { r = await (await fetch("/api/madz", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: q, lang: p, path: live.current.path }) })).json(); }
+    catch { r = { say: SAY.offline[u], en: SAY.offline.en, tone: "err", lang: u }; } }
     if (n !== job.current) return;
     const tone: Tone = r.tone === "ok" || r.tone === "err" ? r.tone : "info";
     const said2 = r.say || "OK", en = r.en || said2;
@@ -191,10 +205,10 @@ export function MadzBubble({ host, spot, watch, on, again, onClose, asked }: Mad
     }
     tell(said2, en, tone, l);
     void answer(said2, en, tone, l, n);
-    if (r.go && /^\/[a-z0-9/-]*$/.test(r.go) && r.go !== live.current.path) { const go = r.go; window.setTimeout(() => router.push(go), 700); }
+    if (r.go && /^\/[a-z0-9/-]*$/.test(r.go) && r.go !== live.current.path) { const go = r.go; window.setTimeout(() => router.push(go), 60); }
   }, [answer, hold, host, move, router, setPhase]);
 
-  /** switched off: by the second double tap, by Esc, or because nobody has asked anything for ten minutes */
+  /** switched off: by the second double tap, by Esc, or because nobody has asked anything for three minutes */
   const stop = useCallback((say: boolean) => {
     const n = ++job.current;
     ears.current?.close(); ears.current = null; hush(); drop(hide); drop(quiet); drop(forgotten); setTalking(false); hold(false);
@@ -222,11 +236,11 @@ export function MadzBubble({ host, spot, watch, on, again, onClose, asked }: Mad
       onSaid: (t) => {
         if (!t || talkingNow()) { wait(); return; }
         /* it was wandering and heard people talking among themselves: only something it understands, or its name, is for it */
-        if (away.current && !meantForMadz(t)) { wait(); return; }
+        if (away.current && !overheard(t, live.current.path)) { wait(); return; }
         away.current = false; remember(); void ask(t);
       },
       onDeaf: deaf,
-    }, { lang: () => micOf(readReply()), cloud: cloudReady });
+    }, { lang: () => micOf(readReply()), cloud: cloudReady, full: (t) => { const k = understand(t, live.current.path).k; return k !== "unknown" && k !== "help"; } });
     void cloudReady();
     tap(); if (voiceOn()) window.setTimeout(() => blip(true), 140);   // once the finger has lifted
     remember(); wait();
@@ -244,15 +258,17 @@ export function MadzBubble({ host, spot, watch, on, again, onClose, asked }: Mad
 
   /* the page went to the background: the microphone goes with it, and comes back with it */
   useEffect(() => {
+    let left = 0;
     const seen = () => {
       const e = ears.current; if (!e) return;
-      if (document.hidden) { e.pause(); return; }
+      if (document.hidden) { left = Date.now(); e.pause(); hush(); return; }
+      if (left && Date.now() - left > AWAY_MS) { stop(false); return; }   // they went to do something else: it does not start listening by itself
       if (phaseRef.current === "listening" || phaseRef.current === "hearing") wait();
       else if (phaseRef.current === "roaming" || (phaseRef.current === "reply" && !talkingNow())) hear();
     };
     document.addEventListener("visibilitychange", seen);
     return () => document.removeEventListener("visibilitychange", seen);
-  }, [hear, wait]);
+  }, [hear, stop, wait]);
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") stop(!!ears.current); };

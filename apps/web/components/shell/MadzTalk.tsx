@@ -3,16 +3,20 @@ import { useCallback, useEffect, useRef, useState, type ComponentType, type RefO
 import type { PetHost } from "@/lib/pet-robot/host";
 import type { MadzBubbleProps } from "./MadzBubble";
 import { unlock } from "@/lib/madz/sound";
+import { whenSettled } from "@/lib/idle";
 import { LINK, listen, present, shareSpot, type MadzAsk } from "@/lib/madz/link";
 
 /** where the robot stands, in screen pixels: x and y at its feet, h its height without a hat, top where it ends with one (in heights) */
 export type RobotSpot = { x: number; y: number; h: number; top?: number };
 
 /** Is a point on the robot's body? (a narrow box around it, so the screen beside it stays the screen's) */
-export const onRobot = (s: RobotSpot | null, x: number, y: number) =>
-  !!s && s.h > 0 && Math.abs(x - s.x) < s.h * 0.3 && y > s.y - s.h * 0.95 && y < s.y + s.h * 0.05;
+export const onRobot = (s: RobotSpot | null, x: number, y: number, room = 0) =>
+  !!s && s.h > 0 && Math.abs(x - s.x) < s.h * (0.3 + room) && y > s.y - s.h * (0.95 + room) && y < s.y + s.h * (0.05 + room);
 
 const DOUBLE_MS = 420, DOUBLE_PX = 36, PASS_MS = 300;
+/** while it listens the double tap that switches it off must never miss (2026-12-25, the owner): more room round a robot that
+    may be walking, and more time between the two taps */
+const OFF = { room: 0.25, ms: 650, px: 60 };
 /** the robot's layer sits at z-index 29: a menu, dialog, sheet or tab bar drawn above it keeps its own taps */
 const ROBOT_Z = 29;
 const overRobot = (el: Element | null) => {
@@ -30,13 +34,13 @@ const overRobot = (el: Element | null) => {
  * A tap that lands on the robot's own body belongs to the robot: two of them in a row switch the listening on or off (it stops
  * where it is at once, before anything has loaded). A single one is handed on, after a short wait, to whatever is under the robot —
  * so a button the robot happens to stand on still works, a moment later. Taps anywhere else are never touched. Nothing else
- * is loaded until the first double tap (MadzBubble is its own chunk). The finger's lift after a double tap also wakes the sound
+ * stands in the page's way: MadzBubble is its own chunk, fetched when the page has settled. The finger's lift after a double tap also wakes the sound
  * (lib/madz/sound.ts): a phone lets the page speak later only if a tap started it, and a press down does not count as one.
  *
  * It also tells the Assist panel the robot is here (lib/madz/link.ts): Assist can hand it an ask (the bubble opens and carries
  * it out), ask where its head is (for the spark), and ask it to play a move while Assist thinks or answers.
  */
-export function MadzTalk({ host }: { host: RefObject<PetHost | null> }) {
+export function MadzTalk({ host, may }: { host: RefObject<PetHost | null>; may: string[] }) {
   const [again, setAgain] = useState(0);
   const [on, setOn] = useState(false), onRef = useRef(false);   // the ears: open between two double taps
   const [Bubble, setBubble] = useState<ComponentType<MadzBubbleProps> | null>(null);
@@ -50,6 +54,11 @@ export function MadzTalk({ host }: { host: RefObject<PetHost | null> }) {
     setAgain((n) => n + 1);
     if (!Bubble) import("./MadzBubble").then((m) => setBubble(() => m.MadzBubble)).catch(() => { close(); host.current?.listen(false); });
   }, [Bubble, close, host]);
+  /* fetched once the page has settled, so the first double tap finds it here (2026-12-25: "it must answer faster") */
+  useEffect(() => {
+    if (Bubble) return;
+    return whenSettled(() => { import("./MadzBubble").then((m) => setBubble(() => m.MadzBubble)).catch(() => { /* the double tap asks again */ }); });
+  }, [Bubble]);
   /** the double tap */
   const flip = useCallback(() => {
     setAsked(null);
@@ -96,18 +105,19 @@ export function MadzTalk({ host }: { host: RefObject<PetHost | null> }) {
     };
     const down = (e: PointerEvent) => {
       if (e.button > 0 || !e.isPrimary) return;
-      const s = spot.current;
-      if (!onRobot(s, e.clientX, e.clientY) || overRobot(e.target as Element | null)) { first = null; return; }
-      const x = e.clientX, y = e.clientY;
+      const s = spot.current, x = e.clientX, y = e.clientY, open = onRef.current;
+      /* the second tap belongs with the first even if the robot has just stepped away from under it */
+      const second = !!first && e.timeStamp - first.t < (open ? OFF.ms : DOUBLE_MS) && Math.hypot(x - first.x, y - first.y) < (open ? OFF.px : DOUBLE_PX);
+      if ((!second && !onRobot(s, x, y, open ? OFF.room : 0)) || overRobot(e.target as Element | null)) { first = null; return; }
       e.preventDefault(); e.stopPropagation(); eat = { t: e.timeStamp, x, y };   // the robot's tap: nothing under it sees it now
-      if (first && e.timeStamp - first.t < DOUBLE_MS && Math.hypot(x - first.x, y - first.y) < DOUBLE_PX) {
+      if (second) {
         first = null; if (pass) { window.clearTimeout(pass); pass = null; }
         wake = e.timeStamp; flip();
         return;
       }
       first = { t: e.timeStamp, x, y };
       if (pass) window.clearTimeout(pass);
-      pass = window.setTimeout(() => { pass = null; first = null; handOn(x, y); }, PASS_MS);
+      pass = window.setTimeout(() => { pass = null; first = null; handOn(x, y); }, open ? OFF.ms : PASS_MS);
     };
     /* the click (and double-click) that the browser makes from a robot tap is the robot's too */
     const swallow = (e: MouseEvent) => {
@@ -135,5 +145,5 @@ export function MadzTalk({ host }: { host: RefObject<PetHost | null> }) {
   }, [flip]);
 
   if (!again || !Bubble) return null;
-  return <Bubble host={host} spot={spot} watch={watch} on={on} again={again} onClose={close} asked={asked} />;
+  return <Bubble host={host} spot={spot} watch={watch} on={on} again={again} onClose={close} asked={asked} may={may} />;
 }

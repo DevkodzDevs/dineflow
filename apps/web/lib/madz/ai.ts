@@ -10,7 +10,7 @@ import { SCREENS, type Cmd } from "./commands";
  */
 const Pick = z.object({
   k: z.enum(["go", "create_tables", "join_tables", "bill", "room", "table", "press", "summary", "help", "unknown"]),
-  what: z.enum(["send", "start", "ready", "serve"]).optional().describe("for press: which button"),
+  what: z.enum(["send", "start", "ready", "serve", "order", "parcel"]).optional().describe("for press: which button"),
   order: z.number().int().optional().describe("for press: the order number, if said"),
   path: z.string().optional().describe("for go: one of the screen paths listed"),
   count: z.number().int().optional().describe("for create_tables: how many, 1 to 20"),
@@ -32,7 +32,8 @@ Commands:
 - room: a room's state — clean, free, occupied, blocked (no).
 - table: one table's state — free, clean, busy (name).
 - press: press a button for them. what = send (send the order on the till to the kitchen), start (start cooking a kitchen
-  ticket), ready (the food is ready: move the ticket to the pass / serving), serve (the food has been served). name = the
+  ticket), ready (the food is ready: move the ticket to the pass / serving), serve (the food has been served), order (take a new order, at the table in name if said),
+  parcel (a new parcel / takeaway order). name = the
   table if said, order = the order number if said.
 - summary: what is happening now, how things are going, an overview.
 - help: a greeting, or asking what Madz can do.

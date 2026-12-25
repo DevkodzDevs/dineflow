@@ -79,7 +79,8 @@ export type Heard = { ok: true; text: string } | { ok: false; status: number; wh
     clip; under 100 of them, no minimum length is charged. */
 export const KEYTERMS = ["Madz", "DineFlow", "KOT", "table", "room", "bill", "order", "menu", "kitchen", "billing", "front desk",
   "housekeeping", "reservation", "inventory", "dashboard", "join table", "send to kitchen", "served", "ready", "paid", "check in",
-  "check out", "clean", "free", "first floor", "terrace"];
+  "check out", "clean", "free", "first floor", "terrace", "Pulse", "open", "show", "take order", "parcel", "online orders", "customers", "invoices", "reports",
+  "expenses", "payroll", "checklists", "settings", "tables", "reservations"];
 /** the form for one clip: scribe_v3 hears Tamil and English in the same sentence and writes numbers as digits; scribe_v2, the
     plain one, is the fallback */
 export function earsForm(sound: Blob, lang: Lang | "auto", model: "scribe_v3" | "scribe_v2") {
