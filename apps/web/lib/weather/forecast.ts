@@ -2,6 +2,11 @@
 export type Step = { at: number; symbol: string; temp: number; wind: number };
 export type Forecast = Step[];
 
+/** Where the property is: the place its owner set (0086, also the selfie punch's), else the older one from Neighbours (0007). */
+export function placeOf(r: { attend_lat?: unknown; attend_lng?: unknown; lat?: unknown; lng?: unknown }): [unknown, unknown] {
+  return r.attend_lat != null && r.attend_lng != null ? [r.attend_lat, r.attend_lng] : [r.lat, r.lng];
+}
+
 /** "lat,lng" to two decimals (about a kilometre), or null when the property has no usable place */
 export function roundPlace(lat: unknown, lng: unknown): string | null {
   if (lat === null || lat === undefined || lng === null || lng === undefined || lat === "" || lng === "") return null;

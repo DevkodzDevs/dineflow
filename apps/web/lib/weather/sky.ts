@@ -11,7 +11,7 @@ export const SKY_LABEL: Record<Exclude<Sky, "off">, string> = { rain: "Rain", st
 
 export type Reading = { symbol: string; temp: number; wind: number; hour: number };
 /** what /api/weather answers: the sky, or why there is none */
-export type WeatherNow = { sky: Sky; temp: number; words: string } | { off: "place" | "source" | "later" };
+export type WeatherNow = { sky: Sky; temp: number; words: string } | { off: "place" | "source" | "later"; mine?: boolean };
 
 /**
  * `symbol` is MET Norway's (https://github.com/metno/weathericons — "lightrainshowers_day"; two of theirs are spelt with a double s),

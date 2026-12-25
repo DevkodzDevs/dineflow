@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { DEFAULT_FEATURES, FEATURES, featuresFor } from "@dineflow/shared";
-import { fmtHour, readForecast, roundPlace } from "./forecast";
+import { fmtHour, placeOf, readForecast, roundPlace } from "./forecast";
 import { REST, due, isSky, parseShown, skyFrom, wordsFor } from "./sky";
 
 const day = (symbol: string, temp = 28, wind = 2, hour = 13) => skyFrom({ symbol, temp, wind, hour });
@@ -30,6 +30,8 @@ describe("the weather the robot feels", () => {
   });
   it("sends the place to about a kilometre, and nothing for a property without one", () => {
     expect(roundPlace("8.178012", 77.434567)).toBe("8.18,77.43");
+    expect(placeOf({ attend_lat: 9.9, attend_lng: 78.1, lat: 8, lng: 77 })).toEqual([9.9, 78.1]); expect(placeOf({ attend_lat: null, attend_lng: null, lat: 8, lng: 77 })).toEqual([8, 77]);
+    expect(roundPlace(...placeOf({}))).toBeNull();
     for (const [a, b] of [[null, 77], [undefined, undefined], ["", ""], [0, 0], [91, 10], ["x", 3]]) expect(roundPlace(a, b)).toBeNull();
   });
   it("reads the forecast and throws nothing at a broken one", () => {
