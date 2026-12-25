@@ -1428,3 +1428,8 @@ nothing over). Gates: lint 0/0, typecheck, **1118 tests in 110 files**, build (5
   under `xvfb-run`) has it but no 3-D inside a worker. So the real `host.ts` ran there with a stand-in worker drawing a circle: 199 × 200 at
   852, 739 and 640 px. With the box left at the old size, `object-fit: contain` keeps it round and `fill` stretches it to 199 × 230 — keep
   `contain`. A real iPhone is still the last word.
+
+**The rush (2026-12-25, local staging only, never live).** 40 throwaway tables, each person signed in over REST and sent as the app's session cookie, the
+real server actions replayed together (their ids are in `.next/static/chunks`); then the database is read. Traps: free the tables **before** deleting their
+`table_cleanings` (freeing one makes a cleaning); choose people by `has_module`; when comparing two versions of a function, warm every connection first.
+What it checks and its numbers: [orders-and-till.md](orders-and-till.md), same date.

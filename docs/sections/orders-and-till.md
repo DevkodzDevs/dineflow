@@ -640,3 +640,18 @@ the dock hides a ticket whose *served* is waiting to send. Generate on a bill wi
 (`/billing/local?o=`). Move / merge / split / cancel, accepting an online order, answering a call, Reserve, assign, coupon,
 void and the tax invoice need the line and say so (`needsLine`) instead of throwing "Connection lost". A bill paid offline now
 waits for dishes added to that order before it. Why and numbers: shell-and-nav.md, same date.
+
+## 2026-12-25 — 30–40 orders in one moment (load test, 0248)
+
+Asked by the owner: can every waiter send at once, does it all reach the kitchen and come out, can the counter do 10–15 bills together. Run on
+local staging through the real app server, real sign-ins and the real actions; every order, ticket number, bill and pantry gram checked in the
+database. 10 / 30 / 40 orders and 15 bills at once (restaurant, hotel, resort): none lost, doubled or on the wrong table. 30 orders saved in 2.0 s, 40
+in 2.5 s, 15 bills in 0.3 s, 15 payments in 0.4 s; one by one 0.08 s an order. Two faults, both only when people act in the same instant, fixed by **0248**:
+- **The last portion was sold six times.** The pantry check ran before the queue on the order number. `_ticket_turn(rid)` now takes the property's
+  *order* then *kot* counter **before** `_stock_short`. Any new function that sends dishes or moves stock must keep that sequence
+  (order row → `_ticket_turn` → table), or two of them can wait for each other.
+- **A cancel in a rush was refused with "deadlock detected".** Every stock movement (`apply_ledger`) and `cancel_order` now stand in the same queue.
+- **Speed.** The first version put `menu_stock()` (the whole menu, 2.1 ms) inside the queue and was slower. `_stock_short` now asks about the ticket's own
+  dishes first (0.14 ms) and counts the menu only to word a refusal; 450 random tickets, 364 short, gave the same words as before. With the database
+  held to one core (about live's size): one order 31 → 25 ms, 32 at once 532 → 497 ms.
+A table just paid for is *being cleaned* and refuses the next order until it is marked clean — in a rush that is what stops a waiter, not speed.
