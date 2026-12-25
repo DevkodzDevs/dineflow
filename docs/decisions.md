@@ -272,3 +272,6 @@ detail.)
 - 2026-12-25 — **On its own idle screen the robot is 46 % of the screen high, not 52 %** (owner). [pet-robot.md](sections/pet-robot.md)
 - 2026-12-25 — **After the app is reopened, its parts re-read in turns, the screen first** — the bell, chat and version check come up to 4 s later.
   [shell-and-nav.md](sections/shell-and-nav.md)
+- 2026-12-25 — **The robot feels the weather over the property** (owner, after three rounds of previews: "not a widget", "more lively, not artificial", "smoother,
+  and snow"). An Extras add-on, off by default; a minute at a time on work screens so it never sits over the work; not on the sign-in page nor the four idle
+  pictures. MET Norway, because the free forecast many use is not for businesses. [pet-robot.md](sections/pet-robot.md)

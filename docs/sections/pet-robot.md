@@ -2,7 +2,7 @@
 
 **Routes** none of its own — it rides on every screen of the app's frame, the idle screen and `/login`
 **Files** `components/shell/PetRobot.tsx` · `components/shell/RobotControls.tsx` · `lib/petRobot.ts` (+ `.test.ts`) ·
-`lib/pet-robot/{host,engine,worker,meshopt.worker,types}.ts` · `public/robot/*.glb` (9 outfits, ~31 MB) · `public/robot/dress-*.webp` (10 tiles)
+`lib/pet-robot/{host,engine,worker,meshopt.worker,types}.ts` · weather: `lib/pet-robot/{gear,weather}.ts`, `lib/weather/{sky,forecast,met}.ts`, `components/shell/{usePetWeather,RobotWeather}`, `app/api/weather` · `public/robot/*.glb` (9 outfits, ~31 MB) · `public/robot/dress-*.webp` (10 tiles)
 **Reads** the property's add-on list (`useFeature("pet-robot")`, from `restaurants.enabled_features` / the plan) · `localStorage`
 **Writes** nothing to the database. `localStorage` only: `df-pet` (this device's switch, dress, size, pace), `df-pet-signin`, `df-pet-hero`
 
@@ -51,6 +51,25 @@ listens (it stands still), double-tap again and it stops; a single tap on its bo
 - **Caching.** `public/sw.js` serves `/robot/…?v=` cache-first; `next.config.ts` sends `immutable` for `/robot/`;
   `SignedOutCleanup` keeps `/robot/` files on sign-out (they are the same for everyone). Change a `.glb` → bump its `v` in host.ts.
 
+## The weather (add-on `pet-weather`, 2026-12-25)
+
+- **What it is.** The robot dresses for the sky over the property — raincoat, boots and umbrella; storm; sun hat and glasses; wind; shawl and a
+  hot drink; cape at night; woollen cap and coat in snow — and the rain, snow, leaves or light fall on the screen and land on its panels. Three
+  rounds of previews with the owner: it must be part of the app, never a widget; real cloth; dressing without a jump.
+- **When.** An Extras add-on, **off by default**, and it needs `pet-robot`. On a work screen a new sky comes at once, stays **75 s** and eases off; the
+  same sky waits 40 min (`due`, `STAY`, `REST` in `lib/weather/sky.ts`). On the robot's own idle screen it stays. Never on `/login`, never over the four
+  idle pictures. Each device can turn it off (`df-pet` `weather`); seven buttons in the robot's settings show each one now (`df-pet-sky`).
+- **Where it comes from.** `GET /api/weather` → MET Norway, for `restaurants.lat/lng` rounded to ~1 km. Their terms: a contact in the User-Agent
+  (**env `WEATHER_CONTACT`; without it nothing is asked** and the settings say so), never again before `Expires`, then `If-Modified-Since`, and the
+  credit line in the settings (CC BY 4.0) — do not remove it. The place never goes to the browser.
+- **How it is drawn.** In the robot's own worker and canvas (`weather.ts` effects, `gear.ts` clothes). Cloth textures are worked out in slices of 8 ms and the
+  shaders compiled **before** the dressing starts; without that the first coat froze the robot for up to 2 s. Clothes hide by **layers**, because engine.ts
+  writes `mesh.visible` itself.
+- **Roofs.** `roofs()` in host.ts finds the outermost panels by their look (rounded, with a background or an edge), only while there is weather;
+  `slide` moves them with a scroll until they are measured again. Snow stops beside a badge on a panel's edge (LATE was half covered).
+- Reduced motion: it wears the clothes, nothing falls.
+- Measured on staging, Orders at 1194×834@2x: 60 fps, p95 16.8 ms, no long tasks in all seven, also at 4× slower CPU; 4–7 ms a frame in the worker.
+
 ## Before you edit
 
 - **No WebAssembly on the page thread.** The page CSP has no `wasm-unsafe-eval`. `engine.ts` imports the decoder **type-only**;
@@ -85,7 +104,7 @@ listens (it stands still), double-tap again and it stops; a single tap on its bo
 ## Verify
 
 ```
-pnpm --filter @dineflow/web exec vitest run lib/petRobot.test.ts     # 6 tests
+pnpm --filter @dineflow/web exec vitest run lib/petRobot.test.ts lib/weather     # 15 tests
 ```
 
 The browser probes are written per session (see [testing-and-gates.md](testing-and-gates.md), 2026-12-23): on local staging

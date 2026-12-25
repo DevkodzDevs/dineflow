@@ -106,5 +106,5 @@ Notifications) · [auth-and-session.md](auth-and-session.md) (`/account/password
 
 ## 2026-12-23 — This device → Pet robot (an add-on)
 - With the `pet-robot` add-on, This device shows the same `RobotControls` as Settings → Appearance (switch, dress, size, lively;
-  `localStorage` `df-pet`, this device only, off by default). Every control is 44 px or more to a finger at 834 and 412.
+  `localStorage` `df-pet`, this device only, off by default; since 2026-12-25 also *Feels the weather* with the `pet-weather` add-on). Every control is 44 px or more to a finger at 834 and 412.
   [pet-robot.md](pet-robot.md)

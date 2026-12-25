@@ -14,6 +14,7 @@ import { onReturn } from "@/lib/resume";
 import { floorOf, type Floor } from "./floor";
 import { OUTFITS, type Outfit, type PetPace, type PetSize } from "@/lib/petRobot";
 import type { EnginePort, FromEngine, Look, PetEnv, PetFile, PetMode, PetStats, ReactKind, ToEngine } from "./types";
+import type { Sky } from "@/lib/weather/sky";
 
 export type PetState = "loading" | "ready" | "resting" | "failed";
 export type PetHost = {
@@ -23,6 +24,8 @@ export type PetHost = {
   visit: (x: number, y: number, label: string) => Promise<void>;
   /** Madz is listening: stop on the spot and do nothing else (true), or carry on with its day (false) */
   listen: (on: boolean) => void;
+  /** the sky over the property (lib/weather/sky.ts): it dresses for it, and the cards catch the rain or the snow; "off" lets it all go */
+  weather: (k: Sky, light: boolean) => void;
   stats: () => Promise<(PetStats & { kind: string }) | { st: "loading" | "off"; kind: string }>; pause: (b: boolean) => void; stop: () => void;
 };
 type Port = { kind: "worker" | "page"; send: (m: ToEngine, tr?: Transferable[]) => void; kill?: () => void };
@@ -38,7 +41,9 @@ const PERCH = ".card";
 const MAX_RECTS = 1500;
 
 export function startPetRobot(box: HTMLElement, first: { mode: PetMode; want: Outfit; psize: PetSize; pace: PetPace }, onState?: (s: PetState) => void): PetHost {
-  const cur = { ...first };
+  const cur = { ...first }; let sky: Extract<ToEngine, { t: "weather" }> | null = null, skyEnd = 0;
+  /* weather on the screen, or still melting away */
+  const wet = () => !!sky && (sky.k !== "off" || performance.now() < skyEnd);
   let port: Port | null = null, stopped = false, paused = false, drawing = false, lastBeat = 0, restarts = 0, statsWait: ((m: Extract<FromEngine, { t: "stats" }>) => void)[] = [];   // every caller waiting for the next answer (Madz and a probe may ask at once)
   let hearing = false; const errands = new Map<number, () => void>(); let errandNo = 0;   // Madz visits waiting for "arrived"
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -198,7 +203,45 @@ export function startPetRobot(box: HTMLElement, first: { mode: PetMode; want: Ou
       });
     }
     const rects = new Float32Array(out);
-    send({ t: "dom", rects, perches: per }, [rects.buffer]);
+    send({ t: "dom", rects, perches: per, roofs: root && wet() ? roofs(root) : [] }, [rects.buffer]);
+  }
+
+  /* What the rain and the snow land on (2026-12-25): the outermost panels of the screen, found by how they look — rounded, and with a
+     background or an edge — because each screen draws its own kind of panel. Walked from the top and never inside a panel already
+     found, so it looks at a few dozen elements; only while there is weather. */
+  function roofs(root: Element) {
+    const W = innerWidth, H = innerHeight, out: { x: number; y: number; w: number; h: number; name: string; s: number }[] = []; let n = 0, off = 0;
+    for (let a: Element | null = root; a; a = a.parentElement) { slid.set(a, a.scrollTop); off += a.scrollTop; }
+    const walk = (el: Element) => {
+      for (const c of el.children) {
+        if (out.length >= 40 || ++n > 400) return;
+        const r = c.getBoundingClientRect();
+        if (r.width < 100 || r.height < 40 || r.bottom < 0 || r.top > H || r.right < 0 || r.left > W) { if (r.height < 1 && c.childElementCount) walk(c); continue; }
+        if (!(r.width > W * 0.7 && r.height > H * 0.75)) {
+          const s = getComputedStyle(c);
+          if (parseFloat(s.borderTopLeftRadius) >= 8 && s.opacity !== "0" && s.visibility !== "hidden" && (s.backgroundImage !== "none" || !/^(transparent|rgba\(.*, 0\)|.*\/ 0\))$/.test(s.backgroundColor) || (parseFloat(s.borderTopWidth) > 0 && s.borderTopStyle !== "none") || s.boxShadow !== "none")) {
+            /* a badge that sits on the edge (LATE on a table) stays clear: the snow stops beside it */
+            let x0 = r.left, x1 = r.right;
+            for (const b of [...c.children, ...(el.childElementCount < 5 ? el.children : [])]) {
+              if (b === c) continue; const q = b.getBoundingClientRect();
+              if (q.width > 8 && q.width < r.width * 0.6 && q.top < r.top - 3 && q.top > r.top - 40 && q.bottom > r.top && q.left < x1 && q.right > x0) { if (q.left - x0 > x1 - q.right) x1 = q.left - 4; else x0 = q.right + 4; }
+            }
+            if (x1 - x0 > 40) out.push({ x: x0, y: r.top, w: x1 - x0, h: r.height, name: "", s: Math.round((r.top + off) / 23) % 29 });
+            continue;
+          }
+        }
+        walk(c);
+      }
+    };
+    walk(root); return out;
+  }
+  /* the page scrolled under them: they move with it at once, and are measured again when it rests */
+  const slid = new WeakMap<Element, number>();
+  function slide(e: Event) {
+    const el = e.target === document ? document.scrollingElement : e.target as Element | null;
+    if (!el || !("scrollTop" in el) || el.clientHeight < innerHeight * 0.6) return;
+    const was = slid.get(el), at = el.scrollTop; slid.set(el, at);
+    if (was !== undefined && was !== at) send({ t: "slide", dy: was - at });
   }
 
   /* the sign-in page: the login id's caret, so it can read along; the password, so it can look away */
@@ -227,7 +270,7 @@ export function startPetRobot(box: HTMLElement, first: { mode: PetMode; want: Ou
   const onDown = (e: PointerEvent) => { tap(); pend = null; send({ t: "ptr", k: "down", x: e.clientX, y: e.clientY }); lookSoon(); };
   const onLeave = () => { pend = null; send({ t: "ptr", k: "leave" }); };
   const onKey = () => { tap(); send({ t: "key" }); };
-  const onScroll = () => snapSoon();
+  const onScroll = (e: Event) => { if (wet()) slide(e); snapSoon(); };
   const watcher = new MutationObserver(() => { snapSoon(); floorSoon(); });
   let begun = false;
 
@@ -245,7 +288,7 @@ export function startPetRobot(box: HTMLElement, first: { mode: PetMode; want: Ou
       ["focusin", "input", "keyup"].forEach((k) => addEventListener(k, lookSoon, { capture: true, passive: true }));
       watcher.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "hidden", "open"] });
     }
-    view(); vis(); snapSoon(); lookNow();
+    view(); vis(); snapSoon(); lookNow(); if (sky) send(sky);
     if (hearing) send({ t: "listen", on: true });   // started again while Madz was listening
   }
 
@@ -257,6 +300,7 @@ export function startPetRobot(box: HTMLElement, first: { mode: PetMode; want: Ou
     size: (v) => { if (v === cur.psize) return; cur.psize = v; send({ t: "psize", v }); },
     pace: (v) => { if (v === cur.pace) return; cur.pace = v; send({ t: "pace", v }); },
     react: (kind, x, y, label) => send({ t: "react", kind, x, y, label }),
+    weather: (k, light) => { if (k === "off" && sky && sky.k !== "off") skyEnd = performance.now() + 15000; if (k !== sky?.k) snapSoon(); sky = { t: "weather", k, light }; send(sky); },
     perform: (name) => send({ t: "perform", name }),
     visit: (x, y, label) => new Promise<void>((res) => {
       if (!port) return res();

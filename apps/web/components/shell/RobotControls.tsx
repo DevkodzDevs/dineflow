@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Bot, Check } from "lucide-react";
 import { cn } from "@/components/ui";
 import { useFeature } from "@/components/shell/Features";
+import { RobotWeather } from "@/components/shell/RobotWeather";
 import { OUTFITS, PET_DEFAULT, PET_EVENT, readPet, setPet, type Dress, type PetPace, type PetPrefs, type PetSize } from "@/lib/petRobot";
 import { PREFS, type ReplyPref } from "@/lib/madz/commands";
 import { readReply, REPLY_EVENT, REPLY_LABEL, setReply } from "@/lib/madz/reply";
@@ -48,7 +49,7 @@ function Seg<T extends string>({ label, items, value, onPick, data }: { label: s
  * Robot controls (the `pet-robot` add-on, lib/petRobot.ts): on Settings → Appearance and My profile → This device. Drawn only
  * while the property has the add-on. Everything is for this device: on or off, the dress (Auto, one of five work dresses or
  * one of four hero suits, each with its picture), its size on work screens, how lively it is, and the language Madz answers
- * in when you talk to it (lib/madz/reply.ts, 2026-12-24) and whether it answers aloud — here only, no longer in the bubble.
+ * in when you talk to it (lib/madz/reply.ts, 2026-12-24) and whether it answers aloud — here only, no longer in the bubble; and, with the weather add-on, whether it feels the weather (RobotWeather.tsx).
  * Changes apply at once.
  */
 export function RobotControls() {
@@ -111,6 +112,7 @@ export function RobotControls() {
             <Seg label="Madz's voice" items={VOICES} value={voice} onPick={(v) => { setVoice(v === "on"); setVoiceState(v); }} data="voice" />
           </div>
           </div>
+          <RobotWeather on={p.weather} onPick={(weather) => set({ weather })} />
         </div>
       )}
     </div>

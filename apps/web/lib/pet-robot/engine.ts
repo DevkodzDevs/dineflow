@@ -18,6 +18,8 @@ import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js"
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import type { Outfit } from "@/lib/petRobot";
+import type { Sky } from "@/lib/weather/sky";
+import { makeWeather } from "./weather";
 import type { EnginePort, PetEnv, PetMode, Perch, Look, ToEngine, ReactKind, PetStats } from "./types";
 
 const inWorker = typeof document === "undefined";
@@ -77,12 +79,12 @@ function workerDecoder() {
     as soon as the module loads, which on the page's thread the CSP refuses (a logged error), so this file never imports it. */
 export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
   /* what the page has told it */
-  const S: PetEnv & { hold: number; look: Look; lid: boolean; rects: Float32Array; perches: Perch[] } = {
+  const S: PetEnv & { hold: number; look: Look; lid: boolean; rects: Float32Array; perches: Perch[]; roofs: Perch[] } = {
     mode: "orders", want: "waiter", psize: "small", pace: "normal", pet: true, vis: true, W: 800, H: 500, dpr: 1, pad: 0, left: 0, right: 0, reduce: false, files: {}, low: false,
-    hold: 0, look: null, lid: false, rects: new Float32Array(0), perches: [],
+    hold: 0, look: null, lid: false, rects: new Float32Array(0), perches: [], roofs: [],
   };
-  let said = "", labelled = "", listening = false;
-  type Api = { react: (k: ReactKind, x: number, y: number, l?: string) => void; mode: (k: PetMode) => void; enter: () => void; resize: (force?: boolean) => void; pace: () => void;
+  let said = "", labelled = "", listening = false, skyNow: Sky = "off", skyLight = false;
+  type Api = { weather: (k: Sky, l: boolean) => void; react: (k: ReactKind, x: number, y: number, l?: string) => void; mode: (k: PetMode) => void; enter: () => void; resize: (force?: boolean) => void; pace: () => void;
     wear: (o: Outfit, why?: string) => void; perform: (n: string) => void; visit: (x: number, y: number, id: number, l: string) => void; listen: (on: boolean) => void; ptr: (m: Extract<ToEngine, { t: "ptr" }>) => void; key: () => void; loop: () => void;
     stats: () => PetStats; kill: () => void; lose: () => void };
   let E: Api | null = null, unpacker: ReturnType<typeof workerDecoder> | null = null;
@@ -92,7 +94,8 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
   port.on = (m) => {
     switch (m.t) {
       case "init": return init(m.canvas, m.s);
-      case "dom": S.rects = m.rects; S.perches = m.perches; return;
+      case "dom": S.rects = m.rects; S.perches = m.perches; S.roofs = m.roofs || []; return;
+      case "slide": for (const p of S.roofs) p.y += m.dy; return;
       case "look": S.look = m.v; S.lid = m.lid; return;
       case "view": S.W = m.W; S.H = m.H; S.dpr = m.dpr; S.pad = m.pad; S.left = m.left; S.right = m.right; E?.resize(m.force); return;
       case "vis": S.vis = m.v; E?.loop(); return;
@@ -107,6 +110,7 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
       case "listen": listening = m.on; E?.listen(m.on); return;
       case "ptr": E?.ptr(m); return;
       case "key": E?.key(); return;
+      case "weather": skyNow = m.k; skyLight = m.light; E?.weather(m.k, m.light); return;
       case "stats": port.post({ t: "stats", ...(E ? E.stats() : { st: "loading" as const }) }); return;
       /* the page asks it to step aside for a moment (a tap, a key, a busy app): nothing is updated or drawn until then */
       case "yield": S.hold = Math.max(S.hold, performance.now() + m.ms); return;
@@ -127,7 +131,7 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
     const scene = new THREE.Scene();
     const pm = new THREE.PMREMGenerator(renderer);
     scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose();
-    scene.add(new THREE.HemisphereLight(0xfff4e0, 0x1a1f28, 0.5));
+    const hemi = new THREE.HemisphereLight(0xfff4e0, 0x1a1f28, 0.5); scene.add(hemi);
     const keyL = new THREE.DirectionalLight(0xffffff, 1.5); keyL.position.set(-1.2, 2, 3); scene.add(keyL);
     const rim = new THREE.DirectionalLight(0xffcf86, 1.3); rim.position.set(2.5, 1.5, -2); scene.add(rim);
     scene.matrixWorldAutoUpdate = false; /* updated once a frame by the frame loop, before the hidden parts are skipped */
@@ -346,6 +350,7 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
       sh.rotation.x = -Math.PI / 2; sh.position.y = 0.005; sh.renderOrder = -1; outer.add(sh);
       const qLook = new THREE.Quaternion(), eLook = new THREE.Euler(0, 0, 0, "YXZ");
       let moved = false;
+      let WX: ReturnType<typeof makeWeather> | null = null;
       let shrink: THREE.Mesh[] = [], root: THREE.Object3D | null = null, mixer: THREE.AnimationMixer | null = null, acts: Record<string, THREE.AnimationAction> = {};
       let neck: THREE.Object3D | null = null, neckQ0 = new THREE.Quaternion(), eyes: THREE.Object3D[] = [], eyeP0: THREE.Vector3[] = [];
       let bones: Record<string, Bone> = {};
@@ -382,7 +387,7 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
         bones = {}; for (const k of BONES) { const o = N(k); if (o) bones[k] = { o, q: o.quaternion.clone(), p: o.position.clone() }; } moved = false;
         /* the parts a move can shrink to nothing: listed once per outfit, skipped while they are too small to see */
         let cl = cullOf.get(g); if (!cl) { cl = listShrinkable(r); cullOf.set(g, cl); } shrink = cl;
-        jets = boosters(N);
+        jets = boosters(N); WX?.dress(N, inner, MH);
         curA = null; onDone = null; play(curName);
       }
       function play(name: string, o: { reps?: number; restart?: boolean; speed?: number; fade?: number; done?: (() => void) | null } = {}) {
@@ -403,8 +408,8 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
       const unpose = () => { if (!moved) return; moved = false; for (const k in bones) { const b = bones[k]; b.o.quaternion.copy(b.q); b.o.position.copy(b.p); } };
       const bend = (k: string, x: number, y: number, z: number, w: number) => { const b = bones[k]; if (b) b.o.quaternion.slerp(qA.setFromEuler(eA.set(x, y, z)), w); };
       function repose(dt: number) {
-        const asleep = curName === "Sleepy" && !S.reduce;
-        if (asleep && nap.k < 0.02) { nap.perch = !!R.perch && !onFloor(); nap.how = nap.perch || Math.random() < 0.35 ? "sit" : "lie"; nap.side = R.x > W() / 2 ? 1 : -1; }
+        const sitting = !!WX?.sit && R.st === "idle", asleep = (curName === "Sleepy" || sitting) && !S.reduce;
+        if (asleep && nap.k < 0.02) { nap.perch = !!R.perch && !onFloor(); nap.how = nap.perch || sitting || Math.random() < 0.35 ? "sit" : "lie"; nap.side = R.x > W() / 2 ? 1 : -1; }
         nap.k += ((asleep ? 1 : 0) - nap.k) * ease(dt * (asleep ? 3 : 8));
         if (nap.k < 0.004) { nap.k = 0; return; }
         moved = true; for (const k in bones) { const b = bones[k]; b.q.copy(b.o.quaternion); b.p.copy(b.o.position); }
@@ -571,7 +576,7 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
         const here = R.perch && !onFloor() ? R.perch : ""; /* sitting on a card: go to another one */
         perches().forEach((p) => {
           const y = p.y; if (here && p.name === here) return;
-          if (y - R.h < 6 || p.w < R.h * 0.9 || y > fy() - R.h * 0.5) return;
+          if (y - R.h * (WX?.tall() ?? 1) < (WX?.busy() ? 62 : 6) || p.w < R.h * 0.9 || y > fy() - R.h * 0.5) return;
           const x0 = p.x + R.h * 0.3, x1 = p.x + p.w - R.h * 0.3;
           for (let i = 0; i < 4; i++) c.push({ x: x0 + (x1 - x0) * (i / 3), y, name: p.name });
         });
@@ -581,14 +586,14 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
       }
       function airSpot() {
         const a = M.air(W(), H(), R.h), c: Spot[] = [];
-        for (let i = 0; i < 10; i++) c.push({ x: rnd(a.x0, a.x1), y: rnd(a.y0, Math.max(a.y0, a.y1)) });
+        for (let i = 0; i < 10; i++) { const y0 = WX?.busy() ? Math.max(a.y0, 62 + R.h * WX.tall()) : a.y0; c.push({ x: rnd(a.x0, a.x1), y: rnd(y0, Math.max(y0, a.y1)) }); }
         return pickClear(c, null, 0.1);
       }
       const someCard = () => { const ps = perches().filter((p) => p.y > 0 && p.y < H()); return ps.length ? ps[Math.floor(Math.random() * ps.length)] : null; };
 
       /* what it does next, when nothing is going on: always something, and never the same thing standing still for long */
       function next() {
-        const w = { ...M.acts };
+        if (WX) WX.sit = false; const w: Record<string, number> = { ...(WX?.acts() ?? M.acts) };
         const tune = (ks: string[], f: number) => ks.forEach((x) => { if (w[x]) w[x] *= f; });
         if (S.pace === "calm") tune(["hover", "run", "showoff", "spin", "jump", "dance", "perch"], 0.4);
         else if (S.pace === "lively") tune(["walk", "hover", "perch", "run", "dance", "spin", "showoff"], 1.5);
@@ -619,6 +624,13 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
             return k === "point" ? perform("Pointing", 1, "Pointing at " + c.name) : perform("Thinking", 1, "Reading " + c.name);
           }
           case "scan": { const y = R.y - R.h * 0.7; R.scan = [{ x: R.x - R.h * 4, y, t: now + 1000 }, { x: R.x + R.h * 4, y, t: now + 2100 }, { x: R.x, y: R.y - R.h * 3, t: now + 2900 }]; return stand(3, "Looking around"); }
+          case "puddle": if (!onFloor()) return goTo(floorSpot(P), "floor"); setTimeout(() => WX?.burst(), 760); return perform("Jumping", 1, "Jumping in a puddle");
+          case "catch": return perform(Math.random() < 0.5 ? "Jumping" : "Excited", 1, "Trying to catch a leaf");
+          case "lookup": case "fanself": case "sipping": R.look = { x: R.x + R.h * (Math.random() - 0.5) * 2, y: R.y - R.h * (k === "lookup" ? 4 : 1.1) }; R.lookUntil = now + 3600; return stand(rnd(3.5, 5), { lookup: "Looking up at the sky", fanself: "Fanning itself", sipping: "Warming up with filter coffee" }[k]);
+          case "snowcatch": WX?.play("flake"); R.look = { x: R.x + R.h * 0.5, y: R.y - R.h * 0.9 }; R.lookUntil = now + 4200; return stand(4.8, "Catching a snowflake");
+          case "snowball": WX?.play("ball"); return stand(3.2, "Throwing a snowball");
+          case "shake": WX?.play("shake"); return stand(2, "Shaking off the snow");
+          case "sit": case "gaze": if (WX) WX.sit = true; if (k === "gaze") { R.look = { x: R.x + R.h * 1.5, y: R.y - R.h * 3 }; R.lookUntil = now + 8000; } return stand(rnd(6, 9), k === "gaze" ? "Sitting and watching the stars" : "Resting out of the sun");
           default: return stand();
         }
       }
@@ -777,7 +789,7 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
       function pose(dt: number, now: number) {
         if (neck) neck.quaternion.copy(neckQ0);
         eyes.forEach((e, i) => { if (eyeP0[i]) e.position.copy(eyeP0[i]); });
-        unpose(); mixer?.update(S.reduce ? 0 : dt); repose(dt);
+        WX?.unpose(); unpose(); mixer?.update(S.reduce ? 0 : dt); repose(dt);
         eLook.set(R.lp, R.ly, R.tilt); qLook.setFromEuler(eLook); neck?.quaternion.multiply(qLook);
         eyes.forEach((e) => { e.position.x += R.ly * 0.06; e.position.y -= R.lp * 0.05; });
         const t = now / 1000, hov = R.st === "hover";
@@ -787,7 +799,8 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
         bank += (bT - bank) * ease(dt * 4);
         const jt = R.st === "fly" ? (R.vy < -R.h * 0.15 ? 1 : 0.75) : hov ? 0.8 : 0;
         const shT = R.st === "fly" || hov ? 0 : 1; sh.material.opacity += (shT - sh.material.opacity) * ease(dt * 6);
-        outer.position.set(R.x + D.x, -(R.y + D.y), 0); outer.scale.setScalar(R.h / MH); inner.rotation.y = R.yaw; outer.rotation.z = bank;
+        outer.position.set(R.x + D.x, -(R.y + D.y), 0); outer.scale.setScalar(R.h / MH); inner.rotation.y = R.yaw; outer.rotation.z = bank + (WX?.lean() ?? 0); inner.position.x = WX?.shiver() ?? 0; inner.position.y = WX?.sit && onFloor() && M.perch ? nap.k * 0.42 : inner.position.y * 0.8;
+        outer.updateMatrixWorld(true); WX?.pose(dt); WX?.update(dt);
         outer.updateMatrixWorld(true);
         jets?.update(dt, S.reduce ? 0 : jt, now, R.h / MH);
         FX.update(dt);
@@ -849,7 +862,7 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
         if (!S.pet || !S.vis) { last = 0; return; }
         schedule();
         if (now < S.hold) { last = 0; return; } /* stepping aside for the app; carries on from where it was */
-        half = Q.cap || R.st === "nap" || (R.st === "idle" && !listening);   // standing about or asleep: half the frames look the same and cost half
+        half = Q.cap || (!WX?.busy() && (R.st === "nap" || (R.st === "idle" && !listening)));   // standing about or asleep: half the frames look the same and cost half
         if (half && (skip = !skip)) return;
         const gap = last ? now - last : 16.7; last = now;
         if (now - beat > 2000) { beat = now; port.post({ t: "beat" }); }
@@ -920,9 +933,17 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
       }
       function kill() { try { renderer.dispose(); } catch { /* already gone */ } }
       function lose() { renderer.getContext().getExtension("WEBGL_lose_context")?.loseContext(); }
-      E = { react, mode, enter, resize: size, pace, wear: dressAs, perform: performCmd, visit, listen, ptr, key, loop: schedule, stats, kill, lose };
+      WX = makeWeather({ scene, S, R, lights: { key: keyL, rim, hemi }, floor: fy, still: () => listening, big: () => !M.perch, much: () => [1, 0.85, 0.65, 0.5][Q.tier], bench: { ms: inWorker ? 8 : 3, upload: (t) => renderer.initTexture(t), warm: () => renderer.compileAsync(scene, cam) }, startle: () => { if (listening || !grounded() || R.st === "walk") return; perform("Surprised", 1, "Thunder!", () => stand(2)); } });
+      { const r0 = root as unknown as THREE.Object3D; WX.dress((n) => r0.getObjectByName(n), inner, MH); }
+      function weather(k: Sky, l: boolean) {
+        const was = WX!.sky; WX!.set(k, l); if (k === was || S.reduce) return; WX!.sit = false; lastIn = performance.now();
+        if (k === "off" || listening || !grounded() || R.errand) return; R.spin = 0;
+        const [clip, line] = ({ rain: ["Surprised", "It's raining: raincoat and umbrella"], storm: ["Surprised", "A storm is coming"], sun: ["Happy", "What a sun: hat, shades and visiri"], wind: ["Surprised", "Hold on, it's windy"], mist: ["Thinking", "Brrr: sweater, scarf and hot coffee"], night: ["Happy", "A clear night: lantern lit"], snow: ["Happy", "Snow! Warm coat, wool cap and mittens"] } as Record<string, [string, string]>)[k];
+        perform(clip, 1, line, () => (R.y - R.h * WX!.tall() < 62 && !onFloor() ? goTo(floorSpot(null), "floor") : stand(4.2)), 1.5);
+      }
+      E = { weather, react, mode, enter, resize: size, pace, wear: dressAs, perform: performCmd, visit, listen, ptr, key, loop: schedule, stats, kill, lose };
       port.post({ t: "ready" });
-      size(); enter(); schedule();
+      size(); enter(); schedule(); if (skyNow !== "off") weather(skyNow, skyLight);
     }
   }
 }

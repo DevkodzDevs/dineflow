@@ -8,6 +8,7 @@ import { IDLE_STATE, MADZ_IDLE, idleShowing } from "@/lib/idleScreen";
 import type { PetHost, PetState } from "@/lib/pet-robot/host";
 import { MadzTalk } from "@/components/shell/MadzTalk";
 import type { PetMode } from "@/lib/pet-robot/types";
+import { usePetWeather } from "@/components/shell/usePetWeather";
 
 /** the scene that goes with each work dress (they differ only in where the robot starts along the bottom) */
 const MODE_OF: Record<WorkOutfit, PetMode> = { chef: "kitchen", waiter: "orders", manager: "dashboard", formal: "rooms", staff: "staff" };
@@ -126,6 +127,9 @@ export function PetRobot({ place = "app", may }: { place?: "app" | "sign-in"; ma
   useEffect(() => { host.current?.size(prefs.size); }, [prefs.size, state]);
   useEffect(() => { host.current?.pace(prefs.pace); }, [prefs.pace, state]);
   useEffect(() => { host.current?.pause(hidden); }, [hidden, state]);
+
+  /* the weather over the property (the pet-weather add-on): never on the sign-in page, never while the robot is out of sight */
+  usePetWeather(host, on && !signIn && !hidden && prefs.weather && state === "ready", idle);
 
   if (!on || state === "failed" || state === "resting") return null;
   /* Madz (lib/madz/): double-tap the robot on a work screen and it listens — not on the sign-in page, not on the idle screen (a tap there goes back) */

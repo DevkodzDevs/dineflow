@@ -4,11 +4,12 @@
  * where a device cannot draw 3-D in a worker, to the engine on the page's own thread.
  */
 import type { Outfit } from "@/lib/petRobot";
+import type { Sky } from "@/lib/weather/sky";
 
 /** The robot's scenes: the work screens (all the same, starting at a different spot), the idle screen, and the sign-in page. */
 export type PetMode = "orders" | "dashboard" | "settings" | "kitchen" | "rooms" | "staff" | "idle" | "sign-in";
 export type PetFile = { url: string; name: string; label: string };
-export type Perch = { x: number; y: number; w: number; h: number; name: string };
+export type Perch = { x: number; y: number; w: number; h: number; name: string; /** a number of its own, the same wherever the page is scrolled to: no two snow banks have one outline */ s?: number };
 export type Look = { x: number; y: number } | "away" | null;
 export type ReactKind = "add" | "send" | "paid" | "oops" | "look" | "login" | "wake" | "ready" | "checkin" | "clockin" | "task" | "saved";
 
@@ -21,7 +22,9 @@ export type PetEnv = {
 
 export type ToEngine =
   | { t: "init"; canvas: HTMLCanvasElement | OffscreenCanvas; s: PetEnv }
-  | { t: "dom"; rects: Float32Array; perches: Perch[] }
+  | { t: "dom"; rects: Float32Array; perches: Perch[]; /** what the rain and snow land on, only while there is weather */ roofs?: Perch[] }
+  /** the page scrolled: the roofs moved with it, until they are measured again */
+  | { t: "slide"; dy: number }
   | { t: "look"; v: Look; lid: boolean }
   | { t: "view"; W: number; H: number; dpr: number; pad: number; left: number; right: number; force?: boolean }
   | { t: "vis"; v: boolean }
@@ -37,6 +40,8 @@ export type ToEngine =
   /** Madz is listening: stop right where it is, face the person and do nothing else, until told it may carry on */
   | { t: "listen"; on: boolean }
   | { t: "ptr"; k: "move" | "down" | "leave"; x?: number; y?: number; mouse?: boolean }
+  /** the sky over the property, or "off"; `light`: the page is a light theme (weather.ts) */
+  | { t: "weather"; k: Sky; light: boolean }
   | { t: "key" }
   | { t: "stats" }
   | { t: "yield"; ms: number }
