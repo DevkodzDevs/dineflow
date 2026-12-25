@@ -53,19 +53,13 @@ export function blip(up: boolean) {
 
 export function stopSound() { const p = playing; playing = null; try { p?.stop(); } catch { /* already over */ } }
 
-/** A phone's small speaker, a kitchen's noise: the voice goes through a light polish so each word stays clear (2026-12-24, the
-    owner: "clear pronunciation, a clear reply"). The rumble below a voice is taken out, the band the consonants live in is
-    lifted a little, and the quiet ends of words are brought up to the loud ones. */
-function polish(c: BaseAudioContext): AudioNode {
-  const low = c.createBiquadFilter(); low.type = "highpass"; low.frequency.value = 95;
-  const words = c.createBiquadFilter(); words.type = "peaking"; words.frequency.value = 3200; words.Q.value = 0.8; words.gain.value = 3;
-  const even = c.createDynamicsCompressor(); even.threshold.value = -22; even.knee.value = 12; even.ratio.value = 2.5; even.attack.value = 0.005; even.release.value = 0.16;
-  const out = c.createGain(); out.gain.value = 0.92;
-  low.connect(words); words.connect(even); even.connect(out); out.connect(c.destination);
-  return low;
+/** The clip as it was made, only brought to one loudness: its loudest moment just under full (2026-12-25, the owner: "clean and
+    clear"). No filter and no compressor. The day before there were three: measured, they raised the hiss between the words by
+    7 to 8 dB; and a high-pass alone pushed the peaks of a loud clip over full, which is a rattle. */
+export function levelOf(x: ArrayLike<number>): number {
+  let peak = 0; for (let i = 0; i < x.length; i++) { const a = Math.abs(x[i]); if (a > peak) peak = a; }
+  return peak < 0.05 ? 1 : Math.min(2.2, 0.92 / peak);
 }
-let polished: { c: BaseAudioContext; node: AudioNode } | null = null;
-const speaker = (c: BaseAudioContext) => (polished?.c === c ? polished : (polished = { c, node: polish(c) })).node;
 
 /** Play one clip; `onTime` hears the seconds played, about 12 times a second. True once it has played to its end (or been
     stopped), false when this device would not play it — the caller then uses the device's own voice. */
@@ -77,11 +71,11 @@ export async function playClip(bytes: ArrayBuffer, onTime?: (t: number) => void)
     if (ctx.state !== "running") return false;
     const buf = await ctx.decodeAudioData(bytes), c = ctx;
     stopSound();
-    const s = c.createBufferSource(); s.buffer = buf; s.connect(speaker(c)); playing = s;
+    const s = c.createBufferSource(); s.buffer = buf; const loud = c.createGain(); loud.gain.value = levelOf(buf.getChannelData(0)); s.connect(loud); loud.connect(c.destination); playing = s;
     const t0 = c.currentTime;
     await new Promise<void>((res) => {
       const tick = onTime ? window.setInterval(() => onTime(c.currentTime - t0), 80) : 0;
-      const done = () => { window.clearInterval(tick); window.clearTimeout(cap); if (playing === s) playing = null; route("done"); res(); };
+      const done = () => { window.clearInterval(tick); window.clearTimeout(cap); if (playing === s) playing = null; try { s.disconnect(); loud.disconnect(); } catch { /* gone */ } route("done"); res(); };
       const cap = window.setTimeout(done, buf.duration * 1000 + 1500);   // a player that never says it has ended
       s.onended = done; s.start();
     });

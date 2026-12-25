@@ -122,7 +122,10 @@ is exactly as it was. If the robot never answers a hand-over (it went away, the 
   double tap to `close` (double tap off, 3 min with nothing asked, more than 25 s away, a refusal) or until the page is hidden (a locked screen lets it go at once, and the
   sound session with it — `route("off")`, lib/audioSession.ts): a pause only mutes its track (`enabled = false`), and it asks the
   device again only if the track ended (`micLive` — a call took it). 2026-12-25, the owner: Chrome on the iPad showed its
-  "microphone allowed" banner after every answer, because every sentence asked for the microphone afresh. The browser's own
+  "microphone allowed" banner after every answer, because every sentence asked for the microphone afresh. **Except on iOS 26.2
+  to 27.1** (`crackles`; a hidden version counts as one): there everything a page plays buzzes while an echo-cancelled microphone
+  is open, even muted ([WebKit 326286](https://bugs.webkit.org/show_bug.cgi?id=326286), put right in iOS 27.2). When the answer
+  will be spoken, the pause lets the microphone go and the resume asks again, so that phone may show its banner per answer. The browser's own
   recognition (Safari, computers) is the browser's to ask for. The words come from ElevenLabs `scribe_v3` (`earsForm`): the
   reply language as `language_code` and the other as `secondary_language_codes` (Tamil and English in one sentence),
   `numbers_format: digits`, `no_verbatim`, and `KEYTERMS` — the app's own words ("Madz", "KOT", "front desk"…; under 100,
@@ -142,8 +145,11 @@ is exactly as it was. If the robot never answers a hand-over (it went away, the 
   commands.ts and its misheard forms to `HEARD`. A real question (`ASKS`: which, why, how, sold…) still goes to Assist.
 - **At once.** Opening a screen, pressing a button and small talk are answered in the page (`quick.ts`) with no server call;
   `may` (from `app/(app)/layout.tsx`, the person's own menu) decides which screens. The sentence counts as finished after 220 ms
-  when the browser says so, 700 ms when it is already a whole ask, 1.25 s otherwise; the recorder after 650 ms of silence. The words
-  of the answer do not wait for the voice longer than 350 ms.
+  when the browser says so, 500 ms when it is already a whole ask, 1.1 s otherwise; the recorder after 500 ms of silence (`END_MS`). The whole answer
+  shows at once, the voice follows (2026-12-25, the owner: "the text comes too late to read"; before, words came with the voice).
+  A recorded sentence is **answered in the same trip**: `/api/madz/ears?reply=&path=` sends back `reply` with the words
+  (`answerAhead`, lib/madz/answer.ts) — only for asks that read, never for making or joining tables or the model, because the
+  page may still drop the sentence. A new command that writes must be added to `readsOnly`.
 - **Overheard talk.** While the robot is about its day (the small slow wave), people nearby are talking to each other:
   `overheard` (understand.ts) lets through what `meantForMadz` does — its name, a table, an order, a bill, a room or a screen to
   open — and, since 2026-12-25, the same with misheard words when it is short and names what to act on ("order 672 is redy",
@@ -166,10 +172,10 @@ is exactly as it was. If the robot never answers a hand-over (it went away, the 
   with **no Tamil voice** says the English answer (`en`) while the bubble still shows the Tamil one.
 - **Pronunciation** (`say.ts`). The bubble shows "Room 102", "₹1,240", "T7"; the voice is given the words people say: "Room one zero
   two", "ஆயிரத்தி இருநூத்தி நாப்பது ரூபாய்", "T seven". Room, table, order and bill numbers are called out in English (650 is "six fifty"), amounts
-  and counts are spoken Tamil, a Tamil ending is joined to its word (ready-னு → ரெடின்னு). `pieces` gives one said piece per shown word, so the
-  words still pop in on time (`shownAt`). An English word a device voice says badly goes into `IN_TAMIL`.
-- **A clear voice on a small speaker** (`polish` in `sound.ts`). Every real-voice clip goes through a high-pass at 95 Hz, +3 dB round 3.2 kHz (where the
-  consonants are) and a gentle 2.5:1 compressor. The device's own voice speaks at 0.95 speed and 1.06 pitch (it was 1.03 and 1.15: fast and high is what
+  and counts are spoken Tamil, a Tamil ending is joined to its word (ready-னு → ரெடின்னு). `pieces` gives one said piece per shown word, so
+  `speak`'s `onProgress` can tell how far it has got (`shownAt`; the bubble has not used it since 2026-12-25). An English word a device voice says badly goes into `IN_TAMIL`.
+- **A clear voice on a small speaker** (`levelOf` in `sound.ts`). Every real-voice clip is played as it was made, only brought to one loudness (peak 0.92). No filter
+  and no compressor: they raised the hiss between the words by 7 to 8 dB, and a high-pass alone pushed a loud clip over full (35 samples). The device's own voice speaks at 0.95 speed and 1.06 pitch (it was 1.03 and 1.15: fast and high is what
   sounded like a machine).
 - **Sound on a phone** (`sound.ts`). iPhone and iPad play sound only when a finger's tap started it, and Madz answers after a trip
   to the server. So the lift of the double tap (`unlock`; a press *down* does not count on touch) opens the page's one player and

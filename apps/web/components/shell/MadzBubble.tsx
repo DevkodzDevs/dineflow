@@ -72,7 +72,6 @@ export function MadzBubble({ host, spot, watch, on, again, onClose, asked, may }
   const [phase, setPhaseState] = useState<Phase>("rest");
   const [pref, setPref] = useState<ReplyPref>(readReply);
   const [msg, setMsg] = useState<{ text: string; tone: Tone; lang: Lang }>({ text: "", tone: "info", lang: "en" });
-  const [lit, setLit] = useState(1);              // how much of the answer has been said, 0–1 (the words pop in)
   const [talking, setTalking] = useState(false);
   const wrap = useRef<HTMLDivElement>(null), bub = useRef<HTMLDivElement>(null);
   const ears = useRef<Ears | null>(null), hide = useRef<number | null>(null), quiet = useRef<number | null>(null), forgotten = useRef<number | null>(null);
@@ -139,19 +138,11 @@ export function MadzBubble({ host, spot, watch, on, again, onClose, asked, may }
   const wait = useCallback((counting?: boolean) => { setPhase("listening"); hold(true); hear(); if (!counting || !quiet.current) armQuiet(); }, [armQuiet, hear, hold, setPhase]);
 
   /* ── answering ─────────────────────────────────────────────────────────────────────────────────────────────────── */
-  /** pop the words of `say` as it is spoken; with no voice, at a quick reading pace */
+  /** the whole answer is there to read at once; the voice follows (2026-12-25, the owner: "the text comes far too late to read") */
   const sayIt = useCallback(async (say: string, en: string, l: Lang, n: number, tone: Tone) => {
-    setLit(0); setTalking(true);
-    /* the words do not wait for the voice: if it has not begun in a third of a second they come at a reading pace (2026-12-25) */
-    let heard = false;
-    const pace = (async () => {
-      await new Promise((r) => window.setTimeout(r, 350));
-      const steps = Math.min(40, Math.max(8, Math.round(say.length / 3)));
-      for (let i = 1; i <= steps && n === job.current && !heard; i++) { const to = i / steps; setLit((v) => Math.max(v, to)); await new Promise((r) => window.setTimeout(r, 34)); }
-    })();
-    const spokeIt = await speak(say, en, l, (p) => { if (n !== job.current) return; heard = true; setLit((v) => Math.max(v, p)); }, tone);
-    if (!spokeIt && n === job.current) await pace;
-    if (n === job.current) { setLit(1); setTalking(false); }
+    setTalking(true);
+    await speak(say, en, l, undefined, tone);
+    if (n === job.current) setTalking(false);
   }, []);
 
   const answer = useCallback(async (say: string, en: string, tone: Tone, l: Lang, n: number) => {
@@ -167,7 +158,7 @@ export function MadzBubble({ host, spot, watch, on, again, onClose, asked, may }
     }, tone === "err" ? STAY_MS + 1800 : STAY_MS);
   }, [armQuiet, hear, hold, move, sayIt, setPhase, wait]);
 
-  const ask = useCallback(async (said: string, id?: string) => {
+  const ask = useCallback(async (said: string, id?: string, came?: Reply) => {
     const q = said.trim(); if (!q) return;
     /* what Madz said in the end goes back to the Assist chat it came from */
     const tell = (say: string, en: string, tone: Tone, lang: Lang) => { if (id) send<MadzSaid>(LINK.madzSaid, { id, say, en, tone, lang }); };
@@ -177,6 +168,7 @@ export function MadzBubble({ host, spot, watch, on, again, onClose, asked, may }
     const cmd = understand(q, live.current.path), l0 = replyLang(p, q), fast = live.current.may.length ? quick(cmd, l0, live.current.may) : null;
     let r: Reply;
     if (fast) r = { ...fast, lang: l0, cmd: cmd.k };
+    else if (came?.say) r = came;                                    // it came with the words: no second trip
     else { setPhase("thinking"); move("Thinking");
     try { r = await (await fetch("/api/madz", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: q, lang: p, path: live.current.path }) })).json(); }
     catch { r = { say: SAY.offline[u], en: SAY.offline.en, tone: "err", lang: u }; } }
@@ -185,7 +177,7 @@ export function MadzBubble({ host, spot, watch, on, again, onClose, asked, may }
     const said2 = r.say || "OK", en = r.en || said2;
     const l: Lang = r.lang === "ta" || r.lang === "mix" || r.lang === "en" ? r.lang : /[\u0B80-\u0BFF]/.test(said2) ? "mix" : "en";
     if (r.act) {
-      setMsg({ text: said2, tone: "info", lang: l }); setPhase("doing"); setLit(1);
+      setMsg({ text: said2, tone: "info", lang: l }); setPhase("doing");
       void speak(said2, en, l, undefined, "go");
       const done = await press(r.act, { path: live.current.path, go: (to) => router.push(to), host });
       if (n !== job.current) return;
@@ -233,14 +225,14 @@ export function MadzBubble({ host, spot, watch, on, again, onClose, asked, may }
       },
       onWords: () => { if (!talkingNow()) armQuiet(); },
       onWorking: () => { if (phaseRef.current === "hearing") { drop(quiet); setPhase("thinking"); } },
-      onSaid: (t) => {
+      onSaid: (t, came) => {
         if (!t || talkingNow()) { wait(); return; }
         /* it was wandering and heard people talking among themselves: only something it understands, or its name, is for it */
         if (away.current && !overheard(t, live.current.path)) { wait(); return; }
-        away.current = false; remember(); void ask(t);
+        away.current = false; remember(); void ask(t, undefined, came as Reply | undefined);
       },
       onDeaf: deaf,
-    }, { lang: () => micOf(readReply()), cloud: cloudReady, full: (t) => { const k = understand(t, live.current.path).k; return k !== "unknown" && k !== "help"; } });
+    }, { lang: () => micOf(readReply()), cloud: cloudReady, aloud: voiceOn, about: () => ({ reply: live.current.pref, path: live.current.path }), full: (t) => { const k = understand(t, live.current.path).k; return k !== "unknown" && k !== "help"; } });
     void cloudReady();
     tap(); if (voiceOn()) window.setTimeout(() => blip(true), 140);   // once the finger has lifted
     remember(); wait();
@@ -292,8 +284,7 @@ export function MadzBubble({ host, spot, watch, on, again, onClose, asked, may }
   const micHere = on && !!ears.current && phase === "reply" && !talking;
   const speech = phase === "reply" || phase === "doing";
   const sticker = phase === "doing" ? "doing" : phase === "reply" && msg.tone !== "info" ? msg.tone : null;
-  const parts = msg.text.split(/(\s+)/), total = msg.text.length || 1;
-  let at = 0;
+  const parts = msg.text.split(/(\s+)/);
 
   return (
     <>
@@ -308,12 +299,7 @@ export function MadzBubble({ host, spot, watch, on, again, onClose, asked, may }
             {sticker && <span className="mz-tag" data-madz-tag={sticker}>{WORD[sticker][msg.lang]}</span>}
             {micHere && <span className="mz-corner"><MadzWave mode="roaming" label={WORD.roaming[ui]} /></span>}
               <p className="mz-say" data-madz-reply={phase === "reply" ? msg.tone : undefined}>
-                {parts.map((w, i) => {
-                  if (!w.trim()) { at += w.length; return w; }
-                  const start = at; at += w.length;
-                  const said = phase === "doing" || lit >= 1 || start / total <= lit;
-                  return <span key={i} className="mz-w" data-on={said ? "1" : undefined} data-key={/[\d₹]/.test(w) ? "1" : undefined}>{w}</span>;
-                })}
+                {parts.map((w, i) => w.trim() ? <span key={i} className="mz-w" data-on="1" data-key={/[\d₹]/.test(w) ? "1" : undefined}>{w}</span> : w)}
               </p>
             <svg className="mz-tail" viewBox="0 0 44 40" aria-hidden><path className="mz-tail-paper" d="M4 0 C 9 12, 13 24, 9 37 C 22 31, 33 17, 36 0 Z" /><path className="mz-tail-line" d="M4 2 C 9 13, 13 24, 9 37 C 22 31, 33 17, 36 2" /></svg>
           </div>

@@ -51,6 +51,17 @@ describe("the microphone stays on from the double tap to the end (2026-12-25, th
     expect(track.stopped).toBe(true);               // double tap off: the microphone is let go
   });
 
+  it("an iPhone that crackles: the microphone is let go while Madz speaks, kept when the voice is off", async () => {
+    vi.stubGlobal("navigator", { ...navigator, userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 27_0_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/159.0 Mobile/15E148 Safari/604.1", mediaDevices: navigator.mediaDevices });
+    let aloud = true;
+    const ears = openEars({ onVoice: () => {}, onWords: () => {}, onSaid: () => {}, onDeaf: () => {} }, { lang: () => "en", cloud: async () => true, aloud: () => aloud });
+    ears.resume(); await vi.advanceTimersByTimeAsync(200); expect(asked).toBe(1);
+    ears.pause(); expect(streams[0].tracks[0].stopped).toBe(true);
+    ears.resume(); await vi.advanceTimersByTimeAsync(200); expect(asked).toBe(2);
+    aloud = false; ears.pause(); expect(streams[1].tracks[0].stopped).toBe(false);
+    ears.close(); expect(streams[1].tracks[0].stopped).toBe(true);
+  });
+
   it("asks again only when the device took the microphone away (a phone call)", async () => {
     const ears = make();
     ears.resume(); await vi.advanceTimersByTimeAsync(200); ears.pause();

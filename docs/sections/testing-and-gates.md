@@ -1391,6 +1391,16 @@ nothing over). Gates: lint 0/0, typecheck, **1118 tests in 110 files**, build (5
   button is covered by its `+` disc — call `click()` on it in the page.
 - Gates: lint 0/0, typecheck, **1144 tests in 114 files**, build clean.
 
+## Madz: clean voice, quicker answer (2026-12-25, production build on local staging, the voice service stubbed)
+
+- `madz9/ios.mjs`, Chrome-for-iPhone name, a recorded voice into the microphone: iOS 27.0 — microphone closed and session "playback" when the
+  voice starts, asked for again after; iOS 27.2 — kept, asked once. Both 8/8: whole answer (11 of 11 words) 61–75 ms after the stub's 700 ms
+  of hearing, no second trip, voice 45 ms after the stub's 900 ms.
+- The stub is a `--import` file that answers for api.elevenlabs.io, so the real routes run without a key. Its clip is 8 s: run `talk` / `kit` without it.
+- Clips measured in `OfflineAudioContext`: noise between words −55 → −61.5 dB (Flash), −69.7 → −74.7 dB (v4), no sample over full.
+- Again: talk 8/8, kit 10/10, misc 8/8, wide 9/9, hide 15/15 (412), 60 fps. Gates: lint 0/0, typecheck, **1209 tests in 124 files**, build clean.
+- **Not proved:** a real iPhone, and how long the real voice service takes.
+
 ## Madz round 8 (2026-12-25, local staging, Docker)
 
 - `talk` 8/8 (misheard Pulse with no server call, take an order at a table, dishes, Send to kitchen, second double tap closes the

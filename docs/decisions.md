@@ -263,6 +263,10 @@ detail.)
   the iPad's other apps"). Reverses 10 minutes (2026-12-24). [madz.md](sections/madz.md)
 - 2026-12-25 — **Madz never presses, by voice, what deletes, cancels, refunds, takes money, confirms or signs out.** Everything else on the screen it may press
   (owner: "it must do nearly everything itself"). [madz.md](sections/madz.md)
+- 2026-12-25 — **On iPhones with iOS 26.2 to 27.1 Madz lets the microphone go while it speaks** (owner: "the voice buzzes; clean and clear"). Narrows the same
+  day's "once double-tapped, keep it on", which stays everywhere else: those phones spoil the sound while a microphone is open. [madz.md](sections/madz.md)
+- 2026-12-25 — **Madz's whole answer shows at once; the voice follows** (owner: "the text comes too late"). Reverses words popping in as they are said
+  (2026-12-24). [madz.md](sections/madz.md)
 - 2026-12-25 — **The robot lies down or sits to sleep, never standing** (owner). [pet-robot.md](sections/pet-robot.md)
 - 2026-12-25 — **On its own idle screen the robot is 46 % of the screen high, not 52 %** (owner). [pet-robot.md](sections/pet-robot.md)
 - 2026-12-25 — **After the app is reopened, its parts re-read in turns, the screen first** — the bell, chat and version check come up to 4 s later.

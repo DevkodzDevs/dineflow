@@ -106,6 +106,7 @@ export async function speak(say: string, en: string, lang: Lang, onProgress?: (p
   if (!voiceOn() || !say) return false;
   hush(); const mine = turn;
   speaking++;
+  route("play");   // before the clip is fetched, so the phone is on its loudspeaker by the time it comes (2026-12-25)
   // finished, either voice: the sound is given back (lib/audioSession.ts), so the page leaves the lock screen
   try { return await sayWith(say, en, lang, mine, mood, onProgress); } finally { speaking--; quietAt = performance.now(); if (!speaking) route("done"); }
 }

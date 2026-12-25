@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { borrowedSafari, makeVad, openEars } from "./ears";
+import { borrowedSafari, crackles, makeVad, openEars } from "./ears";
 
 describe("which browsers only pretend to listen (2026-12-24, the owner's iPhone)", () => {
   const IOS = "Mozilla/5.0 (iPhone; CPU iPhone OS 19_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)";
@@ -13,17 +13,31 @@ describe("which browsers only pretend to listen (2026-12-24, the owner's iPhone)
   });
 });
 
+describe("the iPhones that crackle while the microphone is open (WebKit 326286: iOS 26.2 to 27.1)", () => {
+  const cr = (v: string) => `Mozilla/5.0 (iPhone; CPU iPhone OS ${v} like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/159.0.8154.57 Mobile/15E148 Safari/604.1`;
+  it("knows them by version; an iPad that hides its version counts as one", () => {
+    for (const v of ["26_2", "26_2_1", "26_7", "27_0_0", "27_1"]) expect(crackles(cr(v)), v).toBe(true);
+    for (const v of ["18_7", "26_1", "26_0_1", "27_2", "27_2_1", "28_0"]) expect(crackles(cr(v)), v).toBe(false);
+    expect(crackles("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/159 Version/26.0 Safari/605.1.15")).toBe(true);
+    expect(crackles("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36")).toBe(false);
+  });
+});
+
 describe("hearing a voice above the room", () => {
   const play = (vad: ReturnType<typeof makeVad>, from: number, ms: number, level: number) => {
     const out: { what: string; t: number }[] = [];
     for (let t = from; t < from + ms; t += 50) { const w = vad(level, t); if (w) out.push({ what: w, t }); }
     return out;
   };
-  it("starts on a voice and ends 0.65 s after it stops", () => {
+  it("starts on a voice and ends half a second after it stops", () => {
     const vad = makeVad();
     expect(play(vad, 0, 2000, 0.006)).toEqual([]);
     const start = play(vad, 2000, 1500, 0.09); expect(start.map((x) => x.what)).toEqual(["start"]); expect(start[0].t).toBeLessThanOrEqual(2150);
-    const end = play(vad, 3500, 2000, 0.006); expect(end.map((x) => x.what)).toEqual(["end"]); expect(end[0].t).toBeGreaterThanOrEqual(4150); expect(end[0].t).toBeLessThanOrEqual(4250);
+    const end = play(vad, 3500, 2000, 0.006); expect(end.map((x) => x.what)).toEqual(["end"]); expect(end[0].t).toBeGreaterThanOrEqual(4000); expect(end[0].t).toBeLessThanOrEqual(4100);
+  });
+  it("a breath inside a sentence does not end it", () => {
+    const vad = makeVad(); play(vad, 0, 1000, 0.006); play(vad, 1000, 1000, 0.09);
+    expect(play(vad, 2000, 400, 0.006)).toEqual([]); expect(play(vad, 2400, 800, 0.09)).toEqual([]);
   });
   it("a click is not a voice, and a loud kitchen is only the room", () => {
     const vad = makeVad(); play(vad, 0, 1000, 0.006);

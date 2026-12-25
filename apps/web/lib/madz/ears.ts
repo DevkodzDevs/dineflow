@@ -13,6 +13,10 @@
  * the microphone itself through a pause — muted, not let go — and lets it go only on `close` (2026-12-25, the owner: "the phone
  * keeps saying microphone allowed, on and off — once I double-tap, keep it on"): asking for it again after every answer is
  * what made Chrome on the iPad show its microphone banner each time.
+ *
+ * One exception (2026-12-25, the owner: "the voice buzzes, like a torn speaker"): iOS 26.2 to 27.1 crackles every sound a page
+ * plays while an echo-cancelled microphone is open, muted or not (WebKit bug 326286, put right in iOS 27.2). There the
+ * microphone is let go while Madz speaks and asked for again after (`crackles`).
  */
 import { audio, route } from "./sound";
 
@@ -31,7 +35,7 @@ export type EarEvents = {
   /** somebody began to speak */ onVoice: () => void;
   /** the words so far (only the browser's own recognition gives them) */ onWords: (t: string) => void;
   /** the voice stopped and the words are being worked out (the recorder) */ onWorking?: () => void;
-  /** one whole sentence; "" when a voice was heard but no words */ onSaid: (t: string) => void;
+  /** one whole sentence; "" when a voice was heard but no words. `reply`: the server's answer, when it came with the words */ onSaid: (t: string, reply?: unknown) => void;
   onDeaf: (why: Deaf) => void;
 };
 export type Ears = { resume: () => void; pause: () => void; close: () => void };
@@ -56,9 +60,20 @@ const earsDown = () => performance.now() - earsDownAt < 60_000;
 /** a browser on iPhone / iPad other than Safari: it has the recognition's name but not the thing */
 export const borrowedSafari = (ua: string) => /CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|GSA\/|DuckDuckGo\/|YaBrowser|Instagram|FBAN|FBAV/i.test(ua) && /iPhone|iPad|iPod|Macintosh/i.test(ua);
 
+/** does this iPhone or iPad spoil what a page plays while the microphone is open? iOS 26.2 to 27.1. Chrome asking for the desktop
+    page (an iPad does by default) hides the version: taken as one that does — a clean voice matters more than the banner */
+export function crackles(ua: string): boolean {
+  if (!borrowedSafari(ua)) return false;
+  const m = /OS (\d+)[_.](\d+)(?:[_.]\d+)* like Mac/.exec(ua); if (!m) return true;
+  const v = Number(m[1]) * 100 + Number(m[2]);
+  return v >= 2602 && v < 2702;
+}
+
+/** this much silence and the sentence is over (650 ms until 2026-12-25: every answer waited for it) */
+export const END_MS = 500;
 /**
  * When is someone speaking? Fed the loudness (0–1) many times a second. It learns how loud the room is, so a busy kitchen's
- * hum is not a voice: a voice is well above the room for 120 ms; it has ended after 650 ms of no voice.
+ * hum is not a voice: a voice is well above the room for 120 ms; it has ended after `END_MS` of no voice.
  */
 export function makeVad() {
   let room = 0.01, up = 0, down = 0, on = false, began = 0;
@@ -71,12 +86,14 @@ export function makeVad() {
       return null;
     }
     if (level > Math.max(0.014, room * 1.8)) down = 0; else if (!down) down = now;
-    if ((down && now - down >= 650) || now - began >= 12000) { on = false; up = 0; return "end"; }
+    if ((down && now - down >= END_MS) || now - began >= 12000) { on = false; up = 0; return "end"; }
     return null;
   };
 }
 
-export function openEars(ev: EarEvents, opt: { lang: () => "en" | "ta"; cloud: () => Promise<boolean>; /** are these words already a whole ask? then it does not wait for more */ full?: (t: string) => boolean }): Ears {
+export function openEars(ev: EarEvents, opt: { lang: () => "en" | "ta"; cloud: () => Promise<boolean>; /** are these words already a whole ask? then it does not wait for more */ full?: (t: string) => boolean;
+  /** will the answer be spoken aloud? */ aloud?: () => boolean;
+  /** the reply language and the screen, so the server can answer in the same trip */ about?: () => { reply: string; path: string } }): Ears {
   let open = true, wanted = false, stopNow: (() => void) | null = null, own = !!Ctor() && !borrowedSafari(navigator.userAgent), run = 0;
   /** the microphone, kept from the first sentence to `close` */
   let held: MediaStream | null = null;
@@ -108,7 +125,7 @@ export function openEars(ev: EarEvents, opt: { lang: () => "en" | "ta"; cloud: (
       quick = 0; words = t;
       if (!voiced) { voiced = true; ev.onVoice(); }
       ev.onWords(t.trim());
-      window.clearTimeout(settle); settle = window.setTimeout(commit, done ? 220 : opt.full?.(t) ? 700 : 1250);   // a pause for breath is not the end
+      window.clearTimeout(settle); settle = window.setTimeout(commit, done ? 220 : opt.full?.(t) ? 500 : 1100);   // a pause for breath is not the end
     };
     r.onerror = (e) => {
       if (!live()) return;
@@ -162,11 +179,11 @@ export function openEars(ev: EarEvents, opt: { lang: () => "en" | "ta"; cloud: (
     };
     const send = async (b: Blob) => {
       ev.onWorking?.();
-      let text = "", status = 0;
-      try { const res = await fetch(`/api/madz/ears?lang=${opt.lang()}`, { method: "POST", headers: { "content-type": b.type || "audio/webm" }, body: b }); status = res.status; if (res.ok) text = String(((await res.json()) as { text?: string }).text ?? "").trim(); } catch { /* no line: nothing heard */ }
+      let text = "", status = 0, reply: unknown; const a = opt.about?.(), more = a ? `&reply=${encodeURIComponent(a.reply)}&path=${encodeURIComponent(a.path)}` : "";
+      try { const res = await fetch(`/api/madz/ears?lang=${opt.lang()}${more}`, { method: "POST", headers: { "content-type": b.type || "audio/webm" }, body: b }); status = res.status; if (res.ok) { const d = (await res.json()) as { text?: string; reply?: unknown }; text = String(d.text ?? "").trim(); reply = d.reply ?? undefined; } } catch { /* no line: nothing heard */ }
       const v = heardBack(status, fails); fails = v.fails; if (v.gone) earsDownAt = performance.now();
       if (!live()) return;
-      if (v.gone) deaf(why); else ev.onSaid(text);
+      if (v.gone) deaf(why); else ev.onSaid(text, reply);
     };
     roll();
     const t = window.setInterval(() => {
@@ -186,7 +203,11 @@ export function openEars(ev: EarEvents, opt: { lang: () => "en" | "ta"; cloud: (
   function go() { if (own) browser(); else void recorder("browser"); }
   return {
     resume: () => { if (!open || wanted) return; wanted = true; go(); },
-    pause: () => { if (!wanted) return; wanted = false; run++; stopNow?.(); stopNow = null; },
+    pause: () => {
+      if (!wanted) return; wanted = false; run++; stopNow?.(); stopNow = null;
+      /* let go now, not when the voice starts: the phone has the whole think to change back to its loudspeaker */
+      if (held && opt.aloud?.() && crackles(navigator.userAgent)) { letGo(); route("off"); }
+    },
     close: () => { open = false; wanted = false; run++; stopNow?.(); stopNow = null; letGo(); route("off"); document.removeEventListener("visibilitychange", hidden); },
   };
 }
