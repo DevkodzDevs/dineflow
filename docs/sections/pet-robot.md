@@ -66,7 +66,10 @@ listens (it stands still), double-tap again and it stops; a single tap on its bo
 - **Coming back from the background** (2026-12-25, the owner's iPad: the robot came back squashed). While an installed app is
   suspended iOS reports passing sizes; one of them was kept, so the picture was drawn for one shape and shown in another. Sizes are
   not read while hidden, and `settle()` measures again 0 / 150 / 500 / 1400 ms after the return and sends it with `force` (the
-  engine redraws even if the numbers look the same). The canvas is `object-fit: cover`, so a wrong moment crops, never squashes. Graphics lost in
+  engine redraws even if the numbers look the same). **The picture is shown at the size it was drawn**: the engine reports it (`drawn`, on a change and every 2 s) and the page
+  sets the canvas to those pixels, never to 100 %, so there is nothing to stretch; if it differs from the box it is drawn again
+  (`check`, also every 4 s). The engine resizes the canvas only in the frame that draws into it
+  (`fit`): resized before the drawing had begun again, the old picture stood squashed for half a second. Keep it so: a canvas at 100 % is how the squash came. Graphics lost in
   the background are the system's doing: they do not count toward the two restarts, and the restart waits for the return.
 - Napping or standing about it draws at half the frame rate.
 - The model files carry the supplier's branding; check the licence before shipping new ones.

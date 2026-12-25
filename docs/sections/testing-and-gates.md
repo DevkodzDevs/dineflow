@@ -1404,3 +1404,6 @@ nothing over). Gates: lint 0/0, typecheck, **1118 tests in 110 files**, build (5
 - Gates: lint 0/0, typecheck, **1203 tests in 122 files**, build clean.
 - Worktree trap: with `node_modules` linked to the main folder, `@dineflow/shared` is the **main folder's** copy; `login.test.ts` failed
   until it was aliased to this tree's `packages/shared/src/index.ts`.
+- Robot's shape, second pass (the owner: "sometimes squashed, sometimes normal"): `shape` on the demo page and `real` on /orders send an
+  iPad-like return that reports nothing, also one that settles 2–2.5 s late. First fix: never right again in the late case, and gone for half a
+  second in the others. Now: 0 wrong frames of ~1,000 on the demo, 0 of 645 over 12 returns on /orders. Compare every painted frame **and** look at pictures.

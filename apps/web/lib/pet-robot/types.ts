@@ -52,6 +52,8 @@ export type FromEngine =
   | { t: "alive" }
   | { t: "ready" }
   | { t: "beat" }
+  /** the size (in page pixels) of the picture just drawn: the page shows it at exactly that size */
+  | { t: "drawn"; W: number; H: number }
   | { t: "say"; s: string }
   | { t: "arrived"; id: number }
   | { t: "size"; s: string }

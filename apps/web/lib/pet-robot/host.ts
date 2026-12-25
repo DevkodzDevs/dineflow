@@ -48,10 +48,17 @@ export function startPetRobot(box: HTMLElement, first: { mode: PetMode; want: Ou
   const setState = (s: PetState) => onState?.(s);
 
   /* the canvas: a worker takes it over for good, so a restart puts a fresh one in its place */
+  /* The picture is shown at exactly the size it was drawn for, in pixels, never "100%" (2026-12-25, the owner saw it squashed only
+     some of the time): whatever sizes iOS reports and whenever, there is nothing to stretch it. A picture of another size
+     than the box is right in shape, and is drawn again at once (`check`). */
+  const size = (c: HTMLCanvasElement, W: number, H: number) => { c.style.width = W + "px"; c.style.height = H + "px"; };
+  let drawnW = 0, drawnH = 0;
+  const check = () => { if (port && drawing && drawnW && !document.hidden && !paused && (Math.abs(drawnW - (box.clientWidth || innerWidth)) > 1 || Math.abs(drawnH - (box.clientHeight || innerHeight)) > 1)) view(true); };
   const freshCanvas = () => {
     box.querySelector("canvas")?.remove();
     const c = document.createElement("canvas");
-    c.setAttribute("aria-hidden", "true"); c.style.cssText = "display:block;width:100%;height:100%;pointer-events:none;object-fit:cover;object-position:0 100%";   // never stretched: a drawing of another size is cropped until the next one
+    c.setAttribute("aria-hidden", "true"); c.style.cssText = "position:absolute;left:0;bottom:0;display:block;pointer-events:none;object-fit:contain;object-position:0 100%";   // the second guard, for the one frame before "drawn" arrives
+    size(c, box.clientWidth || innerWidth, box.clientHeight || innerHeight);
     box.appendChild(c); return c;
   };
   let canvas = freshCanvas(), owed = false, shownAt = -1e9;   // owed: it lost its graphics while hidden and starts again on the return
@@ -69,6 +76,7 @@ export function startPetRobot(box: HTMLElement, first: { mode: PetMode; want: Ou
     if (m.t === "load") lastBeat = performance.now();
     else if (m.t === "ready") { drawing = true; lastBeat = performance.now(); setState("ready"); }
     else if (m.t === "beat") lastBeat = performance.now();
+    else if (m.t === "drawn") { drawnW = m.W; drawnH = m.H; size(canvas, m.W, m.H); check(); }
     else if (m.t === "lost") restart();
     else if (m.t === "fail" || m.t === "nogl") fail();
     else if (m.t === "arrived") { const f = errands.get(m.id); errands.delete(m.id); f?.(); }
@@ -77,7 +85,7 @@ export function startPetRobot(box: HTMLElement, first: { mode: PetMode; want: Ou
 
   function start() {
     if (stopped) return;
-    setState("loading"); drawing = false;
+    setState("loading"); drawing = false; drawnW = drawnH = 0;
     const canWorker = typeof Worker === "function" && typeof OffscreenCanvas === "function" && "transferControlToOffscreen" in HTMLCanvasElement.prototype;
     if (canWorker) inWorker(); else here();
   }
@@ -123,6 +131,7 @@ export function startPetRobot(box: HTMLElement, first: { mode: PetMode; want: Ou
   }
   /* drawing: a frame at least every 12 s; loading: some progress at least every 25 s */
   const dog = setInterval(() => {
+    check();
     if (port && !document.hidden && !paused && performance.now() - lastBeat > (drawing ? 12000 : 25000)) restart();
   }, 4000);
 

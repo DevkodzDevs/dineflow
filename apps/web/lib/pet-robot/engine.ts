@@ -776,12 +776,15 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
 
       let sw = 0, shh = 0, spr = 0, spad = 0;
       /* force: back from the background the graphics may have been let go or left at another size, whatever we last asked for */
+      let due = false;
+      /* The canvas changes shape only in the frame that draws into it (called right before render): resized on its own, as on a
+         return before the drawing had started again, the old picture stood in the new shape — squashed — for half a second */
+      function fit() { due = false; renderer.setPixelRatio(spr); renderer.setSize(sw, shh, false); FX.pr(renderer.getPixelRatio()); cam.right = sw; cam.bottom = -shh; cam.updateProjectionMatrix(); }
       function size(force?: boolean) {
         const w = W(), h = H(); R.h = M.size(w, h); showLabel();
         const p = pr(); if (!force && w === sw && h === shh && p === spr && S.pad === spad) return;
         const first = !sw, shifted = w !== sw || h !== shh || S.pad !== spad; sw = w; shh = h; spr = p; spad = S.pad;
-        renderer.setPixelRatio(p); renderer.setSize(w, h, false); FX.pr(renderer.getPixelRatio());
-        cam.right = w; cam.bottom = -h; cam.updateProjectionMatrix();
+        due = true; if (first) fit();
         if (!shifted) return;
         const [x0, x1] = M.xr(w, h, R.h); R.x = clamp(R.x, x0, x1);
         if (!first && !onFloor()) { R.y = fy(); R.perch = ""; F = null; stand(1); }
@@ -790,6 +793,7 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
       /* the frame loop: it sleeps while the robot is off or out of sight, and steps its quality down on a slow device:
          fewer pixels first, then 30 frames a second */
       const raf = typeof requestAnimationFrame === "function" ? (f: FrameRequestCallback) => requestAnimationFrame(f) : (f: FrameRequestCallback) => setTimeout(() => f(performance.now()), 16);
+      let toldW = 0, toldH = 0, toldAt = 0;   // the size last reported to the page (again every 2 s)
       let queued = false, last = 0, skip = false, half = false, beat = 0, stWas = "", stSince = 0, rescued = 0;
       function schedule() { if (!queued && S.pet && S.vis) { queued = true; raf(frame); } }
       function watch(gap: number, now: number) {
@@ -838,7 +842,7 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
         watch(gap, now);
         const dt = Math.min(0.05, gap / 1000);
         const w0 = performance.now();
-        try { tick(dt, now); pose(dt, now); cull(); renderer.render(scene, cam); Q.work = Q.work * 0.9 + (performance.now() - w0) * 0.1; }
+        try { tick(dt, now); pose(dt, now); cull(); if (due) fit(); renderer.render(scene, cam); if (sw !== toldW || shh !== toldH || now - toldAt > 2000) { toldW = sw; toldH = shh; toldAt = now; port.post({ t: "drawn", W: sw, H: shh }); } Q.work = Q.work * 0.9 + (performance.now() - w0) * 0.1; }
         catch (e) { /* never a stream of errors: after three, the robot stops and says so once */
           if (++Q.err === 1) port.post({ t: "err", s: String((e as Error)?.message || e) });
           if (Q.err >= 3) { S.pet = false; say("The robot stopped after an error"); }
