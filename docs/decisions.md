@@ -275,3 +275,5 @@ detail.)
 - 2026-12-25 — **The robot feels the weather over the property** (owner, after three rounds of previews: "not a widget", "more lively, not artificial", "smoother,
   and snow"). An Extras add-on, off by default; a minute at a time on work screens so it never sits over the work; not on the sign-in page nor the four idle
   pictures. MET Norway, because the free forecast many use is not for businesses. [pet-robot.md](sections/pet-robot.md)
+- 2026-12-26 — **MET Norway may have DineFlow's public website address and each property's place to about 1 km** (owner), so the robot follows the real weather.
+  No email, no property name. [pet-robot.md](sections/pet-robot.md)

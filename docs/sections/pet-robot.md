@@ -61,7 +61,9 @@ listens (it stands still), double-tap again and it stops; a single tap on its bo
   idle pictures. Each device can turn it off (`df-pet` `weather`); seven buttons in the robot's settings show each one now (`df-pet-sky`).
 - **Where it comes from.** `GET /api/weather` → MET Norway, for `restaurants.lat/lng` rounded to ~1 km. Their terms: a contact in the User-Agent
   (**env `WEATHER_CONTACT`; without it nothing is asked** and the settings say so), never again before `Expires`, then `If-Modified-Since`, and the
-  credit line in the settings (CC BY 4.0) — do not remove it. The place never goes to the browser.
+  credit line in the settings (CC BY 4.0) — do not remove it. The place never goes to the browser. **On live since 2026-12-26** (the owner's yes): the contact
+  is the public website address, never an email. A property with no place (Settings → Attendance) is not asked about. MET Norway has its row in the
+  Privacy Policy, section 5.
 - **How it is drawn.** In the robot's own worker and canvas (`weather.ts` effects, `gear.ts` clothes). Cloth textures are worked out in slices of 8 ms and the
   shaders compiled **before** the dressing starts; without that the first coat froze the robot for up to 2 s. Clothes hide by **layers**, because engine.ts
   writes `mesh.visible` itself.
