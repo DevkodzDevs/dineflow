@@ -442,9 +442,9 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
         "sign-in": { size: (W, H) => H * 0.6, floor: (W, H) => H * 0.95, xr: (W) => [W * 0.14, W * 0.36], air: (W, H, h) => ({ x0: W * 0.16, x1: W * 0.34, y0: h + H * 0.03, y1: H * 0.8 }),
           walk: 0.16, fly: 0.45, nap: 90, acts: { walk: 2, hover: 1.2, wave: 2, think: 1.5, wink: 1.5, scan: 2, happy: 1, jump: 0.6, spin: 0.6, stay: 0.6 },
           enter: ["Waving", 2, "Waving hello"], wander: "Keeping you company", label: () => "Big · 60% of the screen", login: true, start: 0.26 },
-        idle: { size: (W, H) => H * 0.52, floor: (W, H) => H * 0.95, xr: (W) => [W * 0.3, W * 0.8], air: (W, H, h) => ({ x0: W * 0.5, x1: W * 0.82, y0: h + H * 0.03, y1: H * 0.8 }),
+        idle: { size: (W, H) => H * 0.46, floor: (W, H) => H * 0.95, xr: (W) => [W * 0.3, W * 0.8], air: (W, H, h) => ({ x0: W * 0.5, x1: W * 0.82, y0: h + H * 0.03, y1: H * 0.8 }),
           walk: 0.18, fly: 0.45, nap: 70, acts: { walk: 2, hover: 2, dance: 2.5, wave: 1, wink: 1, jump: 1, happy: 1, excited: 1, scan: 1, think: 0.6, spin: 1, showoff: 1.5, stay: 0.5 },
-          enter: ["Dancing", 2, "Dancing on the idle screen"], wander: "Strolling across the idle screen", label: () => "Big · 52% of the screen", start: 0.62 },
+          enter: ["Dancing", 2, "Dancing on the idle screen"], wander: "Strolling across the idle screen", label: () => "Big · 46% of the screen", start: 0.62 },
       };
       const LINES: Record<string, string> = { Wink: "Winking at you", Waving: "Waving hello", Thinking: "Thinking", Happy: "Feeling happy", Dancing: "Dancing", Flying: "Flying about", Excited: "Excited", Pointing: "Pointing", Surprised: "Surprised", Jumping: "Jumping", Sleepy: "Sleepy", Running: "Running", Walking: "Walking", Landing: "Landing", "Motion sequence": "Showing off", Standing: "Standing", Default: "Standing" };
 

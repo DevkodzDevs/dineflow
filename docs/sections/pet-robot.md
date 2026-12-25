@@ -71,6 +71,8 @@ listens (it stands still), double-tap again and it stops; a single tap on its bo
   (`check`, also every 4 s). The engine resizes the canvas only in the frame that draws into it
   (`fit`): resized before the drawing had begun again, the old picture stood squashed for half a second. Keep it so: a canvas at 100 % is how the squash came. Graphics lost in
   the background are the system's doing: they do not count toward the two restarts, and the restart waits for the return.
+- **On its own idle screen it is 46 % of the screen high** (`MODES.idle.size`, 2026-12-25; it was 52 %, the owner found it a little too
+  tall there). The whole robot is scaled, never its height alone. `/login` (60 %) and the work screens are as they were.
 - Napping or standing about it draws at half the frame rate.
 - The model files carry the supplier's branding; check the licence before shipping new ones.
 

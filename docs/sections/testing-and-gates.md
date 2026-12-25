@@ -1407,3 +1407,7 @@ nothing over). Gates: lint 0/0, typecheck, **1118 tests in 110 files**, build (5
 - Robot's shape, second pass (the owner: "sometimes squashed, sometimes normal"): `shape` on the demo page and `real` on /orders send an
   iPad-like return that reports nothing, also one that settles 2–2.5 s late. First fix: never right again in the late case, and gone for half a
   second in the others. Now: 0 wrong frames of ~1,000 on the demo, 0 of 645 over 12 returns on /orders. Compare every painted frame **and** look at pictures.
+- The same on Safari's engine: Playwright's WebKit for Windows has no `OffscreenCanvas`, and the Linux one (a Docker container, headed
+  under `xvfb-run`) has it but no 3-D inside a worker. So the real `host.ts` ran there with a stand-in worker drawing a circle: 199 × 200 at
+  852, 739 and 640 px. With the box left at the old size, `object-fit: contain` keeps it round and `fill` stretches it to 199 × 230 — keep
+  `contain`. A real iPhone is still the last word.
