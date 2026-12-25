@@ -1391,6 +1391,13 @@ nothing over). Gates: lint 0/0, typecheck, **1118 tests in 110 files**, build (5
   button is covered by its `+` disc — call `click()` on it in the page.
 - Gates: lint 0/0, typecheck, **1144 tests in 114 files**, build clean.
 
+## The robot on the Send to kitchen bar (2026-12-25, production build on local staging)
+
+- `bar/bar.mjs <WxH> <theme> [property]`: add a dish, look at the robot 250 times in 32 s, listen there, empty the ticket. 390×664, 412×915,
+  834×1194 and a hotel, 7/7 each: on the bar in 1.5–1.8 s, behind it 0 times, off its ends 0, back down after. From 1024 up there is no bar.
+- Again: talk 8/8, wide 4/4, hide 15/15, real 0 wrong of 627 frames, 60 fps. Gates: lint 0/0, typecheck, **1213 tests in 125 files**, build clean.
+- Not walked: the Settings save bar and the Files selection (same mark, same rule).
+
 ## Madz: clean voice, quicker answer (2026-12-25, production build on local staging, the voice service stubbed)
 
 - `madz9/ios.mjs`, Chrome-for-iPhone name, a recorded voice into the microphone: iOS 27.0 — microphone closed and session "playback" when the

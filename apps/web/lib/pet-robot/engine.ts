@@ -78,7 +78,7 @@ function workerDecoder() {
 export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
   /* what the page has told it */
   const S: PetEnv & { hold: number; look: Look; lid: boolean; rects: Float32Array; perches: Perch[] } = {
-    mode: "orders", want: "waiter", psize: "small", pace: "normal", pet: true, vis: true, W: 800, H: 500, dpr: 1, pad: 0, reduce: false, files: {}, low: false,
+    mode: "orders", want: "waiter", psize: "small", pace: "normal", pet: true, vis: true, W: 800, H: 500, dpr: 1, pad: 0, left: 0, right: 0, reduce: false, files: {}, low: false,
     hold: 0, look: null, lid: false, rects: new Float32Array(0), perches: [],
   };
   let said = "", labelled = "", listening = false;
@@ -94,7 +94,7 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
       case "init": return init(m.canvas, m.s);
       case "dom": S.rects = m.rects; S.perches = m.perches; return;
       case "look": S.look = m.v; S.lid = m.lid; return;
-      case "view": S.W = m.W; S.H = m.H; S.dpr = m.dpr; S.pad = m.pad; E?.resize(m.force); return;
+      case "view": S.W = m.W; S.H = m.H; S.dpr = m.dpr; S.pad = m.pad; S.left = m.left; S.right = m.right; E?.resize(m.force); return;
       case "vis": S.vis = m.v; E?.loop(); return;
       case "pet": S.pet = m.on; if (E) { if (m.on) E.enter(); E.loop(); } return;
       case "mode": S.mode = m.k; E?.mode(m.k); return;
@@ -540,8 +540,27 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
         if (away) return pool.reduce((a, c) => (Math.hypot(c.x - away.x, c.y - away.y) > Math.hypot(a.x - away.x, a.y - away.y) ? c : a));
         return pool[Math.floor(Math.random() * pool.length)];
       }
+      /** the part of the floor it uses: the ends of the bar it lives on, and not behind the round buttons in the corner */
+      function span(): [number, number] {
+        const [a, b] = M.xr(W(), H(), R.h); if (!M.perch) return [a, b];
+        const x0 = Math.max(a, S.left + R.h * 0.4), x1 = Math.min(b, W() - S.right - R.h * 0.4);
+        return x1 - x0 > R.h ? [x0, x1] : [a, b];
+      }
+      /** the floor rose or sank under it (a bar came or went): it hops to the new one, awake, and is pleased about it. In the
+          air, it lands there instead. On a card clear of the bar, or on an errand for Madz: nothing to do. */
+      function refloor(was: number) {
+        const y = fy(), up = y < was, late = R.y > y + 1; if (Math.abs(R.y - y) < 2) return;
+        if (S.reduce) { if (late || Math.abs(R.y - was) < 2) { const [x0, x1] = span(); R.y = y; R.x = clamp(R.x, x0, x1); R.perch = ""; } return; }
+        if (R.errand) return;
+        const [x0, x1] = span();
+        if (R.st === "fly") { if (R.kind === "floor" || R.ty > y) goTo({ x: clamp(R.tx, x0, x1), y }, "floor"); return; }
+        if (!late && Math.abs(R.y - was) >= 2) return;
+        lastIn = performance.now(); R.spin = 0; R.scan = [];
+        if (up && !listening && !R.queued) R.queued = { name: ["Waving", "Happy", "Dancing", "Excited"][Math.floor(Math.random() * 4)], msg: "Up on the bar" };
+        goTo({ x: clamp(R.x + rnd(-1, 1) * R.h, x0, x1), y }, "floor", up ? "Hopping up onto the bar" : "Hopping back down");
+      }
       function floorSpot(away: Pt | null, farFrom?: boolean) {
-        const [x0, x1] = M.xr(W(), H(), R.h), y = fy(), c: Spot[] = [];
+        const [x0, x1] = span(), y = fy(), c: Spot[] = [];
         for (let i = 0; i < 10; i++) c.push({ x: rnd(x0, x1), y });
         if (farFrom) { const f = c.filter((p) => Math.abs(p.x - R.x) > (x1 - x0) * 0.35); if (f.length) return pickClear(f, away, 0.1); }
         return pickClear(c, away, 0.1);
@@ -640,7 +659,7 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
         R.spin = 0;
         perform(clip, 1, text, () => {
           if (kind === "paid") return perform("Dancing", 2, "A little dance for a paid bill");
-          const s = x > R.x ? -1 : 1, [x0, x1] = M.xr(W(), H(), R.h), gx = clamp(x + s * R.h, x0, x1);
+          const s = x > R.x ? -1 : 1, [x0, x1] = span(), gx = clamp(x + s * R.h, x0, x1);
           if (far && Math.abs(gx - R.x) > R.h * 0.5) goTo({ x: gx, y: fy() }, "floor", "Coming over to watch");
           else stand(rnd(2, 3.5));
         });
@@ -783,10 +802,11 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
       function size(force?: boolean) {
         const w = W(), h = H(); R.h = M.size(w, h); showLabel();
         const p = pr(); if (!force && w === sw && h === shh && p === spr && S.pad === spad) return;
-        const first = !sw, shifted = w !== sw || h !== shh || S.pad !== spad; sw = w; shh = h; spr = p; spad = S.pad;
+        const first = !sw, turned = w !== sw || h !== shh, shifted = turned || S.pad !== spad, was = fy() + (M.perch ? S.pad - spad : 0); sw = w; shh = h; spr = p; spad = S.pad;
         due = true; if (first) fit();
         if (!shifted) return;
         const [x0, x1] = M.xr(w, h, R.h); R.x = clamp(R.x, x0, x1);
+        if (!turned) return refloor(was);
         if (!first && !onFloor()) { R.y = fy(); R.perch = ""; F = null; stand(1); }
       }
 

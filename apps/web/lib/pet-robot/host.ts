@@ -11,6 +11,7 @@
  * On this thread it steps aside for every tap and key (that frame is all the app's) and for 300 ms after any busy moment.
  */
 import { onReturn } from "@/lib/resume";
+import { floorOf, type Floor } from "./floor";
 import { OUTFITS, type Outfit, type PetPace, type PetSize } from "@/lib/petRobot";
 import type { EnginePort, FromEngine, Look, PetEnv, PetFile, PetMode, PetStats, ReactKind, ToEngine } from "./types";
 
@@ -63,14 +64,24 @@ export function startPetRobot(box: HTMLElement, first: { mode: PetMode; want: Ou
   };
   let canvas = freshCanvas(), owed = false, shownAt = -1e9;   // owed: it lost its graphics while hidden and starts again on the return
 
-  /* the phone's tab bar: the robot walks above it, never over its buttons */
-  const pad = () => {
-    const bar = document.querySelector<HTMLElement>("[data-tabbar]");
-    if (!bar || cur.mode === "idle" || cur.mode === "sign-in") return 0;
-    const r = bar.getBoundingClientRect();
-    return r.height > 0 && r.top < innerHeight ? Math.max(0, innerHeight - r.top + 6) : 0;
+  /* the phone's tab bar, or a bar standing above it (Send to kitchen): the robot lives on top, never over or behind it */
+  const FLAT: Floor = { pad: 0, left: 0, right: 0, bar: false };
+  let floor = FLAT;
+  const readFloor = (): Floor => {
+    if (cur.mode === "idle" || cur.mode === "sign-in") return (floor = FLAT);
+    const all = (q: string) => [...document.querySelectorAll(q)].map((e) => e.getBoundingClientRect());
+    return (floor = floorOf(innerWidth, innerHeight, all("[data-tabbar]")[0] ?? null, all("[data-robot-floor]"), all("[data-assist],[data-ready-dock]")));
   };
-  const env = (): PetEnv => ({ mode: cur.mode, want: cur.want, psize: cur.psize, pace: cur.pace, pet: true, vis: !document.hidden, W: box.clientWidth || innerWidth, H: box.clientHeight || innerHeight, dpr: devicePixelRatio || 1, pad: pad(), reduce, low, files: files() });
+  const place = () => { const { pad, left, right } = readFloor(); return { pad, left, right }; };
+  /* a bar came or went: looked for soon after the page changed, and measured only when there is one, or was one */
+  let floorT = 0;
+  const checkFloor = (always?: boolean) => {
+    floorT = 0; if (!port || document.hidden || (!always && !floor.bar && !document.querySelector("[data-robot-floor]"))) return;
+    const was = floor, now = readFloor();
+    if (Math.abs(now.pad - was.pad) > 1 || Math.abs(now.left - was.left) > 1 || Math.abs(now.right - was.right) > 1) view();
+  };
+  const floorSoon = () => { if (!floorT) floorT = window.setTimeout(() => checkFloor(), 160); };
+  const env = (): PetEnv => ({ mode: cur.mode, want: cur.want, psize: cur.psize, pace: cur.pace, pet: true, vis: !document.hidden, W: box.clientWidth || innerWidth, H: box.clientHeight || innerHeight, dpr: devicePixelRatio || 1, ...place(), reduce, low, files: files() });
 
   function hear(m: FromEngine) {
     if (m.t === "load") lastBeat = performance.now();
@@ -142,7 +153,7 @@ export function startPetRobot(box: HTMLElement, first: { mode: PetMode; want: Ou
   try { longObs = new PerformanceObserver((l) => { if (l.getEntries().some((e) => e.duration > 50)) stepAside(300); }); longObs.observe({ type: "longtask" }); } catch { longObs = null; }
 
   const vis = () => { lastBeat = performance.now(); send({ t: "vis", v: !document.hidden && !paused }); };
-  const view = (force?: boolean) => { if (document.hidden) return; send({ t: "view", W: box.clientWidth || innerWidth, H: box.clientHeight || innerHeight, dpr: devicePixelRatio || 1, pad: pad(), force }); snapSoon(); };
+  const view = (force?: boolean) => { if (document.hidden) return; send({ t: "view", W: box.clientWidth || innerWidth, H: box.clientHeight || innerHeight, dpr: devicePixelRatio || 1, ...place(), force }); snapSoon(); };
   /* Squashed after the app was minimised and opened again (2026-12-25, the owner's iPad). iOS gives the page other sizes while
      it is away and does not always say "resize" when it puts the right one back, so the drawing stayed at the wrong shape
      and was stretched into the box. Now the box itself is watched, sizes are not read while hidden, and after a return (or
@@ -164,7 +175,7 @@ export function startPetRobot(box: HTMLElement, first: { mode: PetMode; want: Ou
   }
   function snap(d?: IdleDeadline) {
     snapQ = false; if (!port) return;
-    snapAt = performance.now();
+    snapAt = performance.now(); checkFloor(true);
     const W = innerWidth, H = innerHeight, out: number[] = [], per: { x: number; y: number; w: number; h: number; name: string }[] = [];
     const late = () => !!d && !d.didTimeout && d.timeRemaining() < 1;
     /* on the idle screen there is nothing to keep clear of: the picture is all there is */
@@ -217,7 +228,7 @@ export function startPetRobot(box: HTMLElement, first: { mode: PetMode; want: Ou
   const onLeave = () => { pend = null; send({ t: "ptr", k: "leave" }); };
   const onKey = () => { tap(); send({ t: "key" }); };
   const onScroll = () => snapSoon();
-  const watcher = new MutationObserver(snapSoon);
+  const watcher = new MutationObserver(() => { snapSoon(); floorSoon(); });
   let begun = false;
 
   function begin() {
@@ -263,7 +274,7 @@ export function startPetRobot(box: HTMLElement, first: { mode: PetMode; want: Ou
     }),
     stop: () => {
       if (stopped) return; stopped = true;
-      clearInterval(dog); clearTimeout(snapT); clearTimeout(pendT); longObs?.disconnect(); watcher.disconnect();
+      clearInterval(dog); clearTimeout(snapT); clearTimeout(floorT); clearTimeout(pendT); longObs?.disconnect(); watcher.disconnect();
       removeEventListener("resize", onView); removeEventListener("orientationchange", settle); removeEventListener("pageshow", settle); sizes?.disconnect(); settles.forEach(clearTimeout);
       document.removeEventListener("visibilitychange", onVis); offReturn?.();
       removeEventListener("pointermove", onMove, { capture: true }); removeEventListener("pointerdown", onDown, { capture: true });

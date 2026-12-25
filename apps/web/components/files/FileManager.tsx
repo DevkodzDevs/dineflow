@@ -426,7 +426,7 @@ export function FileManager({ master, initial }: FileManagerProps) {
             </div>
           )}
           {sel.size > 0 && (
-            <div className={s.sel} data-fm-selection>
+            <div data-robot-floor className={s.sel} data-fm-selection>
               <button type="button" className={s.x} aria-label="Clear selection" onClick={() => setSel(new Set())}><X size={16} /></button>
               <span className={s.selN}><span className={s.n}>{sel.size}</span> selected</span>
               <span className={s.selActs}>

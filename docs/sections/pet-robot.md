@@ -26,6 +26,12 @@ listens (it stands still), double-tap again and it stops; a single tap on its bo
 - **Mount.** `app/(app)/layout.tsx` draws `<PetRobot />` (not on a view-locked display); `app/(auth)/layout.tsx` draws
   `<PetRobot place="sign-in" />`. Layer: `z-index` 29 on work screens, 9996 over the idle screen, 1 on `/login`;
   `pointer-events: none` always.
+- **Its floor** (`lib/pet-robot/floor.ts`, 2026-12-25 — the owner: it was asleep behind *Send to kitchen*). The foot of the screen, the top of a
+  phone's tab bar, or the top of a bar above that. Such a bar is marked `data-robot-floor` (the till's cart bar, the Settings save bar
+  while it floats, the Files selection): **mark any new bar that floats at the foot of a screen**. Counted only when at least 55 % of the
+  screen wide and near the foot. When it comes the robot wakes, hops up and is pleased (`refloor` in engine.ts), walks and naps between
+  its ends, and hops down when it goes. The robot's layer (29) is under the bars (30), so anything below the bar's edge is hidden. It also
+  keeps from standing behind Assist and the Ready dock (`right`).
 - **Its own thread.** `host.ts` starts `engine.ts` in a module worker (`worker.ts`) with an OffscreenCanvas; where a device
   cannot draw 3-D in a worker it runs on the page thread, capped and stepping aside for every tap, key and busy moment.
   The meshopt decoder (WebAssembly) runs **only inside a worker**: in a worker directly, on the page-thread fallback through

@@ -15,7 +15,7 @@ export type ReactKind = "add" | "send" | "paid" | "oops" | "look" | "login" | "w
 /** What the engine is told when it starts. */
 export type PetEnv = {
   mode: PetMode; want: Outfit; psize: "small" | "medium"; pace: "calm" | "normal" | "lively";
-  pet: boolean; vis: boolean; W: number; H: number; dpr: number; pad: number; reduce: boolean; low: boolean;
+  pet: boolean; vis: boolean; W: number; H: number; dpr: number; pad: number; left: number; right: number; reduce: boolean; low: boolean;
   files: Partial<Record<Outfit, PetFile>>;
 };
 
@@ -23,7 +23,7 @@ export type ToEngine =
   | { t: "init"; canvas: HTMLCanvasElement | OffscreenCanvas; s: PetEnv }
   | { t: "dom"; rects: Float32Array; perches: Perch[] }
   | { t: "look"; v: Look; lid: boolean }
-  | { t: "view"; W: number; H: number; dpr: number; pad: number; force?: boolean }
+  | { t: "view"; W: number; H: number; dpr: number; pad: number; left: number; right: number; force?: boolean }
   | { t: "vis"; v: boolean }
   | { t: "pet"; on: boolean }
   | { t: "mode"; k: PetMode }

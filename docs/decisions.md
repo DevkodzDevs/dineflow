@@ -268,6 +268,7 @@ detail.)
 - 2026-12-25 — **Madz's whole answer shows at once; the voice follows** (owner: "the text comes too late"). Reverses words popping in as they are said
   (2026-12-24). [madz.md](sections/madz.md)
 - 2026-12-25 — **The robot lies down or sits to sleep, never standing** (owner). [pet-robot.md](sections/pet-robot.md)
+- 2026-12-25 — **The robot lives on top of a bar that floats over the foot of the screen, never behind it** (owner, on *Send to kitchen*). [pet-robot.md](sections/pet-robot.md)
 - 2026-12-25 — **On its own idle screen the robot is 46 % of the screen high, not 52 %** (owner). [pet-robot.md](sections/pet-robot.md)
 - 2026-12-25 — **After the app is reopened, its parts re-read in turns, the screen first** — the bell, chat and version check come up to 4 s later.
   [shell-and-nav.md](sections/shell-and-nav.md)
