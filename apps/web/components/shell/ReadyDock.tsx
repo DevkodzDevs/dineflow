@@ -5,6 +5,7 @@ import { Package, BellRing, Check } from "lucide-react";
 import { Sheet, useToast } from "@/components/ui";
 import { getClient } from "@/lib/supabase/lazy";
 import { whenSettled } from "@/lib/idle";
+import { onReturn } from "@/lib/resume";
 import { setKotStatus } from "@/app/(app)/orders/actions";
 import { reach } from "@/lib/reach";
 import { sendOrQueue, enqueue } from "@/lib/offline/sync";
@@ -56,9 +57,8 @@ export function ReadyDock({ me, all, parcels }: { me: string; all: boolean; parc
       void load(); iv = setInterval(() => { if (document.visibilityState === "visible") void load(); }, 60000);
       void getClient().then((c) => { if (!alive.current) return; ch = c.channel("df-ready").on("postgres_changes", { event: "UPDATE", schema: "public", table: "kots", ...liveFilter("kots", rid) }, () => void load()).subscribe(); }).catch(() => {});
     }, 2000);
-    const vis = () => { if (document.visibilityState === "visible") void load(); };
-    document.addEventListener("visibilitychange", vis);
-    return () => { alive.current = false; cancel(); if (iv) clearInterval(iv); ch?.unsubscribe(); document.removeEventListener("visibilitychange", vis); };
+    const offReturn = onReturn(() => void load(), "dock");
+    return () => { alive.current = false; cancel(); if (iv) clearInterval(iv); ch?.unsubscribe(); offReturn(); };
   }, [load, rid]);
 
   if (path.startsWith("/kitchen")) return null;

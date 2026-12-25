@@ -8,7 +8,7 @@
  * (a phone, a hotel's desk, a restaurant's till) — see `guessStation`.
  */
 import { positionByKey } from "@dineflow/shared";
-import { want } from "./audioSession";
+import { onQuiet, want } from "./audioSession";
 
 export type NotifyKind = "online" | "reservation" | "booking" | "kot" | "ready" | "housekeeping" | "call" | "feedback" | "clean" | "assigned" | "roomdone" | "job" | "jobdone" | "taken" | "voice" | "leave" | "security" | "chat" | "announce";
 export type ToneId = "chime" | "bell" | "ticket" | "pop" | "marimba" | "rush";
@@ -211,13 +211,24 @@ function primeOldIphone() {
     void a.play().catch(() => { primed = false; empty(); });
   } catch { primed = false; }
 }
-export function unlockAudio() { const c = audio(); if (!c) return; primeOldIphone(); if (c.state !== "running") void c.resume().catch(() => {}); }
-export const audioBlocked = () => { const c = audio(); return !c || c.state !== "running"; };
+/* Between tones the player sleeps (2026-12-25, the owner: "it must not disturb the iPad's other apps"). Every tap used to wake it
+   and nothing put it back, so the page held the device's sound, silent, all day. Now the first tap wakes it once — that is what
+   lets a tone sound later without a tap — and lib/audioSession.ts puts it to sleep; playTone wakes it for as long as the tone
+   lasts. Back from the background, or after a call ("interrupted"), the next tap wakes it once more. */
+let unlocked = false;
+export function unlockAudio() {
+  const c = audio(); if (!c) return; primeOldIphone();
+  if (unlocked && (c.state as string) !== "interrupted") return;
+  if (c.state === "running") { unlocked = true; want("tone-unlock", null); return; }
+  void c.resume().then(() => { unlocked = true; want("tone-unlock", null); }).catch(() => {});
+}
+if (typeof window !== "undefined") onQuiet(() => { if (ctx && ctx.state === "running") void ctx.suspend().catch(() => {}); });
+export const audioBlocked = () => { const c = audio(); return !c || (c.state !== "running" && !unlocked); };
 /** Every gesture that may start sound unlocks it — kept for the whole visit, since iOS can suspend the context again. */
 export function armAudioUnlock(): () => void {
   const ev = ["pointerup", "touchend", "click", "keydown"] as const;
   const f = () => unlockAudio();
-  const vis = () => { if (document.visibilityState === "visible") { const c = audio(); if (c && c.state !== "running") void c.resume().catch(() => {}); } };
+  const vis = () => { if (document.visibilityState === "hidden") unlocked = false; };
   ev.forEach((e) => window.addEventListener(e, f, { passive: true, capture: true })); document.addEventListener("visibilitychange", vis);
   return () => { ev.forEach((e) => window.removeEventListener(e, f, { capture: true })); document.removeEventListener("visibilitychange", vis); };
 }

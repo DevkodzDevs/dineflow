@@ -1712,3 +1712,15 @@ minute, and every job was held for a person. sw.js turned every 502/503/504 into
 - `public/sw.js`: `/robot/…?v=` is served cache-first; `next.config.ts`: `/robot/` is `immutable` for a year (a changed file gets
   a new `v`). Checked on local staging: 14 quick screen moves, median 220 ms, slowest 1.1 s, robot running throughout; app frame
   p95 16.8 ms with the robot on and off at 4× slower CPU.
+
+## Coming back to the app (2026-12-25)
+
+- **`lib/resume.ts` — `onReturn(fn, turn)`.** Until now everything that listened for the return ran in the same instant: the screen's
+  refresh (twice, from `useLive`'s timer and its return rule), the bell, the ready dock, chat, the version check and the robot. On the
+  owner's iPad that was the lag after minimise → reopen. Now they take turns (`TURN`: screen 250 ms, robot 500, bell 900, dock 1500,
+  chat 2200, version 4000). Measured on local staging: 6 requests and two 60 ms long tasks in the first 400 ms → 2 requests and none;
+  the total is the same, spread over 2.2 s. **Anything new that re-reads on `visibilitychange` uses `onReturn` with a turn of its own.**
+- **The alert sound sleeps** (`lib/notify.ts`). Its player ran from the first tap to the end of the visit, which is how a page holds
+  an iPad's sound for itself (other apps' sound, and probably the auto-lock). It now wakes on the first tap once (iOS needs that),
+  sleeps, wakes for each tone and sleeps again. There is no wake lock in the app's own screens. Auto-lock itself can only be seen on a real iPad.
+- `--sab-gap` (`lib/splash.ts`) is measured again 60 and 600 ms after the return.
