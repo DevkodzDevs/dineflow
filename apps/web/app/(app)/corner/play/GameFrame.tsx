@@ -1,42 +1,48 @@
 "use client";
 /**
- * The pane every break game plays in (T4, look T3): the whole screen at every width — no popup, no card. It owns the round's life
- * (`useRound`) and nothing about the game itself — the game gets `GameProps` and calls `onScore` / `onEnd`.
+ * The pane every break game plays in (T4; look 2026-12-26): the whole screen at every width — no popup, no card. It owns the round's life
+ * (`useRound`) and nothing about the game itself — the game gets `GameProps` and calls `onScore` / `onStat` / `onEnd`.
  *
- * Layers: the world's backdrop, the stage (the game, or a paper card — Ready, Not now, error, result, sending, the lock), and the HUD
- * floating over both (close, title, score and time chips, sound). The frame sets `--hud-h` / `--hud-top` (Game.module.css): a new-look game
- * pads its root by `var(--hud-top)`; an old one (not in `NEW_LOOK`) plays in a rounded theme-coloured card below the HUD. The colours are
- * the world's own (`worldVars`), so the frame looks the same in all four themes.
+ * Layers: the world's photograph, the stage (the game, or a dark sheet — Ready, Not now, error, result, sending, the lock), and the bar over
+ * both (close, score, the ring clock, the game's own number, sound). The frame sets `--hud-h` / `--hud-top` (Game.module.css): a game pads its
+ * root by `var(--hud-top)`. The colours are the world's own (`worldVars`), so the frame looks the same in all four themes.
  *
  * Opened by `CornerGames` with `history.pushState({ cornerGame: key }, "", "?tab=games&game=" + key)`; the browser's Back
  * button, Escape and the close button all end up in `onClose`, and closing in the middle of a round tells the server 'left'.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import dynamic from "next/dynamic";
-import { Flame, Grid2x2, Loader2, Trophy, UtensilsCrossed, Volume2, VolumeX, X, type LucideIcon } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type HTMLAttributes } from "react";
+import { Loader2, Trophy, Volume2, VolumeX, X } from "lucide-react";
 import { cn } from "@/components/ui";
 import { fmtTime } from "@/lib/format";
 import { MIN_START_S, gameLabel, minutesLeft, type Board, type CornerDish, type GameKey, type LockKind } from "@/lib/corner";
-import { setSfxMuted, sfxMuted } from "@/lib/corner/kit";
+import { setSfxMuted, sfxMuted, type GameEnd } from "@/lib/corner/kit";
 import { worldVars } from "@/lib/corner/art/palette";
-import { baloo } from "./gameFont";
-import { GAME_COMPONENTS, NEW_LOOK } from "./registry";
+import type { Scene } from "@/lib/corner/art/pictures";
+import { gameFont } from "./gameFont";
+import { GAME_COMPONENTS } from "./registry";
 import { LockOverlay } from "./LockOverlay";
 import { WorldBackdrop } from "./WorldBackdrop";
-import { Chip, GameButton, PaperCard, Pill, Tag } from "./hud";
+import { GameButton, RingClock, Sheet, Stat } from "./hud";
 import s from "./Game.module.css";
 import { useRound } from "./useRound";
 import type { RefusalWhy, RoundResult } from "./roundReducer";
 
-/** The mascot on the Ready and result cards: its own chunk, never part of the Corner page's (look.test.ts). A blank slot holds its place while it loads. */
-const PanelArt = dynamic(() => import("./PanelArt"), { ssr: false, loading: () => <span className={s.mascotSlot} aria-hidden /> });
-
-/** The title pill's picture and disc colour, from the world's own variables (the same icons the lobby cards use). */
-const PILL: Record<GameKey, { icon: LucideIcon; disc: string }> = {
-  menu_master: { icon: UtensilsCrossed, disc: "var(--g-pip-now)" },
-  kitchen_rush: { icon: Flame, disc: "var(--g-combo-2)" },
-  double_up: { icon: Grid2x2, disc: "var(--g-pill)" },
+/** What the Ready sheet says and shows, and the name of the game's own number on the bar. */
+const ABOUT: Record<GameKey, { picture: Scene; how: string; stat: string }> = {
+  kitchen_rush: { picture: "kitchen", stat: "Tickets", how: "Tap a plate, then the ticket that needs it. A wrong plate or a late ticket costs a heart. You have three." },
+  menu_master: { picture: "menu", stat: "Dish", how: "Look at the dish and tap its price. Ten seconds each, and a quick answer scores more." },
+  double_up: { picture: "double", stat: "Biggest", how: "Swipe, or use the arrow keys. Matching dishes join and double. Make the biggest one you can in three minutes." },
 };
+
+/** The result's three facts, from what the game handed back. */
+function factsOf(game: GameKey, stats: Record<string, unknown>): { label: string; value: string }[] {
+  const n = (k: string) => { const v = Number(stats[k]); return Number.isFinite(v) ? v.toLocaleString("en-IN") : "0"; };
+  if (game === "kitchen_rush") return [{ label: "tickets served", value: n("tickets") }, { label: "plates sent", value: n("dishes") }, { label: "best run", value: n("bestStreak") }];
+  if (game === "double_up") return [{ label: "biggest dish", value: n("biggest") }, { label: "moves", value: n("moves") }];
+  const all = Array.isArray(stats.answers) ? stats.answers.length : 0;
+  const missed = Array.isArray(stats.missed) ? stats.missed.length : 0;
+  return [{ label: "right", value: `${all - missed}/${all}` }, { label: "to learn", value: String(missed) }];
+}
 
 const score = (n: number) => n.toLocaleString("en-IN");
 const mmss = (n: number) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`;
@@ -128,100 +134,107 @@ export function GameFrame({ game, board, menu, watches, onClose, onDone }: {
   const shownScore = phase === "result" && r ? r.score : state.score;
   const secs = round.secondsLeft;
   const again = !!r && r.status !== "locked" && (r.remainingS === null || r.remainingS >= MIN_START_S) && board.remaining_s >= MIN_START_S;
-  const fresh = NEW_LOOK.has(game);
   const vars = useMemo(() => worldVars(game) as CSSProperties, [game]);
-  const pill = PILL[game];
-  const PillIcon = pill.icon;
-  /* the mascot's mood on the result card: cheering for a new best, sorry when the round did not count */
-  const resultMood = !r ? "idle" : r.newBest ? "cheer" : r.status === "done" || r.status === "practice" ? "idle" : "oops";
+  const about = ABOUT[game];
+
+  /* the game's own number, and what it hands back for the result's facts */
+  const [stat, setStat] = useState("");
+  const [facts, setFacts] = useState<{ label: string; value: string }[]>([]);
+  const { onEnd } = round;
+  const end = useCallback((e: GameEnd) => { setFacts(factsOf(game, e.stats)); onEnd(e); }, [game, onEnd]);
+  const begin = () => { setStat(""); setFacts([]); void round.start(); };
 
   const gameEl = Game && (
     <Game seed={state.seed} allowS={state.allowS} practice={state.practice} paused={phase !== "playing"} timeUp={state.timeUp}
-      menu={menu} onScore={round.onScore} onEnd={round.onEnd}
+      menu={menu} onScore={round.onScore} onStat={setStat} onEnd={end}
       session={state.session} locked={phase === "locked"} />
   );
 
   return (
-    <div className={cn(baloo.variable, s.scope)} style={vars}
+    <div className={cn(gameFont.variable, s.scope)} style={vars}
       role="dialog" aria-modal="true" aria-label={label} data-no-gesture data-corner-frame={game} data-corner-world={game}>
       <WorldBackdrop world={game} />
 
       {/* the stage */}
       <div className={s.stage} style={{ touchAction: "none" }} data-no-gesture data-frame-stage>
-        {playing && (fresh
-          ? <div className={s.fill} key={state.startedAt}>{gameEl}</div>
-          : <div className={s.legacy} key={state.startedAt}><div className={s.fill}>{gameEl}</div></div>)}
+        {playing && <div className={s.fill} key={state.startedAt}>{gameEl}</div>}
         {phase === "ending" && (
-          <div className={s.scrim} role="status" data-frame-sending>
-            <PaperCard>
-              <span className={s.sending}><Loader2 size={22} className={cn("animate-spin", s.spin)} aria-hidden /> Sending your score…</span>
-            </PaperCard>
-          </div>
+          <Panel role="status" data-frame-sending>
+            <span className={s.sending}><Loader2 size={22} className={cn("animate-spin", s.spin)} aria-hidden /> Sending your score…</span>
+          </Panel>
         )}
         {phase === "locked" && <LockOverlay kind={state.lock?.kind ?? null} onBack={requestClose} onLeave={() => finishRef.current()} />}
 
         {(phase === "idle" || phase === "starting") && (
-          <Panel game={game} mood="idle">
-            <h3 className={s.cardTitle}>Ready?</h3>
-            <p className={s.cardText}>
+          <Panel picture={about.picture}>
+            <h2 className={s.title}>{label}</h2>
+            <p className={s.text}>{about.how}</p>
+            <p className={s.strong}>
               {offline ? "You are offline. This round is practice and is not counted."
                 : `You have ${minutesLeft(board.remaining_s)} min left today.`}
             </p>
-            <GameButton size="lg" block loading={phase === "starting"} onClick={() => void round.start()} data-frame-start>Start</GameButton>
+            <div className={s.acts}><GameButton loading={phase === "starting"} onClick={begin} data-frame-start>Start</GameButton></div>
           </Panel>
         )}
 
         {phase === "refused" && state.refusal && (
           <Panel>
-            <h3 className={s.cardTitle}>Not now</h3>
-            <p className={s.cardText} data-frame-refusal>{refusalWords(state.refusal.why, state.refusal.lockUntil, state.refusal.nextBreak)}</p>
-            <GameButton tone="soft" size="lg" block onClick={requestClose}>Back to games</GameButton>
+            <h2 className={s.title}>Not now</h2>
+            <p className={s.text} data-frame-refusal>{refusalWords(state.refusal.why, state.refusal.lockUntil, state.refusal.nextBreak)}</p>
+            <div className={s.acts}><GameButton tone="quiet" onClick={requestClose}>Back to games</GameButton></div>
           </Panel>
         )}
 
         {phase === "error" && (
           <Panel>
-            <h3 className={s.cardTitle}>Something went wrong</h3>
-            <p className={s.cardText} data-frame-error>{state.message}</p>
-            <GameButton size="lg" block onClick={() => void round.start()}>Try again</GameButton>
-            <GameButton tone="soft" size="lg" block onClick={requestClose}>Back to games</GameButton>
+            <h2 className={s.title}>Something went wrong</h2>
+            <p className={s.text} data-frame-error>{state.message}</p>
+            <div className={s.acts}>
+              <GameButton tone="quiet" onClick={requestClose}>Back to games</GameButton>
+              <GameButton onClick={begin}>Try again</GameButton>
+            </div>
           </Panel>
         )}
 
         {phase === "result" && r && (
-          <Panel game={game} mood={resultMood}>
-            <div className={s.cardLabel}>Your score</div>
-            <div className={s.cardScore} translate="no" data-frame-result-score>{score(r.score)}</div>
-            {r.newBest && <div className={s.badge} data-frame-newbest><Trophy size={18} aria-hidden />New best!</div>}
-            <p className={s.cardStatus} data-frame-status={r.status}>{resultWords(r)}</p>
-            {r.best > 0 && !r.newBest && <p className={s.cardText}>Your best: <span translate="no">{score(r.best)}</span></p>}
-            {again && <GameButton size="lg" block onClick={() => void round.start()} data-frame-again>Play again</GameButton>}
-            <GameButton tone="soft" size="lg" block onClick={requestClose} data-frame-back>Back to games</GameButton>
+          <Panel>
+            <h2 className={s.title}>Your score</h2>
+            <div className={s.big} translate="no" data-frame-result-score>{score(r.score)}</div>
+            {r.newBest && <div className={s.badge} data-frame-newbest><Trophy size={17} aria-hidden />New best!</div>}
+            <p className={s.strong} data-frame-status={r.status}>{resultWords(r)}</p>
+            {r.best > 0 && !r.newBest && <p className={s.text}>Your best: <span translate="no">{score(r.best)}</span></p>}
+            {facts.length > 0 && (
+              <dl className={s.facts} data-frame-facts>
+                {facts.map((f) => <div key={f.label}><dt>{f.label}</dt><dd translate="no">{f.value}</dd></div>)}
+              </dl>
+            )}
+            <div className={s.acts}>
+              <GameButton tone="quiet" onClick={requestClose} data-frame-back>Back to games</GameButton>
+              {again && <GameButton onClick={begin} data-frame-again>Play again</GameButton>}
+            </div>
           </Panel>
         )}
       </div>
 
-      {/* the HUD: floats over the scene; the bar lets taps through, its controls do not */}
+      {/* the bar: floats over the scene; it lets taps through, its controls do not */}
       <div className={s.hud} data-frame-hud>
-        <GameButton tone="white" size="icon" onClick={requestClose} aria-label="Close the game" data-frame-close><X size={22} aria-hidden /></GameButton>
-        <Pill icon={<PillIcon size={18} aria-hidden />} disc={pill.disc} compact={playing} heading>{label}</Pill>
-        {state.practice && phase !== "idle" && <Tag data-practice-chip>Practice</Tag>}
-        <div className={s.spacer} />
-        {playing && <Chip label="Score" value={score(shownScore)} valueAttrs={{ "data-frame-score": true }} />}
-        {playing && <Chip label="Time" value={secs === null ? "–:––" : mmss(secs)} danger={secs !== null && secs <= 10 && phase === "playing"} valueAttrs={{ "data-frame-time": true }} />}
-        <GameButton tone="dark" size="icon" onClick={() => { const m = !muted; setSfxMuted(m); setMuted(m); }} aria-pressed={muted} aria-label={muted ? "Sound is off. Turn it on" : "Sound is on. Turn it off"} data-frame-sound>
-          {muted ? <VolumeX size={20} aria-hidden /> : <Volume2 size={20} aria-hidden />}
+        <GameButton tone="icon" onClick={requestClose} aria-label="Close the game" data-frame-close><X size={24} aria-hidden /></GameButton>
+        {playing && (
+          <>
+            <Stat label={state.practice ? "Practice score" : "Score"} value={score(shownScore)} labelAttrs={state.practice ? { "data-practice-chip": true } : undefined} valueAttrs={{ "data-frame-score": true }} />
+            <RingClock text={secs === null ? "–:––" : mmss(secs)} left={secs === null ? 1 : secs / Math.max(1, state.allowS)} low={secs !== null && secs <= 10 && phase === "playing"} />
+            <Stat end label={about.stat} value={stat || "0"} valueAttrs={{ "data-frame-stat": true }} />
+          </>
+        )}
+        <GameButton tone="icon" className={s.sound} onClick={() => { const m = !muted; setSfxMuted(m); setMuted(m); }} aria-pressed={muted} aria-label={muted ? "Sound is off. Turn it on" : "Sound is on. Turn it off"} data-frame-sound>
+          {muted ? <VolumeX size={23} aria-hidden /> : <Volume2 size={23} aria-hidden />}
         </GameButton>
       </div>
     </div>
   );
 }
 
-/** A paper card of words and buttons on the stage; with a `game` and a `mood` the corner's mascot peeks over its top edge. */
-function Panel({ children, game, mood }: { children: ReactNode; game?: GameKey; mood?: "idle" | "cheer" | "oops" }) {
-  return (
-    <div className={s.panel}>
-      <PaperCard mascot={game ? <PanelArt game={game} mood={mood} /> : undefined}>{children}</PaperCard>
-    </div>
-  );
+/** A dark sheet over the dimmed scene; it scrolls when the screen is short. */
+function Panel({ children, picture, ...rest }: HTMLAttributes<HTMLDivElement> & { picture?: Scene }) {
+  return <div className={s.scrim} {...rest}><Sheet picture={picture}>{children}</Sheet></div>;
 }

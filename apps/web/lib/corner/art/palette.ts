@@ -1,116 +1,130 @@
 /**
- * The Staff corner's colours (look, T2): the one file that owns them. The games wear their own look — a fixed world, palette and
- * display font that do not follow the app theme — so a game looks the same in dark, paper, royal classic and ember.
+ * The Staff corner's colours: the one file that owns them. The games wear their own look — a photo-real evening kitchen in espresso, ivory and
+ * copper — and it does not follow the app theme, so a game looks the same in dark, paper, royal classic and ember.
  *
  * The rule (docs/decisions.md, 2026-12-17; enforced by `lib/corner/look.test.ts`): in the corner's games a colour literal
- * (hex, rgb(), hsl()) lives only under `lib/corner/art/`. Components and CSS modules use `var(--g-*)`; canvas code imports `PAL`.
+ * (hex, rgb(), hsl()) lives only under `lib/corner/art/`. Components and CSS modules use `var(--g-*)`.
  * Board, Music and Setup stay on the theme tokens.
  *
  * `worldVars(world)` returns the `--g-*` custom properties for one world; the two scope roots (the lobby panel and the frame) set
- * them as an inline style. A gradient is a pair (`-1` top / `-2` bottom in the variable names). Safe to import from the page chunk.
+ * them as an inline style. A pair is two stops (`-1`, `-2`). Safe to import from the page chunk.
  */
 
-/** A top / bottom pair for a vertical gradient. */
-type Pair = readonly [top: string, bottom: string];
-
-/** One answer button of Menu Master: gradient plus the text colour that holds 4.5:1 on both stops (checked in art.test.ts). */
-type Answer = { top: string; bottom: string; ink: string };
+/** Two stops of a gradient. */
+type Pair = readonly [first: string, second: string];
 
 export const PAL = {
-  /** Shared by the HUD and the paper cards in every world. */
+  /** Shared by the HUD, the sheets and every world. */
   ui: {
-    ink: "#2b2140",
-    inkSoft: "#6b5a8e",
-    white: "#ffffff",
-    /** The score / time chip face and its small caps label. */
-    chip: "#ffffff",
-    chipLabel: "#8a7fa3",
-    gold: ["#ffe27a", "#ffb627"] as Pair,
-    goldInk: "#5a3200",
-    goldLabel: "#8a5a00",
-    /** A solid dark pill (title, sound) — solid, not see-through, so its text holds 4.5:1 over any scene. */
-    pill: "#241a44",
-    pillInk: "#ffffff",
-    /** Big words are outlined with a text-shadow in this colour. */
-    outline: "#3b1d00",
-    ring: "#ffd23f",
-    right: "#22c55e",
-    wrong: "#ef4444",
-    shadow: "rgba(0,0,0,.25)",
+    /** Text on a dark surface, and its two quieter tones. */
+    white: "#f7f0e6",
+    soft: "#dccdbb",
+    muted: "#c9baa8",
+    /** Text on paper. */
+    ink: "#2a211b",
+    inkSoft: "#5a4b3e",
+    inkDone: "#7d7064",
+    base: "#140d09",
+    sheet: "#21160f",
+    /** The see-through dark behind a control on the scene. */
+    panel: "rgba(24,16,11,.88)",
+    line: "rgba(255,232,206,.16)",
+    track: "rgba(255,232,206,.17)",
+    quiet: "rgba(255,236,214,.1)",
+    copper: "#e39a62",
+    btn: ["#f6bd8b", "#dc8a50"] as Pair,
+    btnInk: "#2b1408",
+    btnEdge: "rgba(255,255,255,.55)",
+    good: "#58a663",
+    bad: "#e2573f",
+    /** A warning on a dark surface: the ring, then the words. */
+    low: "#ff6a4d",
+    lowInk: "#ffab98",
+    scrim: "rgba(14,8,5,.66)",
+    shade: "rgba(14,8,5,.72)",
+    shadow: "rgba(0,0,0,.5)",
+    deep: "rgba(0,0,0,.78)",
+    /** The soft shadow a plate or a dish drops: middle, then edge. */
+    drop: ["rgba(8,4,2,.75)", "rgba(8,4,2,.5)"] as Pair,
   },
   lobby: {
-    bg: ["#ffb86b", "#ff7a59", "#c2366e", "#5b1f6e"] as readonly string[],
-    timeRing: "#ff4f8b",
-    timeTrack: "#f3dbe9",
-    panelInk: "#3a1747",
-    panelInkSoft: "#8b5a87",
-    /** The three cards' gradients. */
-    kitchenRush: ["#ff9f43", "#e8590c"] as Pair,
-    menuMaster: ["#a855f7", "#4c1d95"] as Pair,
-    doubleUp: ["#14b8a6", "#0f4c5c"] as Pair,
+    card: "#1c110b",
+    cardMid: "rgba(28,17,11,.72)",
   },
   kitchen_rush: {
-    tile: "#2f8f8a",
-    steel: ["#eef2f6", "#c3ccd5"] as Pair,
-    lamp: "#ffcf70",
-    paper: "#fffdf4",
-    plate: ["#ffffff", "#f1eadf"] as Pair,
-    plateShadow: "#b9a98f",
-    selected: "#ffd23f",
-    selectedShadow: "#e0a800",
-    combo: ["#ffcf3f", "#ff7a00"] as Pair,
-    dishInk: "#3a2a1a",
+    paper: ["#f1ece1", "#fdfbf6"] as Pair,
+    paperEdge: "#f6f1e6",
+    paperShade: "rgba(60,40,20,.2)",
+    tear: "#b8ab99",
+    bar: "#ddd3c3",
+    barMid: "#e09226",
+    stampGood: "#2f8440",
+    stampBad: "#b8351f",
+    stampBack: "rgba(252,249,242,.9)",
+    tick: "#3c8f49",
+    /** The steel rail the tickets hang from. */
+    rail: ["#f2f2ef", "#a9abab", "#6e7071", "#b9babb", "#4c4d4e"] as readonly string[],
+    heart: "#e2513b",
+    heartLost: "rgba(255,236,214,.2)",
+    name: "rgba(20,12,8,.8)",
+    pop: "#ffe2c2",
+    thumbRing: "#ffffff",
+    thumbShade: "rgba(60,35,15,.55)",
   },
   menu_master: {
-    stage: ["#8b3df0", "#4c1d95"] as Pair,
-    cardEdge: "#5b2bb5",
-    cardInk: "#2b1a4a",
-    pip: "#e6defa",
-    pipRight: "#22c55e",
-    pipWrong: "#ef4444",
-    pipNow: "#7c3aed",
-    /**
-     * Four answer colours: pink, blue, yellow and violet — violet takes the mock's green, so green can mean "right" only.
-     * The stops are a touch deeper than the mock's so the text holds 4.5:1 (art.test.ts computes it).
-     */
-    answerPink: { top: "#d9306e", bottom: "#b3125a", ink: "#ffffff" } as Answer,
-    answerBlue: { top: "#4cc9ff", bottom: "#2a9df0", ink: "#2b1a4a" } as Answer,
-    answerYellow: { top: "#ffcf3f", bottom: "#f59e0b", ink: "#5a3200" } as Answer,
-    answerViolet: { top: "#7c4dff", bottom: "#5b21b6", ink: "#ffffff" } as Answer,
+    /** An answer: a china price card, then the right and the wrong one. */
+    card: ["#fffdf8", "#f1e9da"] as Pair,
+    cardIn: "#f6efe2",
+    cardLine: "#d9c6a8",
+    right: ["#3f8a4b", "#2f7339"] as Pair,
+    wrong: ["#c8432d", "#a52b1a"] as Pair,
+    onMark: "#ffffff",
+    markEdge: "rgba(255,255,255,.4)",
+    pipRight: "#6fbf79",
+    veg: "#4fae5c",
+    nonveg: "#e2573f",
   },
-  /**
-   * Double Up's world: the green felt the tray sits on, for the frame's backdrop (Ready, result). The game paints the same
-   * felt itself from `TRAY_VARS` in `art/doubleUp.ts`; the plates' own ramp lives there too.
-   */
   double_up: {
-    felt: ["#1f9d6a", "#0a3d2c"] as Pair,
+    /** The number on a pale dish and on a deep one, each with the glaze's own light and dark edge. */
+    onPale: "#4a2f1a",
+    onPaleEdge: ["rgba(255,255,255,.55)", "rgba(60,30,10,.25)"] as Pair,
+    onDeep: "#fff8ec",
+    onDeepEdge: ["rgba(0,0,0,.45)", "rgba(255,255,255,.12)"] as Pair,
+  },
+  /** Light on the food, the same in every world: the warm edge where it meets the plate, the lamp's sheen, the shade below. */
+  plate: {
+    rim: "rgba(80,45,15,.25)",
+    melt: "rgba(96,62,30,.42)",
+    sheen: "rgba(255,236,205,.24)",
+    under: "rgba(40,18,4,.42)",
+    over: "rgba(255,240,220,.22)",
   },
 } as const;
 
-export type World = Exclude<keyof typeof PAL, "ui">;
+export type World = Exclude<keyof typeof PAL, "ui" | "plate">;
 export const WORLDS: readonly World[] = ["lobby", "kitchen_rush", "menu_master", "double_up"];
 
-type Leaf = string | readonly string[] | { top: string; bottom: string; ink: string };
+type Leaf = string | readonly string[];
 
 /** camelCase → kebab-case, for custom property names. */
 const kebab = (s: string) => s.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`).replace(/_/g, "-");
 
-function flatten(group: Record<string, Leaf>, into: Record<string, string>) {
+function flatten(group: Record<string, Leaf>, into: Record<string, string>, pre = "") {
   for (const [k, v] of Object.entries(group)) {
-    const name = `--g-${kebab(k)}`;
+    const name = `--g-${pre}${kebab(k)}`;
     if (typeof v === "string") into[name] = v;
-    else if (Array.isArray(v)) (v as readonly string[]).forEach((c, i) => { into[`${name}-${i + 1}`] = c; });
-    else { const a = v as { top: string; bottom: string; ink: string }; into[`${name}-1`] = a.top; into[`${name}-2`] = a.bottom; into[`${name}-ink`] = a.ink; }
+    else v.forEach((c, i) => { into[`${name}-${i + 1}`] = c; });
   }
 }
 
 /**
- * The `--g-*` custom properties for a world: the shared UI colours plus the world's own. A pair or list becomes `--g-name-1`,
- * `--g-name-2`, …; an answer becomes `--g-answer-pink-1`, `-2` and `-ink`. A world never reuses a shared name (a test checks).
+ * The `--g-*` custom properties for a world: the shared colours, the plate's light (`--g-plate-*`) and the world's own. A pair or list becomes
+ * `--g-name-1`, `--g-name-2`, … A world never reuses a shared name (a test checks).
  */
 export function worldVars(world: World): Record<string, string> {
   const out: Record<string, string> = {};
-  flatten(PAL.ui as unknown as Record<string, Leaf>, out);
-  flatten(PAL[world] as unknown as Record<string, Leaf>, out);
+  flatten(PAL.ui, out);
+  flatten(PAL.plate, out, "plate-");
+  flatten(PAL[world] as Record<string, Leaf>, out);
   return out;
 }

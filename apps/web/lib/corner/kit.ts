@@ -36,6 +36,8 @@ export type GameProps = {
   menu: CornerDish[];
   /** The live score for the frame's header — call it when the score changes, not every frame. */
   onScore: (score: number) => void;
+  /** The game's own number for the frame's third place (tickets served, the question, the biggest dish) — call it when it changes. */
+  onStat?: (text: string) => void;
   /** Exactly once: the game is over, or the time is up. */
   onEnd: (end: GameEnd) => void;
   /** The server's round (null for a round with no server: offline). */
@@ -151,34 +153,35 @@ let muted = false;
 export const setSfxMuted = (m: boolean) => { muted = m; try { localStorage.setItem("df-corner-mute", m ? "1" : "0"); } catch { /* private mode */ } };
 export const sfxMuted = () => { try { muted = localStorage.getItem("df-corner-mute") === "1"; } catch { /* ignore */ } return muted; };
 
-type Blip = { f: number; to?: number; ms: number; type?: OscillatorType; gain?: number };
+/** One tone: `at` seconds after the tap, sliding to `to` when given. */
+type Blip = { f: number; to?: number; ms: number; at?: number; type?: OscillatorType; gain?: number };
+/** A china clink, two bells, a soft knock: struck notes with a quick attack and a long fall. */
 const SOUNDS = {
-  tap: [{ f: 660, ms: 40, type: "triangle", gain: 0.06 }],
-  good: [{ f: 523, ms: 70, type: "triangle" }, { f: 784, ms: 110, type: "triangle" }],
-  great: [{ f: 523, ms: 60 }, { f: 659, ms: 60 }, { f: 988, ms: 140 }],
-  bad: [{ f: 220, to: 140, ms: 180, type: "sawtooth", gain: 0.05 }],
-  hit: [{ f: 180, to: 90, ms: 90, type: "square", gain: 0.05 }],
-  click: [{ f: 1200, ms: 20, type: "square", gain: 0.03 }],
-  end: [{ f: 784, ms: 90 }, { f: 659, ms: 90 }, { f: 523, ms: 180 }],
+  tap: [{ f: 2350, ms: 90, gain: 0.035 }, { f: 3710, ms: 60, gain: 0.018 }],
+  good: [{ f: 1568, ms: 260, gain: 0.05 }, { f: 2637, ms: 200, gain: 0.022 }],
+  great: [{ f: 1319, ms: 420, gain: 0.05 }, { f: 1568, ms: 420, gain: 0.05, at: 0.085 }, { f: 2093, ms: 420, gain: 0.05, at: 0.17 }],
+  bad: [{ f: 190, to: 95, ms: 260, type: "triangle", gain: 0.11 }],
+  click: [{ f: 240, to: 170, ms: 70, type: "triangle", gain: 0.05 }],
+  end: [{ f: 1568, ms: 300, gain: 0.045 }, { f: 1319, ms: 300, gain: 0.045, at: 0.12 }, { f: 1047, ms: 480, gain: 0.05, at: 0.24 }],
 } satisfies Record<string, Blip[]>;
 export type SoundName = keyof typeof SOUNDS;
 
-/** Play one of the blips. Silent when muted, when sound is locked (no tap yet) or in a browser without WebAudio. */
+/** Play one of the sounds. Silent when muted, when sound is locked (no tap yet) or in a browser without WebAudio. */
 export function sfx(name: SoundName) {
   if (muted) return;
   const c = audio();
   if (!c || c.state !== "running") { if (c && c.state === "suspended") void c.resume().catch(() => {}); return; }
-  let t = c.currentTime;
   for (const b of SOUNDS[name] as Blip[]) {
+    const t = c.currentTime + (b.at ?? 0), end = t + b.ms / 1000;
     const o = c.createOscillator(), g = c.createGain();
     o.type = b.type ?? "sine";
     o.frequency.setValueAtTime(b.f, t);
-    if (b.to) o.frequency.exponentialRampToValueAtTime(b.to, t + b.ms / 1000);
-    g.gain.setValueAtTime(b.gain ?? 0.07, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + b.ms / 1000);
+    if (b.to) o.frequency.exponentialRampToValueAtTime(b.to, end);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(b.gain ?? 0.05, t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, end);
     o.connect(g).connect(c.destination);
-    o.start(t); o.stop(t + b.ms / 1000 + 0.02);
-    t += b.ms / 1000 * 0.9;
+    o.start(t); o.stop(end + 0.03);
   }
 }
 

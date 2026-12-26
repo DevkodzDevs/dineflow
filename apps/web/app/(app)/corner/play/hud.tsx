@@ -1,99 +1,65 @@
-import type { ButtonHTMLAttributes, CSSProperties, HTMLAttributes, ReactNode } from "react";
+import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { cn } from "@/components/ui";
+import { sceneUrl, type Scene } from "@/lib/corner/art/pictures";
 import s from "./Game.module.css";
 
 /**
- * The games' kit (look, T3): the pieces every game screen is made of — a button, a number chip, the title pill, a paper card, a big
- * outlined word and a speech bubble. All colour is `var(--g-*)` from `Game.module.css`, set by the frame's `worldVars()`, so none of
- * it follows the app theme. Words are always DOM text (never in the art). Safe in the page chunk: it imports no art.
+ * The games' kit (look, 2026-12-26): a copper button, the bar's numbers and its ring clock, and the dark sheet every message sits on. All colour is
+ * `var(--g-*)`, set on the scope root by `worldVars()`, so none of it follows the app theme. Words are always DOM text.
  */
 
-export type ButtonTone = "gold" | "white" | "soft" | "dark";
-export type ButtonSize = "md" | "lg" | "icon";
+export type ButtonTone = "copper" | "quiet" | "icon";
 
-const TONE: Record<ButtonTone, string> = { gold: s.btnGold, white: s.btnWhite, soft: s.btnSoft, dark: s.btnDark };
+const TONE: Record<ButtonTone, string> = { copper: s.btnCopper, quiet: s.btnQuiet, icon: s.btnIcon };
 
 /** The button's class, for something that is not a `<button>` (a Next `<Link>` that must look like one). */
-export const gameButtonClass = (tone: ButtonTone = "gold", size: ButtonSize = "md", extra?: string): string =>
-  cn(s.btn, TONE[tone], size === "lg" && s.btnLg, size === "icon" && s.btnIcon, extra);
+export const gameButtonClass = (tone: ButtonTone = "copper", extra?: string): string => cn(s.btn, TONE[tone], extra);
 
-/** A chunky button: 44 px tall at least, a 5 px bottom shadow, a gold, white, soft or dark face. `loading` shows a spinner and sets `aria-busy`. */
-export function GameButton({ tone = "gold", size = "md", block, loading, className, children, type = "button", disabled, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & {
-  tone?: ButtonTone;
-  size?: ButtonSize;
-  /** Full width. */
-  block?: boolean;
-  loading?: boolean;
-}) {
+/** 44 px tall at least. `loading` shows a spinner and sets `aria-busy`. */
+export function GameButton({ tone = "copper", loading, className, children, type = "button", disabled, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { tone?: ButtonTone; loading?: boolean }) {
   return (
-    <button type={type} className={cn(gameButtonClass(tone, size), block && s.btnBlock, className)} disabled={disabled || loading} aria-busy={loading ? true : undefined} {...rest}>
+    <button type={type} className={gameButtonClass(tone, className)} disabled={disabled || loading} aria-busy={loading ? true : undefined} {...rest}>
       {loading && <Loader2 size={20} className={cn("animate-spin", s.spin)} aria-hidden />}
       {children}
     </button>
   );
 }
 
-/**
- * A number chip: a small-caps label over a big number. White by default, `gold` for the target. `value` is the live number, so it carries
- * `translate="no"`; `valueAttrs` puts a hook on it (`data-frame-score`). `danger` turns the number red (the clock's last ten seconds).
- */
-export function Chip({ label, value, tone = "white", danger, valueAttrs, className }: {
+/** A number on the bar: a quiet label over it. `valueAttrs` puts a hook on the number (`data-frame-score`). */
+export function Stat({ label, value, end, labelAttrs, valueAttrs }: {
   label: string;
   value: ReactNode;
-  tone?: "white" | "gold";
-  danger?: boolean;
+  /** Right of the clock: the words start at the left. */
+  end?: boolean;
+  labelAttrs?: Record<`data-${string}`, string | true>;
   valueAttrs?: Record<`data-${string}`, string | true>;
-  className?: string;
 }) {
   return (
-    <div className={cn(s.chip, tone === "gold" && s.chipGold, danger && s.chipDanger, className)}>
-      <span className={s.chipLabel}>{label}</span>
-      <b className={s.chipValue} translate="no" {...valueAttrs}>{value}</b>
+    <div className={cn(s.stat, end && s.statEnd)}>
+      <span className={s.statLabel} {...labelAttrs}>{label}</span>
+      <b className={s.statValue} translate="no" {...valueAttrs}>{value}</b>
     </div>
   );
 }
 
-/** The dark title pill: a coloured disc with the game's icon, then its name. `compact` drops the words on a phone (the HUD is short of room mid-round). */
-export function Pill({ icon, disc, compact, heading, children, className }: {
-  icon?: ReactNode;
-  /** The disc's colour, as a CSS value (a `var(--g-*)`). */
-  disc?: string;
-  compact?: boolean;
-  /** Render the words as the dialog's `<h2>`. */
-  heading?: boolean;
-  children?: ReactNode;
-  className?: string;
-}) {
+/** The round's clock: a ring that empties, the time in it. `low` for its last ten seconds. */
+export function RingClock({ text, left, low }: { text: string; /** 0–1. */ left: number; low: boolean }) {
   return (
-    <div className={cn(s.pill, compact && s.pillCompact, !children && s.pillNoText, className)}>
-      {icon && <span className={s.disc} style={disc ? { ["--g-disc" as string]: disc } : undefined}>{icon}</span>}
-      {children && (heading ? <h2 className={s.pillText}>{children}</h2> : <span className={s.pillText}>{children}</span>)}
+    <div className={cn(s.clock, low && s.clockLow)}>
+      <svg viewBox="0 0 64 64" aria-hidden><circle cx="32" cy="32" r="28" /><circle cx="32" cy="32" r="28" pathLength={100} strokeDasharray={`${Math.max(0, Math.min(1, left)) * 100} 100`} /></svg>
+      <b translate="no" data-frame-time>{text}</b>
     </div>
   );
 }
 
-/** A small tag beside the title (Practice). */
-export function Tag({ children, ...rest }: HTMLAttributes<HTMLSpanElement>) {
-  return <span className={s.tag} {...rest}>{children}</span>;
-}
-
-/** A white card with ink text: the Ready, Not now, result and lock screens. `mascot` peeks over its top edge. */
-export function PaperCard({ children, mascot, className, ...rest }: HTMLAttributes<HTMLDivElement> & { mascot?: ReactNode }) {
+/** The dark card of a message: Ready, the result, the lock. `picture` is a photo across its top. */
+export function Sheet({ children, picture, className, ...rest }: HTMLAttributes<HTMLDivElement> & { picture?: Scene }) {
   return (
-    <div className={cn(s.paper, className)} {...rest}>
-      {mascot && <div className={s.mascot} aria-hidden>{mascot}</div>}
+    <div className={cn(s.sheet, className)} {...rest}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- our own render, already webp at the right size */}
+      {picture && <img src={sceneUrl(picture)} alt="" width={880} height={1100} draggable={false} className={cn(s.sheetPicture, s[`at_${picture}`])} />}
       <div className={s.stack}>{children}</div>
     </div>
   );
-}
-
-/** A big word with a thick dark outline, drawn with `text-shadow` (not a text stroke). Position it with a class or style. */
-export function BigWord({ children, tone = "white", className, style }: { children: ReactNode; tone?: "white" | "gold"; className?: string; style?: CSSProperties }) {
-  return <div className={cn(s.big, tone === "gold" && s.bigGold, className)} style={style}>{children}</div>;
-}
-
-/** A speech bubble with a tail at the bottom left (or right). */
-export function Bubble({ children, right, className, style }: { children: ReactNode; right?: boolean; className?: string; style?: CSSProperties }) {
-  return <div className={cn(s.bubble, right && s.bubbleRight, className)} style={style}>{children}</div>;
 }

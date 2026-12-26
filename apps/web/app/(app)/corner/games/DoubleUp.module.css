@@ -1,177 +1,70 @@
 /*
- * Double Up (look): the tray, the plates and the little panel beside or above them.
+ * Double Up (look, 2026-12-26): glazed dishes on a walnut tray, on the frame's rosewood table.
  *
- * Colours are `var(--g-*)` (the world, set on the frame by worldVars) and the plates' `--du-a / --du-b / --du-rim / --du-ink`, set
- * inline per plate from `lib/corner/art/doubleUp.ts`. Everything moves by transform and opacity only — no filter, no animated shadow.
- * Sizes follow the board (`--bs`, from the container's own size), so the same CSS fits a 360 px phone and a 1920 px screen.
+ * Colours are `var(--g-*)`. A dish moves by transform only; its number is sized by the tray (`cqw`: the board is a size container). The four
+ * numbers of the grid (19.9 %, 6.51 %, and the 112.38 % step in DoubleUp.tsx) are measured on the tray's render: change it, measure again.
  */
-
 .root {
   position: absolute;
   inset: 0;
-  padding-top: var(--hud-top);
-  background: linear-gradient(var(--g-felt-1), var(--g-felt-2));
+  padding: var(--hud-top) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
   container-type: size;
   container-name: du;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: grid;
+  place-items: center;
   overflow: hidden;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
-  font-family: var(--g-font);
-  color: var(--g-white);
 }
-
-.layout {
-  /* portrait: the board takes the width, the little panel sits under it */
-  --bs: min(calc(100cqw - 24px), calc(100cqh - 132px), 760px);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: max(10px, calc(var(--bs) * .04));
-  min-width: 0;
-  padding: 6px 0 max(6px, env(safe-area-inset-bottom, 0px));
-}
-/* landscape or a wide screen: the board takes the height, the panel stands beside it */
-@container du (min-aspect-ratio: 13/10) {
-  .layout {
-    --bs: min(calc(100cqh - 40px), calc(100cqw - 270px), 760px);
-    flex-direction: row;
-    gap: 22px;
-    padding: 0;
-  }
-}
+.layout { display: flex; flex-direction: column; align-items: center; gap: clamp(12px, 2.6cqh, 24px); min-width: 0; --bs: min(calc(100cqw - 24px), calc(100cqh - 92px), 720px); }
 
 /* ───────── the tray ───────── */
-.board {
-  position: relative;
-  flex: none;
-  width: var(--bs);
-  height: var(--bs);
-  --gap: calc(var(--bs) * .03);
-  --r: calc(var(--bs) * .045);
-  border-radius: calc(var(--bs) * .06);
-  background: var(--g-tray);
-  box-shadow: 0 calc(var(--bs) * .016) 0 var(--g-tray-edge), 0 calc(var(--bs) * .03) 0 var(--g-shadow);
-  touch-action: none;
-}
-.board:focus-visible { outline: 3px solid var(--g-ring); outline-offset: 4px; }
-.field { position: absolute; inset: calc(var(--gap) / 2); }
-.wells { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(4, minmax(0, 1fr)); }
-.well { position: relative; min-width: 0; }
-.well::before { content: ""; position: absolute; inset: calc(var(--gap) / 2); border-radius: var(--r); background: var(--g-well); }
+.board { position: relative; flex: none; width: var(--bs); height: var(--bs); container-type: size; container-name: tray; }
+.board::before { content: ""; position: absolute; inset: 2% -4% -7% 0; border-radius: 12%; background: radial-gradient(closest-side, var(--g-deep) 78%, transparent); }
+.tray { position: absolute; inset: 0; display: block; width: 100%; height: 100%; max-width: none; clip-path: inset(.55% round 8.6%); }
 
-/* a plate: a 25 % cell moved by transform; its face sits inside with half a gap round it */
-.tile {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 25%;
-  height: 25%;
-  transform: translate(calc(var(--tc) * 100%), calc(var(--tr) * 100%));
-  transition: transform .11s cubic-bezier(.22, .8, .3, 1), opacity .08s linear .06s;
-  will-change: transform;
-  pointer-events: none;
-}
-.ghost { opacity: 0; }
-.face {
-  position: absolute;
-  inset: calc(var(--gap) / 2);
-  border-radius: var(--r);
-  background: linear-gradient(var(--du-a), var(--du-b));
-  box-shadow: 0 calc(var(--bs) * .012) 0 var(--du-rim);
-  color: var(--du-ink);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  /* the plate's own ring: a round inside the card, so a card reads as a plate */
-}
-.face::before {
-  content: "";
-  position: absolute;
-  inset: 9%;
-  border-radius: 50%;
-  border: calc(var(--bs) * .006) solid color-mix(in srgb, var(--du-ink) 20%, transparent);
-}
-.num {
-  position: relative;
-  font-weight: 800;
-  font-size: calc(var(--bs) * .108);
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -.01em;
-}
-.n3 { font-size: calc(var(--bs) * .088); }
-.n4 { font-size: calc(var(--bs) * .07); }
-.n5 { font-size: calc(var(--bs) * .058); }
-.withIcon { gap: calc(var(--bs) * .004); }
-.withIcon .num { font-size: calc(var(--bs) * .066); }
-.withIcon .n4 { font-size: calc(var(--bs) * .056); }
-.withIcon .n5 { font-size: calc(var(--bs) * .048); }
-.icon { position: relative; flex: none; width: calc(var(--bs) * .105); height: calc(var(--bs) * .105); }
-/* the biggest plates shine: a still gold rim, no animation */
-.top .face { box-shadow: 0 calc(var(--bs) * .012) 0 var(--du-rim), 0 0 0 calc(var(--bs) * .006) var(--g-spark); }
+.tile { position: absolute; left: 6.51%; top: 6.51%; width: 19.9%; height: 19.9%; transition: transform .13s cubic-bezier(.3, .7, .3, 1); will-change: transform; pointer-events: none; }
+.dish { position: absolute; inset: 0; display: grid; place-items: center; }
+.dish::before { content: ""; position: absolute; inset: 3% -5% -8% 1%; border-radius: 50%; background: radial-gradient(closest-side, var(--g-drop-1) 74%, transparent); }
+.glaze { position: absolute; inset: 0; display: block; width: 100%; height: 100%; max-width: none; }
+.num { position: relative; font-family: var(--g-font); font-weight: 800; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; font-size: 4cqw; color: var(--g-on-deep); text-shadow: 0 1px 0 var(--g-on-deep-edge-1), 0 -1px 1px var(--g-on-deep-edge-2); }
+.pale { color: var(--g-on-pale); text-shadow: 0 1px 0 var(--g-on-pale-edge-1), 0 -1px 1px var(--g-on-pale-edge-2); }
+.n1 { font-size: 9.8cqw; }
+.n2 { font-size: 8.4cqw; }
+.n3 { font-size: 6.4cqw; }
+.n4 { font-size: 4.9cqw; }
+.n5 { font-size: 4cqw; }
+/* the two that joined slide under the new dish, which shows when they have met */
+.ghost { z-index: 1; }
+.first .dish { animation: grow .3s var(--g-ease) both; }
+.fresh .dish { animation: grow .24s .1s var(--g-ease) both; }
+.join .dish { animation: join .28s .11s var(--g-ease) both; }
+@keyframes grow { from { transform: scale(.4); opacity: 0; } }
+@keyframes join { 0% { opacity: 0; } 1% { opacity: 1; transform: scale(1); } 40% { transform: scale(1.15); } to { transform: none; } }
 
-.popJoin .face { animation: duPop .2s ease-out .09s both; }
-.popNew .face { animation: duNew .18s ease-out .1s both; }
-.popFirst .face { animation: duNew .22s ease-out both; }
-@keyframes duPop { 0% { transform: scale(.6); opacity: 0; } 45% { opacity: 1; } 65% { transform: scale(1.14); } 100% { transform: scale(1); opacity: 1; } }
-@keyframes duNew { 0% { transform: scale(0); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+.over { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; border-radius: 8.6%; background: var(--g-scrim); animation: fade .3s ease-out both; }
+.over span { padding: 0 6%; font-family: var(--g-font); font-weight: 800; font-size: 9cqw; line-height: 1.1; letter-spacing: -.02em; text-align: center; }
+@keyframes fade { from { opacity: 0; } }
 
-/* the end word over the tray */
-.over { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; pointer-events: none; border-radius: inherit; background: color-mix(in srgb, var(--g-tray) 50%, transparent); }
-
-/* ───────── the little panel: best, biggest, a new board ───────── */
-.panel {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  min-width: 0;
-  width: var(--bs);
+/* ───────── under the tray (beside it on a wide, short screen) ───────── */
+.side { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: var(--bs); min-width: 0; }
+.best { margin: 0; font-size: 15px; line-height: 1.2; color: var(--g-muted); white-space: nowrap; }
+.best b { font-family: var(--g-font); font-weight: 800; font-size: 21px; color: var(--g-white); font-variant-numeric: tabular-nums; }
+.hint { order: 1; flex: 1 1 auto; min-width: 0; margin: 0; font-size: 15px; line-height: 1.3; text-align: center; color: var(--g-soft); transition: opacity .3s; }
+.side > button { order: 2; flex: none; padding-inline: 18px; font-size: 16px; }
+.hintGone { opacity: 0; }
+@container du (max-width: 520px) {
+  .hint { font-size: 13.5px; }
+  .side { gap: 10px; }
 }
-@container du (min-aspect-ratio: 13/10) {
-  .panel { flex-direction: column; align-items: stretch; justify-content: center; width: 210px; gap: 14px; }
-}
-.panel > div { flex: 1 1 0; min-width: 0; }
-@container du (min-aspect-ratio: 13/10) {
-  .panel > div { flex: none; }
-}
-.panel > div { min-width: 0; }
-.again { flex: 1.15 1 0; min-width: 0; padding: 0 12px; white-space: nowrap; }
-@container du (min-aspect-ratio: 13/10) {
-  .again { flex: none; }
-}
-.hint {
-  margin: 0;
-  max-width: var(--bs);
-  text-align: center;
-  font-family: var(--g-body);
-  font-weight: 700;
-  font-size: 13px;
-  line-height: 1.3;
-  color: var(--g-white);
-  text-wrap: balance;
-}
-@container du (min-aspect-ratio: 13/10) {
-  .hint { max-width: 210px; text-align: left; }
-}
-/* a short phone: no room for the line */
-@container du (max-height: 520px) and (max-aspect-ratio: 13/10) {
-  .hint { display: none; }
-}
-
-.side { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 0; }
-@container du (min-aspect-ratio: 13/10) {
-  .side { align-items: stretch; }
+@container du (min-aspect-ratio: 13/10) and (max-height: 460px) {
+  .layout { flex-direction: row; gap: 26px; --bs: min(calc(100cqh - 16px), calc(100cqw - 230px)); }
+  .side { flex-direction: column; align-items: flex-start; justify-content: center; width: 180px; }
+  .hint { order: 3; flex: none; text-align: left; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tile { transition: none; }
-  .popJoin .face, .popNew .face, .popFirst .face { animation: none; }
+  .tile, .hint { transition: none; }
+  .first .dish, .fresh .dish, .join .dish, .over { animation: none; }
 }

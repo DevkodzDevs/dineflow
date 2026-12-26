@@ -1,20 +1,19 @@
 "use client";
 
 /**
- * Double Up — a three-minute slide-and-join puzzle on a tray of plates (rules, scoring and the server's bounds: `lib/corner/doubleUp.ts`).
- * Swipe, the arrow keys or WASD slide every plate; two the same join into one. Plates are DOM cards moved by transform (the colours
- * and the dish pictures: `lib/corner/art/doubleUp.ts`); every number is real text. Same seed and same moves, same game.
+ * Double Up — a three-minute slide-and-join puzzle of glazed dishes on a walnut tray (rules, scoring and the server's bounds: `lib/corner/doubleUp.ts`).
+ * Swipe, the arrow keys or WASD slide every dish; two the same join into one. The tray and the dishes are renders (look, 2026-12-26), moved by
+ * transform; every number is real text. Same seed and same moves, same game.
  *
  * The frame hands over `timeUp` when the three minutes are spent (end at once) — and the game ends itself when no move is left,
  * after a short "No moves left" beat, and never before ten seconds of wall time (the server's floor).
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import { RotateCcw } from "lucide-react";
 import { buzz, localSeed, sfx, type GameProps } from "@/lib/corner/kit";
 import { CELLS, SIZE, endStats, move, newGame, type Dir, type Game } from "@/lib/corner/doubleUp";
-import { TRAY_VARS, faceVars, iconOf } from "@/lib/corner/art/doubleUp";
-import { Art } from "../play/Art";
-import { BigWord, Chip, GameButton } from "../play/hud";
+import { glazeUrl, sceneUrl } from "@/lib/corner/art/pictures";
+import { GameButton } from "../play/hud";
 import s from "./DoubleUp.module.css";
 
 const SWIPE_PX = 24;
@@ -54,11 +53,11 @@ export default function DoubleUp(props: GameProps) {
 
   const [view, setView] = useState<TileView[]>(() => firstView(board.current!));
   const [score, setScore] = useState(0);
-  const [biggest, setBiggest] = useState(() => board.current!.biggest);
+  const [moved, setMoved] = useState(false);
   const [over, setOver] = useState(false);
   const [sure, setSure] = useState(false);
   const [best, setBest] = useState(0);
-  useEffect(() => { setBest(readBest()); started.current = Date.now(); }, []);
+  useEffect(() => { setBest(readBest()); started.current = Date.now(); latest.current.onStat?.(fmt(board.current!.biggest)); }, []);
   useEffect(() => () => {
     for (const t of [ghostTimer, endTimer, sureTimer]) if (t.current) clearTimeout(t.current);
   }, []);
@@ -96,8 +95,9 @@ export default function DoubleUp(props: GameProps) {
     if (ghostTimer.current) clearTimeout(ghostTimer.current);
     ghostTimer.current = setTimeout(() => setView((v) => v.filter((t) => !t.ghost)), GHOST_MS);
     setScore(g.score);
-    setBiggest(g.biggest);
+    setMoved(true);
     p.onScore(g.score);
+    p.onStat?.(fmt(g.biggest));
     if (r.joined.length) sfx(r.joined.some((j) => j.value >= 128) ? "great" : "good"); else sfx("click");
     buzz(8);
     if (r.over) {
@@ -156,8 +156,8 @@ export default function DoubleUp(props: GameProps) {
     board.current = g;
     setView(firstView(g));
     setScore(0);
-    setBiggest(g.biggest);
     latest.current.onScore(0);
+    latest.current.onStat?.(fmt(g.biggest));
   }, [sure]);
 
   const label = useMemo(() => {
@@ -169,42 +169,32 @@ export default function DoubleUp(props: GameProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view]);
 
-  const topValue = biggest;
   return (
-    <div className={s.root} style={TRAY_VARS as CSSProperties} data-game-root="double_up" data-paused={props.paused ? "true" : undefined}
+    <div className={s.root} data-game-root="double_up" data-paused={props.paused ? "true" : undefined}
       onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
       <div className={s.layout}>
         <div className={s.board} role="group" aria-label={label} data-du-board>
-          <div className={s.field}>
-            <div className={s.wells} aria-hidden>
-              {Array.from({ length: CELLS }, (_, i) => <div key={i} className={s.well} />)}
+          {/* eslint-disable-next-line @next/next/no-img-element -- our own render, already webp at the right size */}
+          <img src={sceneUrl("tray")} alt="" width={1200} height={1200} draggable={false} decoding="async" className={s.tray} />
+          {view.map((t) => (
+            <div key={t.id} aria-hidden data-du-tile={t.ghost ? undefined : t.v}
+              className={[s.tile, t.ghost ? s.ghost : t.kind === "join" ? s.join : t.kind === "new" ? s.fresh : t.kind === "first" ? s.first : ""].filter(Boolean).join(" ")}
+              style={{ transform: `translate(${112.38 * (t.cell & (SIZE - 1))}%, ${112.38 * (t.cell >> 2)}%)`, zIndex: t.ghost ? 1 : 2 }}>
+              <div className={s.dish}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- as above */}
+                <img src={glazeUrl(t.v)} alt="" width={300} height={300} draggable={false} className={s.glaze} />
+                <span className={[s.num, t.v <= 8 ? s.pale : "", s[`n${Math.min(5, digits(t.v))}`] ?? ""].filter(Boolean).join(" ")} translate="no">{t.v}</span>
+              </div>
             </div>
-            {view.map((t) => {
-              const icon = iconOf(t.v);
-              const n = digits(t.v);
-              return (
-                <div key={t.id} aria-hidden data-du-tile={t.ghost ? undefined : t.v}
-                  className={[s.tile, t.ghost ? s.ghost : "", t.kind === "join" ? s.popJoin : t.kind === "new" ? s.popNew : t.kind === "first" ? s.popFirst : "", t.v >= 2048 ? s.top : ""].filter(Boolean).join(" ")}
-                  style={{ ["--tc" as string]: t.cell & (SIZE - 1), ["--tr" as string]: t.cell >> 2, zIndex: t.ghost ? 0 : 1 }}>
-                  <div className={[s.face, icon ? s.withIcon : ""].filter(Boolean).join(" ")} style={faceVars(t.v) as CSSProperties}>
-                    {icon && <span className={s.icon}><Art piece={icon} w="100%" h="100%" /></span>}
-                    <span className={[s.num, n === 3 ? s.n3 : n === 4 ? s.n4 : n >= 5 ? s.n5 : ""].filter(Boolean).join(" ")} translate="no">{t.v}</span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-          {over && <div className={s.over} data-du-over><BigWord style={{ fontSize: "calc(var(--bs) * .105)", textAlign: "center", padding: "0 6%" }}>No moves left</BigWord></div>}
+          ))}
+          {over && <div className={s.over} data-du-over><span>No moves left</span></div>}
         </div>
         <div className={s.side}>
-          <div className={s.panel}>
-            <Chip label="Best" value={fmt(Math.max(best, score))} valueAttrs={{ "data-du-best": true }} />
-            <Chip label="Biggest" value={topValue} tone="gold" valueAttrs={{ "data-du-biggest": true }} />
-            <GameButton tone="white" className={s.again} onClick={deal} disabled={over} data-du-new aria-live="polite">
-              <RotateCcw size={18} aria-hidden />{sure ? "Sure?" : "New board"}
-            </GameButton>
-          </div>
-          <p className={s.hint}>Swipe, or use the arrow keys, to slide the plates. Two the same join into one.</p>
+          <p className={s.best}><span>Best</span> <b translate="no" data-du-best>{fmt(Math.max(best, score))}</b></p>
+          <GameButton tone="quiet" onClick={deal} disabled={over} data-du-new aria-live="polite">
+            <RotateCcw size={18} aria-hidden />{sure ? "Sure?" : "New board"}
+          </GameButton>
+          <p className={`${s.hint} ${moved ? s.hintGone : ""}`}>Swipe, or use the arrow keys, to slide the dishes.</p>
         </div>
       </div>
     </div>

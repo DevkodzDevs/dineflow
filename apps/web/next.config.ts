@@ -79,6 +79,8 @@ const config: NextConfig = {
       { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache" }] },
       /* the pet robot's outfit files and dress pictures (2026-12-23): asked for with ?v=, which changes when a file does */
       { source: "/robot/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
+      /* the Staff corner games' pictures (2026-12-26): asked for with ?v= too (lib/corner/art/pictures.ts) */
+      { source: "/corner/:file(.*\\.webp)", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
       /**
        * Applied to every response. X-Frame-Options and the frame-ancestors directive keep the app out
        * of someone else's iframe, which is what a clickjacked "settle bill" button needs to exist.

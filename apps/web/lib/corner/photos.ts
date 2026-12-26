@@ -78,6 +78,21 @@ export function cornerPhoto(url: string | null | undefined): Promise<string | nu
   return p;
 }
 
+/** The same photo at the size of Menu Master's big plate: shown from the network once it has arrived, never kept (the thumbnail is what works offline). */
+const BIG_W = 500;
+export function loadBigPhoto(url: string | null | undefined): Promise<string | null> {
+  if (!url || typeof Image === "undefined" || !online()) return Promise.resolve(null);
+  const big = photoAt(url, BIG_W);
+  if (big === photoAt(url, THUMB_W) || (navigator as unknown as { connection?: { saveData?: boolean } }).connection?.saveData) return Promise.resolve(null);
+  return new Promise((done) => {
+    const im = new Image();
+    im.decoding = "async";
+    im.onload = () => done(big);
+    im.onerror = () => done(null);
+    im.src = big;
+  });
+}
+
 /** Keep up to 24 of this menu's thumbnails while there is a line. Three at a time; never throws. */
 export async function warmPhotos(menu: readonly Pick<CornerDish, "photo">[]): Promise<void> {
   if (!online() || !hasCache()) return;

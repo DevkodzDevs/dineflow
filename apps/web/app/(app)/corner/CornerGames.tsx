@@ -1,17 +1,16 @@
 "use client";
 /**
- * The Games tab (T4, look T4) — replaces CornerClient's `GamesTab`: the lobby. A rounded panel in the lobby world's own colours (the
+ * The Games tab (T4; look 2026-12-26): the lobby. A rounded panel in the lobby world's own colours (the
  * same in all four themes) with the status of the games right now, the minutes ring, a card for each game the owner switched on, and
  * the frame a game is played in (a sibling of the panel, never inside it — see Lobby.module.css).
  *
  * The status is `gateOf` on the server's answer until the page is mounted; after that it is re-read every 15 s and whenever
  * new work comes in (`onWork`), so "Games open at 3:00 pm" moves by itself. Everything that reads the clock waits for mount.
- * The pictures are `LobbyArt`, a `next/dynamic` chunk: each card shows its gradient first. Only `art/palette` is imported here.
+ * Each card is a photograph (`public/corner/`, named by `art/pictures`); the games' own code and pictures are fetched when the tab is quiet.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { Clock, Gamepad2, Lock, Play } from "lucide-react";
+import { Clock, Gamepad2, Lock } from "lucide-react";
 import { cn } from "@/components/ui";
 import { fmtTime } from "@/lib/format";
 import { getClient } from "@/lib/supabase/lazy";
@@ -20,18 +19,17 @@ import {
   type Board, type CornerDish, type Gate, type GameKey, type LockKind,
 } from "@/lib/corner";
 import { worldVars } from "@/lib/corner/art/palette";
+import { sceneUrl, sceneVars, type Scene } from "@/lib/corner/art/pictures";
 import { onWork } from "@/lib/workSignal";
 import { GameFrame } from "./play/GameFrame";
-import { baloo } from "./play/gameFont";
+import { gameFont } from "./play/gameFont";
 import { GameButton } from "./play/hud";
 import { GAME_COMPONENTS, prefetchGames } from "./play/registry";
 import s from "./Lobby.module.css";
 
-/** The lobby's pictures: their own chunk, never in the Corner page's (look.test.ts). The cards' gradients show until it arrives. */
-const LobbyArt = dynamic(() => import("./LobbyArt"), { ssr: false, loading: () => null });
-
 /** The order the cards stand in — a display choice; `GAME_KEYS` (and what the owner saves) keeps its own order. */
 const LOBBY_ORDER: readonly GameKey[] = ["kitchen_rush", "menu_master", "double_up"];
+const PICTURE: Record<GameKey, Scene> = { kitchen_rush: "kitchen", menu_master: "menu", double_up: "double" };
 /** How many dishes with a price a game that uses the menu needs. */
 const DISHES_NEEDED: Partial<Record<GameKey, number>> = { menu_master: 8, kitchen_rush: 6 };
 const MENU_KEY = "df-corner-menu";
@@ -131,7 +129,7 @@ export function CornerGames({ board, watches }: { board: Board; watches: LockKin
   const st = statusOf(live, gate, nowMs === null ? board.now : new Date(nowMs).toISOString());
   const offlinePractice = !online && settings.offline_play && settings.games_on;
   const shown = LOBBY_ORDER.filter((k) => settings.games.includes(k)).map((k) => GAMES.find((g) => g.key === k)!);
-  const vars = useMemo(() => worldVars("lobby") as CSSProperties, []);
+  const vars = useMemo(() => ({ ...worldVars("lobby"), ...sceneVars() }) as CSSProperties, []);
 
   /* the menu: read from the browser's copy at once (so a card can say it needs dishes), fetched when a menu game is opened */
   const menuRef = useRef<CornerDish[] | null>(null);
@@ -197,7 +195,7 @@ export function CornerGames({ board, watches }: { board: Board; watches: LockKin
   /* the font is only fetched when text uses it: ask once, online, so the service worker has it before anyone goes offline */
   useEffect(() => {
     if (!online) return;
-    try { void document.fonts?.load(`800 20px ${baloo.style.fontFamily}`); } catch { /* an old browser: the font loads when it is used */ }
+    try { void document.fonts?.load(`800 20px ${gameFont.style.fontFamily}`); } catch { /* an old browser: the font loads when it is used */ }
   }, [online]);
 
   const nowIso = nowMs === null ? board.now : new Date(nowMs).toISOString();
@@ -216,23 +214,21 @@ export function CornerGames({ board, watches }: { board: Board; watches: LockKin
 
   return (
     <div data-corner-games>
-      <section className={cn(baloo.variable, s.panel)} style={vars} data-corner-world="lobby" data-gate={gate.state}>
+      <section className={cn(gameFont.variable, s.panel)} style={vars} data-corner-world="lobby" data-gate={gate.state}>
         <div className={s.inner}>
           <header className={s.head}>
             <div className={s.headText}>
               <div className={s.titleRow}>
                 <h2 className={s.title} data-gate-title>{st.title}</h2>
-                {gate.state === "open"
-                  ? <span className={s.mark} aria-hidden><LobbyArt name="popper" /></span>
-                  : <span className={cn(s.mark, s.markIcon)} aria-hidden>{st.tone === "off" ? <Lock size={28} /> : <Clock size={28} />}</span>}
+                {gate.state !== "open" && <span className={s.mark} aria-hidden>{st.tone === "off" ? <Lock size={24} /> : <Clock size={24} />}</span>}
               </div>
               {subs.map((t) => <p key={t} className={s.sub}>{t}</p>)}
             </div>
             {settings.games_on && (
               <div className={s.time} data-lobby-time>
-                <svg className={s.ring} viewBox="0 0 60 60" aria-hidden>
-                  <circle className={s.ringTrack} cx="30" cy="30" r="24" />
-                  <circle className={s.ringFill} cx="30" cy="30" r="24" strokeDasharray="150.8" strokeDashoffset={150.8 * (1 - frac)} transform="rotate(-90 30 30)" />
+                <svg className={s.ring} viewBox="0 0 64 64" aria-hidden>
+                  <circle cx="32" cy="32" r="28" />
+                  <circle cx="32" cy="32" r="28" pathLength={100} strokeDasharray={`${frac * 100} 100`} />
                 </svg>
                 <div className={s.timeText}>
                   <b translate="no">{minsLeft} min</b>
@@ -262,24 +258,18 @@ export function CornerGames({ board, watches }: { board: Board; watches: LockKin
               const best = bestOf(g.key);
               const busy = busyKey === g.key;
               return (
-                <article key={g.key} className={cn(s.card, s[`card_${g.key}`])} data-game={g.key}>
-                  <LobbyArt name={g.key} />
-                  {best && (
-                    <div className={s.tags}>
-                      <span className={s.best} data-best={g.key}>{best.label} · <span translate="no">{best.n.toLocaleString("en-IN")}</span></span>
-                    </div>
-                  )}
+                <article key={g.key} className={cn(s.card, canPlay && !busy && s.cardOn)} data-game={g.key}>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- our own render, already webp at the right size */}
+                  <img src={sceneUrl(PICTURE[g.key])} alt="" width={880} height={1100} draggable={false} decoding="async" className={cn(s.picture, s[`at_${PICTURE[g.key]}`])} />
                   <div className={s.meta}>
-                    <div className={s.words}>
-                      <h3 className={s.name}>{g.label}</h3>
-                      <p className={s.hint}>{g.hint}</p>
-                      {note && <p className={s.note} data-game-note>{note}</p>}
-                    </div>
-                    <div className={s.playWrap}>
-                      <GameButton tone="white" block disabled={!canPlay} loading={busy} onClick={() => void play(g.key)} data-play={g.key}>
-                        {!busy && <Play size={18} fill="currentColor" aria-hidden />}
+                    <h3 className={s.name}>{g.label}</h3>
+                    <p className={s.hint}>{g.hint}</p>
+                    {note && <p className={s.note} data-game-note>{note}</p>}
+                    <div className={s.row}>
+                      <GameButton className={s.play} disabled={!canPlay} loading={busy} onClick={() => void play(g.key)} data-play={g.key}>
                         {offlinePractice || (!online && canPlay) ? "Practice" : "Play"}
                       </GameButton>
+                      {best && <span className={s.best} data-best={g.key}>{best.label} · <span translate="no">{best.n.toLocaleString("en-IN")}</span></span>}
                     </div>
                   </div>
                 </article>

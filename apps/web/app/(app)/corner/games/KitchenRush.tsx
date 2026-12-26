@@ -2,57 +2,45 @@
 
 /**
  * Kitchen Rush — a three-minute service with this property's own dishes (rules: `lib/corner/kitchenRush.ts`).
- * Tickets drop onto the rail; tap a dish then the ticket that needs it, or a ticket then its dishes. A DOM game in the new look (T6):
- * a tiled kitchen, a steel rail and pass, Selvi the chef, each plate wearing the property's own photo in a coloured rim (a drawn dish when
- * there is no photo). Everything moves by transform/opacity, every word is real text (so Tamil/Hindi keep working), changing numbers are
- * `translate="no"`. Score and clock are the frame's chips; lives and the combo sit under them.
+ * Paper tickets drop onto the steel rail; tap a plate then the ticket that needs it, or a ticket then its plates. A DOM game over a photograph of
+ * the pass (look, 2026-12-26): each plate is china with the property's own photo in it. A ticket keeps its place on the rail until it leaves.
+ * Everything moves by transform/opacity, every word is real text (so Tamil/Hindi keep working), changing numbers are `translate="no"`.
+ * Score, clock and tickets served are on the frame's bar; lives, the hint and the combo sit over the plates.
  */
-import { memo, useCallback, useEffect, useMemo, useReducer, useRef, useState, type CSSProperties } from "react";
-import { Check } from "lucide-react";
+import { memo, useCallback, useEffect, useMemo, useReducer, useRef, useState, type PointerEvent as RPointerEvent } from "react";
+import { Check, Heart } from "lucide-react";
 import type { CornerDish } from "@/lib/corner";
 import { buzz, sfx, type GameProps } from "@/lib/corner/kit";
 import { warmPhotos } from "@/lib/corner/photos";
-import { drawnDishUrl, useDishPicture } from "@/lib/corner/kitchenRushPicture";
 import {
   LIVES, MAX_RAIL, MIN_DISHES, MULTS, SERVICE_S,
   advance, createService, endStats, finalScore, multLevel, serve,
   type Ev, type Service, type Ticket,
 } from "@/lib/corner/kitchenRush";
-import { svgDataUrl, type Piece } from "@/lib/corner/art/svg";
-import { clock, flame, heart, heartLost, lamp, pot, rack, rim, RIM_COUNT, shelf, steam, tear, tile } from "@/lib/corner/art/kitchen";
-import { selvi, selviBust, type Mood } from "@/lib/corner/art/people";
-import { Art } from "../play/Art";
-import { BigWord, Bubble, GameButton, PaperCard } from "../play/hud";
+import { DishPlate, DishThumb } from "../play/DishPlate";
+import { GameButton, Sheet } from "../play/hud";
+import g from "../play/Game.module.css";
 import m from "./KitchenRush.module.css";
 
 const TICK_MS = 100;
-const MOOD_MS = 900;
-
-/** A dish keeps one rim colour for the whole service (six fixed colours; the name is always shown too). */
-const rimOf = (id: string) => { let h = 0; for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0; return h % RIM_COUNT; };
+/** A ticket that is served or late stays this long under its stamp (the length of its CSS animation). */
+const LEAVE_MS = 780;
+const POP_MS = 950;
 
 /** What the ticket's header says: a table, or a parcel — flavour only, decided by the ticket's number. */
 const labelOf = (id: number) => (id % 4 === 0 ? "Parcel" : `Table ${((id * 7) % 12) + 1}`);
 
-/** A piece of art sized by its CSS class (the shared `Art` sets an inline size, which a class could not override). */
-function Pic({ piece, className, style }: { piece: Piece; className?: string; style?: CSSProperties }) {
-  // eslint-disable-next-line @next/next/no-img-element -- a data: URL of our own art; next/image has nothing to optimise
-  return <img src={svgDataUrl(piece.svg)} alt="" aria-hidden="true" draggable={false} decoding="async" className={`${m.pic} ${className ?? ""}`} style={style} />;
-}
+type Pop = { id: number; text: string; tone: "good" | "bad" };
+type Leaving = { t: Ticket; slot: number; ok: boolean };
 
-type Pop = { id: number; text: string; tone: "good" | "bad"; left: number };
-
-/** The things drawn once: the art is made when the game loads, not on every tick. */
-const ART = {
-  wall: `url("${svgDataUrl(tile().svg)}")`,
-  tear: `url("${svgDataUrl(tear().svg)}")`,
-  lamp: lamp(), pot: pot(), steam: steam(), shelf: shelf(), rack: rack(), clock: clock(),
-  heart: heart(), heartLost: heartLost(), flame: flame(),
-  rims: Array.from({ length: RIM_COUNT }, (_, i) => rim(i)),
-  selvi: { idle: selvi("idle"), cheer: selvi("cheer"), oops: selvi("oops") } satisfies Record<Mood, ReturnType<typeof selvi>>,
-  bust: { idle: selviBust("idle"), cheer: selviBust("cheer"), oops: selviBust("oops") } satisfies Record<Mood, ReturnType<typeof selvi>>,
-};
-const MOODS: readonly Mood[] = ["idle", "cheer", "oops"];
+/**
+ * A finger acts the moment it lands (the ticket sways and the plates move: a click could miss). The click that follows is ignored; one that comes
+ * alone — Enter, a screen reader — has `detail` 0 and acts.
+ */
+const press = (act: () => void) => ({
+  onPointerDown: (e: RPointerEvent) => { if (e.button === 0) act(); },
+  onClick: (e: { detail: number }) => { if (e.detail === 0) act(); },
+});
 
 export default function KitchenRush(props: GameProps) {
   const dishes = useMemo(() => {
@@ -67,13 +55,11 @@ export default function KitchenRush(props: GameProps) {
 
 function NeedsDishes({ onClose }: { onClose: () => void }) {
   return (
-    <div data-game-root="kitchen_rush" className={m.center}>
-      <div className={m.cardOnly}>
-        <PaperCard mascot={<Art piece={ART.bust.oops} h={120} />}>
-          <p style={{ margin: 0, fontFamily: "var(--g-font)", fontWeight: 800, fontSize: 20, lineHeight: 1.2, color: "var(--g-ink)" }}>Needs at least 6 dishes on the menu.</p>
-          <GameButton size="lg" block onClick={onClose}>Close</GameButton>
-        </PaperCard>
-      </div>
+    <div data-game-root="kitchen_rush" className={g.scrim}>
+      <Sheet picture="kitchen">
+        <p className={g.strong}>Needs at least 6 dishes on the menu.</p>
+        <div className={g.acts}><GameButton onClick={onClose}>Close</GameButton></div>
+      </Sheet>
     </div>
   );
 }
@@ -90,7 +76,7 @@ function Rush(props: GameProps) {
   const [selTicket, setSelTicket] = useState<number | null>(null);
   const [pops, setPops] = useState<Pop[]>([]);
   const [finished, setFinished] = useState(false);
-  const [mood, setMood] = useState<Mood>("idle");
+  const [leaving, setLeaving] = useState<Leaving[]>([]);
 
   const latest = useRef(props);
   latest.current = props;
@@ -98,15 +84,16 @@ function Rush(props: GameProps) {
   const reported = useRef(-1);
   const popId = useRef(1);
   const timers = useRef<number[]>([]);
-  const moodTimer = useRef<number | null>(null);
-  const railEl = useRef<HTMLDivElement | null>(null);
+  const rootEl = useRef<HTMLDivElement | null>(null);
+  /** Which of the rail's places each ticket hangs in: it never moves when another leaves. */
+  const place = useRef(new Map<number, { slot: number; t: Ticket }>());
   const reduce = useRef(false);
 
   useEffect(() => {
     reduce.current = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
     void warmPhotos(latest.current.menu);
     const pending = timers.current;
-    return () => { for (const t of pending) window.clearTimeout(t); if (moodTimer.current !== null) window.clearTimeout(moodTimer.current); };
+    return () => { for (const t of pending) window.clearTimeout(t); };
   }, []);
 
   const finish = useCallback(() => {
@@ -120,36 +107,41 @@ function Rush(props: GameProps) {
 
   const addPop = useCallback((text: string, tone: Pop["tone"]) => {
     const id = popId.current++;
-    setPops((p) => [...p.slice(-4), { id, text, tone, left: 12 + ((id * 37) % 50) }]);
-    timers.current.push(window.setTimeout(() => setPops((p) => p.filter((x) => x.id !== id)), 950));
+    setPops((p) => [...p.slice(-1), { id, text, tone }]);
+    timers.current.push(window.setTimeout(() => setPops((p) => p.filter((x) => x.id !== id)), POP_MS));
   }, []);
 
-  /** Selvi's face for a moment: a timer takes it back (never an animation event, which reduced motion would skip). */
-  const feel = useCallback((to: Mood) => {
-    setMood(to);
-    if (moodTimer.current !== null) window.clearTimeout(moodTimer.current);
-    moodTimer.current = window.setTimeout(() => { moodTimer.current = null; setMood("idle"); }, MOOD_MS);
-  }, []);
-
-  const shake = useCallback(() => {
-    const el = railEl.current;
+  /** A short shake of the ticket that was given the wrong plate. */
+  const shake = useCallback((ticket: number) => {
+    const el = rootEl.current?.querySelector(`[data-ticket="${ticket}"]`);
     if (!el || reduce.current || typeof el.animate !== "function") return;
-    el.animate([{ transform: "translateX(0)" }, { transform: "translateX(-7px)" }, { transform: "translateX(6px)" }, { transform: "translateX(-3px)" }, { transform: "translateX(0)" }], { duration: 260 });
+    el.animate([{ transform: "translateX(-8px)" }, { transform: "translateX(7px)" }, { transform: "translateX(-4px)" }, { transform: "none" }], { duration: 280 });
+  }, []);
+
+  /** Take a ticket off its place and let it go under a stamp. */
+  const leave = useCallback((ticket: number, ok: boolean) => {
+    const was = place.current.get(ticket);
+    if (!was) return;
+    place.current.delete(ticket);
+    setLeaving((l) => [...l.filter((x) => x.slot !== was.slot), { ...was, ok }]);
+    timers.current.push(window.setTimeout(() => setLeaving((l) => l.filter((x) => x.t.id !== ticket)), LEAVE_MS));
   }, []);
 
   /** Sound, vibration, floating points and the header score for what the engine just did. */
   const react = useCallback((evs: Ev[]) => {
     const sv = svc.current!;
     for (const e of evs) {
-      if (e.k === "done") { sfx(e.level >= 2 ? "great" : "good"); addPop(`+${e.points}`, "good"); feel("cheer"); }
-      else if (e.k === "dish") sfx("tap");
-      else if (e.k === "wrong") { sfx("bad"); buzz(28); shake(); addPop("Wrong dish", "bad"); feel("oops"); }
-      else if (e.k === "expire") { sfx("bad"); buzz(28); shake(); addPop("Too slow", "bad"); feel("oops"); }
+      if (e.k === "done") { sfx("great"); addPop(`+${e.points}`, "good"); leave(e.ticket, true); }
+      else if (e.k === "dish") sfx("good");
+      else if (e.k === "wrong") { sfx("bad"); buzz(28); shake(e.ticket); addPop("Not on this ticket", "bad"); }
+      else if (e.k === "expire") { sfx("bad"); buzz(28); addPop("Ticket missed", "bad"); leave(e.ticket, false); }
+      else if (e.k === "spawn") sfx("click");
     }
+    if (evs.length) latest.current.onStat?.(String(sv.stats.tickets));
     if (sv.score !== reported.current) { reported.current = sv.score; latest.current.onScore(sv.score); }
     bump();
     if (sv.over) finish();
-  }, [addPop, feel, finish, shake]);
+  }, [addPop, finish, leave, shake]);
 
   // the clock: 10 ticks a second of play time; a paused round does not move
   useEffect(() => {
@@ -169,8 +161,25 @@ function Rush(props: GameProps) {
   // a selection that points at a ticket that is gone (finished or expired) counts as none
   const activeTicket = selTicket !== null && s.rail.some((t) => t.id === selTicket) ? selTicket : null;
 
+  /** The plate flies to its ticket: a copy, moved by transform, gone when it lands. */
+  const fly = (ticket: number, dish: string) => {
+    const root = rootEl.current;
+    const plate = root?.querySelector(`[data-dish="${CSS.escape(dish)}"] [data-plate]`), to = root?.querySelector(`[data-ticket="${ticket}"]`);
+    if (!root || !plate || !to || reduce.current || typeof plate.animate !== "function") return;
+    const a = plate.getBoundingClientRect(), b = to.getBoundingClientRect();
+    const f = plate.cloneNode(true) as HTMLElement;
+    f.classList.add(m.fly);
+    Object.assign(f.style, { left: `${a.left}px`, top: `${a.top}px`, width: `${a.width}px` });
+    root.append(f);
+    const x = b.left + b.width / 2 - a.left - a.width / 2, y = b.top + b.height / 2 - a.top - a.height / 2;
+    const gone = () => f.remove();
+    const an = f.animate([{ transform: "none" }, { transform: `translate(${x * 0.6}px, ${y * 0.75 - 26}px) scale(.72)`, offset: 0.6 }, { transform: `translate(${x}px, ${y}px) scale(.24)`, opacity: 0.2 }], { duration: 300, easing: "cubic-bezier(.4,.1,.5,1)" });
+    an.onfinish = gone; an.oncancel = gone;
+  };
+
   const give = (ticket: number, dish: string) => {
     if (latest.current.paused || ended.current) return;
+    if (s.rail.find((t) => t.id === ticket)?.items.some((it) => !it.done && it.d === dish)) fly(ticket, dish);
     const evs = serve(s, ticket, dish);
     const bad = evs.some((e) => e.k === "wrong");
     const done = evs.some((e) => e.k === "done");
@@ -199,119 +208,86 @@ function Rush(props: GameProps) {
 
   const level = multLevel(s.streak);
   const mult = MULTS[level];
-  const slots: (Ticket | null)[] = Array.from({ length: MAX_RAIL }, (_, i) => s.rail[i] ?? null);
-  const hint = finished ? "Service over" : selDish ? "Now tap the ticket that needs it." : activeTicket !== null ? "Now tap its dishes." : "Tap a dish, then the ticket that needs it.";
+  // a new ticket takes the first free place; one still leaving gives its place up only when there is no other
+  const slots: (Ticket | null)[] = Array.from({ length: MAX_RAIL }, () => null);
+  for (const { slot, t } of place.current.values()) slots[slot] = t;
+  for (const t of s.rail) {
+    if (place.current.has(t.id)) continue;
+    let slot = slots.findIndex((x, i) => !x && !leaving.some((l) => l.slot === i));
+    if (slot < 0) slot = slots.findIndex((x) => !x);
+    if (slot < 0) continue;
+    slots[slot] = t;
+    place.current.set(t.id, { slot, t });
+  }
+  const hint = finished ? "Service over" : selDish ? "Now tap its ticket" : activeTicket !== null ? "Now tap its plates" : "Tap a plate";
 
   return (
-    <div data-game-root="kitchen_rush" data-lives={s.lives} data-mult={mult} data-paused={props.paused ? "true" : "false"} className={m.root}
-      style={{ ["--wall" as string]: ART.wall, ["--tear" as string]: ART.tear }}>
-      <div className={m.wall} aria-hidden>
-        <Pic piece={ART.lamp} className={`${m.lamp} ${m.lamp1}`} />
-        <Pic piece={ART.lamp} className={`${m.lamp} ${m.lamp2}`} />
-        <Pic piece={ART.lamp} className={`${m.lamp} ${m.lamp3}`} />
-        <div className={m.counter} />
+    <div ref={rootEl} data-game-root="kitchen_rush" data-lives={s.lives} data-mult={mult} data-paused={props.paused ? "true" : "false"} className={m.root}>
+      <div className={m.rail}>
+        {slots.map((t, i) => {
+          const gone = leaving.find((l) => l.slot === i);
+          return (
+            <div key={i} className={m.slot}>
+              {t ? <TicketCard key={t.id} t={t} byId={byId} selected={activeTicket === t.id} onTap={() => tapTicket(t)} />
+                : gone ? <TicketCard key={gone.t.id} t={gone.t} byId={byId} stamp={gone.ok ? "Served" : "Too late"} /> : null}
+            </div>
+          );
+        })}
       </div>
 
-      {/* Selvi, full length, at the left (landscape with room) */}
-      <div className={m.chef} aria-hidden>
-        <div className={m.chefBob}>
-          {MOODS.map((k) => <Pic key={k} piece={ART.selvi[k]} className={`${m.mood} ${mood === k ? m.moodOn : ""}`} />)}
-        </div>
-        <Bubble className={`${m.chefBubble} ${m.landBubble}`}>{hint}</Bubble>
-      </div>
-
-      <div className={m.status}>
+      <div className={m.info}>
         <div className={m.lives} role="img" aria-label={`Lives left: ${s.lives}`}>
-          {Array.from({ length: LIVES }, (_, i) => <Pic key={i} piece={i < s.lives ? ART.heart : ART.heartLost} className={m.heart} />)}
+          {Array.from({ length: LIVES }, (_, i) => <Heart key={i} className={`${m.heart} ${i < s.lives ? "" : m.heartLost}`} fill="currentColor" strokeWidth={0} aria-hidden />)}
         </div>
-        <Bubble className={m.statusHint}>{hint}</Bubble>
-        <div className={`${m.combo} ${level ? m.comboHot : ""}`}>
-          <span className={`${m.flame} ${level >= 2 ? m.flameWild : ""}`} style={{ opacity: level ? 1 : 0.5 }}><Pic piece={ART.flame} className={m.flameImg} /></span>
-          <span>Combo</span>
-          <span translate="no">×{mult}</span>
-        </div>
-      </div>
-
-      <div ref={railEl} className={m.rail}>
-        {slots.map((t, i) => t
-          ? <TicketCard key={t.id} t={t} byId={byId} selected={activeTicket === t.id} armed={!!selDish} onTap={() => tapTicket(t)} />
-          : <div key={`empty${i}`} className={m.slot} aria-hidden />)}
-      </div>
-
-      <div className={m.mid} aria-live="polite">
-        <Pic piece={ART.shelf} className={`${m.deco} ${m.shelf}`} />
-        <Pic piece={ART.rack} className={`${m.deco} ${m.rack}`} />
-        <Pic piece={ART.clock} className={`${m.deco} ${m.clock}`} />
-        <Pic piece={ART.pot} className={m.pot} />
-        <Pic piece={ART.steam} className={m.steam} />
-        <div className={m.hintRow}>
-          <div className={m.bust} aria-hidden>
-            {MOODS.map((k) => <Pic key={k} piece={ART.bust[k]} className={`${m.mood} ${mood === k ? m.moodOn : ""}`} />)}
-          </div>
-          <Bubble className={m.bubblePort}>{hint}</Bubble>
-        </div>
-        <div className={m.hintLine}><Bubble>{hint}</Bubble></div>
-        <div className={m.pops} aria-hidden>
-          {pops.map((p) => (
-            <BigWord key={p.id} tone={p.tone === "good" ? "gold" : "white"} className={`${m.pop} ${p.tone === "bad" ? m.popBad : ""}`} style={{ left: `${p.left}%` }}><span translate="no">{p.text}</span></BigWord>
-          ))}
-        </div>
+        <div className={m.tip} aria-live="polite">{hint}</div>
+        <div className={`${m.combo} ${level ? m.comboHot : ""}`} role="img" aria-label={`Combo ×${mult}`} translate="no">×{mult}</div>
       </div>
 
       <div className={m.pass}>
         {s.pass.map((id) => {
           const d = byId.get(id);
-          return d ? <PlateTile key={id} id={d.id} name={d.name} category={d.category} photo={d.photo} selected={selDish === id} onTap={tapDish} /> : null;
+          return d ? <PlateTile key={id} id={d.id} name={d.name} veg={d.veg} photo={d.photo} selected={selDish === id} onTap={tapDish} /> : null;
         })}
+      </div>
+
+      <div className={m.pops} aria-hidden>
+        {pops.map((p) => <span key={p.id} className={`${m.pop} ${p.tone === "bad" ? m.popBad : ""}`} translate={p.tone === "good" ? "no" : undefined}>{p.text}</span>)}
       </div>
     </div>
   );
 }
 
-/** One plate: the coloured rim, and the photo (or the drawn dish) in its well. */
-const Plate = memo(function Plate({ id, name, category, photo, small }: { id: string; name: string; category: string | null; photo: string | null; small?: boolean }) {
-  const { src, onError } = useDishPicture(photo);
+const PlateTile = memo(function PlateTile({ id, name, veg, photo, selected, onTap }: { id: string; name: string; veg: boolean; photo: string | null; selected: boolean; onTap: (id: string) => void }) {
   return (
-    <span className={`${m.plate} ${small ? m.plateSm : ""}`} aria-hidden>
-      <Pic piece={ART.rims[rimOf(id)]} className={m.rim} />
-      {src
-        // eslint-disable-next-line @next/next/no-img-element -- a kept thumbnail (object URL) or a small network one; next/image cannot take a blob
-        ? <img src={src} alt="" draggable={false} decoding="async" onError={onError} className={m.well} />
-        // eslint-disable-next-line @next/next/no-img-element -- our own drawn dish (a data: URL)
-        : <img src={drawnDishUrl(name, category)} alt="" draggable={false} decoding="async" className={m.drawn} />}
-    </span>
-  );
-});
-
-const PlateTile = memo(function PlateTile({ id, name, category, photo, selected, onTap }: { id: string; name: string; category: string | null; photo: string | null; selected: boolean; onTap: (id: string) => void }) {
-  return (
-    <button type="button" data-dish={id} onClick={() => onTap(id)} aria-pressed={selected} className={`${m.tile} ${selected ? m.tileOn : ""}`}>
-      <Plate id={id} name={name} category={category} photo={photo} />
-      <span className={m.tileName}>{name}</span>
+    <button type="button" data-dish={id} {...press(() => onTap(id))} aria-pressed={selected} className={`${m.dish} ${selected ? m.dishOn : ""}`}>
+      <span className={m.plate}><DishPlate name={name} veg={veg} photo={photo} view="tilt" /></span>
+      <span className={m.name}>{name}</span>
     </button>
   );
 });
 
-function TicketCard({ t, byId, selected, armed, onTap }: { t: Ticket; byId: Map<string, CornerDish>; selected: boolean; armed: boolean; onTap: () => void }) {
+/** A paper ticket on the rail. With a `stamp` it is on its way out: no more taps. */
+function TicketCard({ t, byId, selected, stamp, onTap }: { t: Ticket; byId: Map<string, CornerDish>; selected?: boolean; stamp?: "Served" | "Too late"; onTap?: () => void }) {
   const frac = Math.max(0, Math.min(1, t.left / t.ttl));
-  const fill = frac > 0.4 ? "" : frac > 0.2 ? m.barMid : m.barLow;
+  const late = frac <= 0.2, soon = !late && frac <= 0.4;
   return (
-    <button type="button" data-ticket={t.id} onClick={onTap} aria-pressed={selected}
-      className={`${m.ticket} ${selected ? m.ticketOn : armed ? m.ticketArmed : ""}`}>
-      <span className={m.tHead}><span>{labelOf(t.id)}</span><span className={m.tNo} translate="no">#{t.id}</span></span>
-      <span className={m.tLines}>
+    <button type="button" data-ticket={stamp ? undefined : t.id} data-leaving={stamp ? t.id : undefined} {...(onTap && !stamp ? press(onTap) : {})} disabled={!!stamp} aria-pressed={!!selected}
+      className={`${m.ticket} ${selected ? m.ticketOn : ""} ${stamp ? (stamp === "Served" ? m.served : m.late) : late ? m.hurry : ""}`}>
+      <span className={m.head}><b>{labelOf(t.id)}</b><span translate="no">#{100 + t.id}</span></span>
+      <span className={m.lines}>
         {t.items.map((it, i) => {
           const d = byId.get(it.d);
           return (
             <span key={i} className={`${m.line} ${it.done ? m.lineDone : ""}`}>
-              {d ? <Plate id={d.id} name={d.name} category={d.category} photo={d.photo} small /> : null}
+              {d ? <DishThumb name={d.name} veg={d.veg} photo={d.photo} /> : null}
               <span className={m.lineName}>{d?.name ?? ""}</span>
-              {it.done && <Check size={16} strokeWidth={3.5} className={m.tick} aria-label="Done" />}
+              {it.done && <Check size={20} strokeWidth={3.4} className={m.tick} aria-label="Done" />}
             </span>
           );
         })}
       </span>
-      <span aria-hidden className={m.bar}><span className={`${m.barFill} ${fill}`} style={{ transform: `scaleX(${frac})` }} /></span>
+      <span aria-hidden className={m.bar}><span className={`${m.fill} ${late ? m.fillLate : soon ? m.fillSoon : ""}`} style={{ transform: `scaleX(${frac})` }} /></span>
+      {stamp && <span className={`${m.stamp} ${stamp === "Served" ? "" : m.stampBad}`}>{stamp}</span>}
     </button>
   );
 }

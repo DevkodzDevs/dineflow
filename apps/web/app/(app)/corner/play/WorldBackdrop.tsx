@@ -1,16 +1,16 @@
+import type { CSSProperties } from "react";
 import type { World } from "@/lib/corner/art/palette";
+import { sceneVars } from "@/lib/corner/art/pictures";
 import s from "./Game.module.css";
 
+/** One object for every frame: the pictures a rule may paint. The browser fetches only the one the rule in force uses. */
+const PICTURES = sceneVars() as CSSProperties;
+
 /**
- * The world behind a game screen (look, T3): a plain CSS gradient from the world's own colours (`--g-*`, set on the frame's root by
- * `worldVars()`), with one soft static light for the rooms that have one. It is the first thing on screen, so the Ready card, the
- * result and the lock all sit on the game's world before the game itself has loaded. A game adds its own scenery on top. Decoration only:
- * hidden from assistive tech, never takes a tap. No art import — the page chunk stays small.
+ * The photograph behind a game (look, 2026-12-26): the steel pass under its lamps for Kitchen Rush (a tall one on an upright screen), the rosewood
+ * table for the other two. It is the first thing on screen, so the Ready sheet and the result sit on the game's world before the game itself has
+ * loaded; until the picture arrives it is the world's dark brown. Decoration only: hidden from assistive tech, never takes a tap.
  */
 export function WorldBackdrop({ world }: { world: World }) {
-  return (
-    <div className={`${s.backdrop} ${s[`world_${world}`] ?? ""}`} aria-hidden data-world-backdrop={world}>
-      {world === "menu_master" && <div className={s.glow} />}
-    </div>
-  );
+  return <div className={`${s.backdrop} ${s[`world_${world}`] ?? ""}`} style={PICTURES} aria-hidden data-world-backdrop={world} />;
 }

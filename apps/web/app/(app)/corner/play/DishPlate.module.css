@@ -1,0 +1,30 @@
+/*
+ * A dish on its plate. The china is a render (public/corner/plate*.webp), the food is a photograph cut to the plate's well. The numbers are
+ * measured on the renders: change a render, measure again. Light is painted with gradients and still shadows — no filter, no blend mode.
+ */
+.plate { position: relative; display: block; width: 100%; }
+.china { position: relative; display: block; width: 100%; max-width: none; height: auto; user-select: none; }
+/* the shadow under the plate */
+.plate::before { content: ""; position: absolute; border-radius: 50%; background: radial-gradient(closest-side, var(--g-drop-1), var(--g-drop-2) 72%, transparent); }
+.tilt::before { left: 4%; right: 0; top: 27%; bottom: -6%; }
+.flat::before { inset: 3% -5% -9% 1%; }
+
+.food { position: absolute; border-radius: 50%; overflow: hidden; }
+.tilt .food { left: 20.4%; top: 21.4%; width: 59.2%; height: 53.4%; }
+.flat .food { left: 15.7%; top: 15.7%; width: 68.6%; height: 68.6%; }
+.tilt.own .food { left: 9.6%; top: 10.6%; width: 80.8%; height: 75%; }
+.flat.own .food { left: 2.2%; top: 2.2%; width: 95.6%; height: 95.6%; }
+.food img { display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; user-select: none; }
+.plate:not(.own) .food { box-shadow: 0 0 0 1px var(--g-plate-rim), 0 0 12px 3px var(--g-plate-melt); }
+.food::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 26%, var(--g-plate-sheen), transparent 46%);
+  box-shadow: inset 0 -5px 12px var(--g-plate-under), inset 0 3px 7px var(--g-plate-over);
+}
+
+.thumb { position: relative; flex: none; display: block; width: var(--thumb, 38px); height: var(--thumb, 38px); border-radius: 50%; overflow: hidden; background: var(--g-line); box-shadow: 0 0 0 2px var(--g-thumb-ring, var(--g-white)), 0 1px 4px 1px var(--g-thumb-shade, var(--g-shadow)); }
+.thumb img { display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; }
+.thumbCovered img { transform: scale(1.42); }
