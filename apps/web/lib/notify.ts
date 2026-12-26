@@ -74,31 +74,51 @@ export function deptSees(role: string, dept: string | null, kind: "table" | "roo
  *  supervisor (2026-11-01, the owner: "the assign options are only for the supervisor and above"): they work as their team
  *  does — take, finish, give back their own — and still sign rooms off (inspect_room, 0160's can_inspect). */
 export const CLEAN_BOSSES = ["owner", "manager", "supervisor"];
-/** Jobs that clean tables though their team is Service. */
-const TABLE_CLEANERS = ["busser"];
+/** The positions whose work is clearing and wiping tables (2026-12-27, the owner: "only the people who clean — nobody
+ *  unwanted"): the Busser, the restaurant's Cleaner and the Public Area Attendant. Not the laundry, a Room Attendant, a
+ *  Floor Supervisor or a trainee — they are Housekeeping but their work is rooms or linen. The database's copy is
+ *  `_clean_fits` (0254); change both together. */
+export const TABLE_CLEANERS = ["busser", "cleaner", "public_area_attendant"];
+/** Housekeeping positions that clean neither tables nor rooms: the laundry (0254). */
+export const NOT_ROOM_CLEANERS = ["laundry_supervisor", "laundry_attendant"];
+/** Does the property have the people for the narrower rule (2026-12-27, the owner: "nothing that already works may break")?
+ *  `table`: someone in a table-cleaning position; `room`: someone in Housekeeping who is not the laundry. Where it has none,
+ *  the rule before 2026-12-27 stands, so a hotel cleaned by its room attendants keeps working. Unknown → narrow. */
+export type Crew = { table: boolean; room: boolean };
+export const NARROW: Crew = { table: true, room: true };
+type Staffer = { role: string; dept?: string | null; department?: string | null; position?: string | null };
+export function crewOf(people: Staffer[]): Crew {
+  const below = people.filter((p) => !CLEAN_BOSSES.includes(p.role));
+  return {
+    table: below.some((p) => TABLE_CLEANERS.includes(p.position ?? "")),
+    room: below.some((p) => (p.dept ?? p.department ?? positionByKey(p.position)?.dept ?? ROLE_DEPT[p.role] ?? null) === "housekeeping" && !NOT_ROOM_CLEANERS.includes(p.position ?? "")),
+  };
+}
 /**
- * Does this person clean (2026-10-30, the owner: "don't show I'll take it to everyone — only the housekeeping or cleaning
- * people; a manager or supervisor gets assign")? The Housekeeping team — by their profile, else their position's team,
- * else their role — and a Busser. Not a waiter, a cashier or the front desk, and not a boss: they give the job out. A job
- * given to someone is theirs to take whatever they are. The database still lets anyone at the property take one
- * (clean_take); this decides the button and the alert.
+ * Does this person clean tables (2026-10-30, the owner: "don't show I'll take it to everyone — only the housekeeping or
+ * cleaning people; a manager or supervisor gets assign"; narrowed 2026-12-27 to the ones whose job it is)? Where the
+ * property has a table cleaner: someone with a position only in a table-cleaning one (TABLE_CLEANERS), someone without one
+ * the Housekeeping team. Where it has none: as before — the Housekeeping team and a Busser. Never a boss: they give the job
+ * out. A job given to someone is theirs to take whatever they are.
  */
-export function isCleaner(role: string, dept: string | null, position?: string | null): boolean {
+export function isCleaner(role: string, dept: string | null, position?: string | null, crew: Crew = NARROW): boolean {
   if (CLEAN_BOSSES.includes(role)) return false;
-  return (dept || positionByKey(position)?.dept || ROLE_DEPT[role] || null) === "housekeeping" || TABLE_CLEANERS.includes(position ?? "");
+  if (crew.table) return position ? TABLE_CLEANERS.includes(position) : (dept || ROLE_DEPT[role] || null) === "housekeeping";
+  return (dept || positionByKey(position)?.dept || ROLE_DEPT[role] || null) === "housekeeping" || position === "busser";
 }
 /**
  * Is this job this person's work (2026-11-01, the owner: "I'll take it only for the people whose work it is — owner, manager,
  * supervisor and everyone else get Assign; and Assign lists only those people, never the top three")? A table: a cleaner
- * (isCleaner). A room: the Housekeeping team. Any other job: its department's people, or anyone when it has none. Never a
- * boss. A room under repair is Engineering's job — the caller passes ("job", "engineering"). The database's own copy is
- * `_clean_fits` (0158), which `clean_take` and the automatic hand-out use.
+ * (isCleaner). A room: the Housekeeping team — not the laundry where anyone else in it cleans (2026-12-27). Any other job:
+ * its department's people, or anyone when it has none. Never a boss. A room under repair is Engineering's job — the caller
+ * passes ("job", "engineering"). The database's own copy is `_clean_fits` (0158, 0254), which `clean_take` and the automatic
+ * hand-out use.
  */
-export function doesWork(kind: "table" | "room" | "job", jobDept: string | null, role: string, dept: string | null, position?: string | null): boolean {
+export function doesWork(kind: "table" | "room" | "job", jobDept: string | null, role: string, dept: string | null, position?: string | null, crew: Crew = NARROW): boolean {
   if (CLEAN_BOSSES.includes(role)) return false;
-  if (kind === "table") return isCleaner(role, dept, position);
+  if (kind === "table") return isCleaner(role, dept, position, crew);
   const d = dept || positionByKey(position)?.dept || ROLE_DEPT[role] || null;
-  if (kind === "room") return d === "housekeeping";
+  if (kind === "room") return d === "housekeeping" && !(crew.room && NOT_ROOM_CLEANERS.includes(position ?? ""));
   return !jobDept || d === jobDept;
 }
 
@@ -108,10 +128,10 @@ export function doesWork(kind: "table" | "room" | "job", jobDept: string | null,
    managers, a supervisor with no team, Housekeeping. Before, a table needed the Orders section (or role employee), so a
    housekeeping supervisor or room attendant without Orders never heard one; a room needed the Housekeeping section. Not
    a chef, a guard, a gardener, the front desk — they cannot take it. */
-export function kindsFor(modules: string[], role: string, dept: string | null = null, position: string | null = null): NotifyKind[] {
+export function kindsFor(modules: string[], role: string, dept: string | null = null, position: string | null = null, crew: Crew = NARROW): NotifyKind[] {
   return KINDS.filter((k) => {
     // a table to clean (2026-10-30): whoever may take it (isCleaner) and whoever gives it out — not the waiters any more
-    if (k.kind === "clean") return deptSees(role, dept, "table", null) && (CLEAN_BOSSES.includes(role) || isCleaner(role, dept, position));
+    if (k.kind === "clean") return deptSees(role, dept, "table", null) && (CLEAN_BOSSES.includes(role) || isCleaner(role, dept, position, crew));
     if (k.kind === "housekeeping") return deptSees(role, dept, "room", null) && (modules.includes("housekeeping") || (dept ?? ROLE_DEPT[role]) === "housekeeping");
     if (k.kind === "roomdone" || k.kind === "taken") return ["owner", "manager", "supervisor", "supervisor_2"].includes(role);
     return !k.module || modules.includes(k.module);

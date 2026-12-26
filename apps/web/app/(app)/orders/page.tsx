@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { holdDue } from "@/lib/holdDue";
 import { requireSession, featureOn } from "@/lib/auth";
 import { todayIST } from "@/lib/format";
-import { CLEAN_BOSSES, isCleaner } from "@/lib/notify";
+import { CLEAN_BOSSES, isCleaner, doesWork, crewOf } from "@/lib/notify";
 import { positionByKey } from "@dineflow/shared";
 import { SvcHead } from "@/components/ui/Service";
 import { Say } from "@/components/ui/Say";
@@ -54,7 +54,9 @@ export default async function OrdersPage() {
   /* who does what with a table to clean (2026-10-30): a cleaner takes it, an owner / manager / supervisor gives it out
      (lib/notify.ts isCleaner, CLEAN_BOSSES), everyone else only sees who has it */
   const role = session.profile.role; const boss = CLEAN_BOSSES.includes(role);
-  const cleaner = isCleaner(role, session.profile.department ?? null, session.profile.position ?? null);
+  // no table cleaner (or room cleaner) on staff → the rule before 2026-12-27 still stands (lib/notify.ts crewOf)
+  const has = crewOf(staff);
+  const cleaner = isCleaner(role, session.profile.department ?? null, session.profile.position ?? null, has);
   const onDuty = new Set<string>();
   if (boss && cleans?.length) {
     const { data: att } = await s.from("staff_attendance").select("profile_id").eq("work_date", todayIST()).not("in_at", "is", null).is("out_at", null);
@@ -63,10 +65,13 @@ export default async function OrdersPage() {
   // the people a table can be given to (2026-11-01, the owner: "only the cleaning people — never the owner, manager or
   // supervisor"): the cleaners, on duty first, then by name. A property with no cleaner at all gets everyone below the
   // bosses instead, so a table can still be given to someone; one run by its bosses alone, the bosses (JobCard's peopleFor does the same).
+  // 2026-12-27 (the owner: "only the ones who clean — nobody unwanted"): the table cleaners alone (isCleaner: Busser, Cleaner,
+  // Public Area Attendant); none on staff → as before (Housekeeping and a Busser); none → everyone below the bosses
   const below = staff.filter((p) => !CLEAN_BOSSES.includes(p.role));
-  const cleaners = below.filter((p) => isCleaner(p.role, p.department, p.position));
-  const crew = boss ? (cleaners.length ? cleaners : below.length ? below : staff)
-    .map((p) => ({ id: p.id, name: p.full_name, title: positionByKey(p.position)?.title ?? null, on_duty: onDuty.has(p.id), cleans: isCleaner(p.role, p.department, p.position) }))
+  const cleaners = below.filter((p) => isCleaner(p.role, p.department, p.position, has));
+  const roomCrew = below.filter((p) => doesWork("room", null, p.role, p.department, p.position, has));
+  const crew = boss ? (cleaners.length ? cleaners : roomCrew.length ? roomCrew : below.length ? below : staff)
+    .map((p) => ({ id: p.id, name: p.full_name, title: positionByKey(p.position)?.title ?? null, on_duty: onDuty.has(p.id), cleans: isCleaner(p.role, p.department, p.position, has) }))
     .sort((a, b) => Number(b.on_duty) - Number(a.on_duty) || a.name.localeCompare(b.name)) : [];
   const cleaning =((cleans ?? []) as { id: string; table_id: string; status: "pending" | "in_progress"; created_at: string; assigned_to: string | null; taken_by: string | null; taken_at: string | null }[])
     .map((c) => ({ ...c, assigned_name: c.assigned_to ? nameOf.get(c.assigned_to) ?? "someone" : null, taken_name: c.taken_by ? nameOf.get(c.taken_by) ?? "someone" : null }));

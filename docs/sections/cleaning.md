@@ -202,3 +202,33 @@ has no one below owner / manager / supervisor (the Try Demo, a small owner-run p
 given, taken or finished. With nobody below, they offer the bosses themselves; the owner gives it to themself, takes it and
 marks it done. `clean_assign` already took any active person and `clean_take` lets whoever it was given to take it — no
 migration. Any property with even one person below the bosses is unchanged: never a boss.
+
+## 2026-12-27 — a table goes only to the ones who clean tables; *Already clean* in the sheet (0254)
+
+- **The owner, on "Who cleans T3?" at a resort: "only the cleaners — nobody unwanted."** The list showed the Laundry Supervisor,
+  the Laundry Attendant, a Room Attendant, a Floor Supervisor and a trainee beside the Busser, because `_clean_fits` (0158) let the
+  whole Housekeeping team clean tables. Now **a table** is a Busser's, a Cleaner's or a Public Area Attendant's
+  (`TABLE_CLEANERS` in `lib/notify.ts`); someone with no position falls back to the Housekeeping team. **A room** is
+  Housekeeping's but not the laundry's (`NOT_ROOM_CLEANERS`). **0254** puts the same rule in `_clean_fits`, so *I'll take it*,
+  the alert, `clean_auto_assign` and every Assign list (Orders sheet, the board's Give to…, Room status's Give to…) agree.
+  A job given to someone by name is still theirs to take whatever they are.
+- **"Nothing that already works may break" (the owner, same day).** The narrow rule holds only where the property has the
+  people for it: `crewOf(people)` → `{ table, room }` — `table` when an active non-boss has a table-cleaning position, `room`
+  when an active non-boss in Housekeeping is not the laundry. Without them the rule before stands (tables: Housekeeping and a
+  Busser; rooms: all Housekeeping), so a hotel whose room attendants clean the restaurant is unchanged. `isCleaner`,
+  `doesWork`, `worksOn` and `kindsFor` take the crew (default `NARROW`); the Orders page, `peopleFor`/`JobCard` and Room
+  status's `crewFor` pass `crewOf` of the people they already hold; the Notifier asks once (`profiles` count, head only) and
+  only for someone the two rules disagree on — a Housekeeping person without a table position — and keeps the old rule until
+  it hears back. `_clean_fits` asks the same with `exists` on `profiles`. The UI is never wider than the database, so
+  *I'll take it* is never refused after being offered. `[data-crew-fallback]` shows only when nobody fits at all.
+  Unit cases: `lib/notify.test.ts`.
+- **Already clean** (`[data-clean-now]`), the first move in the Orders sheet, above *Or give it to* (`[data-crew-or]`): the boss
+  saw it cleaned on the spot; `clean_done` (a boss may finish any job, 0113/0199) closes it in their name with the note
+  *Cleaned on the spot*, and the table is Free. Offline it queues like Done. "· 0 on duty" is left out when nobody has clocked in.
+- Checked on local staging (FullTest Resort, 100 positions): `dry254b.mjs` — 0158 vs 0254 on every staging property: 10
+  position rows change, all at the two properties that have table cleaners; with the resort's 2 table cleaners switched off
+  inside the transaction, every table answer equals 0158; rolled back. `probe3.mjs` — the sheet offers 2 (Busser, Public Area
+  Attendant); with those two switched off it offers the 5 it offered before and a Room Attendant may take a table in the
+  database; put back → 2 again; *Already clean* → job `done` with the note, T1 Free. Four themes at 412 and the iPad at
+  1194, the button 66 px; Orders, Cleaning and Room status open clean as the owner and as a Room Attendant. Live, read-only
+  before applying: only the two Mano resorts change (tables 7 → 2, rooms 6 → 4).

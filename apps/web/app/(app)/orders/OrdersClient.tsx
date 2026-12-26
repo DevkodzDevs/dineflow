@@ -363,6 +363,10 @@ export function OrdersClient({ tables, orders: fromServer, calls = [], qrOrders 
       <Sheet open={!!giving} onClose={() => { setGiving(null); setFind(""); }} title={giving ? `Who cleans ${giving.table.name}?` : "Assign"}>
         {giving && (() => {
           const give = (id: string | null, who: string) => { const { table, job } = giving; setGiving(null); setFind(""); start(async () => { const r = await needsLine(() => assignJob("table", job.id, id)); if ("error" in r) toast(r.error!, "err"); else toast(id ? `${table.name} given to ${who}` : `${table.name}: anyone who cleans can take it`); }); };
+          /* Already clean (2026-12-27, the owner: "a button that says the table is cleaned — someone there cleaned it right away"):
+             the boss closes the job as done in their own name with a note, and the table is free for the next guests. clean_done
+             lets an owner / manager / supervisor finish any job (0113, 0199); offline it queues like Done. */
+          const markClean = () => { const { table, job } = giving; setGiving(null); setFind(""); start(async () => { const r = await finishJob("table", job.id, "Cleaned on the spot", table.name); if ("error" in r) toast(r.error!, "err"); else toast(`${table.name} is clean — ready for guests`); }); };
           const q = find.trim().toLowerCase(); const list = crew.filter((p) => !q || `${p.name} ${p.title ?? ""}`.toLowerCase().includes(q));
           // only the people who clean (2026-11-01 — page.tsx); split by who is in today when anyone has clocked in
           const word = crew.some((p) => p.cleans) ? "Cleaners" : "Staff";
@@ -375,12 +379,19 @@ export function OrdersClient({ tables, orders: fromServer, calls = [], qrOrders 
               <div className="crew-head">
                 <span className="crew-table font-display">{giving.table.name}</span>
                 <span className="min-w-0"><span className="block text-[14px] font-bold">{giving.job.assigned_name ? `Now with ${giving.job.assigned_name}` : "Waiting to be cleaned"}</span>
-                  <span className="block text-[12.5px] text-steel num">since {fmtSince(giving.job.created_at)} · {crew.filter((p) => p.on_duty).length} on duty</span></span>
+                  <span className="block text-[12.5px] text-steel num">since {fmtSince(giving.job.created_at)}{crew.some((p) => p.on_duty) ? ` · ${crew.filter((p) => p.on_duty).length} on duty` : ""}</span></span>
               </div>
+              <button type="button" disabled={pending} className="crew-clean" data-clean-now onClick={markClean}>
+                <span className="crew-clean-ic" aria-hidden><Sparkles size={22} strokeWidth={2.2} /></span>
+                <span className="min-w-0 flex-1"><span className="block text-[15.5px] font-extrabold"><Say w="already_clean" /></span>
+                  <span className="block text-[12.5px] opacity-80 truncate">Cleaned on the spot · {giving.table.name} is free</span></span>
+                <span className="crew-clean-go" aria-hidden><Check size={17} strokeWidth={3} /></span>
+              </button>
+              {crew.length > 0 && <div className="crew-or" data-crew-or><span><Say w="or_give_to" /></span></div>}
               {crew.length > 8 && <label className="relative block"><Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-steel pointer-events-none" aria-hidden />
                 <input className="!h-11 !min-h-11 !pl-10" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find someone" aria-label="Find someone" data-clean-give-find /></label>}
               {crew.length === 0 && <p className="text-[14px] text-steel py-2">No cleaner on staff yet — add one in Staff.</p>}
-              {crew.length > 0 && !crew.some((p) => p.cleans) && <p className="text-[12.5px] text-steel -mt-1" data-crew-fallback>No cleaner on staff — showing everyone below supervisor.</p>}
+              {crew.length > 0 && !crew.some((p) => p.cleans) && <p className="text-[12.5px] text-steel -mt-1" data-crew-fallback>No table cleaner on staff — add a Busser or Cleaner in Staff.</p>}
               {groups.map((g) => (
                 <section key={g.k} className="space-y-2" data-crew-group={g.k}>
                   <div className="text-[11.5px] font-extrabold uppercase tracking-[.12em] text-steel">{g.label} <span className="num">· {g.people.length}</span></div>

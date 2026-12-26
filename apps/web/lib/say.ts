@@ -121,6 +121,9 @@ export const WORDS = {
   clean_done: { en: "Done", ta: "முடிந்தது", hi: "हो गया" },
   give_back: { en: "Give back", ta: "திருப்பு", hi: "वापस दें" },
   not_needed: { en: "Not needed", ta: "தேவையில்லை", hi: "ज़रूरत नहीं" },
+  /* the Assign sheet (2026-12-27, the owner: "a button that says the table is already cleaned") */
+  already_clean: { en: "Already clean", ta: "சுத்தமாகிவிட்டது", hi: "साफ़ हो गया" },
+  or_give_to: { en: "Or give it to", ta: "அல்லது ஒப்படை", hi: "या इन्हें सौंपें" },
   assign: { en: "Give to", ta: "ஒப்படை", hi: "सौंपें" },
   waiting: { en: "Waiting", ta: "காத்திருக்கிறது", hi: "इंतज़ार" },
   on_it: { en: "On it", ta: "நடக்கிறது", hi: "चल रहा है" },

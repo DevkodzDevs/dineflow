@@ -9,7 +9,7 @@ import { Say } from "@/components/ui/Say";
 import { giveBack, assignJob, skipJob, cancelJob, assignLabour, type JobKind } from "./actions";
 // 0199: Take and Done keep working with no line (lib/offline/daily.ts); the rest are a supervisor's and need the line
 import { takeJobAnywhere as takeJob, finishJobAnywhere as finishJob } from "@/lib/offline/daily";
-import { CLEAN_BOSSES, doesWork } from "@/lib/notify";
+import { CLEAN_BOSSES, doesWork, crewOf, NARROW, type Crew } from "@/lib/notify";
 import { UserCheck } from "lucide-react";
 
 /** One job, whatever it is: a table paid and left, a room checked out, or anything raised on Work (0113). */
@@ -78,18 +78,21 @@ export function Badge({ name, you }: { name: string | null; you?: boolean }) {
 /** What kind of work a job is for doesWork: a room under repair is Engineering's job, a job its own department's. */
 const scopeOf = (j: Job): ["table" | "room" | "job", string | null] => (j.kind === "room" && j.what === "maintenance" ? ["job", "engineering"] : [j.kind, j.kind === "job" ? j.department ?? null : null]);
 /** Is this job this person's to take (lib/notify.ts doesWork — the database's `_clean_fits`, 0158)? */
-export const worksOn = (j: Job, p: { role: string; dept: string | null; position?: string | null }) => doesWork(...scopeOf(j), p.role, p.dept, p.position ?? null);
+export const worksOn = (j: Job, p: { role: string; dept: string | null; position?: string | null }, crew: Crew = NARROW) => doesWork(...scopeOf(j), p.role, p.dept, p.position ?? null, crew);
 
 /** The people a job can be given to (2026-11-01, the owner: "only the people whose work it is — never the owner, manager or
  *  supervisor"): those it is the work of, on duty first. A property with nobody in that team gets everyone below the bosses,
  *  so the job can still be given out. */
 export function peopleFor(people: Person[], j: Job) {
   const below = people.filter((p) => !CLEAN_BOSSES.includes(p.role));
-  const fit = below.filter((p) => worksOn(j, p));
+  const crew = crewOf(people);   // no table or room cleaner on staff → the rule before 2026-12-27 (lib/notify.ts crewOf)
+  const fit = below.filter((p) => worksOn(j, p, crew));
+  // a table with no table cleaner on staff (2026-12-27): the room cleaners next, before everyone else (orders/page.tsx does the same)
+  const near = j.kind === "table" && !fit.length ? below.filter((p) => doesWork("room", null, p.role, p.dept, p.position ?? null, crew)) : [];
   /* a property run by its owner alone (or by bosses only) has nobody below them: the bosses themselves, or a room sent to
      cleaning could never be finished (2026-12-17 — clean_assign takes any active person, and clean_take lets whoever it was
      given to take it) */
-  return [...(fit.length ? fit : below.length ? below : people)].sort((a, b) => Number(b.on_duty) - Number(a.on_duty) || a.name.localeCompare(b.name));
+  return [...(fit.length ? fit : near.length ? near : below.length ? below : people)].sort((a, b) => Number(b.on_duty) - Number(a.on_duty) || a.name.localeCompare(b.name));
 }
 
 /**
@@ -106,7 +109,7 @@ export function JobCard({ j, me, my, boss, pending, people, labourers = [], act,
      cleaner for a table, Housekeeping for a room, the department for a job) take one nobody else was given; anyone takes
      the one given to them; a boss gives it out and finishes only what they took or were given; the rest see who has it.
      clean_take refuses the same (0158). */
-  const works = worksOn(j, my);
+  const works = worksOn(j, my, crewOf(people));
   const canTake = j.status === "pending" && (j.assigned_to === me || (works && !theirs));
   const canFinish = j.status === "in_progress" && (j.taken_by === me || j.assigned_to === me || (works && !j.taken_by));
   const canBack = j.status === "in_progress" && (j.taken_by === me || boss);

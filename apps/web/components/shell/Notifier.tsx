@@ -11,7 +11,7 @@ import { formatINR, todayIST } from "@/lib/format";
 import { waDate } from "@/lib/wa";
 import { cn, Sheet, Switch, useToast } from "@/components/ui";
 import { wakeIdle } from "@/lib/idleScreen";
-import { KINDS, STATIONS, TONES, kindsFor, deptSees, loadPrefs, savePrefs, playTone, unlockAudio, armAudioUnlock, stationPrefs, type NotifyKind, type NotifyPrefs, type StationId, type ToneId } from "@/lib/notify";
+import { KINDS, STATIONS, TONES, kindsFor, deptSees, isCleaner, CLEAN_BOSSES, TABLE_CLEANERS, loadPrefs, savePrefs, playTone, unlockAudio, armAudioUnlock, stationPrefs, type NotifyKind, type NotifyPrefs, type StationId, type ToneId } from "@/lib/notify";
 import { buzz } from "@/lib/buzz";
 import { onReturn } from "@/lib/resume";
 import { bumpChat, isChatOpen, preview } from "@/lib/chat";
@@ -129,8 +129,21 @@ export function NotifierProvider({ modules, propertyType, me, role = "", dept = 
      `modules` array, which re-made `kinds`, which tore the channel down and joined it again — an event arriving in
      that gap (a burst: a table paid, then the next one) was never announced. */
   const modKey = modules.join(",");
-  const kinds = useMemo(() => kindsFor(modKey ? modKey.split(",") : [], role, dept, position).filter((k) => chat || (k !== "chat" && k !== "announce")), [modKey, role, dept, position, chat]);
   const rid = useLiveScope();   // this property's rows only (lib/liveScope.ts); a string, so a refresh does not re-join
+  /* 2026-12-27 (the owner: "only the ones who clean tables" — and "nothing that already works may break"): someone in
+     Housekeeping without a table-cleaning position hears a table to clean only where the property has no table cleaner
+     (lib/notify.ts crewOf). Asked once, and only for them; until the answer (or if it fails) the rule before stands. */
+  const either = !!role && isCleaner(role, dept, position, { table: false, room: true }) && !isCleaner(role, dept, position);
+  const [tableCrew, setTableCrew] = useState(false);
+  useEffect(() => {
+    if (!either || !rid) return;
+    let off = false;
+    void getClient().then((db) => db.from("profiles").select("id", { count: "exact", head: true }).eq("restaurant_id", rid).eq("is_active", true)
+      .in("position", TABLE_CLEANERS).not("role", "in", `(${CLEAN_BOSSES.join(",")})`))
+      .then(({ count, error }) => { if (!off && !error) setTableCrew((count ?? 0) > 0); }, () => { /* keep the rule before */ });
+    return () => { off = true; };
+  }, [either, rid]);
+  const kinds = useMemo(() => kindsFor(modKey ? modKey.split(",") : [], role, dept, position, either ? { table: tableCrew, room: true } : undefined).filter((k) => chat || (k !== "chat" && k !== "announce")), [modKey, role, dept, position, chat, either, tableCrew]);
   const live = useRef({ prefs, toast });
   live.current = { prefs, toast };
   const seen = useRef(new Set<string>());

@@ -12,7 +12,7 @@ import { setConditionAnywhere as setCondition, takeJobAnywhere as takeJob, finis
 import { setRoomStatus } from "../rooms/actions";
 import { assignJob } from "../cleaning/actions";
 import { answered, needsLine } from "@/lib/offline/sync";
-import { CLEAN_BOSSES } from "@/lib/notify";
+import { CLEAN_BOSSES, doesWork, crewOf } from "@/lib/notify";
 
 type Task = { id: string; kind: string; status: string; notes: string | null; created_at: string; rooms: { number: string; floor: number } | null;
   assigned_to?: string | null; assigned_by?: string | null; assigned_at?: string | null; taken_by?: string | null; taken_at?: string | null };   // 0111
@@ -64,7 +64,9 @@ export function HousekeepingClient({ today, tasks, rooms, stays, done, canInspec
     const team = t.kind === "maintenance" ? "engineering" : "housekeeping";
     // never the owner, a manager or a supervisor (2026-11-01 — lib/notify.ts CLEAN_BOSSES): they give jobs out, they do not take them
     const ok = (p: Person) => !CLEAN_BOSSES.includes(p.role);
-    let list = people.filter((p) => ok(p) && deptOf(p.role, p.department ?? null, p.position ?? null) === team);
+    // a clean goes to the ones who clean rooms — not the laundry (2026-12-27, lib/notify.ts doesWork, the database's _clean_fits)
+    let list = people.filter((p) => ok(p) && (team === "housekeeping" ? doesWork("room", null, p.role, p.department ?? null, p.position ?? null, crewOf(people))
+      : deptOf(p.role, p.department ?? null, p.position ?? null) === team));
     if (!list.length) list = people.filter((p) => ok(p) && (p.role === "housekeeping" || p.role === "employee"));
     // a property run by its bosses alone: the bosses, or the task could never be given and finished (JobCard's peopleFor)
     if (!list.length && !people.some(ok)) list = [...people];
