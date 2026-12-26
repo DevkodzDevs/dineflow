@@ -191,3 +191,37 @@ Then receive a small PO on a demo property and confirm the ledger and the level 
 The Supplier field holds two controls (the saved suppliers' list and a typed name), so `Field`'s label tied to neither; the select
 is `aria-label="Supplier"`, the text box "Supplier name" (or "Supplier" with no list). A-to-Z test F9. Since 0245 a purchase and its
 lines are never updated or deleted directly — only added. [data-and-rls.md](data-and-rls.md)
+
+## 2026-12-27 — Smart Pantry (0250–0253)
+
+The owner: "very simple, very quick, very smart". Existing screens are unchanged; this is added on top.
+
+**Files** `inventory/Today.tsx` (the card, `useExtras`, `notesOf`) · `Daily.tsx` (what came short, tomorrow's order, night check, what it
+noticed) · `QuickAdd.tsx` (Add many) · `GoodsArrived.tsx` (moved out of the client file) · `pantry.ts` (its server actions) ·
+`lib/pantry/words.ts` (the list: English, Tamil, other names, unit, low, keeps) · `read.ts` (a sentence → lines) · `open.ts` (how Madz
+opens a sheet) · `ear.ts` (the night questions answered aloud) · `lib/offline/pantry.ts` · `app/supply/[token]` ([guest-facing.md](guest-facing.md))
+
+- **One box, no AI.** `readPantry` reads "rice 25 kg, onion 10 kg 400 rupees, 2 bags basmati" typed, pasted or spoken, English / Tanglish / Tamil.
+  One item has many names (arisi = rice = chawal), so nothing is added twice; "rice" with several kinds asks *Which one?*; "2 bags" asks what
+  one holds once and keeps it (`pack_qty`). A list item keeps the unit its recipes use (sugar in g): the line also says "= 2.5 kg" (`asSaid`),
+  and picking another unit converts the amount and the price (`inUnit`).
+- **Every write is one batch** (`pantry_batches`, the id made on the device): the same batch sent twice lands once, and `pantry_undo` takes it back
+  by adding opposite ledger rows. History is never deleted. Undo is offered for 15 s, and for 24 h beside the delivery.
+- **The card shows only what to do now**: a delivery due today (*All came* / *Something's short*), from 15:00 tomorrow's order, from 20:00 to 04:00 the
+  night's questions, and one line of what was noticed. Nothing to do = no card. `pantry_today` comes with the page; the rest
+  (`pantry_smart`, `pantry_goods`, `pantry_questions`, `pantry_plan`) is asked for after paint and kept on the device.
+- **An order is marked sent only when the person taps Send.** Nothing (Madz included) sends to a supplier by itself.
+- **Full / Half / Empty** (`ingredients.track = 'level'`): the number is only that part of `full_qty`, so a level item **never blocks a dish**
+  (`_stock_short`, `menu_stock`) and is left out of the leak report.
+- **It learns** (`pantry_smart`): low levels follow 28 days of use, only for items with `reorder_auto`; a level typed by hand turns that off, and
+  the owner or a manager is asked once before hand-typed levels are handed over (`pantry_let_learn`).
+- **Offline:** Add many, Goods arrived, All came and counts are queued in order (`pantry_add`, `pantry_receive`, `stock_count` share one
+  queue target). Tomorrow's order needs the internet.
+- Trap: `actions.ts` here is CRLF. Trap: opening a sheet before `useExtras` has answered must show loading, not "nothing to do" (`extras === NONE`).
+- **An amount for an item already there** asks one thing: *In all now* (the shelf holds this much) or *Add to it* (this much more). Madz opens on *Add to it*.
+- **A sheet keeps what it opened with.** Making the order refreshes the page's plan; when the sheet read the live plan, it emptied and the Send
+  buttons vanished. `OrderNow` and `CheckSheet` hold their first plan / questions in state. The night check saves once, however fast the last tap.
+- **With no line** a received delivery and the night check leave the card at once (`kept`), and the server refuses a second receipt of one order.
+- **The card keeps its place.** Its lines are read after the paint; `page.tsx` reads the height it had last time (cookie `df-pantry-card`) and holds that
+  space, so nothing under it moves (measured before: the page jumped about 0.5 s after it was drawn).
+- The last button in a dialog is pinned as its footer (`markSheetFoot`); a list row with a button at the end needs `data-no-foot`.

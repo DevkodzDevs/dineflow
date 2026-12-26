@@ -7,7 +7,9 @@ import { cloudReady, hush, speak, talkingNow, voiceOn } from "@/lib/madz/voice";
 import { blip } from "@/lib/madz/sound";
 import { openEars, type Deaf, type Ears } from "@/lib/madz/ears";
 import { press, type Act } from "@/lib/madz/press";
-import { replyLang, type Lang, type ReplyPref } from "@/lib/madz/commands";
+import { digits, replyLang, unnamed, type Lang, type ReplyPref } from "@/lib/madz/commands";
+import { askPantry, type PantryAsk } from "@/lib/pantry/open";
+import { pantryHears } from "@/lib/pantry/ear";
 import { overheard, understand } from "@/lib/madz/understand";
 import { quick } from "@/lib/madz/quick";
 import { micOf, readReply, REPLY_EVENT, uiOf } from "@/lib/madz/reply";
@@ -33,7 +35,7 @@ type Tone = "ok" | "info" | "err";
 /** listening: waiting for you · hearing: you are speaking · roaming: quiet for 10 s, the robot is about its day, the
     microphone still on · thinking / doing / reply: an ask · bye: just switched off · rest: nothing to show */
 type Phase = "listening" | "hearing" | "roaming" | "thinking" | "doing" | "reply" | "bye" | "rest";
-type Reply = { say?: string; en?: string; tone?: Tone; go?: string; act?: Act; lang?: Lang; cmd?: string };
+type Reply = { say?: string; en?: string; tone?: Tone; go?: string; act?: Act; pantry?: PantryAsk; lang?: Lang; cmd?: string };
 
 /** quiet this long and the robot goes back to its day (the owner, 2026-12-24); this long with nothing asked and the mic goes off */
 const QUIET_MS = 10_000, FORGOTTEN_MS = 3 * 60_000, STAY_MS = 3800;
@@ -165,7 +167,9 @@ export function MadzBubble({ host, spot, watch, on, again, onClose, asked, may }
     const n = ++job.current, p = live.current.pref, u = uiOf(p);
     ears.current?.pause(); drop(hide); drop(quiet); hush(); hold(true); setTalking(false);
     /* what needs nothing from the server is answered here, at once */
-    const cmd = understand(q, live.current.path), l0 = replyLang(p, q), fast = live.current.may.length ? quick(cmd, l0, live.current.may) : null;
+    const l0 = replyLang(p, q), answered = pantryHears(digits(unnamed(q).toLowerCase()));   // the night's stock question on the screen comes first
+    if (answered) { tell(answered[l0], answered.en, "ok", l0); void answer(answered[l0], answered.en, "ok", l0, n); return; }
+    const cmd = understand(q, live.current.path), fast = live.current.may.length ? quick(cmd, l0, live.current.may) : null;
     let r: Reply;
     if (fast) r = { ...fast, lang: l0, cmd: cmd.k };
     else if (came?.say) r = came;                                    // it came with the words: no second trip
@@ -197,6 +201,7 @@ export function MadzBubble({ host, spot, watch, on, again, onClose, asked, may }
     }
     tell(said2, en, tone, l);
     void answer(said2, en, tone, l, n);
+    if (r.pantry) askPantry(r.pantry);
     if (r.go && /^\/[a-z0-9/-]*$/.test(r.go) && r.go !== live.current.path) { const go = r.go; window.setTimeout(() => router.push(go), 60); }
   }, [answer, hold, host, move, router, setPhase]);
 

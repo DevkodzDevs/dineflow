@@ -24,7 +24,7 @@ note is a bug: fix the note in the same commit as the change that outdated it.
 | `app/(app)/cleaning/**` — tables and rooms after every guest, who took them | [cleaning.md](cleaning.md) |
 | `app/(app)/work/**` — every job on the property, routed to its department; `cleaning/JobCard.tsx`; `app/(app)/work-records/**` — the owner's and managers' record | [work.md](work.md) |
 | `app/(app)/guests/**`, `app/(app)/customers/**` | [guests-and-customers.md](guests-and-customers.md) |
-| `app/(app)/inventory/**` | [inventory.md](inventory.md) |
+| `app/(app)/inventory/**`, `lib/pantry/**` | [inventory.md](inventory.md) |
 | `app/(app)/bar/**` — the Bar add-on: bottles in stock, VAT, measures, a new brand (and, to come, the register, the count, tabs); `lib/liquor` in `packages/shared` | [bar.md](bar.md) |
 | `app/(app)/corner/**`, `lib/corner.ts`, `lib/corner/**`, `lib/workSignal.ts` — the Staff corner add-on: the team's scoreboard, three break games (Kitchen Rush, Menu Master, Double Up) and staff music | [corner.md](corner.md) |
 | `app/(app)/staff/**`, `app/(app)/labour/**`, `app/(app)/attendance/**`, `app/attend/**`, `lib/attendance.ts`, `components/attendance/**` | [staff-and-labour.md](staff-and-labour.md) |
@@ -39,7 +39,7 @@ note is a bug: fix the note in the same commit as the change that outdated it.
 | `app/(app)/files/**`, `app/admin/files/**`, `components/files/**`, `lib/files/**`; the delete of a property | [files.md](files.md) |
 | `app/(app)/scan/**` | [scan.md](scan.md) |
 | `app/(app)/neighbours/**` | [neighbours.md](neighbours.md) |
-| `app/dine/**`, `app/book/**`, `app/queue/**`, `app/checkin/**`, `app/pay/**`, `app/record/**`, `app/feedback/**`, `app/screen/**`, `app/get`, `app/offline` | [guest-facing.md](guest-facing.md) |
+| `app/dine/**`, `app/book/**`, `app/queue/**`, `app/checkin/**`, `app/pay/**`, `app/supply/**`, `app/record/**`, `app/feedback/**`, `app/screen/**`, `app/get`, `app/offline` | [guest-facing.md](guest-facing.md) |
 | `app/site/**`, `lib/website.ts`, `settings/WebsiteCard.tsx`, `packages/shared/src/website.ts` — a property's own public website, made from a checklist | [website.md](website.md) |
 | `app/(auth)/**`, `app/account/**`, `middleware.ts`, `lib/auth.ts` | [auth-and-session.md](auth-and-session.md) |
 | `app/page.tsx` (the public front page), `app/for/**`, `app/blog/**`, `components/site/**`, `lib/site/**` | [site.md](site.md) |

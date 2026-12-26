@@ -7,8 +7,8 @@ import { savePo, setPoStatus, receivePo, suggestPo, saveSupplier, archiveSupplie
 
 export type Ing = { id: string; name: string; unit: string; current_stock: number; reorder_level: number; cost_per_unit: number; pack_qty?: number | null };
 export type Supplier = { id: string; name: string; phone: string | null; email: string | null; gstin: string | null; address: string | null; notes: string | null; lead_days: number };
-export type PoItem = { id: string; ingredient_id: string; qty: number; unit_cost: number; received_qty: number | null };
-export type Po = { id: string; po_no: number; status: "draft" | "sent" | "received" | "cancelled"; expected_on: string | null; notes: string | null; total: number; created_at: string; sent_at: string | null; received_at: string | null; supplier_id: string | null; purchase_id: string | null; suppliers: { name: string; phone: string | null } | null; purchase_order_items: PoItem[] };
+export type PoItem = { id: string; ingredient_id: string; qty: number; unit_cost: number; received_qty: number | null; offer_qty?: number | null; offer_cost?: number | null };
+export type Po = { id: string; po_no: number; status: "draft" | "sent" | "received" | "cancelled"; expected_on: string | null; notes: string | null; total: number; created_at: string; sent_at: string | null; received_at: string | null; supplier_id: string | null; purchase_id: string | null; link?: string; replied_at?: string | null; reply_note?: string | null; suppliers: { name: string; phone: string | null } | null; purchase_order_items: PoItem[] };
 export type Wastage = { days: number; total_cost: number; lines: number; by_reason: { reason: string; cost: number; lines: number }[]; by_ingredient: { name: string; unit: string; qty: number; cost: number }[]; recent: { name: string; unit: string; qty: number; reason: string; note: string | null; cost: number; at: string }[] } | null;
 
 /** each state its word, colour and picture — the card's icon and badge */
@@ -19,13 +19,13 @@ const PO_RANK: Record<Po["status"], number> = { sent: 0, draft: 0, received: 1, 
 type Cols = "2" | "3" | "4";
 const COLS_KEY = "df-po-cols";
 const COLS_CLASS: Record<Cols, string> = { "2": "lg:grid-cols-2", "3": "lg:grid-cols-3", "4": "lg:grid-cols-4" };
-const waTo = (phone: string | null, text: string) => { const d = (phone ?? "").replace(/\D/g, "").slice(-10); return `https://wa.me/${d.length === 10 ? "91" + d : ""}?text=${encodeURIComponent(text)}`; };
+export const waTo = (phone: string | null, text: string) => { const d = (phone ?? "").replace(/\D/g, "").slice(-10); return `https://wa.me/${d.length === 10 ? "91" + d : ""}?text=${encodeURIComponent(text)}`; };
 
 /** The order as a message to the supplier: lines typed out, the way it would be dictated on the phone. */
 export const poText = (po: Po, byId: Record<string, Ing>, restaurant: string) =>
   [`Purchase order PO-${po.po_no} from ${restaurant}${po.expected_on ? ` · needed by ${fmtDate(po.expected_on)}` : ""}`, "",
     ...po.purchase_order_items.map((l) => `• ${byId[l.ingredient_id]?.name ?? "item"} — ${Number(l.qty)} ${byId[l.ingredient_id]?.unit ?? ""}${Number(l.unit_cost) > 0 ? ` @ ₹${Number(l.unit_cost)}` : ""}`),
-    "", po.notes ? po.notes : "", `Total ≈ ${formatINR(Number(po.total))}. Please confirm.`].filter((x, i, a) => !(x === "" && a[i - 1] === "")).join("\n");
+    "", po.notes ? po.notes : "", `Total ≈ ${formatINR(Number(po.total))}.`, po.link && typeof location !== "undefined" ? `Please tell us what you can send and the price: ${location.origin}/supply/${po.link}` : "Please confirm."].filter((x, i, a) => !(x === "" && a[i - 1] === "")).join("\n");
 
 /* ═══════ purchase orders ═══════ */
 export function PurchaseOrders({ orders, suppliers, ingredients, restaurant }: { orders: Po[]; suppliers: Supplier[]; ingredients: Ing[]; restaurant: string }) {
@@ -106,6 +106,7 @@ export function PurchaseOrders({ orders, suppliers, ingredients, restaurant }: {
                   </ul>
                   {more > 0 && <div className="px-2.5 pt-1.5 text-[12px] font-semibold text-steel">+{more} more</div>}
                 </div>
+                {po.status === "sent" && po.replied_at && <p className="rounded-xl px-3 py-2 text-[12.5px] font-semibold bg-[color-mix(in_srgb,var(--color-tint)_12%,transparent)]" data-po-reply>{(() => { const less = items.filter((l) => l.offer_qty != null && Number(l.offer_qty) < Number(l.qty)).length; return less ? `Supplier can send less of ${less} item${less === 1 ? "" : "s"}` : "Supplier can send everything"; })()}{po.reply_note ? ` · “${po.reply_note}”` : ""}</p>}
                 <PoTrack po={po} />
               </div>
               {/* one action (Order again) keeps the four-action strip's height at every width — they turn one row at 26rem */}
@@ -202,7 +203,7 @@ function PoForm({ po, suppliers, ingredients, onDone }: { po: Po | null; supplie
 function ReceiveForm({ po, ingredients, onDone }: { po: Po; ingredients: Ing[]; onDone: () => void }) {
   const byId = Object.fromEntries(ingredients.map((i) => [i.id, i]));
   const [inv, setInv] = useState(""); const [on, setOn] = useState(new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10));
-  const [got, setGot] = useState<Record<string, { received_qty: number; unit_cost: number }>>(Object.fromEntries(po.purchase_order_items.map((l) => [l.id, { received_qty: Number(l.qty), unit_cost: Number(l.unit_cost) }])));
+  const [got, setGot] = useState<Record<string, { received_qty: number; unit_cost: number }>>(Object.fromEntries(po.purchase_order_items.map((l) => [l.id, { received_qty: Number(l.offer_qty ?? l.qty), unit_cost: Number(l.offer_cost ?? l.unit_cost) }])));
   const [pending, start] = useTransition(); const toast = useToast();
   const total = Object.values(got).reduce((t, g) => t + g.received_qty * g.unit_cost, 0);
   const short = po.purchase_order_items.filter((l) => (got[l.id]?.received_qty ?? 0) < Number(l.qty));

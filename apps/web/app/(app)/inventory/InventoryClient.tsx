@@ -1,21 +1,32 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useMemo, useState, useTransition } from "react";
-import { Boxes, Receipt, ClipboardList, Store, BookOpen, Plus, Trash2, Pencil, PackagePlus, AlertTriangle, History, ScanText, Loader2, Camera, CheckCircle2, Droplets, Truck, Search, ScanBarcode, Milk, Drumstick, Fish, Carrot, Apple, Wheat, CupSoda, Package, SprayCan, CircleCheck, CircleAlert, ArrowUp, ArrowDown, ArrowUpDown, ChevronRight, LayoutGrid, Rows3, type LucideIcon } from "lucide-react";
+import dynamic from "next/dynamic";
+import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
+import { Boxes, Receipt, ClipboardList, Store, BookOpen, Plus, Trash2, Pencil, ListPlus, Undo2, X, AlertTriangle, History, Droplets, Truck, Search, ScanBarcode, Milk, Drumstick, Fish, Carrot, Apple, Wheat, CupSoda, Package, SprayCan, CircleCheck, CircleAlert, ArrowUp, ArrowDown, ArrowUpDown, ChevronRight, LayoutGrid, Rows3, type LucideIcon } from "lucide-react";
 import { Button, Card, Field, Sheet, Empty, Pill, cn, FlapShuffle, useToast } from "@/components/ui";
 import { Say } from "@/components/ui/Say";
 import { SvcHead } from "@/components/ui/Service";
 import type { Word } from "@/lib/say";
 import { formatINR, fmtTime, fmtDate } from "@/lib/format";
 import { UNITS, INGREDIENT_CATEGORIES, WASTE_REASONS, LIQUOR_KINDS, LIQUOR_LABEL, costPerUnit, measureCost } from "@dineflow/shared";
-import { saveIngredient, archiveIngredient, moveStock, recordPurchase, ingredientPrices, readSupplierBill, type PriceHistory, type BillLine } from "./actions";
-import { photoToDataUrl } from "@/lib/photo";
+import { saveIngredient, archiveIngredient, moveStock, ingredientPrices, type PriceHistory } from "./actions";
+import { pantryUndo } from "./pantry";
+import { pantryReceiveAnywhere, countAnywhere } from "@/lib/offline/pantry";
+import { PANTRY_EVENT, takePantry } from "@/lib/pantry/open";
+import { NONE, TodayCard, useExtras, type Due, type TodayInfo } from "./Today";
 import { PurchaseOrders, Suppliers, WastageView, type Ing, type Supplier, type Po, type Wastage } from "./Purchasing";
 import { ViewSwitch, ViewSide, useViewPref } from "@/components/ui/ViewSwitch";
 
+/* the quick sheets: fetched once the page has painted, so the Pantry opens no slower and they are there with no line */
+const wait = () => <div className="shimmer h-64 rounded-2xl" />;
+const loadAdd = () => import("./QuickAdd"), loadGoods = () => import("./GoodsArrived"), loadDaily = () => import("./Daily");
+const QuickAdd = dynamic(loadAdd, { ssr: false, loading: wait }), GoodsArrived = dynamic(loadGoods, { ssr: false, loading: wait });
+const CameSheet = dynamic(() => loadDaily().then((m) => m.CameSheet), { ssr: false, loading: wait }), OrderNow = dynamic(() => loadDaily().then((m) => m.OrderNow), { ssr: false, loading: wait });
+const CheckSheet = dynamic(() => loadDaily().then((m) => m.CheckSheet), { ssr: false, loading: wait }), NotesSheet = dynamic(() => loadDaily().then((m) => m.NotesSheet), { ssr: false, loading: wait });
+
 type Led = { id: string; ingredient_id: string; qty: number; reason: string; sub_reason?: string | null; note: string | null; created_at: string };
 type Pur = { id: string; supplier: string | null; invoice_no: string | null; total: number; purchased_at: string; po_id?: string | null };
-type IngRow = Ing & { barcode?: string | null; category?: string | null; brand?: string | null; liquor_kind?: string | null; pack_cost?: number | null };
+type IngRow = Ing & { barcode?: string | null; category?: string | null; brand?: string | null; liquor_kind?: string | null; pack_cost?: number | null; track?: string; full_qty?: number | null; shelf_days?: number | null };
 type Tab = "stock" | "purchases" | "orders" | "suppliers" | "wastage" | "ledger";
 const TAB_ICON: Record<Tab, LucideIcon> = { stock: Boxes, purchases: Receipt, orders: ClipboardList, suppliers: Store, wastage: Trash2, ledger: BookOpen };
 type Lvl = "out" | "low" | "ok";
@@ -43,7 +54,7 @@ function IngIcon({ cat, level }: { cat: string | null | undefined; level: Lvl })
   );
 }
 
-export function InventoryClient({ ingredients, ledger, purchases, suppliers = [], orders = [], wastage = null, restaurant = "" }: { ingredients: IngRow[]; ledger: Led[]; purchases: Pur[]; suppliers?: Supplier[]; orders?: Po[]; wastage?: Wastage; restaurant?: string }) {
+export function InventoryClient({ ingredients, ledger, purchases, suppliers = [], orders = [], wastage = null, restaurant = "", today = null, rid = "", boss = false, cardH = 0 }: { ingredients: IngRow[]; ledger: Led[]; purchases: Pur[]; suppliers?: Supplier[]; orders?: Po[]; wastage?: Wastage; restaurant?: string; today?: TodayInfo; rid?: string; boss?: boolean; cardH?: number }) {
   const [tab, setTab] = useState<Tab>("stock");
   const [editing, setEditing] = useState<Partial<IngRow> | null>(null);
   /* 0220: a bottle's fields show when the unit is ml, and its cost line follows what is typed. The form stays uncontrolled;
@@ -55,6 +66,9 @@ export function InventoryClient({ ingredients, ledger, purchases, suppliers = []
   const [move, setMove] = useState<IngRow | null>(null);
   const [reason, setReason] = useState("adjustment");
   const [purchase, setPurchase] = useState(false);
+  /* Smart Pantry (2026-12-27): the quick list, the sheets of the card on top, and one Undo for what was just saved */
+  const [quick, setQuick] = useState(false); const [seed, setSeed] = useState(""); const [fix, setFix] = useState<Due | null>(null); const [sheet, setSheet] = useState<"order" | "check" | "notes" | null>(null);
+  const [undo, setUndo] = useState<{ id: string | null; text: string } | null>(null); const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [pending, start] = useTransition();
   /* Stock as cards or a grid (2026-10-23): until a default is set on this device, CSS shows the grid from md (every iPad)
@@ -71,15 +85,33 @@ export function InventoryClient({ ingredients, ledger, purchases, suppliers = []
     { key: "suppliers", label: "Suppliers" }, { key: "wastage", label: "Wastage" }, { key: "ledger", label: "Ledger" },
   ];
 
+  const [extras, again] = useExtras(rid, today?.hour ?? null, `${ledger[0]?.id ?? ""}${orders[0]?.id ?? ""}${onOrder}`);
+  useEffect(() => { const t = window.setTimeout(() => { void loadAdd().catch(() => {}); void loadGoods().catch(() => {}); void loadDaily().catch(() => {}); }, 1800); return () => window.clearTimeout(t); }, []);
+  /* Madz heard "rice 25 kg came" or "tomorrow's order": it opens the sheet, filled; saving stays a tap */
+  useEffect(() => { const take = () => { const w = takePantry(); if (!w) return; setSeed(w.text ?? ""); setQuick(w.what === "add"); setPurchase(w.what === "came"); setSheet(w.what === "order" || w.what === "check" || w.what === "notes" ? w.what : null); if (w.what === "arrived") document.querySelector("[data-pantry-today]")?.scrollIntoView({ behavior: "smooth", block: "center" }); };
+    take(); window.addEventListener(PANTRY_EVENT, take); return () => window.removeEventListener(PANTRY_EVENT, take); }, []);
+  useEffect(() => { if (!undo) return; const t = window.setTimeout(() => setUndo(null), 15000); return () => window.clearTimeout(t); }, [undo]);
+  /* saved with no line: the card stops asking at once; the server's own answer takes over after the next load */
+  const [kept, setKept] = useState<string[]>([]);
+  const saved = useCallback((r: { id?: string; text: string; queued?: boolean }) => { if (r.queued) toast("Kept on this device, sent when you are online"); else if (r.text) setUndo({ id: r.id ?? null, text: r.text }); }, [toast]);
+  const takeBack = (id: string) => start(async () => { const r = await pantryUndo(id); if ("error" in r) toast(r.error!, "err"); else { toast("Undone"); again(); } setUndo(null); });
+  const allCame = async (d: Due) => { setBusy(d.id); const id = crypto.randomUUID(); try { const r = await pantryReceiveAnywhere(id, d.id, null, d.supplier ?? `Order ${d.po_no}`); if ("error" in r) toast(r.error!, "err"); else { if ("queued" in r) setKept((k) => [...k, d.id]); saved({ id, text: `${d.supplier ?? "The order"}: all ${d.lines.length} in the pantry`, queued: "queued" in r }); } } finally { setBusy(null); } };
+  /* Full / Half / Empty: a tap says how it stands; the number under it is only what that is of a full one */
+  const isLevel = (i: IngRow) => i.track === "level";
+  const wordOf = (i: IngRow) => { const r = Number(i.current_stock) / (Number(i.full_qty) || Number(i.reorder_level) * 4 || 1); return r >= 0.75 ? "Full" : r >= 0.25 ? "Half" : "Empty"; };
+  const setLevel = (i: IngRow, part: number) => start(async () => { const r = await countAnywhere([{ ingredient_id: i.id, counted: Math.round((Number(i.full_qty) || Number(i.reorder_level) * 4 || 1) * part * 1000) / 1000 }]); if ("error" in r) toast(r.error!, "err"); else toast("queued" in r ? "Kept on this device" : `${i.name}: ${part === 1 ? "full" : part ? "half" : "empty"}`); });
+  const undoable = new Map(extras.batches.filter((b) => b.purchase_id).map((b) => [b.purchase_id!, b.id]));
+
   /* finished (nothing left), running low (at or under its reorder level), enough — the three colours */
-  const levelOf = (i: IngRow): Lvl => (Number(i.current_stock) <= 0 ? "out" : Number(i.current_stock) <= Number(i.reorder_level) ? "low" : "ok");
+  const levelOf = (i: IngRow): Lvl => (isLevel(i) ? (wordOf(i) === "Empty" ? "out" : "ok") : Number(i.current_stock) <= 0 ? "out" : Number(i.current_stock) <= Number(i.reorder_level) ? "low" : "ok");
   const [only, setOnly] = useState<Lvl | null>(null); const [q, setQ] = useState("");
   const shownIngs = ingredients.filter((i) => (!only || levelOf(i) === only) && (!q.trim() || i.name.toLowerCase().includes(q.trim().toLowerCase()) || (i.barcode ?? "").includes(q.trim())))
     .sort((a, b) => LVL[levelOf(a)].order - LVL[levelOf(b)].order || a.name.localeCompare(b.name));
   const n = (l: Lvl) => ingredients.filter((i) => levelOf(i) === l).length;
   /** the bar: the stock against three times its reorder level (full when no level is set and some is in) */
-  const barOf = (i: IngRow, l: Lvl) => Math.max(l === "out" ? 3 : 6, Math.min(100, Number(i.reorder_level) > 0 ? (Number(i.current_stock) / (Number(i.reorder_level) * 3)) * 100 : Number(i.current_stock) > 0 ? 100 : 0));
-  const fmtStock = (i: IngRow) => { const v = Number(i.current_stock); return i.unit === "pcs" ? String(Math.round(v)) : Number.isInteger(v) ? String(v) : v.toFixed(v < 10 ? 2 : 1).replace(/0$/, ""); };
+  const barOf = (i: IngRow, l: Lvl) => Math.max(l === "out" ? 3 : 6, Math.min(100, isLevel(i) ? (wordOf(i) === "Full" ? 100 : wordOf(i) === "Half" ? 50 : 3) : Number(i.reorder_level) > 0 ? (Number(i.current_stock) / (Number(i.reorder_level) * 3)) * 100 : Number(i.current_stock) > 0 ? 100 : 0));
+  const unitOf = (i: IngRow) => (isLevel(i) ? "" : i.unit);
+  const fmtStock = (i: IngRow) => { if (isLevel(i)) return wordOf(i); const v = Number(i.current_stock); return i.unit === "pcs" ? String(Math.round(v)) : Number.isInteger(v) ? String(v) : v.toFixed(v < 10 ? 2 : 1).replace(/0$/, ""); };
 
   return (
     <div className="space-y-5">
@@ -88,6 +120,7 @@ export function InventoryClient({ ingredients, ledger, purchases, suppliers = []
           <Link href="/inventory/leaks" className="svc-btn quiet sm"><Droplets size={17} aria-hidden /> Leak finder</Link>
           <button type="button" className="svc-btn go sm !px-5" onClick={() => setPurchase(true)} data-goods-arrived><Truck size={19} aria-hidden /><Say w="goods_arrived" /></button>
         </>} />
+      <TodayCard was={cardH} today={today && kept.length ? { ...today, arriving: today.arriving.filter((d) => !kept.includes(d.id)), checked: today.checked || kept.includes("check") } : today} extras={extras} busy={busy} onAll={(d) => void allCame(d)} onFix={setFix} onOrder={() => setSheet("order")} onCheck={() => setSheet("check")} onNotes={() => setSheet("notes")} />
       {/* the six parts as one switch: a 3 × 2 grid of icon tiles on a phone, one row from sm — they were six pills
           in a row that ran off the screen (2026-10-21). + Ingredient belongs to Stock, so it shows there only. */}
       <div className="grid grid-cols-3 sm:grid-cols-6 gap-1 p-1 rounded-2xl bg-[var(--color-fill)]" role="tablist" aria-label="Pantry" data-pantry-tabs>
@@ -99,14 +132,15 @@ export function InventoryClient({ ingredients, ledger, purchases, suppliers = []
             {t.badge ? <span className="num absolute top-1 right-1.5 sm:static min-w-[1.25rem] h-5 px-1 rounded-full grid place-items-center text-[11px] bg-[color-mix(in_srgb,var(--color-orange)_20%,transparent)] text-[var(--color-orange)]">{t.badge}</span> : null}
           </button>); })}
       </div>
-      {tab === "stock" && <div className="flex items-center justify-end gap-2">
+      {tab === "stock" && <div className="flex flex-wrap items-center justify-end gap-2">
         {ingredients.length > 0 && <ViewSwitch label="Show stock as" data="pantry" shown={shownAs} onPick={lay.pick} saved={lay.saved} onKeep={(v) => { lay.keep(v); toast(v === "table" ? "Table set as default" : "Cards set as default"); }}
           options={[{ v: "cards", label: "Cards", icon: LayoutGrid, word: "Cards" }, { v: "table", label: "Table", icon: Rows3, word: "Table" }]} />}
         <Button variant="outline" className="[@media(pointer:coarse)]:!min-h-11 max-sm:w-full" onClick={() => setEditing({ unit: "kg", reorder_level: 0, cost_per_unit: 0 })}><Plus size={16} /> Ingredient</Button>
+        <Button className="[@media(pointer:coarse)]:!min-h-11 max-sm:w-full" onClick={() => { setSeed(""); setQuick(true); }} data-quick-open><ListPlus size={17} /> Add many</Button>
       </div>}
 
       {tab === "stock" && (ingredients.length === 0 ? (
-        <Empty title="Pantry is empty" hint="Add your first item" />
+        <Empty title="Pantry is empty" hint="Tap what you use, or paste your list" action={<Button onClick={() => { setSeed(""); setQuick(true); }} data-quick-empty><ListPlus size={17} /> Start the list</Button>} />
       ) : (<>
         {/* three big tiles: how many are finished, running low, enough — tap one to see only those */}
         <div className="grid grid-cols-3 gap-2.5 sm:gap-3" data-levels>
@@ -151,15 +185,15 @@ export function InventoryClient({ ingredients, ledger, purchases, suppliers = []
                 <button type="button" onClick={() => setEditing(i)} aria-label="Edit" title={`Edit ${i.name}`} className="flex-1 min-w-0 text-left !min-h-0">
                   <span className="block font-bold text-[15px] leading-tight truncate">{i.name}</span>
                   <span className="mt-1 flex items-baseline gap-1 min-w-0">
-                    <span className="font-display num text-[22px] leading-none">{fmtStock(i)}</span><span className="text-[13px] font-bold text-steel">{i.unit}</span>
+                    <span className="font-display num text-[22px] leading-none">{fmtStock(i)}</span><span className="text-[13px] font-bold text-steel">{unitOf(i)}</span>
                     <span className="ml-2 text-[12px] font-bold truncate" style={{ color: "var(--st-ink)" }}><Say w={m.w} start /></span>
                   </span>
                   <span className="mt-2 block h-1.5 rounded-full bg-[var(--color-fill-2)] overflow-hidden"><span className="block h-full rounded-full" style={{ width: `${pct}%`, background: "var(--st)" }} /></span>
                 </button>
-                <button type="button" onClick={() => { setReason("adjustment"); setMove(i); }} aria-label={`Add stock — ${i.name}`} title="Add stock" data-add-stock
+                {isLevel(i) ? <LevelKeys name={i.name} now={wordOf(i)} onSet={(p) => setLevel(i, p)} disabled={pending} slim /> : <><button type="button" onClick={() => { setReason("adjustment"); setMove(i); }} aria-label={`Add stock — ${i.name}`} title="Add stock" data-add-stock
                   className="h-12 w-12 shrink-0 rounded-[14px] grid place-items-center bg-[var(--color-tint)] text-[var(--color-on-tint)] active:scale-95 transition-transform"><Plus size={22} /></button>
                 <button type="button" onClick={() => { setReason("wastage"); setMove(i); }} aria-label={`Waste — ${i.name}`} title="Waste" data-waste
-                  className="h-12 w-12 shrink-0 rounded-[14px] grid place-items-center bg-[var(--color-fill)] text-[var(--color-label-2)] hover:text-[var(--color-label)] active:scale-95 transition-transform"><Trash2 size={19} /></button>
+                  className="h-12 w-12 shrink-0 rounded-[14px] grid place-items-center bg-[var(--color-fill)] text-[var(--color-label-2)] hover:text-[var(--color-label)] active:scale-95 transition-transform"><Trash2 size={19} /></button></>}
               </div>
             );
           })}
@@ -184,14 +218,14 @@ export function InventoryClient({ ingredients, ledger, purchases, suppliers = []
                   <button type="button" onClick={() => setEditing(i)} aria-label="Edit" title={`Edit ${i.name}`} className="h-10 w-10 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 -mr-1.5 -mt-1 shrink-0 rounded-xl grid place-items-center text-steel hover:text-[var(--color-label)] hover:bg-[var(--color-fill)]"><Pencil size={16} /></button>
                 </div>
                 <div className="flex items-baseline gap-1.5 min-w-0">
-                  <span className="font-display num text-[34px] leading-none">{fmtStock(i)}</span><span className="text-[14px] font-bold text-steel">{i.unit}</span>
-                  <span className="ml-auto text-[12px] text-steel num truncate">reorder at {Number(i.reorder_level)} {i.unit}</span>
+                  <span className="font-display num text-[34px] leading-none">{fmtStock(i)}</span><span className="text-[14px] font-bold text-steel">{unitOf(i)}</span>
+                  {!isLevel(i) && <span className="ml-auto text-[12px] text-steel num truncate">reorder at {Number(i.reorder_level)} {i.unit}</span>}
                 </div>
                 <div className="h-2 rounded-full bg-[var(--color-fill-2)] overflow-hidden"><div className="h-full rounded-full" style={{ width: `${pct}%`, background: "var(--st)" }} /></div>
-                <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 mt-auto">
+                {isLevel(i) ? <div className="mt-auto"><LevelKeys name={i.name} now={wordOf(i)} onSet={(p) => setLevel(i, p)} disabled={pending} /></div> : <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 mt-auto">
                   <button type="button" className={cn("svc-btn sm !gap-1.5 !px-3", l === "ok" ? "st-ready" : "go")} style={l === "ok" ? { background: "var(--st-2)", color: "var(--st-ink)" } : undefined} onClick={() => { setReason("adjustment"); setMove(i); }} data-add-stock><Plus size={17} aria-hidden /><Say w="add_stock" /></button>
                   <button type="button" className="svc-btn quiet sm !px-3.5 !gap-1.5" onClick={() => { setReason("wastage"); setMove(i); }} aria-label={`Waste — ${i.name}`} data-waste><Trash2 size={16} aria-hidden /><Say w="waste" /></button>
-                </div>
+                </div>}
               </div>
             );
           })}
@@ -207,7 +241,7 @@ export function InventoryClient({ ingredients, ledger, purchases, suppliers = []
       {tab === "purchases" && (purchases.length === 0 ? <Empty title="No purchases recorded" hint="Bills add stock" /> : (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {purchases.map((p) => (
-            <Card key={p.id}><div className="flex justify-between"><div><div className="font-semibold">{p.supplier || "Supplier"}</div><div className="text-xs text-steel">{p.invoice_no ? `Inv ${p.invoice_no} · ` : ""}{fmtDate(p.purchased_at)}{p.po_id ? " · against an order" : ""}</div></div><div className="num font-semibold">{formatINR(Number(p.total))}</div></div></Card>
+            <Card key={p.id}><div className="flex justify-between"><div><div className="font-semibold">{p.supplier || "Supplier"}</div><div className="text-xs text-steel">{p.invoice_no ? `Inv ${p.invoice_no} · ` : ""}{fmtDate(p.purchased_at)}{p.po_id ? " · against an order" : ""}</div></div><div className="num font-semibold">{formatINR(Number(p.total))}</div></div>{undoable.has(p.id) && <button type="button" disabled={pending} onClick={() => takeBack(undoable.get(p.id)!)} className="mt-2 -mb-1 !min-h-11 inline-flex items-center gap-1.5 text-[13px] font-bold text-[var(--color-tint)]" data-undo-purchase><Undo2 size={15} aria-hidden /> Undo</button>}</Card>
           ))}
         </div>
       ))}
@@ -218,6 +252,7 @@ export function InventoryClient({ ingredients, ledger, purchases, suppliers = []
 
       {tab === "ledger" && (
         <div className="feather divide-y divide-line">
+          {extras.batches.filter((b) => b.kind === "have").map((b) => <div key={b.id} className="flex items-center gap-3 px-4 py-2 text-sm"><span className="flex-1">A list was added at {fmtTime(b.created_at)}</span><button type="button" disabled={pending} onClick={() => takeBack(b.id)} className="!min-h-11 inline-flex items-center gap-1.5 text-[13px] font-bold text-[var(--color-tint)]" data-undo-list><Undo2 size={15} aria-hidden /> Undo</button></div>)}
           {ledger.length === 0 && <p className="p-6 text-sm text-steel">No stock changes yet</p>}
           {ledger.map((l) => (
             <div key={l.id} className="flex items-center gap-3 px-4 py-3 text-sm">
@@ -232,7 +267,7 @@ export function InventoryClient({ ingredients, ledger, purchases, suppliers = []
 
       <Sheet open={!!detail} onClose={() => setDetail(null)} title={detail?.name ?? ""}>
         {detail && (() => { const i = ingredients.find((x) => x.id === detail.id) ?? detail; const l = levelOf(i); return (
-          <ItemDetail i={i} l={l} stock={fmtStock(i)} pct={barOf(i, l)} moves={ledger.filter((v) => v.ingredient_id === i.id)}
+          <ItemDetail i={i} l={l} stock={fmtStock(i)} pct={barOf(i, l)} onLevel={(p) => setLevel(i, p)} moves={ledger.filter((v) => v.ingredient_id === i.id)}
             onMove={(why) => { setDetail(null); setReason(why); setMove(i); }} onEdit={() => { setDetail(null); setEditing(i); }} />); })()}
       </Sheet>
       <Sheet open={!!editing} onClose={() => { setEditing(null); setTyped({ for: null, v: {} }); }} title={editing?.id ? "Edit ingredient" : "New ingredient"}>
@@ -261,6 +296,13 @@ export function InventoryClient({ ingredients, ledger, purchases, suppliers = []
               <p className="footnote" data-bottle-cost>{perMl !== null && peg !== null ? `${formatINR(perMl)} a ml · ${formatINR(peg, { whole: true })} a 30 ml peg` : "Bottle price is for one full pack of Pack qty ml"}</p>
             </div>
           )}
+          {/* 2026-12-27: small things are looked at, not weighed; and how long a thing keeps, for "use first" */}
+          {bottle.unit !== "ml" || !editing?.liquor_kind ? <div className="grid grid-cols-3 gap-3" data-track>
+            <Field label="Counted as"><select name="track" defaultValue={editing?.track ?? "exact"}><option value="exact">Exact</option><option value="level">Full / Half / Empty</option></select></Field>
+            <Field label="Full is" hint="For Full / Half"><input name="full_qty" type="number" step="0.001" min="0" className="num" defaultValue={editing?.full_qty ?? ""} /></Field>
+            <Field label="Keeps (days)"><input name="shelf_days" type="number" step="1" min="0" className="num" defaultValue={editing?.shelf_days ?? ""} /></Field>
+          </div> : null}
+          <input type="hidden" name="was_reorder" value={editing?.reorder_level ?? 0} />
           <Field label="Barcode" hint="From Scan page"><input name="barcode" className="num" defaultValue={editing?.barcode ?? ""} /></Field>
           {editing?.id && <PriceHistoryPanel id={editing.id} unit={editing.unit ?? ""} />}
           {err && <p className="text-sm text-chili">{err}</p>}
@@ -284,11 +326,31 @@ export function InventoryClient({ ingredients, ledger, purchases, suppliers = []
         </form>
       </Sheet>
 
-      <Sheet open={purchase} onClose={() => setPurchase(false)} title="Record purchase" wide>
-        <PurchaseForm ingredients={ingredients} suppliers={suppliers} onDone={() => setPurchase(false)} />
+      <Sheet open={purchase} onClose={() => { setPurchase(false); setSeed(""); }} title="Goods arrived" wide>
+        {purchase && <GoodsArrived key={seed} ingredients={ingredients} suppliers={suppliers} again={extras.again} usual={extras.usual} seed={seed} onDone={(r) => { setPurchase(false); setSeed(""); saved({ id: r.id, text: `${r.n} item${r.n === 1 ? "" : "s"} came in`, queued: r.queued }); }} />}
       </Sheet>
+      <Sheet open={quick} onClose={() => { setQuick(false); setSeed(""); }} title="Add items" wide>
+        {quick && <QuickAdd key={seed} ingredients={ingredients} usual={extras.usual} seed={seed} onDone={(r) => { setQuick(false); setSeed(""); if (r) saved({ id: r.id, text: `${r.n} item${r.n === 1 ? "" : "s"} saved`, queued: r.queued }); }} />}
+      </Sheet>
+      <Sheet open={!!fix} onClose={() => setFix(null)} title={fix ? `What came from ${fix.supplier ?? `order ${fix.po_no}`}` : ""} wide>{fix && <CameSheet key={fix.id} due={fix} onDone={(r) => { if (r.queued) setKept((k) => [...k, fix.id]); setFix(null); saved(r); }} />}</Sheet>
+      <Sheet open={sheet === "order"} onClose={() => { setSheet(null); again(); }} title="Tomorrow's order" wide>{sheet === "order" && <OrderNow first={extras.plan} suppliers={suppliers} restaurant={restaurant} />}</Sheet>
+      <Sheet open={sheet === "check"} onClose={() => setSheet(null)} title="Tonight's stock check">{sheet === "check" && (extras.questions.length ? <CheckSheet questions={extras.questions} onDone={(r) => { if (r.queued) setKept((k) => [...k, "check"]); setSheet(null); saved(r); }} /> : extras === NONE ? wait() : <p className="py-6 text-center text-[15px] text-steel">Nothing to check now.</p>)}</Sheet>
+      <Sheet open={sheet === "notes"} onClose={() => setSheet(null)} title="What the pantry noticed">{sheet === "notes" && (extras.smart ? <NotesSheet smart={extras.smart} boss={boss} onChanged={again} /> : wait())}</Sheet>
+      {undo && <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-[55] flex justify-center px-4 pointer-events-none" role="status" data-undo-bar>
+        <div className="material-thick pointer-events-auto rounded-full pl-5 pr-1.5 py-1.5 flex items-center gap-3 shadow-[var(--shadow-pop)] max-w-full"><span className="text-[14px] font-semibold truncate">{undo.text}</span>
+          {undo.id && <button type="button" disabled={pending} onClick={() => takeBack(undo.id!)} className="svc-btn go sm shrink-0" data-undo><Undo2 size={16} aria-hidden /><span>Undo</span></button>}
+          <button type="button" onClick={() => setUndo(null)} aria-label="Close" className="h-11 w-9 grid place-items-center text-steel shrink-0"><X size={16} aria-hidden /></button></div></div>}
     </div>
   );
+}
+
+/** Full / Half / Empty: three keys, the one that stands is lit */
+function LevelKeys({ name, now, onSet, disabled, slim }: { name: string; now: string; onSet: (part: number) => void; disabled?: boolean; slim?: boolean }) {
+  return (
+    <div className={cn("grid grid-cols-3 gap-1 p-1 rounded-[14px] bg-[var(--color-fill)]", slim && "w-[9.75rem] shrink-0")} role="group" aria-label={`${name}: how much is left`} data-level-keys={now}>
+      {([["Full", 1], ["Half", 0.5], ["Empty", 0]] as const).map(([w, p]) => <button key={w} type="button" disabled={disabled} aria-pressed={now === w} onClick={(e) => { e.stopPropagation(); onSet(p); }}
+        className={cn("!min-h-11 rounded-[11px] text-[13px] font-bold", now === w ? "bg-[var(--st)] text-[var(--st-on)]" : "text-[var(--color-label-2)]")}>{w}</button>)}
+    </div>);
 }
 
 /** What this ingredient has cost lately, and from whom — loaded when the sheet opens. */
@@ -302,116 +364,6 @@ function PriceHistoryPanel({ id, unit }: { id: string; unit: string }) {
       <div className="flex items-center gap-1.5 font-semibold uppercase tracking-wide text-steel mb-1.5"><History size={12} /> Recent prices <span className="ml-auto normal-case tracking-normal font-normal num">low {formatINR(Number(p.low))} · high {formatINR(Number(p.high))} / {unit}</span></div>
       {p.by_supplier.length > 1 && <div className="mb-1.5 flex flex-wrap gap-1.5">{p.by_supplier.map((s, i) => <span key={i} className="rounded-full bg-card border border-line px-2 py-0.5">{s.supplier ?? "—"}: <b className="num">{formatINR(Number(s.unit_cost))}</b></span>)}</div>}
       <div className="space-y-0.5">{p.history.slice(0, 5).map((h, i) => <div key={i} className="flex justify-between gap-2"><span className="truncate text-steel">{fmtDate(h.on)} · {h.supplier ?? "—"}{h.invoice ? ` · ${h.invoice}` : ""}</span><span className="num shrink-0">{Number(h.qty)} {unit} @ {formatINR(Number(h.unit_cost))}</span></div>)}</div>
-    </div>
-  );
-}
-
-function PurchaseForm({ ingredients, suppliers, onDone }: { ingredients: IngRow[]; suppliers: Supplier[]; onDone: () => void }) {
-  const [supplierId, setSupplierId] = useState(""); const [supplier, setSupplier] = useState(""); const [inv, setInv] = useState("");
-  const [lines, setLines] = useState([{ ingredient_id: "", qty: 0, unit_cost: 0, packs: false }]);
-  const [err, setErr] = useState<string | null>(null);
-  const [pending, start] = useTransition();
-  const byId = Object.fromEntries(ingredients.map((i) => [i.id, i]));
-  /* A photographed supplier bill fills the form. Lines it could match land as rows to check;
-     lines for things the pantry does not stock are listed apart, to add as ingredients first.
-     Nothing is saved until "Add to pantry", exactly as when the form is typed. */
-  const [reading, setReading] = useState(false);
-  const [readNote, setReadNote] = useState<{ sample?: boolean; read: number; unmatched: BillLine[] } | null>(null);
-  const scanBill = async (file: File) => {
-    setErr(null); setReading(true);
-    try {
-      const r = await readSupplierBill(await photoToDataUrl(file));
-      if ("error" in r) { setErr(r.error); return; }
-      const known = r.lines.filter((l) => l.ingredient_id);
-      if (r.supplier) { const sup = suppliers.find((x) => x.name.trim().toLowerCase() === r.supplier.trim().toLowerCase()); setSupplierId(sup?.id ?? ""); setSupplier(sup?.name ?? r.supplier); }
-      if (r.invoice_no) setInv(r.invoice_no);
-      if (known.length) setLines(known.map((l) => ({ ingredient_id: l.ingredient_id!, qty: l.qty, unit_cost: l.unit_cost, packs: false })));
-      setReadNote({ sample: r.sample, read: known.length, unmatched: r.lines.filter((l) => !l.ingredient_id) });
-    } catch (e) { setErr(e instanceof Error ? e.message : "Could not read that photo."); }
-    finally { setReading(false); }
-  };
-  /* A line bought in packs lands in the ingredient's own unit: 2 packs of a 5 kg bag is 10 kg, at a fifth of the pack price. */
-  const toUnits = (l: typeof lines[number]) => { const p = Number(byId[l.ingredient_id]?.pack_qty ?? 0); return l.packs && p > 0 ? { ingredient_id: l.ingredient_id, qty: l.qty * p, unit_cost: l.unit_cost / p } : { ingredient_id: l.ingredient_id, qty: l.qty, unit_cost: l.unit_cost }; };
-  const total = lines.map(toUnits).reduce((t, l) => t + l.qty * l.unit_cost, 0);
-  const set = (i: number, k: string, v: string | boolean) => setLines(lines.map((l, j) => (j === i ? { ...l, [k]: k === "ingredient_id" || k === "packs" ? v : Number(v) } : l)));
-  const count = lines.filter((l) => l.ingredient_id).length;
-  return (
-    <div className="space-y-5">
-      {/* Scan: a real card with one obvious action, not a faint dashed box. */}
-      <label className={cn("flex items-center gap-4 rounded-2xl border p-4 cursor-pointer transition-colors", reading ? "border-[var(--color-tint)] bg-[var(--color-green-2)]" : "border-[var(--color-separator)] hover:border-[var(--color-tint)]")}>
-        <span className="h-12 w-12 rounded-2xl grid place-items-center shrink-0 bg-[var(--color-green-2)] text-[var(--color-green)]">{reading ? <Loader2 size={22} className="animate-spin" /> : <ScanText size={22} />}</span>
-        <span className="flex-1 min-w-0">
-          <span className="block text-[15px] font-semibold">{reading ? "Reading the bill…" : readNote ? "Scan another bill" : "Scan the supplier bill"}</span>
-          <span className="block text-xs text-[var(--color-label-2)] mt-0.5">Photo, then check</span>
-        </span>
-        <span className="hidden sm:inline-flex shrink-0 items-center gap-1.5 h-10 px-4 rounded-full bg-[var(--color-tint)] text-[var(--color-on-tint)] text-sm font-semibold"><Camera size={15} /> Take photo</span>
-        <input type="file" accept="image/*" capture="environment" className="sr-only !w-px !h-px !min-w-0 !p-0 !border-0" disabled={reading}
-          onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void scanBill(f); }} />
-      </label>
-
-      {readNote && (
-        <div className="rounded-2xl border border-[var(--color-separator)] overflow-hidden">
-          <div className="flex items-center gap-2.5 px-4 py-3 bg-[var(--color-green-2)]">
-            <CheckCircle2 size={16} className="text-[var(--color-green)] shrink-0" />
-            <span className="flex-1 min-w-0 text-[13.5px] font-semibold truncate">{readNote.read} item{readNote.read === 1 ? "" : "s"} read{supplier ? ` · ${supplier}` : ""}</span>
-            {readNote.sample && <Pill tone="gold">sample</Pill>}
-          </div>
-          <div className="px-4 py-3 space-y-3 text-xs">
-            <p className="text-[var(--color-label-2)]">Check before adding.{readNote.sample ? " Sample only — ask support." : ""}</p>
-            {readNote.unmatched.length > 0 && (
-              <div>
-                <div className="flex items-center gap-1.5 font-semibold text-[var(--color-orange)]"><AlertTriangle size={13} className="shrink-0" /> Not in pantry</div>
-                <div className="flex flex-wrap gap-1.5 mt-2">{readNote.unmatched.map((l, k) => (
-                  <span key={k} className="inline-flex items-center h-7 px-2.5 rounded-full bg-[color-mix(in_srgb,var(--color-orange)_14%,transparent)] text-[var(--color-orange)] font-semibold">{l.name} · {l.qty} × ₹{l.unit_cost}</span>))}</div>
-                <p className="text-[var(--color-label-2)] mt-2">Add as ingredients first</p>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(11rem,1fr))]">
-        <Field label="Supplier">{suppliers.length ? <select aria-label="Supplier" value={supplierId} onChange={(e) => { setSupplierId(e.target.value); setSupplier(suppliers.find((s) => s.id === e.target.value)?.name ?? ""); }}><option value="">— type a name —</option>{suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select> : null}{!supplierId && <input className={suppliers.length ? "mt-2" : ""} value={supplier} onChange={(e) => setSupplier(e.target.value)} placeholder="Murugan Traders" aria-label={suppliers.length ? "Supplier name" : "Supplier"} />}</Field>
-        <Field label="Invoice no."><input value={inv} onChange={(e) => setInv(e.target.value)} /></Field>
-      </div>
-
-      {/* Items: one card per line. The ingredient across the top; quantity, cost, packs and the
-          line's own total underneath, each labelled where it sits. */}
-      <div>
-        <div className="flex items-center mb-2.5"><span className="text-[11px] uppercase tracking-[0.12em] font-semibold text-steel">Items</span><span className="num ml-2 h-5 min-w-5 px-1.5 rounded-full bg-[var(--color-fill)] text-[11px] font-bold grid place-items-center">{lines.length}</span></div>
-        <div className="space-y-2.5">
-          {lines.map((l, i) => {
-            const ing = byId[l.ingredient_id]; const pack = Number(ing?.pack_qty ?? 0); const u = toUnits(l);
-            return (
-              <div key={i} className="rounded-2xl border border-[var(--color-separator)] p-3">
-                <div className="flex items-center gap-2">
-                  <select className="flex-1 min-w-0" value={l.ingredient_id} onChange={(e) => set(i, "ingredient_id", e.target.value)} aria-label="Ingredient"><option value="">Choose an ingredient</option>{ingredients.map((g) => <option key={g.id} value={g.id}>{g.name} ({g.unit})</option>)}</select>
-                  <button type="button" onClick={() => setLines(lines.filter((_, j) => j !== i))} className="icon-btn !rounded-full shrink-0 text-steel hover:text-chili hover:bg-[var(--color-fill)]" aria-label="Remove this item"><Trash2 size={16} /></button>
-                </div>
-                <div className="mt-2.5 grid gap-2.5 grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_14.5rem] items-end">
-                  <Field label={l.packs ? "Packs" : `Qty${ing ? ` (${ing.unit})` : ""}`}><input type="number" step="0.001" min="0" inputMode="decimal" className="num" value={l.qty || ""} onChange={(e) => set(i, "qty", e.target.value)} placeholder="0" /></Field>
-                  <Field label={l.packs ? "Price per pack ₹" : "Cost per unit ₹"}><input type="number" step="0.01" min="0" inputMode="decimal" className="num" value={l.unit_cost || ""} onChange={(e) => set(i, "unit_cost", e.target.value)} placeholder="0.00" /></Field>
-                  <div className="col-span-2 sm:col-span-1 flex items-center gap-3 sm:pb-0.5">
-                    {pack > 0 && (
-                      <button type="button" aria-pressed={l.packs} onClick={() => set(i, "packs", !l.packs)} title={`One pack is ${pack} ${ing!.unit}`}
-                        className={cn("min-h-10 px-3 rounded-full text-xs font-semibold transition-colors whitespace-nowrap", l.packs ? "bg-[var(--color-tint)] text-[var(--color-on-tint)]" : "bg-[var(--color-fill)] text-[var(--color-label-2)]")}>In packs of {pack}</button>
-                    )}
-                    <span className="ml-auto text-right"><span className="block text-[11px] text-steel">Line total</span><span className="num font-semibold text-[15px] whitespace-nowrap">{formatINR(u.qty * u.unit_cost)}</span></span>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-        <Button variant="outline" size="sm" className="mt-2.5" onClick={() => setLines([...lines, { ingredient_id: "", qty: 0, unit_cost: 0, packs: false }])}><Plus size={14} /> Add item</Button>
-      </div>
-
-      <div className="flex items-end justify-between gap-3 border-t border-[var(--color-separator)] pt-4">
-        <span><span className="block text-sm text-steel">Total</span><span className="block text-xs text-[var(--color-label-2)]">{count} item{count === 1 ? "" : "s"} · at these costs</span></span>
-        <span className="num font-display text-[26px] leading-none">{formatINR(total)}</span>
-      </div>
-      {err && <p className="text-sm text-chili">{err}</p>}
-      <Button size="lg" className="w-full" disabled={pending} onClick={() => start(async () => { const r = await recordPurchase(supplier, inv, lines.map(toUnits), supplierId || null); if ("error" in r) setErr(r.error!); else onDone(); })}><PackagePlus size={17} /> Add to pantry</Button>
     </div>
   );
 }
@@ -463,7 +415,7 @@ function PantryGrid({ rows, levelOf, fmtStock, barOf, onOpen, onMove }: {
                     <div className="min-w-0"><div className="text-[14.5px] font-extrabold truncate">{i.name}</div>{i.brand && <div className="text-[11.5px] text-[var(--color-label-2)] truncate mt-0.5">{i.brand}</div>}</div></div></td>
                 <td className={cell("state")}><span className="inline-flex items-center gap-1 h-6 px-2 rounded-full text-[12px] font-bold whitespace-nowrap" style={{ background: "var(--st-2)", color: "var(--st-ink)" }}><m.Icon size={12} aria-hidden /><Say w={m.w} start /></span></td>
                 <td className={cell("stock", "min-w-[8rem]")}>
-                  <div className="flex items-baseline gap-1"><span className="font-display num text-[19px] leading-none">{fmtStock(i)}</span><span className="text-[12px] font-bold text-steel">{i.unit}</span></div>
+                  <div className="flex items-baseline gap-1"><span className="font-display num text-[19px] leading-none">{fmtStock(i)}</span><span className="text-[12px] font-bold text-steel">{i.track === "level" ? "" : i.unit}</span></div>
                   <div className="mt-1.5 h-1.5 w-24 rounded-full bg-[var(--color-fill-2)] overflow-hidden"><div className="h-full rounded-full" style={{ width: `${pct}%`, background: "var(--st)" }} /></div></td>
                 <td className={cell("reorder")}><span className="num text-[13px] whitespace-nowrap">{num(i.reorder_level)} {i.unit}</span></td>
                 <td className={cell("cost")}><span className="num text-[13px] whitespace-nowrap">{formatINR(num(i.cost_per_unit))}</span></td>
@@ -486,7 +438,7 @@ function PantryGrid({ rows, levelOf, fmtStock, barOf, onOpen, onMove }: {
 
 /** One product, opened from a grid row (2026-10-23): how it stands, the numbers that matter, its last stock moves and prices,
  *  and the three moves — Add stock, Waste, Edit — each closing this first and opening its own sheet. */
-function ItemDetail({ i, l, stock, pct, moves, onMove, onEdit }: { i: IngRow; l: Lvl; stock: string; pct: number; moves: Led[]; onMove: (why: "adjustment" | "wastage") => void; onEdit: () => void }) {
+function ItemDetail({ i, l, stock, pct, moves, onMove, onEdit, onLevel }: { i: IngRow; l: Lvl; stock: string; pct: number; onLevel: (part: number) => void; moves: Led[]; onMove: (why: "adjustment" | "wastage") => void; onEdit: () => void }) {
   const m = LVL[l]; const num = (x: unknown) => Number(x ?? 0);
   const fact = (label: string, value: string, data?: string) => (
     <div className="rounded-2xl bg-[var(--color-fill)] px-3.5 py-3 min-w-0" data-fact={data}><div className="text-[11px] font-bold uppercase tracking-[.06em] text-[var(--color-label-2)]">{label}</div><div className="mt-1 font-display num text-[20px] leading-tight truncate">{value}</div></div>);
@@ -500,9 +452,10 @@ function ItemDetail({ i, l, stock, pct, moves, onMove, onEdit }: { i: IngRow; l:
         </div>
       </div>
       <div className="rounded-[20px] border border-[color-mix(in_srgb,var(--st)_40%,transparent)] p-4" style={{ background: "color-mix(in srgb, var(--st) 7%, var(--color-bg-2))" }}>
-        <div className="flex items-baseline gap-1.5"><span className="font-display num text-[40px] leading-none">{stock}</span><span className="text-[15px] font-bold text-steel">{i.unit}</span><span className="ml-auto text-[12.5px] text-steel num">reorder at {num(i.reorder_level)} {i.unit}</span></div>
+        <div className="flex items-baseline gap-1.5"><span className="font-display num text-[40px] leading-none">{stock}</span>{i.track !== "level" && <><span className="text-[15px] font-bold text-steel">{i.unit}</span><span className="ml-auto text-[12.5px] text-steel num">reorder at {num(i.reorder_level)} {i.unit}</span></>}</div>
         <div className="mt-3 h-2 rounded-full bg-[var(--color-fill-2)] overflow-hidden"><div className="h-full rounded-full" style={{ width: `${pct}%`, background: "var(--st)" }} /></div>
       </div>
+      {i.track === "level" && <LevelKeys name={i.name} now={stock} onSet={onLevel} />}
       <div className="grid grid-cols-2 gap-2.5">
         {fact("Cost / unit", formatINR(num(i.cost_per_unit)), "cost")}{fact("Stock value", formatINR(num(i.current_stock) * num(i.cost_per_unit), { whole: true }), "value")}
         {fact("Pack", i.pack_qty ? `${num(i.pack_qty)} ${i.unit}` : "—", "pack")}{fact("Barcode", i.barcode || "—", "barcode")}

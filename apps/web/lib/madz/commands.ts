@@ -8,6 +8,7 @@
  * English, Tanglish and Tamil script (what the browser's Tamil speech recognition writes) are all understood.
  */
 
+import type { PantryCmd } from "./pantry";
 export type Screen = { path: string; name: string };
 /** what Madz can press: the till's Send to kitchen, a kitchen ticket's Start / Food ready / Served, a table to take its order,
     Parcel, a dish on the till, any other button by its name, and back / scroll (lib/madz/press.ts) */
@@ -117,6 +118,8 @@ export type Cmd =
   /** press a button on the screen, the way a person would: the robot goes to it and presses it (lib/madz/press.ts) */
   | { k: "press"; what: Press; table?: string; order?: number; label?: string; items?: { name: string; qty: number }[] }
   | { k: "summary" }
+  /** the pantry: opens the right sheet with what was said already in it, or answers how much there is (lib/madz/pantry.ts) */
+  | PantryCmd
   | { k: "help" }
   /** a number said on its own ("102", "one zero two"): a room, a table or a bill — run.ts looks for each in turn */
   | { k: "number"; no: string }
@@ -204,6 +207,9 @@ function ticketRef(t: string): { table?: string; order?: number } {
 
 /** the words of an ask, small letters, numbers as digits; "hey Madz, …": the name and a greeting in front are not part of it */
 export const clean = (said: string) => digits(said.toLowerCase().replace(/[.,!?।]/g, " ")).replace(new RegExp(`^(?:(?:hi|hello|hey|ok|okay)\\s+)?(?:${NAME.source})\\s*`), "").trim();
+
+/** what was said without Madz's name in front, its numbers and full stops as they were ("2.5 kg") */
+export const unnamed = (said: string) => said.replace(new RegExp(`^\\s*(?:(?:hi|hello|hey|ok|okay)[\\s,]+)?(?:${NAME.source})[\\s,.!]*`, "i"), "").trim();
 
 /** What was said, as one command. */
 export function parse(said: string): Cmd {

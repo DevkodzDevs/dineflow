@@ -5,9 +5,10 @@
  */
 import type { Cmd, Lang } from "./commands";
 import type { Act } from "./press";
+import type { PantryAsk } from "@/lib/pantry/open";
 
 export type Tone = "ok" | "info" | "err";
-export type Quick = { say: string; en: string; tone: Tone; go?: string; act?: Act };
+export type Quick = { say: string; en: string; tone: Tone; go?: string; act?: Act; pantry?: PantryAsk };
 
 /** a screen with the same job, for a person whose menu has that one instead */
 const ALT: Record<string, string> = { "/housekeeping": "/cleaning", "/settings": "/me", "/dashboard": "/home", "/tables": "/orders", "/cleaning": "/housekeeping" };
@@ -46,6 +47,19 @@ export function quick(cmd: Cmd, lang: Lang, may: readonly string[]): Quick | nul
             : cmd.what === "ready" ? A("info", `Okay, ${who} is ready, moving it on!`, `சரி சரி! ${mix} ready-னு மாத்திடுறேன்!`, `சரி சரி! ${ta} தயார்னு மாத்திடுறேன்!`, { act })
             : A("info", `Okay, marking ${who} served!`, `சரி சரி! ${mix} served-னு மாத்திடுறேன்!`, `சரி சரி! ${ta} பரிமாறியாச்சுன்னு மாத்திடுறேன்!`, { act });
         }
+      }
+    }
+    case "pantry": {
+      if (!may.includes("/inventory")) return no("The pantry", "Pantry", "சரக்கு அறை பார்க்க");
+      const open = (en: string, mix: string, ta: string) => A("ok", en, mix, ta, { go: "/inventory", pantry: { what: cmd.what as PantryAsk["what"], text: cmd.text } });
+      switch (cmd.what) {
+        case "add": return open("I wrote it down. Check it, then tap Add all!", "எழுதிட்டேன்! பார்த்துட்டு Add all தட்டுங்க.", "எழுதிட்டேன்! பார்த்துட்டு Add all தட்டுங்க.");
+        case "came": return open("I wrote down what came. Check it, then tap Save!", "வந்ததை எழுதிட்டேன்! பார்த்துட்டு Save தட்டுங்க.", "வந்ததை எழுதிட்டேன்! பார்த்துட்டு Save தட்டுங்க.");
+        case "arrived": return open("Lovely! Tap All came on the card.", "சூப்பர்! Card-ல All came தட்டுங்க.", "சூப்பர்! அட்டையில All came தட்டுங்க.");
+        case "order": return open("Here is tomorrow's order. Check it, then you tap Send.", "இதோ நாளைக்கு order! பார்த்துட்டு நீங்களே Send தட்டுங்க.", "இதோ நாளைக்கு ஆர்டர்! பார்த்துட்டு நீங்களே Send தட்டுங்க.");
+        case "check": return open("Okay, a few quick questions!", "சரி! சின்ன சின்ன கேள்வி கேக்குறேன்!", "சரி! சின்ன சின்ன கேள்வி கேக்குறேன்!");
+        case "notes": return open("Here is what the pantry noticed.", "Pantry கவனிச்சது இதோ!", "சரக்கு அறையில கவனிச்சது இதோ!");
+        default: return null;
       }
     }
     case "thanks":

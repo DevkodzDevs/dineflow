@@ -22,7 +22,7 @@ describe("visitorHash (launch list B3b, 0231)", () => {
     expect(visitorHash("203.0.113.7", "")).toBeNull();
   });
   it("knows exactly the kinds visitor_gate knows", () => {
-    const sql = readFileSync(join(__dirname, "../../../supabase/migrations/0231_public_writes_by_visitor.sql"), "utf8");
+    const sql = readFileSync(join(__dirname, "../../../supabase/migrations/0253_supplier_link.sql"), "utf8");
     const kinds = [...sql.matchAll(/^\s*\('([a-z]+)',\s+\d+, interval/gm)].map((m) => m[1]).sort();
     expect(kinds).toEqual([...VISITOR_KINDS].sort());
   });

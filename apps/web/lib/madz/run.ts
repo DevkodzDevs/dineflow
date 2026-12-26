@@ -10,6 +10,8 @@ import { mergedRows } from "@/lib/merged";
 import { nextNames, tableKey, type Cmd, type Lang } from "./commands";
 import type { Act } from "./press";
 import { quick } from "./quick";
+import { asSaid, find } from "@/lib/pantry/read";
+import type { PantryAsk } from "@/lib/pantry/open";
 import { tamilWhen } from "./tamil";
 
 /**
@@ -29,7 +31,7 @@ import { tamilWhen } from "./tamil";
 type DB = Awaited<ReturnType<typeof createClient>>;
 export type Tone = "ok" | "info" | "err";
 /** What Madz says back (in the asker's language, and in English for a device with no Tamil voice), where to go after, what to press. */
-export type Reply = { say: string; en: string; tone: Tone; go?: string; act?: Act; did?: string };
+export type Reply = { say: string; en: string; tone: Tone; go?: string; act?: Act; pantry?: PantryAsk; did?: string };
 
 const BOSS = ["owner", "manager"];
 const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
@@ -163,6 +165,34 @@ export async function run(cmd: Cmd, { s, session, lang, may }: { s: DB; session:
       return A("info", `${t.name} is on order ${o.order_no}. ${items.length} item${items.length === 1 ? "" : "s"}, ${waiting ? `${waiting} still to serve` : "all served"}.`,
         `${t.name}-ல order ${o.order_no} ஓடிட்டு இருக்கு. ${items.length} items, ${waiting ? `இன்னும் ${waiting} serve பண்ணணும்` : "எல்லாம் serve ஆயிடுச்சு"}.`,
         `${t.name}-ல ஆர்டர் ${o.order_no} ஓடிட்டு இருக்கு. ${items.length} உணவுகள், ${waiting ? `இன்னும் ${waiting} பரிமாறணும்` : "எல்லாம் பரிமாறியாச்சு"}.`, { go: `/orders/${o.id}` });
+    }
+
+    case "pantry": {
+      const n2 = (v: unknown) => String(Math.round(Number(v) * 100) / 100), oops = () => A("err", "Oh, I couldn't read the pantry just now. Once more?", "அச்சோ, pantry பார்க்க முடியல. இன்னொரு தடவை சொல்லுங்களேன்?", "அச்சோ, சரக்கு பார்க்க முடியல. இன்னொரு தடவை சொல்லுங்களேன்?");
+      if (cmd.what === "buy") {
+        const { data, error } = await s.rpc("pantry_plan"); if (error) return oops();
+        const lines = ((data as { groups?: { lines: { name: string; qty: number; unit: string }[] }[] } | null)?.groups ?? []).flatMap((g) => g.lines);
+        if (!lines.length) return A("ok", "Nothing to buy now. The pantry has enough!", "இப்போ எதுவும் வாங்க வேணாம். Pantry-ல போதுமான அளவு இருக்கு!", "இப்போ எதுவும் வாங்க வேணாம். போதுமான அளவு இருக்கு!");
+        const top = lines.slice(0, 4).map((l) => `${l.name} ${asSaid(l.qty, l.unit).slice(3) || `${n2(l.qty)} ${l.unit}`}`).join(", "), more = lines.length - 4;
+        return A("info", `Buy ${top}${more > 0 ? ` and ${more} more` : ""}. Here is the order!`, `${top}${more > 0 ? `, இன்னும் ${more}` : ""} வாங்கணும். Order இதோ!`, `${top}${more > 0 ? `, இன்னும் ${more}` : ""} வாங்கணும். ஆர்டர் இதோ!`, { go: "/inventory", pantry: { what: "order" } });
+      }
+      const { data: all, error } = await s.from("ingredients").select("id, name, unit, category, current_stock, reorder_level, track, full_qty").eq("is_active", true).order("name");
+      if (error) return oops();
+      const got = find(cmd.item ?? "", (all ?? []) as never), mine = got.which.length ? got.which.map((w) => w.id) : [got.id], rows2 = (all ?? []).filter((i) => mine.includes(i.id));
+      if (!rows2.length) return A("info", `${got.name} isn't in the pantry list yet.`, `${got.name} இன்னும் pantry list-ல இல்ல.`, `${got.name} இன்னும் பட்டியல்ல இல்ல.`);
+      const amt = (n: number, u: string) => asSaid(n, u).slice(3) || `${n2(n)} ${u}`;   // "2.5 kg", not "2500 g"
+      const lvl = (i: (typeof rows2)[number]) => { const p = Number(i.current_stock) / (Number(i.full_qty) || 1); return p >= 0.75 ? "full" : p >= 0.25 ? "half" : "empty"; };
+      const say = (i: (typeof rows2)[number]) => i.track === "level" ? `${i.name} ${lvl(i)}` : `${i.name} ${amt(Math.max(0, Number(i.current_stock)), i.unit)}`;
+      if (cmd.what === "why") {
+        const i = rows2[0], since = new Date(Date.now() - 7 * 864e5).toISOString();
+        const [{ data: led }, { data: smart }] = await Promise.all([s.from("stock_ledger").select("qty, reason").eq("ingredient_id", i.id).gte("created_at", since).limit(1000), s.rpc("pantry_smart")]);
+        const sum = (w: string) => Math.abs((led ?? []).filter((l) => l.reason === w && Number(l.qty) < 0).reduce((t, l) => t + Number(l.qty), 0));
+        const used = sum("sale"), waste = sum("wastage"), short = ((smart as { short?: { id: string; why: string; lost: number; dish: string | null }[] } | null)?.short ?? []).find((x) => x.id === i.id);
+        const tail = short ? short.why === "recipe" ? [` Each count is short: the recipe${short.dish ? ` of ${short.dish}` : ""} may be too small.`, ` ஒவ்வொரு count-லயும் குறையுது. ${short.dish ?? "Recipe"} அளவு கம்மியா இருக்கலாம்.`] : [` ${amt(short.lost, i.unit)} is missing too.`, ` ${amt(short.lost, i.unit)} காணோம்.`] : ["", ""];
+        return A("info", `${say(i)} left. This week the dishes used ${amt(used, i.unit)}${waste ? ` and ${amt(waste, i.unit)} was waste` : ""}.${tail[0]}`, `${say(i)} இருக்கு. இந்த வாரம் dishes-க்கு ${amt(used, i.unit)} ஆச்சு${waste ? `, ${amt(waste, i.unit)} waste` : ""}.${tail[1]}`, `${say(i)} இருக்கு. இந்த வாரம் உணவுகளுக்கு ${amt(used, i.unit)} ஆச்சு${waste ? `, ${amt(waste, i.unit)} வீண்` : ""}.${tail[1]}`);
+      }
+      const low = rows2.length === 1 && rows2[0].track !== "level" && Number(rows2[0].current_stock) <= Number(rows2[0].reorder_level), list = rows2.slice(0, 5).map(say).join(", ");
+      return A("info", `${list} left.${low ? " That's low, buy soon!" : ""}`, `${list} இருக்கு.${low ? " கம்மியா இருக்கு, சீக்கிரம் வாங்கணும்!" : ""}`, `${list} இருக்கு.${low ? " கம்மியா இருக்கு, சீக்கிரம் வாங்கணும்!" : ""}`);
     }
 
     case "summary": return summary(s, r, rooms, lang);

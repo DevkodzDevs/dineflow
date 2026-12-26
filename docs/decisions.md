@@ -33,6 +33,9 @@ detail.)
 - 2026-12-27 — **Every screen shows the same state for a table, and Free means free** (the owner): seated, reserved, booked for later today, held for the
   queue, merged or being cleaned is never Free, on any screen. One rule, `lib/floor.ts` and 0249. New order's picker keeps its 2-hour window (2026-10-20).
   orders-and-till.md.
+- 2026-12-27 — **Smart Pantry** (the owner's 23-point list, all five steps): one box, one card, one tap. Madz and the pantry only prepare; a person taps
+  Save and Send, and nothing is ordered from a supplier by itself. Small items are Full / Half / Empty and never stop a sale. A level typed by
+  hand is not changed without a yes. Left out on purpose: counting shelves by camera, special scales. inventory.md.
 
 ## Look and themes
 

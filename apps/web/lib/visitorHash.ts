@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import { todayIST } from "@/lib/format";
 
 /** The kinds `visitor_gate` (0231) knows, each with its own hourly limit there. */
-export const VISITOR_KINDS = ["order", "reserve", "call", "coupon", "track", "review", "claim", "book", "queue", "unqueue", "checkin", "demo"] as const;
+export const VISITOR_KINDS = ["order", "reserve", "call", "coupon", "track", "review", "claim", "book", "queue", "unqueue", "checkin", "supply", "demo"] as const;
 export type VisitorKind = (typeof VISITOR_KINDS)[number];
 
 /**

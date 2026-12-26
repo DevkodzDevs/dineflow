@@ -2119,4 +2119,12 @@ Applied on staging 2026-12-19; on live 2026-12-23 (after deploy dpl_GJs2 of 07c2
 
 Function bodies only (`orders_floor` + `booked` and `queued`, `dashboard_board` + `free`, `_walkin_free_tables`, `table_pulse`, `table_pulse_for`); no table, policy or
 write; grants and security as before. Why and the rule: orders-and-till.md, same date. The screens work without it (Orders then misses only bookings
-later today and the queue's tables), so the order is **code first, then 0249**. Applied on staging 2026-12-27; **not on live yet**.
+later today and the queue's tables), so the order is **code first, then 0249**. Applied on staging and on live 2026-12-27 (e5db339).
+
+## 2026-12-27 — 0250–0253, Smart Pantry
+
+Additive: columns on `ingredients`, `purchases`, `purchase_orders`, `purchase_order_items`; new tables `pantry_batches`, `pantry_state` (RLS on, read by the
+property, no direct write). Definer functions with a pinned `search_path`, each checking `has_module('inventory')` itself; anon has none;
+`supply_view` / `supply_reply` are the service role's. Redefined, same signature: `menu_stock`, `_stock_short`, `leak_report`, `po_suggest`,
+`ingredient_prices`, `po_save`, `visitor_gate`. The order is **migrations first, then code**: the old screens do not read the new columns.
+What they do: inventory.md, same date.

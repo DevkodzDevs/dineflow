@@ -18,7 +18,11 @@ export async function saveIngredient(fd: FormData) {
   const parsed = ingredientSchema.safeParse({ name: fd.get("name"), unit: fd.get("unit"), reorder_level: fd.get("reorder_level"), cost_per_unit: fd.get("cost_per_unit"), barcode: fd.get("barcode") || null, category: fd.get("category") || null, brand: fd.get("brand") || null, pack_qty: fd.get("pack_qty") || null, ...bottle });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const id = fd.get("id") as string | null;
-  const q = id ? s.from("ingredients").update(parsed.data).eq("id", id) : s.from("ingredients").insert(parsed.data);
+  // 0250: how it is counted, what a full one is, how long it keeps; and a low level somebody typed is theirs, the pantry stops moving it
+  const n = (k: string) => { const v = Number(fd.get(k)); return v > 0 ? v : null; }, days = n("shelf_days"), typed = Number(fd.get("reorder_level") || 0) !== Number(fd.get("was_reorder") || 0);
+  const smart: Record<string, unknown> = fd.has("track") ? { track: fd.get("track") === "level" ? "level" : "exact", full_qty: n("full_qty"), shelf_days: days ? Math.round(days) : null } : {};
+  const row = { ...parsed.data, ...smart, ...(typed ? { reorder_auto: false } : {}) };
+  const q = id ? s.from("ingredients").update(row).eq("id", id) : s.from("ingredients").insert(row);
   const { error } = await q; if (error) return { error: error.message }; return ok();
 }
 export async function archiveIngredient(id: string) {

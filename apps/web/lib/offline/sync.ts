@@ -172,6 +172,8 @@ const target = (x: Job): string | null => {
     case "kot_status": case "kot_fire": return `kot:${a.id}`;
     case "item_status": return a.kot ? `kot:${a.kot}` : null;     // a line bump carries its ticket since 2026-12-20
     case "table_status": return `table:${a.id}`;
+    // 0250: a shelf counted after the goods came is the count of a shelf with those goods on it
+    case "pantry_add": case "pantry_receive": case "stock_count": return "pantry";
     case "hk_status": return `hk:${a.id}`;
     case "clean_take": case "clean_done": return `clean:${a.kind}:${a.id}`;
     default: return null;
@@ -274,6 +276,9 @@ async function run(job: Job) {
     case "walkin_hold": { const a = job.args as { id: string; table: string; more?: string[] }; fail((await s.rpc("walkin_hold", { p_id: a.id, p_table: a.table, p_more: a.more ?? [] })).error); break; }
     // 0169: sent with when it was counted, so the sales since are kept (a job queued before has none: 0017's rule)
     case "stock_count": { const a = job.args as { counts: unknown; counted_at?: string }; fail((await s.rpc("stock_count", { p_counts: a.counts, p_counted_at: a.counted_at ?? null })).error); break; }
+    // 0250: the id made on the device is the batch's own, so a list sent twice lands once
+    case "pantry_add": { const a = job.args as Record<string, never>; fail((await s.rpc("pantry_add", { p_id: a.id, p_mode: a.mode, p_lines: a.lines, p_supplier: a.supplier || null, p_supplier_id: a.supplierId || null, p_invoice: a.invoice || null, p_at: a.at })).error); break; }
+    case "pantry_receive": { const a = job.args as Record<string, never>; fail((await s.rpc("pantry_receive", { p_id: a.id, p_po: a.po, p_lines: a.lines ?? null, p_at: a.at })).error); break; }
     case "stock": { fail((await s.from("stock_ledger").insert(job.args)).error); break; }
     /* 0240: a badge read with no line — the moment it was read and its client id (sent again = the punch already made). A punch
        queued before 0240 has neither and is sent as it always was. */

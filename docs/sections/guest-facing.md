@@ -575,3 +575,10 @@ Confirm by hand: `/legal/terms` and `/get` return 200 with **no** auth round tri
 - Traps: **`document.referrer` is the page load's, not the last client navigation's** — fine here (the website's buttons are real
   links, so the booking page is a fresh load), but do not reuse it for an in-app screen. The website read is cached 30 s: a website
   just switched on shows its back link / photo up to half a minute later.
+
+## 2026-12-27 — `/supply/[token]`: the supplier types quantity and price (0253)
+
+The order on WhatsApp carries this link. No login: `purchase_orders.link` (a random uuid) opens that one order and nothing else of the property. Read
+by `supply_view`, written by `supply_reply`, both service role only; the write goes through `publicWrite("supply")` (120 an hour per
+visitor). It answers for 14 days and only while the order is *sent*; after that it says closed. The answer fills the offer columns, never
+the stock: a person here still taps *All came*. An order edited after the answer clears it. `/supply/` is in both middleware lists and in `robots.ts`.

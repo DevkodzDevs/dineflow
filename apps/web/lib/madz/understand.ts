@@ -13,7 +13,8 @@
  * What is still not understood goes on to the model and Assist. `parse` itself stays strict: it also decides whether something
  * typed into Assist is for Madz. `overheard` below decides for talk Madz catches while it roams.
  */
-import { clean, GO, meantForMadz, parse, screenIn, type Cmd } from "./commands";
+import { clean, GO, meantForMadz, parse, screenIn, unnamed, type Cmd } from "./commands";
+import { pantryAsk } from "./pantry";
 
 /* ── sounds ─────────────────────────────────────────────────────────────────────────────────────────────────────── */
 const TA: Record<string, string> = { "க": "k", "ங": "n", "ச": "s", "ஜ": "j", "ஞ": "n", "ட": "t", "ண": "n", "த": "t", "ந": "n", "ப": "p", "ம": "m", "ய": "y", "ர": "r", "ல": "l", "வ": "v", "ழ": "l", "ள": "l", "ற": "r", "ன": "n", "ஷ": "sh", "ஸ": "s", "ஹ": "h", "ஃ": "f",
@@ -132,6 +133,7 @@ export function understand(said: string, path = ""): Cmd {
   const t = clean(said);
   if (!t) return parse(said);
   const near = here(t); if (near) return near;
+  const store = pantryAsk(t, unnamed(said), path); if (store) return store;
   const plain = parse(said), till = path.startsWith("/orders/new");
   /* "Pulse menu", "palse menu": Menu only won because nothing else in the sentence was known */
   const other = plain.k === "go" && plain.path === "/menu" && /\S+ menu\b/.test(t);

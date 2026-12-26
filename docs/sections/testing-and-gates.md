@@ -1433,3 +1433,16 @@ nothing over). Gates: lint 0/0, typecheck, **1118 tests in 110 files**, build (5
 real server actions replayed together (their ids are in `.next/static/chunks`); then the database is read. Traps: free the tables **before** deleting their
 `table_cleanings` (freeing one makes a cleaning); choose people by `has_module`; when comparing two versions of a function, warm every connection first.
 What it checks and its numbers: [orders-and-till.md](orders-and-till.md), same date.
+
+## Smart Pantry (2026-12-27, local staging only)
+
+- Database 35/35: sent twice = once, undo, a short delivery, the plan less what is on order, questions, levels, another property's order, a wrong link.
+- `flow` (1194, manager): one sentence → four items, which rice, what a bag holds, undo; goods arrived; same as last time; order → Send → supplier's
+  page (412, no login) → All came → undo → short line; five questions; Full / Half / Empty; a waiter is refused. `off` (412): the same with the
+  line cut, everything arrives once. Madz × pantry with a faked microphone: it fills, never saves. `look`: five widths, four themes, three kinds of property, 44 px.
+- Setup measured: 93 items for 65 taps and one pasted list.
+- Traps: the evening and night parts depend on the hour — replace the hour in `pantry_today()` on staging and put it back. Theme cookies do not beat the
+  login's saved theme: write `user_prefs.theme`, then read `data-theme` back. A fake microphone must stay open about 8 s in silence; one that ends at once is
+  (rightly) taken for a browser that cannot listen. Speak only after Madz has finished.
+- Speed, old and new version side by side, 24 loads each in turn: first paint 240 → 188 ms, load 294 → 217 ms, layout shift 0 (it was not, until the card's
+  height was kept). Restaurant working day 47/49 (11.2 is a wrong test; the last race had no free table). Gates: lint 0/0, typecheck, **1273 tests in 127 files**, build clean.

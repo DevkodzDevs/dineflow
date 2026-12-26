@@ -13,7 +13,9 @@ export type JobKind = "place_order" | "settle_bill" | "generate_bill" | "stock" 
   // 0240 (2026-12-17): a staff badge punch (a labour badge is "punch"), a table booking taken / seated / done / cancelled, a room move
   | "staff_punch" | "reservation_add" | "reservation_set" | "booking_move"
   // 0243 (2026-12-17): a restaurant order posted to a checked-in stay
-  | "room_post";
+  | "room_post"
+  // 0250 (2026-12-27): goods that came or a pantry list, and an order received
+  | "pantry_add" | "pantry_receive";
 /**
  * A queued write. `held` is set when the outbox has given up trying on its own: the job stays in
  * the store, stops being retried, and waits for a person to send it again or throw it away. It is

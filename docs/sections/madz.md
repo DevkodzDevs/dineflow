@@ -268,3 +268,12 @@ is exactly as it was. If the robot never answers a hand-over (it went away, the 
 
 Madz said "clean and free" for a table with guests seated and no order yet, and for one booked later today. The answer follows `lib/floor.ts` now: seated → "Guests are sitting at
 T2. No order yet!", booked or held → reserved, a merged party's table → its order. Assist's *Tables now* list uses the same words.
+
+## 2026-12-27 — the pantry (`lib/madz/pantry.ts`)
+
+"rice 25 kg came", "எல்லாம் வந்துடுச்சு", "tomorrow's order", "stock check" open the right Pantry sheet with what was said already in it
+(`askPantry`); "how much rice", "what should I buy", "why is oil low" are answered from the property's own stock. **Madz fills; Save and Send are
+always a person's tap.** Only for people whose menu has the Pantry. `pantryAsk` runs in `understand`, after the screen's own asks and before
+`parse`, and matches only words of the pantry's list, so "how much sales today" is still Assist's; on the till "1 kg biryani" is still a dish.
+While a night question is on the screen `pantryHears` comes first: "ஆமா" keeps the number, "10 தான்" changes it.
+The clean text drops full stops, so amounts are read from `unnamed(said)`: "2.5 kg" stays 2.5.
