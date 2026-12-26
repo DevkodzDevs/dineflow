@@ -263,3 +263,8 @@ is exactly as it was. If the robot never answers a hand-over (it went away, the 
   a fake microphone and voice in the page, a recorded voice into the real microphone path, the voice service stubbed.
 - With Assist: `madz/probe4.mjs` (testing-and-gates.md, 2026-12-24 Madz × Assist) — the Assist model stubbed, the routing both
   ways, the spark, the orbit, the robot off.
+
+## 2026-12-27 — "is table 2 free?"
+
+Madz said "clean and free" for a table with guests seated and no order yet, and for one booked later today. The answer follows `lib/floor.ts` now: seated → "Guests are sitting at
+T2. No order yet!", booked or held → reserved, a merged party's table → its order. Assist's *Tables now* list uses the same words.

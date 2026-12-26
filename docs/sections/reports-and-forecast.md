@@ -338,3 +338,10 @@ node dialog-audit.mjs    # /proof opens two dialogs; both are audited
   its bill's paid day); `total_sales` is unchanged. The new `day_closes.unpaid` (the balance still due) is not shown yet.
 - `report_extra`'s payments, the dishes and the staff figures count **paid** bills (by `paid_at`), so a part payment reaches
   them with its bill, on the day the bill is paid — the cash-up has it on the day it was taken. Left as built.
+
+## 2026-12-27 — Pulse agrees with the floor (0249)
+
+`table_pulse` read *seated* only from a walk-in or booking of the last 3 hours, so a table marked occupied any other way, or a merged party's, was Free here.
+Now the table's mark decides (`lib/floor.ts` — orders-and-till.md, same date): occupied with no order = *just seated*, a merged party's table carries its
+order's stage, **cleaning** is a stage of its own (about 10 min), and a table reserved by hand is under Reserved (`[data-marked]`). `free_now`, the seats
+line and `quote_wait` count only tables a stranger could be given; `_walkin_free_tables` no longer hands a hand-reserved table to the queue.

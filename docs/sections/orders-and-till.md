@@ -655,3 +655,22 @@ in 2.5 s, 15 bills in 0.3 s, 15 payments in 0.4 s; one by one 0.08 s an order. T
   dishes first (0.14 ms) and counts the menu only to word a refusal; 450 random tickets, 364 short, gave the same words as before. With the database
   held to one core (about live's size): one order 31 → 25 ms, 32 at once 532 → 497 ms.
 A table just paid for is *being cleaned* and refuses the next order until it is marked clean — in a rush that is what stops a waiter, not speed.
+
+## 2026-12-27 — one answer to "is this table free?" (`lib/floor.ts`, 0249)
+
+The owner, with two pictures: T2 read *At table* on Orders and *Free · Ready to seat* on Tables at the same minute. A guest with a booking had
+been seated there and had not ordered yet. `reservation_set` marks the table occupied; Orders honoured the mark, Tables worked its state out from open
+orders, cleaning and bookings alone and never read it. Pulse, the front desk, the Control room's count, Madz and the queue each had their own version.
+- **The rule, for every screen:** an open order (a merged party's counts for its table) → else marked occupied = in use → else cleaning → else
+  reserved (by hand, by `hold_due`, a booking still to come today with half an hour's grace, a table held for the queue) → only then free.
+  `tableMark` + `holds` in `lib/floor.ts` (`floor.test.ts`). **Never work out "free" in a screen again: ask these.**
+- **Tables:** seated with no order is *In use* with the booking's name or *Guests seated · no order yet*; a hand-made Reserved and a queue's table read
+  *Reserved*. **Free the table** (`[data-free-table]`, asks first) is for a party that left without ordering: only a bill freed a table before, so
+  such a table had no way back. The usual cleaning job opens.
+- **Orders:** a table booked for later today is *Reserved* with the time and name (`[data-held-for]`); Take order still works. The Reserve
+  button shows only where the mark is by hand. A table that needs cleaning says so before it says Reserved — it takes no order (0166).
+- **New order's picker is unchanged:** a booking keeps its table out from 30 min before now to 2 h ahead (the owner, 2026-10-20).
+- **Rooms** (`arriving` + `roomsNow`, same file): every screen reads the one `rooms.status`, but `hold_due` marks a room booked for tonight only when a screen that
+  calls it is drawn, and behind that screen's own read. So the room read *Vacant · Book* on Housekeeping, the Control room and the first draw of Rooms. They say Reserved
+  from the bookings now, in reads they already made.
+- An old table marked occupied with no order (left over from before) now reads In use on Tables as it always did on Orders: free it with the button.

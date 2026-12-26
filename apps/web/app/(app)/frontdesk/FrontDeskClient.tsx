@@ -22,7 +22,7 @@ type G = { id: string; full_name: string; phone: string | null; vip?: boolean };
 /** A table booking today (page.tsx), with its table and the staying guest's room when it names one (0157). */
 type TB = { id: string; at_time: string; guest_name: string; party_size: number; status: string; table: { name: string } | null; stay: { rooms: { number: string } | null } | null };
 /** The dining room at a glance, only where tables are set up (page.tsx; 2026-11-04). */
-export type TablesNow = { total: number; inUse: number; cleaning: number; free: number };
+export type TablesNow = { total: number; inUse: number; cleaning: number; reserved: number; free: number };
 /** a list longer than this shows its first stay in full and the rest as compact rows (2026-11-04) */
 const FULL = 3;
 
@@ -43,7 +43,7 @@ export function FrontDeskClient({ today, bookings, rooms, types, guests, inspect
   };
   // a booking that was being typed when the page reloaded (a new build, a refresh) opens again with what was typed
   useEffect(() => { if (canBook && !openNew && draftKey && readBookingDraft(draftKey)) setOpenState(true); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useLive(tables ? ["bookings", "rooms", "reservations", "dining_tables", "table_cleanings", "orders"] : ["bookings", "rooms", "reservations"]);
+  useLive(tables ? ["bookings", "rooms", "reservations", "dining_tables", "table_cleanings", "orders", "walkins"] : ["bookings", "rooms", "reservations"]);
   const arrivals = bookings.filter((b) => b.status === "reserved" && b.check_in <= today);
   const departures = bookings.filter((b) => b.status === "checked_in" && b.check_out <= today);
   const inHouse = bookings.filter((b) => b.status === "checked_in");
@@ -185,7 +185,7 @@ export function FrontDeskClient({ today, bookings, rooms, types, guests, inspect
         <StatTile label="In house" value={String(inHouse.length)} sub={`${occ}% occupancy`} tone={occ >= 80 ? "good" : undefined} delay={0.1} />
         <StatTile label="Rooms ready" value={String(rooms.filter((r) => r.status === "available").length)} sub={`${rooms.filter((r) => r.status === "cleaning").length} being cleaned`} delay={0.15} />
         {/* the dining room, only once tables are set up (2026-11-04, the owner: "show the tables here — only when there are tables") */}
-        {tables && <div className="max-[899px]:col-span-2 min-w-0" data-fd-tables-tile><StatTile label="Tables free" value={String(tables.free)} sub={`${tables.inUse} in use${tables.cleaning ? ` · ${tables.cleaning} cleaning` : ""} · ${tables.total} in all`} delay={0.2} /></div>}
+        {tables && <div className="max-[899px]:col-span-2 min-w-0" data-fd-tables-tile><StatTile label="Tables free" value={String(tables.free)} sub={`${tables.inUse} in use${tables.reserved ? ` · ${tables.reserved} reserved` : ""}${tables.cleaning ? ` · ${tables.cleaning} cleaning` : ""} · ${tables.total} in all`} delay={0.2} /></div>}
       </div>
       <div className="flex flex-wrap items-center gap-2"><div className="text-xs font-semibold uppercase tracking-[0.16em] text-steel">Today</div>
         {/* under 440px the two buttons take a row of their own and share it — "New booking" ran off a 360px phone */}

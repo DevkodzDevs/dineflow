@@ -11,6 +11,7 @@ import { Say } from "@/components/ui/Say";
 import { StateChip, SVC_ICON, stClass } from "@/components/ui/Service";
 import { Rail } from "@/components/ui/Rail";
 import { formatINR, fmtSince } from "@/lib/format";
+import { holds, tableMark, type BookedRow, type QueuedRow } from "@/lib/floor";
 import { orderState, isLate, SVC_WORD, type Svc } from "@/lib/service";
 import { setTableStatus, answerCall } from "./actions";
 import { acceptOnline } from "../online-orders/actions";
@@ -40,6 +41,8 @@ const KIND: Record<string, { word: "parcel" | "delivery" | "room" | "dine_in"; I
 const STALE_MS = 12 * 3600e3;
 const live = (o: Order) => o.order_items.filter((x) => x.status !== "cancelled");
 const totalOf = (o: Order) => live(o).reduce((s, x) => s + Number(x.price_snapshot) * x.qty, 0);
+/** 19:30:00 → 7:30 pm */
+const clock12 = (t: string) => { const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`; };
 const stateOf = (o: Order): Svc => orderState(o.order_items, (o.bills ?? []).some((b) => b.status === "unpaid"));
 /* the plate-by-plate colours of the list view: the same hues as the floor */
 const PLATE: Record<string, { word: "ordered" | "cooking" | "food_ready" | "eating"; cls: string }> = {
@@ -56,7 +59,7 @@ const PLATE: Record<string, { word: "ordered" | "cooking" | "food_ready" | "eati
 /** Someone a table can be given to (page.tsx: on duty first, then the cleaners). */
 export type Crew = { id: string; name: string; title: string | null; on_duty: boolean; cleans: boolean };
 
-export function OrdersClient({ tables, orders: fromServer, calls = [], qrOrders = [], lateAt = 15, cleaning = [], me = "", boss = false, cleaner = false, crew = [], merged = {}, bar = false }: { tables: Table[]; orders: Order[]; calls?: Call[]; qrOrders?: QrOrder[]; lateAt?: number; cleaning?: Clean[]; me?: string; boss?: boolean; cleaner?: boolean; crew?: Crew[]; merged?: Record<string, string[]>; bar?: boolean }) {
+export function OrdersClient({ tables, orders: fromServer, calls = [], qrOrders = [], lateAt = 15, cleaning = [], me = "", boss = false, cleaner = false, crew = [], merged = {}, booked = [], queued = [], bar = false }: { tables: Table[]; orders: Order[]; calls?: Call[]; qrOrders?: QrOrder[]; lateAt?: number; cleaning?: Clean[]; me?: string; boss?: boolean; cleaner?: boolean; crew?: Crew[]; merged?: Record<string, string[]>; booked?: BookedRow[]; queued?: QueuedRow[]; bar?: boolean }) {
   /* the table an owner, manager or supervisor is giving to someone (2026-10-30): a sheet of the crew, on duty first */
   const [giving, setGiving] = useState<{ table: Table; job: Clean } | null>(null); const [find, setFind] = useState("");
   const [pending, start] = useTransition(); const toast = useToast();
@@ -72,7 +75,7 @@ export function OrdersClient({ tables, orders: fromServer, calls = [], qrOrders 
   useEffect(() => { if (typeof navigator !== "undefined" && navigator.onLine) void cacheSet(FLOOR_SNAP, { orders: fromServer, tables: tables.map((t) => ({ id: t.id, name: t.name })) } satisfies FloorSnap); }, [fromServer, tables]);
   const hrefOf = (o: Order) => isLocal(o.id) ? `/billing/local?c=${cidOf(o.id)}` : online ? `/orders/${o.id}` : `/billing/local?o=${o.id}`;
   const noOf = (o: Order) => (isLocal(o.id) ? "Offline" : `#${o.order_no}`);
-  useLive(["orders", "order_items", "dining_tables", "bills", "service_calls", "table_cleanings", "online_orders"], 30000);
+  useLive(["orders", "order_items", "dining_tables", "bills", "service_calls", "table_cleanings", "online_orders", "reservations", "walkins"], 30000);
   useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 30000); return () => clearInterval(t); }, []);
   /* Tables · List as the app's one view switch (2026-10-25, the owner: "this design, everywhere it is needed"): a tap shows
      the other for this visit, the pin keeps it as this device's default; a choice kept before (df-orders-view) reads as pinned. */
@@ -89,7 +92,9 @@ export function OrdersClient({ tables, orders: fromServer, calls = [], qrOrders 
   orders.forEach((o) => (merged[o.id] ?? []).forEach((tid) => { if (!byTable.has(tid) && !cleanOf.has(tid)) joinedTo.set(tid, o); }));
   const mergedNames = (o: Order) => (merged[o.id] ?? []).filter((tid) => joinedTo.get(tid) === o).map((tid) => nameOf.get(tid)).filter((n): n is string => !!n);
   const orderAt = (t: Table) => byTable.get(t.id) ?? joinedTo.get(t.id);
-  const tableState = (t: Table): Svc => { const o = orderAt(t); return o ? stateOf(o) : t.status === "reserved" ? "hold" : t.status === "occupied" ? "eat" : cleanOf.has(t.id) ? "clean" : "free"; };
+  /* the one rule for a table with no order (lib/floor.ts, 2026-12-27) — a booking later today or a party in the queue holds it too */
+  const heldBy = holds(booked, queued);
+  const tableState = (t: Table): Svc => { const o = orderAt(t); if (o) return stateOf(o); const m = tableMark(t.status, cleanOf.has(t.id), heldBy.has(t.id)); return m === "seated" ? "eat" : m === "reserved" ? "hold" : m; };
   const lateOf = (o: Order | undefined) => !!o && isLate(live(o), lateAt, o.created_at);
   const zones = [...new Set(tables.map((t) => t.zone))];
   const loose = orders.filter((o) => !o.table_id);
@@ -203,11 +208,12 @@ export function OrdersClient({ tables, orders: fromServer, calls = [], qrOrders 
           <div className="flex items-center gap-2 min-w-0 -my-1">
             <span className="tname">{t.name}</span>{seats}
             {/* Reserve sits over the card's tap area: the whole card takes the order, this button holds the table */}
-            <button type="button" onClick={() => reserve(t)} disabled={pending} aria-label={`${s === "hold" ? "Unreserve" : "Reserve"} ${t.name}`} title={s === "hold" ? "Unreserve" : "Reserve for a booking"}
+            {(s === "free" || t.status === "reserved") && <button type="button" onClick={() => reserve(t)} disabled={pending} aria-label={`${s === "hold" ? "Unreserve" : "Reserve"} ${t.name}`} title={s === "hold" ? "Unreserve" : "Reserve for a booking"}
               className="relative z-[1] -mr-1.5 h-10 w-10 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 shrink-0 rounded-xl grid place-items-center text-[var(--color-label-2)] hover:text-[var(--color-label)] hover:bg-[var(--color-fill)]">
-              {s === "hold" ? <CalendarX size={18} /> : <CalendarClock size={18} />}</button>
+              {s === "hold" ? <CalendarX size={18} /> : <CalendarClock size={18} />}</button>}
           </div>
           {s === "hold" && <div className="tstate"><CalendarClock size={18} aria-hidden /><Say w="reserved" start /></div>}
+          {s === "hold" && heldBy.get(t.id) && <div className="-mt-1 min-w-0 truncate text-[12.5px] font-semibold text-[var(--color-label-2)] num" data-held-for>{heldBy.get(t.id)!.at_time ? `${clock12(heldBy.get(t.id)!.at_time!)} · ` : ""}{heldBy.get(t.id)!.guest_name}</div>}
           <Link href={`/orders/new?table=${t.id}`} className="svc-take mt-auto after:absolute after:inset-0 after:rounded-[20px]" aria-label={`Take order at ${t.name}`}><Plus size={20} aria-hidden /><Say w="take_order" /></Link>
         </motion.div>
       );

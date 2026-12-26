@@ -17,7 +17,7 @@ import { reach } from "@/lib/reach";
 import { pickTables, tablesLabel, seatsOf } from "@/lib/tables";
 import { useOffline } from "@/lib/offline/OfflineProvider";
 
-type T = { id: string; name: string; capacity: number; stage: "free" | "seated" | "ordered" | "eating" | "served" | "billed"; age: number; mins_left: number; free_at: string };
+type T = { id: string; name: string; capacity: number; stage: "free" | "seated" | "ordered" | "eating" | "served" | "billed" | "cleaning"; age: number; mins_left: number; free_at: string };
 type Pulse = { tables: T[]; free_now: number; seats_free_now: number; next_free_min: number | null; avg_dwell: number; history_days: number };
 type R = { id: string; table_id: string; guest_name: string; party_size: number; at_time: string };
 type W = { id: string; token: string; token_no?: number | null; name: string; phone: string | null; party: number; quoted_min: number | null; status: "waiting" | "called"; joined_at: string; table_id: string | null; table_ids?: string[] | null; note?: string | null; wa_ok?: boolean };
@@ -26,7 +26,7 @@ const tablesOf = (w: { table_id: string | null; table_ids?: string[] | null }) =
 
 /* "seated": a walk-in sat down, nothing ordered yet (table_pulse, 0131). A stage this screen does not know reads as
    "in use" rather than throwing — an older screen met "seated" before it was deployed. */
-const STAGE = { free: ["free", "pill-ready"], seated: ["just seated", "pill-sky"], ordered: ["ordered", "pill-pending"], eating: ["eating", "pill-preparing"], served: ["served", "pill-sky"], billed: ["bill out", "pill-gold"] } as const;
+const STAGE = { free: ["free", "pill-ready"], seated: ["just seated", "pill-sky"], ordered: ["ordered", "pill-pending"], eating: ["eating", "pill-preparing"], served: ["served", "pill-sky"], billed: ["bill out", "pill-gold"], cleaning: ["cleaning", "pill-sky"] } as const;
 /** Minutes as a person says them: 25 min, 2h 10m, 3 days — never "34736 min". */
 const dur = (m: number) => m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}` : `${Math.floor(m / 1440)} day${m >= 2880 ? "s" : ""}`;
 /** 20:30:00 → 8:30 pm */
@@ -64,7 +64,7 @@ function Head({ title, sub, end, icon: I, tone = "var(--color-tint)" }: { title:
    once the card is wide enough to carry it (the card is an @container). */
 const ACT = "h-11 [@media(pointer:coarse)]:h-12 min-w-11 [@media(pointer:coarse)]:min-w-12 px-3 shrink-0 rounded-[14px] inline-flex items-center justify-center gap-1.5 text-[13px] font-semibold bg-[var(--color-fill)] hover:bg-[var(--color-fill-2)] transition-colors";
 
-export function PulseClient({ pulse, queue, booked = [], slug, base, listed, restaurant = "", floor = [] }: { pulse: Pulse; queue: W[]; booked?: R[]; slug: string; base: string; listed: boolean; restaurant?: string; floor?: { id: string; zone: string | null; sort_order: number | null }[] }) {
+export function PulseClient({ pulse, queue, booked = [], slug, base, listed, restaurant = "", floor = [] }: { pulse: Pulse; queue: W[]; booked?: R[]; slug: string; base: string; listed: boolean; restaurant?: string; floor?: { id: string; zone: string | null; sort_order: number | null; status?: string }[] }) {
   useLive(["orders", "order_items", "bills", "dining_tables", "walkins"]);
   const toast = useToast(); const [pending, start] = useTransition(); const { online } = useOffline();
   const [party, setParty] = useState(2); const [q, setQ] = useState<number | null | undefined>(undefined);
@@ -82,7 +82,9 @@ export function PulseClient({ pulse, queue, booked = [], slug, base, listed, res
   /* 0180: the zone and floor order of each table, for picking two or three that sit together */
   const floorOf = new Map(floor.map((f) => [f.id, f]));
   const withFloor = (t: T) => ({ ...t, zone: floorOf.get(t.id)?.zone ?? "", sort_order: floorOf.get(t.id)?.sort_order ?? 0 });
-  const tables: T[] = pulse.tables.map((t) => mine.sat[t.id] && t.stage === "free" ? { ...t, stage: "seated", age: 0, mins_left: Math.max(15, pulse.avg_dwell) } : t);
+  const tables: T[] = pulse.tables.map((t) => mine.sat[t.id] && t.stage === "free" ? { ...t, stage: "seated", age: 0, mins_left: Math.max(15, pulse.avg_dwell) }
+    // the table's own mark (lib/floor.ts): somebody sat there with nothing ordered. 0249 says so itself, with how long
+    : t.stage === "free" && floorOf.get(t.id)?.status === "occupied" ? { ...t, stage: "seated", age: 0, mins_left: Math.max(15, pulse.avg_dwell) } : t);
   const live: W[] = queue.filter((w) => !mine.gone[w.id]).map((w) => ({ ...w, status: mine.called[w.id] && w.status === "waiting" ? "called" : w.status,
     table_id: mine.held[w.id] ? mine.held[w.id][0] : w.table_id, table_ids: mine.held[w.id] ? mine.held[w.id].slice(1) : (w.table_ids ?? []) }));
   /* A table held for a waiting guest (0164: given by itself when a table that fits is free, or set by hand). It is not
@@ -118,14 +120,14 @@ export function PulseClient({ pulse, queue, booked = [], slug, base, listed, res
   const nowMin = minsOf(new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(11, 16));
   // a booking still counts for half an hour after its time — the party may be running late
   const nextBooking = (id: string) => booked.find((r) => r.table_id === id && minsOf(r.at_time) >= nowMin - 30);
-  const kindOf = (t: T): Exclude<Tab, "all"> => t.stage !== "free" ? "busy" : nextBooking(t.id) || heldBy.has(t.id) ? "reserved" : "free";
+  const kindOf = (t: T): Exclude<Tab, "all"> => t.stage !== "free" ? "busy" : nextBooking(t.id) || heldBy.has(t.id) || floorOf.get(t.id)?.status === "reserved" ? "reserved" : "free";
   const counts = { all: tables.length, free: 0, reserved: 0, busy: 0 } as Record<Tab, number>;
   tables.forEach((t) => { counts[kindOf(t)]++; });
   const [tab, setTab] = useState<Tab>("all");
   const order = (t: T) => kindOf(t) === "busy" ? (t.age > STALE ? -1 : t.mins_left) : kindOf(t) === "reserved" ? 1e4 : 2e4 + t.capacity;
   const shown = tables.filter((t) => tab === "all" || kindOf(t) === tab).sort((a, b) => order(a) - order(b));
   const soon = busy.filter((t) => t.age <= STALE).sort((a, b) => a.mins_left - b.mins_left).slice(0, 4);
-  const STAGE_CLS: Record<T["stage"], string> = { free: "st-free", seated: "st-new", ordered: "st-new", eating: "st-cook", served: "st-eat", billed: "st-bill" };
+  const STAGE_CLS: Record<T["stage"], string> = { free: "st-free", seated: "st-new", ordered: "st-new", eating: "st-cook", served: "st-eat", billed: "st-bill", cleaning: "st-clean" };
   /* The answer to "how long?", in words a host can say at the door: the free table that fits (the smallest
      one, never one held for a booking), or the wait, or why there is no figure. quote_wait answers null when
      no table seats the party, or when more parties of that size are waiting than there are tables for them. */
@@ -246,7 +248,7 @@ export function PulseClient({ pulse, queue, booked = [], slug, base, listed, res
             {live.map((w, i) => {
               const wa = waHref(w.phone, `Hi ${firstName(w.name)}, your table at ${restaurant} is ready. Please come to the host stand.${slug ? ` ${base}/queue/${slug}?t=${w.token}` : ""}`);
               // the tables this guest could have: free, big enough, not held for anyone else (theirs first)
-              const avail = tables.filter((t) => t.stage === "free" && (!heldBy.has(t.id) || heldBy.get(t.id)!.id === w.id)).map(withFloor);
+              const avail = tables.filter((t) => kindOf(t) === "free" || (kindOf(t) === "reserved" && heldBy.get(t.id)?.id === w.id)).map(withFloor);
               const fits = avail.filter((t) => t.capacity >= w.party).sort((a, b) => a.capacity - b.capacity);
               // 0180: no single table seats them → the best two or three joined in one zone, offered as one button
               const combo = fits.length ? [] : pickTables(avail, w.party);
@@ -347,7 +349,7 @@ export function PulseClient({ pulse, queue, booked = [], slug, base, listed, res
 
       <Card className="min-w-0 !rounded-[24px]" data-every-table>
         <Head icon={Armchair} tone="var(--color-green)" title="Every table" sub="Free, booked, in use"
-          end={<span className="text-[12.5px] font-semibold text-steel num shrink-0 mt-1 hidden sm:block">{busy.length} in use · {pulse.seats_free_now} seats free</span>} />
+          end={<span className="text-[12.5px] font-semibold text-steel num shrink-0 mt-1 hidden sm:block">{busy.length} in use · {tables.filter((t) => kindOf(t) === "free").reduce((n, t) => n + t.capacity, 0)} seats free</span>} />
         {/* Free · Reserved · In use as tabs, each with its count; the tables as tiles you can read
             from across the floor. In use is sorted by when it frees (a forgotten table first). */}
         <div role="tablist" aria-label="Tables" className="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-[var(--color-fill)] mb-3 max-w-[40rem]">
@@ -383,6 +385,7 @@ export function PulseClient({ pulse, queue, booked = [], slug, base, listed, res
                   <span className="self-start inline-flex items-center gap-1 h-6 px-2.5 rounded-full text-[11.5px] font-bold bg-[var(--color-bg-2)] text-[var(--color-orange)]" data-held><Hourglass size={12} aria-hidden />Held</span>
                   <span className="text-[13px] min-w-0"><span className="font-semibold truncate block">{heldBy.get(t.id)!.name}</span><span className="text-[var(--color-label-2)]">party of {heldBy.get(t.id)!.party}</span></span>
                 </>}
+                {kind === "reserved" && !r && !heldBy.get(t.id) && <span className="self-start inline-flex items-center gap-1 h-6 px-2.5 rounded-full text-[11.5px] font-bold bg-[var(--color-bg-2)] text-[var(--color-orange)]" data-marked><CalendarClock size={12} aria-hidden />Reserved</span>}
                 {kind === "reserved" && r && <>
                   <span className="self-start inline-flex items-center gap-1 h-6 px-2.5 rounded-full text-[11.5px] font-bold bg-[var(--color-bg-2)] text-[var(--color-orange)]"><CalendarClock size={12} aria-hidden />Reserved · {clock(r.at_time)}</span>
                   <span className="text-[13px] min-w-0"><span className="font-semibold truncate block">{r.guest_name}</span><span className="text-[var(--color-label-2)]">party of {r.party_size}</span></span>
@@ -400,7 +403,7 @@ export function PulseClient({ pulse, queue, booked = [], slug, base, listed, res
                     : <div>
                         <div className="flex items-baseline justify-between gap-2"><span className="num text-[20px] font-semibold leading-none">{dur(t.mins_left)}</span><span className="text-[11.5px] text-[var(--color-label-2)] num">frees ~{t.free_at}</span></div>
                         <div className="h-1.5 rounded-full bg-[var(--color-fill-2)] overflow-hidden mt-2"><div className="h-full rounded-full" style={{ width: `${share}%`, background: "var(--st)" }} /></div>
-                        <div className="text-[11.5px] text-[var(--color-label-2)] mt-1.5">seated {dur(t.age)} ago</div>
+                        <div className="text-[11.5px] text-[var(--color-label-2)] mt-1.5">{t.stage === "cleaning" ? "waiting" : "seated"} {dur(t.age)}{t.stage === "cleaning" ? "" : " ago"}</div>
                       </div>}
                   {r && <span className="text-[11.5px] text-[var(--color-orange)] font-semibold truncate">Next: {r.guest_name} · {clock(r.at_time)}</span>}
                 </>}

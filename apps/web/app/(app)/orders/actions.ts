@@ -105,7 +105,7 @@ export async function answerCall(tableId: string) {
   if (error) return { error: error.message }; revalidatePath("/orders"); return { ok: true, answered: Number(data ?? 0) };
 }
 export async function setTableStatus(id: string, status: "free" | "reserved") {
-  const s = await createClient(); const bad = wrote(await s.from("dining_tables").update({ status }).eq("id", id).select("id"), "That table could not be changed."); if (bad) return bad; bump(); return { ok: true };
+  const s = await createClient(); const bad = wrote(await s.from("dining_tables").update({ status }).eq("id", id).select("id"), "That table could not be changed."); if (bad) return bad; bump(); revalidatePath("/tables"); return { ok: true };
 }
 
 /* ── AI: an order in plain words, turned into cart lines on this property's own menu ──────── */

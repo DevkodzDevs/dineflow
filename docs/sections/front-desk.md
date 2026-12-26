@@ -547,3 +547,8 @@ room back to available.
 - The offline note on the board and the folio (`[data-offline-desk]`) starts **"DineFlow's server is not answering — …"** instead of "No internet — …" when the app is out because
   the database or the server is down and the internet is fine (`offLead(why)`, lib/offline/OfflineProvider.tsx; shell-and-nav.md,
   same date). The rest of the note is unchanged; with no line at all it still says "No internet". `pillshots.mjs` checks it.
+
+## 2026-12-27 — *Tables free* counts only free tables
+
+It was all tables less open orders and cleaning, so a seated, reserved or booked table was counted free. It asks `lib/floor.ts` now and says "3 in use · 2 reserved ·
+1 cleaning" (orders-and-till.md, same date).

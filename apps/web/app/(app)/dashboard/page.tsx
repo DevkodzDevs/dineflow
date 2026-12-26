@@ -35,7 +35,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     open?: { id: string; order_no: number; created_at: string; type: string; customer_name: string | null; dining_tables: { name: string } | null; order_items: Line[] }[];
     kots?: { id: string; status: string; created_at: string }[];
     low?: { id: string; name: string; unit: string; current_stock: number; reorder_level: number }[];
-    tables?: { status: string }[];
+    tables?: { status: string; free?: boolean }[];
     rooms?: { status: string }[];
     bookings?: { id: string; status: string; check_in: string; check_out: string; rate: number; rooms: { number: string } | null; guests: { full_name: string } | null }[];
     hk?: number;
@@ -61,6 +61,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const occ = rooms?.length ? Math.round((rooms.filter((r) => r.status === "occupied").length / rooms.length) * 100) : 0;
   const ready = rooms?.filter((r) => r.status === "available").length ?? 0;
   const dishes: Rank[] = (fig?.top ?? []).map((d) => ({ name: d.name, value: Number(d.qty) }));
+  // free to seat, as the floor says it (0249: not seated, reserved, booked, held or being cleaned); its own mark until 0249 is in
+  const freeTables = (tables ?? []).filter((t) => t.free ?? t.status === "free").length;
   const occupied = (tables ?? []).filter((t) => t.status === "occupied").length;
   /* the first paint's greeting; Overview keeps it in step with the clock once it is on the device (lib/greeting.ts) */
   const greet = greetingAt();
@@ -120,7 +122,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     ? [{ value: occ, label: "% full", name: "Rooms", sub: `${ready} ready`, href: "/rooms", tone: occ >= 80 ? "live" : undefined },
        { value: open?.length ?? 0, label: "orders", name: "Orders", sub: placesLine, href: "/orders" },
        { value: kots?.length ?? 0, label: "in kitchen", name: "Kitchen", sub: kitchenLine, href: "/kitchen", tone: late ? "alert" : undefined }]
-    : [{ value: `${occupied}/${tables?.length ?? 0}`, label: "tables", name: "Tables", sub: `${(tables?.length ?? 0) - occupied} free`, href: "/orders" },
+    : [{ value: `${occupied}/${tables?.length ?? 0}`, label: "tables", name: "Tables", sub: `${freeTables} free`, href: "/orders" },
        { value: open?.length ?? 0, label: "orders", name: "Orders", sub: placesLine, href: "/orders" },
        { value: kots?.length ?? 0, label: "in kitchen", name: "Kitchen", sub: kitchenLine, href: "/kitchen", tone: late ? "alert" : undefined }];
 

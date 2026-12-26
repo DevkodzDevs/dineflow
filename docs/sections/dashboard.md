@@ -201,3 +201,8 @@ with "That section isn't switched on". Now `page.tsx` asks `opensFor(mods, href)
 moved to `lib/routeModule.ts`): a tile into a locked section is left out, the **Online** tab is not drawn, the
 Tomorrow's-brief card needs Tomorrow, and the "Reports →", "Billing →", "Staff →" heads lose their link (`locked` prop,
 `go()` in Overview.tsx). A full property sees the same board as before. Tests: `lib/routeModule.test.ts`.
+
+## 2026-12-27 — the Tables tile's "n free"
+
+It was every table not marked occupied, so reserved, booked and unclean ones were counted. `dashboard_board` (0249) sends `free` with each table and the tile counts
+those; until 0249 is in, the table's own mark (orders-and-till.md, same date).

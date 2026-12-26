@@ -4,7 +4,9 @@ import { balanceDue } from "@dineflow/shared";
 import type { createClient } from "@/lib/supabase/server";
 import type { Session } from "@/lib/auth";
 import { modulesOf, reach } from "@/lib/assist/data";
-import { fmtDate, fmtTime } from "@/lib/format";
+import { fmtDate, fmtTime, todayIST } from "@/lib/format";
+import { arriving, holds, roomsNow, tableMark, type BookedRow, type QueuedRow } from "@/lib/floor";
+import { mergedRows } from "@/lib/merged";
 import { nextNames, tableKey, type Cmd, type Lang } from "./commands";
 import type { Act } from "./press";
 import { quick } from "./quick";
@@ -108,9 +110,10 @@ export async function run(cmd: Cmd, { s, session, lang, may }: { s: DB; session:
       const { data: room, error } = await s.from("rooms").select("id, number, status").eq("number", cmd.no).maybeSingle();
       if (error || !room) return A("err", `Hmm, I can't see room ${cmd.no} anywhere.`, `அச்சோ! Room ${cmd.no} எங்கயும் காணோமே.`, `அச்சோ! அறை ${cmd.no} எங்கயும் காணோமே.`);
       const [{ data: stay }, { data: hk }] = await Promise.all([
-        s.from("bookings").select("status, check_out, guests(full_name)").eq("room_id", room.id).in("status", ["checked_in", "reserved"]).order("check_in").limit(1).maybeSingle(),
+        s.from("bookings").select("room_id, status, check_in, check_out, is_block, guests(full_name)").eq("room_id", room.id).or(`status.eq.checked_in,and(status.eq.reserved,check_out.gt.${todayIST()})`).order("check_in").limit(1).maybeSingle(),
         s.from("housekeeping_tasks").select("status").eq("room_id", room.id).neq("status", "done").limit(1).maybeSingle(),
       ]);
+      room.status = roomsNow([room], arriving(stay ? [stay] : [], todayIST()))[0].status;   // booked for tonight: reserved, never free (lib/floor.ts)
       const n = room.number, guest = (stay?.guests as { full_name?: string } | null)?.full_name;
       const outTa = stay?.check_out ? tamilWhen(stay.check_out + "T12:00:00+05:30", false) : null;
       const out = stay?.check_out ? new Date(stay.check_out + "T12:00:00+05:30").toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }) : null;
@@ -135,14 +138,23 @@ export async function run(cmd: Cmd, { s, session, lang, may }: { s: DB; session:
       const { data: tables } = await s.from("dining_tables").select("id, name, status, capacity, zone");
       const t = (tables ?? []).find((x) => tableKey(String(x.name)) === tableKey(cmd.name));
       if (!t) return A("err", `Hmm, I can't see table ${cmd.name} anywhere.`, `அச்சோ! Table ${cmd.name} எங்கயும் காணோமே.`, `அச்சோ! மேசை ${cmd.name} எங்கயும் காணோமே.`);
-      const [{ data: o }, { data: cl }] = await Promise.all([
-        s.from("orders").select("id, order_no, created_at, order_items(qty, status)").eq("status", "open").eq("table_id", t.id).limit(1).maybeSingle(),
+      const ORDER = "id, order_no, created_at, order_items(qty, status)";
+      const [{ data: own }, { data: cl }, { data: bk }, { data: qd }, { data: mg }] = await Promise.all([
+        s.from("orders").select(ORDER).eq("status", "open").eq("table_id", t.id).limit(1).maybeSingle(),
         s.from("table_cleanings").select("status").eq("table_id", t.id).not("status", "in", "(done,skipped)").limit(1).maybeSingle(),
+        // what else keeps it from being free (lib/floor.ts): a booking later today, a party in the queue, a party merged away
+        s.from("reservations").select("table_id, at_time, guest_name").eq("table_id", t.id).eq("on_date", todayIST()).in("status", ["requested", "confirmed"]),
+        s.from("walkins").select("name, table_id, table_ids").in("status", ["waiting", "called"]).not("table_id", "is", null),
+        mergedRows(s).eq("table_id", t.id),
       ]);
-      if (cl) return cl.status === "pending"
+      const into = !own && !cl ? ((mg ?? []) as { merged_into: string | null }[]).map((m) => m.merged_into).filter((x): x is string => !!x) : [];
+      const o = own ?? (into.length ? (await s.from("orders").select(ORDER).eq("status", "open").in("id", into).limit(1).maybeSingle()).data : null);
+      if (cl && !o && t.status !== "occupied") return cl.status === "pending"
         ? A("info", `${t.name} needs a clean. Nobody has taken it yet!`, `${t.name} clean பண்ணணுங்க. இன்னும் யாரும் எடுக்கல!`, `${t.name} சுத்தம் பண்ணணுங்க. இன்னும் யாரும் எடுக்கல!`)
         : A("info", `They're cleaning ${t.name} right now.`, `${t.name} இப்போ clean பண்ணிட்டு இருக்காங்க.`, `${t.name} இப்போ சுத்தம் பண்ணிட்டு இருக்காங்க.`);
-      if (!o) return t.status === "reserved"
+      const hold = holds(bk as BookedRow[] | null, qd as QueuedRow[] | null).get(t.id); const mark = tableMark(t.status, false, !!hold);
+      if (!o && mark === "seated") return A("info", `Guests are sitting at ${t.name}. No order yet!`, `${t.name}-ல guests உட்கார்ந்திருக்காங்க. இன்னும் order எடுக்கல!`, `${t.name}-ல விருந்தினர் உட்கார்ந்திருக்காங்க. இன்னும் ஆர்டர் எடுக்கல!`);
+      if (!o) return mark === "reserved"
         ? A("info", `${t.name} is reserved.`, `${t.name} reserve ஆகியிருக்கு.`, `${t.name} முன்பதிவு ஆகியிருக்கு.`)
         : A("ok", `Yes! ${t.name} is clean and free. ${t.capacity} seats${t.zone ? `, ${t.zone}` : ""}.`, `ஆமாங்க! ${t.name} சுத்தமா இருக்கு, free தான்! ${t.capacity} seats${t.zone ? `, ${t.zone}` : ""}.`,
           `ஆமாங்க! ${t.name} சுத்தமா இருக்கு, காலி தான்! ${t.capacity} இருக்கைகள்${t.zone ? `, ${t.zone}` : ""}.`);

@@ -1,11 +1,14 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
-import { Armchair, Clock, Receipt, CalendarClock, SprayCan, Plus, QrCode, Settings2, ClipboardList, Phone, IndianRupee, ChevronRight, Check, Link2, Lock } from "lucide-react";
-import { Card, Sheet, cn } from "@/components/ui";
+import { Armchair, Clock, Receipt, CalendarClock, SprayCan, Plus, QrCode, Settings2, ClipboardList, Phone, IndianRupee, ChevronRight, Check, Link2, Lock, DoorOpen } from "lucide-react";
+import { Card, Sheet, ask, cn, useToast } from "@/components/ui";
 import { SvcHead } from "@/components/ui/Service";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { useLive } from "@/lib/useLive";
+import { holds, stillDue, tableMark, type Hold, type QueuedRow } from "@/lib/floor";
+import { needsLine } from "@/lib/offline/sync";
+import { setTableStatus } from "../orders/actions";
 import { formatINR, fmtSince } from "@/lib/format";
 import { balanceDue, paidSoFar } from "@dineflow/shared";
 
@@ -15,7 +18,7 @@ export type OpenOrder = { id: string; order_no: number; table_id: string; custom
   bills: { status: string; total: number; payments?: { amount: number }[] | null }[] | null;
   order_items: { id: string; name_snapshot: string; variant_name: string | null; qty: number; price_snapshot: number; status: string }[] };
 export type PaidBill = { id: string; bill_no: number; total: number; paid_at: string; orders: { table_id: string; created_at: string } | null };
-export type Booking = { id: string; table_id: string; guest_name: string; guest_phone: string | null; party_size: number; at_time: string; status: string; occasion: string | null };
+export type Booking = { id: string; table_id: string; guest_name: string; guest_phone: string | null; party_size: number; at_time: string; status: string; occasion: string | null; seated_at?: string | null };
 export type Clean = { id: string; table_id: string; status: string; created_at: string; taken_by: string | null };
 
 type St = "free" | "use" | "bill" | "clean" | "reserved";
@@ -29,7 +32,6 @@ const ST_ICON: Record<St, typeof Armchair> = { free: Armchair, use: ClipboardLis
 const ITEM_ST: Record<string, string> = { pending: "Ordered", sent: "Ordered", preparing: "Cooking", ready: "Ready", served: "Served", cancelled: "Cancelled" };
 const hm = (iso: string) => new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
 const clock = (t: string) => { const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`; };
-const minsOf = (t: string) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
 const amountOf = (o: OpenOrder) => { const unpaid = o.bills?.find((b) => b.status === "unpaid"); return unpaid ? balanceDue(unpaid.total, unpaid.payments) : o.order_items.filter((i) => i.status !== "cancelled").reduce((s, i) => s + Number(i.qty) * Number(i.price_snapshot), 0); };
 /** 0238: what is already paid on the table's unpaid bill (0 when nothing is) */
 const paidOn = (o: OpenOrder) => paidSoFar(o.bills?.find((b) => b.status === "unpaid")?.payments);
@@ -40,12 +42,11 @@ const paidOn = (o: OpenOrder) => paidSoFar(o.bills?.find((b) => b.status === "un
  * its items and their state, who took it, how long they have sat), the bookings on it today, today's bills there and
  * how long a sitting took, its cleaning job — with Take order / Add items and Bill at the foot.
  */
-export function TablesClient({ tables, open, paid, booked, cleaning, names, slug, canEdit, merged = {} }: { tables: TableRow[]; open: OpenOrder[]; paid: PaidBill[]; booked: Booking[]; cleaning: Clean[]; names: Record<string, string>; slug: string; canEdit: boolean; merged?: Record<string, string[]> }) {
-  useLive(["orders", "order_items", "bills", "dining_tables", "reservations", "table_cleanings"]);
+export function TablesClient({ tables, open, paid, booked, cleaning, names, slug, canEdit, merged = {}, queued = [] }: { tables: TableRow[]; open: OpenOrder[]; paid: PaidBill[]; booked: Booking[]; cleaning: Clean[]; names: Record<string, string>; slug: string; canEdit: boolean; merged?: Record<string, string[]>; queued?: QueuedRow[] }) {
+  useLive(["orders", "order_items", "bills", "dining_tables", "reservations", "table_cleanings", "walkins"]);
   const [filter, setFilter] = useState<St | "all">("all"); const [zone, setZone] = useState<string>("all"); const [pick, setPick] = useState<string | null>(null);
   const [origin, setOrigin] = useState(""); useEffect(() => { setOrigin(location.origin); }, []);
   const [now, setNow] = useState(() => Date.now()); useEffect(() => { const i = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(i); }, []);
-  const nowMin = minsOf(new Date(now + 5.5 * 3600e3).toISOString().slice(11, 16));
   const openBy = useMemo(() => new Map(open.map((o) => [o.table_id, o])), [open]);
   const cleanBy = useMemo(() => new Map(cleaning.map((c) => [c.table_id, c])), [cleaning]);
   /* merged tables (2026-11-04, the owner: "show that both tables are merged", lib/merged.ts): a table whose order joined
@@ -59,14 +60,19 @@ export function TablesClient({ tables, open, paid, booked, cleaning, names, slug
     return [o.table_id, ...joinedHere].filter((tid) => tid !== id).map((tid) => nameOf.get(tid)).filter((n): n is string => !!n); };
   const bookingsOf = (id: string) => booked.filter((b) => b.table_id === id);
   // a booking still holds the table for half an hour after its time — the party may be running late
-  const nextOf = (id: string) => bookingsOf(id).find((b) => b.status !== "seated" && minsOf(b.at_time) >= nowMin - 30);
+  const nextOf = (id: string) => bookingsOf(id).find((b) => b.status !== "seated" && stillDue(b.at_time, now));
   const paidOf = (id: string) => paid.filter((b) => b.orders?.table_id === id);
-  const stOf = (t: TableRow): St => { const o = orderAt(t.id); if (o) return o.bills?.some((b) => b.status === "unpaid") ? "bill" : "use"; if (cleanBy.has(t.id)) return "clean"; if (nextOf(t.id)) return "reserved"; return "free"; };
+  /* the table's state: its order, else lib/floor.ts — the one rule every screen asks (2026-12-27: this screen read only orders,
+     so a party seated from a booking, a table reserved by hand and one held for the queue all said "Free · Ready to seat") */
+  const heldBy = useMemo(() => holds(booked, queued, now), [booked, queued, now]);
+  const stOf = (t: TableRow): St => { const o = orderAt(t.id); if (o) return o.bills?.some((b) => b.status === "unpaid") ? "bill" : "use"; const m = tableMark(t.status, cleanBy.has(t.id), heldBy.has(t.id)); return m === "seated" ? "use" : m; };
+  /** the booking whose party is sitting there with nothing ordered yet — not one whose meal here is already paid */
+  const satOf = (id: string) => bookingsOf(id).filter((b) => b.status === "seated" && !paidOf(id).some((p) => !b.seated_at || (p.orders?.created_at ?? "") >= b.seated_at)).at(-1);
   const zones = [...new Set(tables.map((t) => t.zone || "Main"))];
   const counts = tables.reduce((m, t) => { const s = stOf(t); m[s] = (m[s] ?? 0) + 1; return m; }, {} as Partial<Record<St, number>>);
   const shown = tables.filter((t) => (filter === "all" || stOf(t) === filter) && (zone === "all" || (t.zone || "Main") === zone));
   const takings = paid.reduce((s, b) => s + Number(b.total), 0);
-  const seatsUsed = tables.filter((t) => !!orderAt(t.id)).reduce((s, t) => s + t.capacity, 0), seats = tables.reduce((s, t) => s + t.capacity, 0);
+  const seatsUsed = tables.filter((t) => { const s = stOf(t); return s === "use" || s === "bill"; }).reduce((s, t) => s + t.capacity, 0), seats = tables.reduce((s, t) => s + t.capacity, 0);
   const t = tables.find((x) => x.id === pick) ?? null;
 
   const tiles = [
@@ -127,7 +133,7 @@ export function TablesClient({ tables, open, paid, booked, cleaning, names, slug
               {/* a table (2026-10-30, the owner: "ultra-modern, unique"): a bar in its state's colour along the top and a glow in
                   its corner, the name big and the state as a pill with its icon, a dot a seat (lit while it is in use), the one
                   thing to know — what it has come to, who is cleaning it, who is coming, or ready — and today's bills at its foot */}
-              {list.map((tb) => { const s = stOf(tb); const o = orderAt(tb.id); const pals = partners(tb.id); const joined = !!o && o.table_id !== tb.id; const nb = nextOf(tb.id); const c = cleanBy.get(tb.id); const day = paidOf(tb.id); const SI = ST_ICON[s];
+              {list.map((tb) => { const s = stOf(tb); const o = orderAt(tb.id); const pals = partners(tb.id); const joined = !!o && o.table_id !== tb.id; const nb = nextOf(tb.id); const c = s === "clean" ? cleanBy.get(tb.id) : undefined; const hold = heldBy.get(tb.id); const sat = s === "use" && !o ? satOf(tb.id) : undefined; const day = paidOf(tb.id); const SI = ST_ICON[s];
                 const items = o ? o.order_items.filter((i) => i.status !== "cancelled").length : 0; return (
                 <button key={tb.id} type="button" onClick={() => setPick(tb.id)} data-table-row={tb.name} data-table-state={s}
                   className="tcard" style={{ "--hue": `var(${ST[s].hue})` } as React.CSSProperties}>
@@ -140,13 +146,15 @@ export function TablesClient({ tables, open, paid, booked, cleaning, names, slug
                     style={{ color: "var(--hue)", background: "color-mix(in srgb, var(--hue) 15%, transparent)" }} data-merged={joined ? "joined" : "into"} title={`Merged with ${pals.join(", ")}`}>
                     <Link2 size={12} strokeWidth={2.4} aria-hidden className="shrink-0" /><span className="truncate">{joined ? `With ${pals[0]}` : `+ ${pals.join(" + ")}`}</span></div>}
                   <div className="tcard-seats" aria-label={`${tb.capacity} seats`}>
-                    {Array.from({ length: Math.min(tb.capacity, 8) }, (_, i) => <span key={i} className="tcard-seat" data-on={o ? "" : undefined} />)}
+                    {Array.from({ length: Math.min(tb.capacity, 8) }, (_, i) => <span key={i} className="tcard-seat" data-on={o || s === "use" ? "" : undefined} />)}
                     <span className="ml-1 text-[11.5px] font-semibold text-steel num">{tb.capacity > 8 ? `+${tb.capacity - 8} · ` : ""}{tb.capacity} seats</span>
                   </div>
                   <div className="tcard-main min-w-0" suppressHydrationWarning>
                     {o ? <><b className="font-display num text-[22px] leading-none">{formatINR(amountOf(o), { whole: true })}</b><span className="truncate" suppressHydrationWarning>{paidOn(o) > 0 ? "part paid · " : ""}{items} item{items === 1 ? "" : "s"} · {fmtSince(o.created_at)}</span></>
+                      : s === "use" ? <><b className="truncate">{sat?.guest_name ?? "Guests seated"}</b><span className="shrink-0">{sat ? "seated" : "no order yet"}</span></>
                       : c ? <><b className="truncate">{c.taken_by ? `${(names[c.taken_by] ?? "Someone").split(" ")[0]} on it` : "Waiting"}</b><span className="shrink-0 num">{fmtSince(c.created_at)}</span></>
                       : nb ? <><b className="num shrink-0">{clock(nb.at_time)}</b><span className="truncate">{nb.guest_name} · {nb.party_size}</span></>
+                      : s === "reserved" ? <><b className="truncate">{hold?.guest_name ?? "Reserved"}</b>{hold && <span className="shrink-0">waiting</span>}</>
                       : <b>Ready to seat</b>}
                   </div>
                   <div className="tcard-foot num">
@@ -159,7 +167,7 @@ export function TablesClient({ tables, open, paid, booked, cleaning, names, slug
       {tables.length > 0 && shown.length === 0 && <p className="text-[14px] text-steel rounded-2xl border border-dashed border-[var(--color-separator)] p-6 text-center">No tables {filter === "all" ? "in this zone" : ST[filter as St].label.toLowerCase()}</p>}
 
       <Sheet open={!!t} onClose={() => setPick(null)} title={t ? `Table ${t.name}` : ""} wide>
-        {t && <TableDetail t={t} st={stOf(t)} o={orderAt(t.id)} pals={partners(t.id)} bookings={bookingsOf(t.id)} bills={paidOf(t.id)} clean={cleanBy.get(t.id)} names={names} qrUrl={t.qr_token && slug && origin ? `${origin}/dine/${slug}?t=${t.qr_token}` : null} />}
+        {t && <TableDetail t={t} st={stOf(t)} o={orderAt(t.id)} pals={partners(t.id)} bookings={bookingsOf(t.id)} bills={paidOf(t.id)} clean={stOf(t) === "clean" ? cleanBy.get(t.id) : undefined} sat={satOf(t.id)} hold={heldBy.get(t.id)} names={names} qrUrl={t.qr_token && slug && origin ? `${origin}/dine/${slug}?t=${t.qr_token}` : null} />}
       </Sheet>
     </div>
   );
@@ -167,13 +175,18 @@ export function TablesClient({ tables, open, paid, booked, cleaning, names, slug
 
 /** One table, completely: its facts, what is on it now, today's bookings and bills on it, cleaning — and the moves. Its QR
  *  is not drawn here (2026-10-30, the owner: "no need to show here") — the head's Table QR codes has every table's. */
-function TableDetail({ t, st, o, pals = [], bookings, bills, clean, names, qrUrl }: { t: TableRow; st: St; o?: OpenOrder; pals?: string[]; bookings: Booking[]; bills: PaidBill[]; clean?: Clean; names: Record<string, string>; qrUrl: string | null }) {
+function TableDetail({ t, st, o, pals = [], bookings, bills, clean, sat: satBy, hold, names, qrUrl }: { t: TableRow; st: St; o?: OpenOrder; pals?: string[]; bookings: Booking[]; bills: PaidBill[]; clean?: Clean; sat?: Booking; hold?: Hold; names: Record<string, string>; qrUrl: string | null }) {
   /* the bill is printed (unpaid) or paid: nothing more goes on it (0165/0167 refuse it too) — Add items is shown, switched off */
   const billed = !!o?.bills?.some((b) => b.status === "unpaid" || b.status === "paid");
   const items = o?.order_items.filter((i) => i.status !== "cancelled") ?? [];
   const sat = bills.filter((b) => b.orders?.created_at).map((b) => (new Date(b.paid_at).getTime() - new Date(b.orders!.created_at).getTime()) / 60000).filter((m) => m > 0 && m < 600);
   const avgSit = sat.length ? Math.round(sat.reduce((s, m) => s + m, 0) / sat.length) : null;
   const taken = bills.reduce((s, b) => s + Number(b.total), 0);
+  /* seated and gone without ordering (2026-12-27): an order's bill frees its table, but this party never had one — without
+     this the table would read In use for good. The usual cleaning job opens, as after any party. */
+  const [pending, start] = useTransition(); const toast = useToast();
+  const free = async () => { if (!(await ask({ title: `Free table ${t.name}?`, body: "The guests left without ordering.", ok: "Free the table" }))) return;
+    start(async () => { const r = await needsLine(() => setTableStatus(t.id, "free")); if ("error" in r) toast(r.error!, "err"); else toast(`Table ${t.name} is free`); }); };
   const H = ({ Icon, children }: { Icon: typeof Clock; children: React.ReactNode }) => <div className="flex items-center gap-2 mb-2.5 text-[12px] font-bold uppercase tracking-[.1em] text-steel"><Icon size={14} aria-hidden />{children}</div>;
   return (
     <div className="space-y-5" data-table-detail={t.name}>
@@ -209,7 +222,8 @@ function TableDetail({ t, st, o, pals = [], bookings, bills, clean, names, qrUrl
             </ul>
             <div className="px-3.5 py-3 flex items-center justify-between border-t border-[var(--color-separator)]"><span className="text-[13px] font-semibold text-steel">{paidOn(o) > 0 ? `Part paid ${formatINR(paidOn(o))} · balance` : o.bills?.some((b) => b.status === "unpaid") ? "Bill out · unpaid" : "Running total"}</span><span className="font-display num text-[22px]">{formatINR(amountOf(o))}</span></div>
           </div>
-        ) : <p className="rounded-2xl border border-dashed border-[var(--color-separator)] px-4 py-4 text-[13.5px] text-[var(--color-label-2)]">{clean ? "Waiting to be cleaned." : "Free — ready to seat."}</p>}
+        ) : <p className="rounded-2xl border border-dashed border-[var(--color-separator)] px-4 py-4 text-[13.5px] text-[var(--color-label-2)]">{st === "use" ? `${satBy ? `${satBy.guest_name} is seated` : "Guests are seated"}. No order yet.` : clean ? "Waiting to be cleaned."
+          : st === "reserved" ? (hold ? (hold.at_time ? `Reserved for ${hold.guest_name} at ${clock(hold.at_time)}.` : `Held for ${hold.guest_name}, waiting in the queue.`) : "Reserved.") : "Free — ready to seat."}</p>}
       </section>
 
       {/* cleaning */}
@@ -250,6 +264,7 @@ function TableDetail({ t, st, o, pals = [], bookings, bills, clean, names, qrUrl
             ? <button type="button" disabled className="svc-btn go flex-1" data-add-items-blocked aria-label="Add items — the bill is printed; void it to add more">
                 <Lock size={17} aria-hidden /><span className="flex flex-col items-start leading-tight"><span>Add items</span><span className="text-[11.5px] font-semibold opacity-80">Bill printed</span></span></button>
             : <Link href={o ? `/orders/new?table=${o.table_id}&add=${o.id}` : `/orders/new?table=${t.id}`} className="svc-btn go flex-1" data-add-items={o ? "" : undefined}><Plus size={18} aria-hidden />{o ? "Add items" : "Take order"}</Link>}
+        {!o && st === "use" && <button type="button" onClick={free} disabled={pending} className="svc-btn quiet flex-1" data-free-table><DoorOpen size={17} aria-hidden />Free the table</button>}
         {o && <Link href={`/billing/${o.id}`} className="svc-btn quiet flex-1"><Receipt size={17} aria-hidden />Bill</Link>}
       </div>
     </div>

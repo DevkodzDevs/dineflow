@@ -30,6 +30,9 @@ detail.)
   falling leaves), approved as an artifact after rounds of changes; no footage from the reference video is used. It must not cost
   the app speed: its code loads only when it comes on, its points are built in a worker, and a device that cannot draw it shows
   Calm night.
+- 2026-12-27 — **Every screen shows the same state for a table, and Free means free** (the owner): seated, reserved, booked for later today, held for the
+  queue, merged or being cleaned is never Free, on any screen. One rule, `lib/floor.ts` and 0249. New order's picker keeps its 2-hour window (2026-10-20).
+  orders-and-till.md.
 
 ## Look and themes
 

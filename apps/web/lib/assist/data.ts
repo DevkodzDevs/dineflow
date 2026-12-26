@@ -4,6 +4,7 @@ import type { createClient } from "@/lib/supabase/server";
 import type { Session } from "@/lib/auth";
 import type { Table } from "@/lib/tablePdf";
 import { todayIST } from "@/lib/format";
+import { arriving, holds, roomsNow, tableMark } from "@/lib/floor";
 
 /**
  * What Assist may read, topic by topic (2026-10-21). Every topic is a fixed set of columns from this property only
@@ -196,10 +197,11 @@ export const TOPICS = {
     label: "Rooms & stays", about: "rooms by type, status and condition now; every stay overlapping the period with guest, nights, rate; occupancy, average rate and room revenue",
     may: any("rooms", "frontdesk", "housekeeping"),
     run: async ({ s, rid, r }) => {
-      const [rm, bk] = await Promise.all([
+      const [rm0, bk] = await Promise.all([
         rows(s.from("rooms").select("id, number, floor, status, condition, room_types(name, base_rate)").eq("restaurant_id", rid).order("sort_order").limit(MAX)),
-        rows(s.from("bookings").select("booking_no, check_in, check_out, rate, status, source, advance, adults, children, is_block, guests(full_name, phone), rooms(number)").eq("restaurant_id", rid).lte("check_in", r.to).gt("check_out", r.from).not("status", "in", "(cancelled,no_show)").order("check_in").limit(MAX)),
+        rows(s.from("bookings").select("booking_no, room_id, check_in, check_out, rate, status, source, advance, adults, children, is_block, guests(full_name, phone), rooms(number)").eq("restaurant_id", rid).lte("check_in", r.to).gt("check_out", r.from).not("status", "in", "(cancelled,no_show)").order("check_in").limit(MAX)),
       ]);
+      const rm = roomsNow(rm0 as never, arriving(bk as never, istDay(new Date().toISOString()))) as R[];   // booked for tonight: reserved (lib/floor.ts)
       const stays = bk.filter((b) => !b.is_block);
       const overlap = (b: R) => Math.max(0, Math.round((Math.min(Date.parse(addDays(r.to, 1)), Date.parse(str(b.check_out))) - Math.max(Date.parse(r.from), Date.parse(str(b.check_in)))) / 864e5));
       const nights = stays.reduce((t, b) => t + overlap(b), 0), revenue = stays.reduce((t, b) => t + overlap(b) * num(b.rate), 0);
@@ -348,17 +350,22 @@ export const TOPICS = {
     label: "Dining tables", about: "every dining table: zone, seats, status now, open order on it, and tables waiting to be cleaned",
     may: any("orders"),
     run: async ({ s, rid }) => {
-      const [tb, open, clean] = await Promise.all([
+      const [tb, open, clean, booked, queued] = await Promise.all([
         rows(s.from("dining_tables").select("id, name, zone, capacity, status").eq("restaurant_id", rid).order("sort_order").limit(MAX)),
         rows(s.from("orders").select("order_no, table_id, created_at").eq("restaurant_id", rid).eq("status", "open").not("table_id", "is", null)),
-        rows(s.from("table_cleanings").select("table_id, status").eq("restaurant_id", rid).neq("status", "done")),
+        rows(s.from("table_cleanings").select("table_id, status").eq("restaurant_id", rid).in("status", ["pending", "in_progress"])),
+        rows(s.from("reservations").select("table_id, at_time, guest_name").eq("restaurant_id", rid).eq("on_date", istDay(new Date().toISOString())).in("status", ["requested", "confirmed"]).not("table_id", "is", null)),
+        rows(s.from("walkins").select("name, table_id, table_ids").eq("restaurant_id", rid).in("status", ["waiting", "called"]).not("table_id", "is", null)),
       ]);
+      // the same words as the floor (lib/floor.ts): a booked or held table never reads free
+      const heldBy = holds(booked as never, queued as never); const WORD = { seated: "in use", clean: "cleaning", reserved: "reserved", free: "free" } as const;
+      const stateOf = (t: R) => on.has(str(t.id)) ? "in use" : WORD[tableMark(str(t.status), dirty.has(str(t.id)), heldBy.has(str(t.id)))];
       const on = new Map(open.map((o) => [str(o.table_id), o])); const dirty = new Set(clean.map((c) => str(c.table_id)));
       return {
         title: "Dining tables",
         facts: [["Tables", String(tb.length)], ["Seats", String(sum(tb, "capacity"))], ["With an open order", String(tb.filter((t) => on.has(str(t.id))).length)], ["Waiting to be cleaned", String(tb.filter((t) => dirty.has(str(t.id))).length)]],
         tables: [{ title: "Tables now", head: ["Table", "Zone", "Seats", "Status", "Open order", "Since", "Cleaning"], widths: [1.2, 1.4, 0.8, 1.1, 1.1, 1.6, 1], right: [2],
-          rows: tb.map((t) => { const o = on.get(str(t.id)); return [str(t.name), str(t.zone), num(t.capacity), str(t.status), o ? `#${o.order_no}` : "", o ? istTime(o.created_at) : "", dirty.has(str(t.id)) ? "pending" : ""]; }) }],
+          rows: tb.map((t) => { const o = on.get(str(t.id)); return [str(t.name), str(t.zone), num(t.capacity), stateOf(t), o ? `#${o.order_no}` : "", o ? istTime(o.created_at) : "", dirty.has(str(t.id)) ? "pending" : ""]; }) }],
       };
     },
   },

@@ -20,7 +20,7 @@ export default async function Pulse() {
     // today's table bookings that hold a table — the Reserved tab
     s.from("reservations").select("id, table_id, guest_name, party_size, at_time").eq("on_date", todayIST()).in("status", ["requested", "confirmed"]).not("table_id", "is", null).order("at_time"),
     // 0180: which zone each table is in and its floor order — joined tables are picked within one zone, neighbours first
-    s.from("dining_tables").select("id, zone, sort_order"),
+    s.from("dining_tables").select("id, zone, sort_order, status"),
   ]);
   /* The join-the-queue link is handed to a guest, so it needs a whole address. It read an
      env var nothing set, which made it "/queue/slug" with no host. Same variable and same
