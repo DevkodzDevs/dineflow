@@ -11,7 +11,7 @@ import { UNITS, INGREDIENT_CATEGORIES, WASTE_REASONS, LIQUOR_KINDS, LIQUOR_LABEL
 import { saveIngredient, archiveIngredient, moveStock, recordPurchase, ingredientPrices, readSupplierBill, type PriceHistory, type BillLine } from "./actions";
 import { photoToDataUrl } from "@/lib/photo";
 import { PurchaseOrders, Suppliers, WastageView, type Ing, type Supplier, type Po, type Wastage } from "./Purchasing";
-import { ViewSwitch, useViewPref } from "@/components/ui/ViewSwitch";
+import { ViewSwitch, ViewSide, useViewPref } from "@/components/ui/ViewSwitch";
 
 type Led = { id: string; ingredient_id: string; qty: number; reason: string; sub_reason?: string | null; note: string | null; created_at: string };
 type Pur = { id: string; supplier: string | null; invoice_no: string | null; total: number; purchased_at: string; po_id?: string | null };
@@ -60,7 +60,6 @@ export function InventoryClient({ ingredients, ledger, purchases, suppliers = []
   /* Stock as cards or a grid (2026-10-23): until a default is set on this device, CSS shows the grid from md (every iPad)
      and the cards below it; the pin keeps the shown one as this device's default (df-view:pantry). A grid row opens the item. */
   const lay = useViewPref("pantry", ["cards", "table"] as const); const toast = useToast();
-  const layout = lay.chosen ?? "auto";
   const shownAs = lay.chosen ?? (lay.wide === null ? null : lay.wide ? "table" : "cards");
   const [detail, setDetail] = useState<IngRow | null>(null);
   const byId = useMemo(() => Object.fromEntries(ingredients.map((i) => [i.id, i])), [ingredients]);
@@ -139,7 +138,7 @@ export function InventoryClient({ ingredients, ledger, purchases, suppliers = []
           <Link href="/scan" aria-label="Scan a barcode" title="Scan a barcode" className="absolute right-2 top-1/2 -translate-y-1/2 h-10 w-10 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:right-1.5 rounded-xl grid place-items-center text-steel hover:text-[var(--color-label)] hover:bg-[var(--color-fill)]"><ScanBarcode size={19} /></Link>
         </div>
         <div className="text-[12.5px] text-steel -mt-2">Stock value <b className="num text-[var(--color-label)]">{formatINR(value)}</b> · {ingredients.length} items</div>
-        <div className={cn(layout === "table" && "hidden", layout === "auto" && "md:hidden")} data-pantry-cards>
+        <ViewSide of={lay} as="cards" data-pantry-cards>
         {/* A phone: a list, one row per item — its picture in its state's colour, the name, the amount big with
             how it stands, a thin bar against three times the reorder level, and two square buttons: + (Add
             stock) and the bin (Waste). A tap on the name opens the item. Low ones first. */}
@@ -198,11 +197,11 @@ export function InventoryClient({ ingredients, ledger, purchases, suppliers = []
           })}
           {shownIngs.length === 0 && <p className="col-span-full text-[15px] text-steel py-6">{q ? `Nothing matches “${q}”.` : "Nothing in this group."}</p>}
         </div>
-        </div>
-        <div className={cn(layout === "cards" && "hidden", layout === "auto" && "hidden md:block")}>
+        </ViewSide>
+        <ViewSide of={lay} as="table">
           {shownIngs.length === 0 ? <p className="text-[15px] text-steel py-6">{q ? `Nothing matches “${q}”.` : "Nothing in this group."}</p>
             : <PantryGrid rows={shownIngs} levelOf={levelOf} fmtStock={fmtStock} barOf={barOf} onOpen={setDetail} onMove={(i, why) => { setReason(why); setMove(i); }} />}
-        </div>
+        </ViewSide>
       </>))}
 
       {tab === "purchases" && (purchases.length === 0 ? <Empty title="No purchases recorded" hint="Bills add stock" /> : (

@@ -115,6 +115,8 @@ phone until one is picked. `CustomersGrid.tsx` (`[data-customers-grid]`): Name (
 Visits, Spent, Last visit (red past 60 days), Points (with loyalty on), First visit, Birthday — by the grid's own width;
 every column sorts; Call and WhatsApp are round keys at the row's end. **A row opens the customer's own sheet** (details, bills,
 points) — the same dialog the card's name opens. The cards are untouched.
+- **The filter row stays inside the page (2026-12-26).** From 1280 to about 1600 the chips and CSV could not shrink (`xl:shrink-0`) and
+  pushed the page 6–18 px sideways; the row now slides inside itself. The search has its own row under 1700px: beside the chips it was squeezed to its icon at 1440.
 - **Short copy** (2026-10-23): subtitles and hints cut to a few words.
 - **Guests: Cards · Table (2026-10-25, the app's ViewSwitch, `[data-view-switch=guests]`).** The table was 860px wide and a
   phone scrolled it sideways. Cards below md (`[data-guest-card]`): the initial, the name and VIP star, the phone (or email,

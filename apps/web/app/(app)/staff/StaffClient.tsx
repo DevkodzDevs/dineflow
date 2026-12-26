@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, useTransition, type ReactNode } from "reac
 import { Copy, UserPlus, KeyRound, Check, MailWarning, MailCheck, Mail, Hash, Users, Network, BookOpen, Briefcase, Search, Ticket, ShieldCheck, UserCheck, Building2, AlertCircle, Phone, CalendarDays, X, LayoutDashboard, LayoutGrid, Rows3, Clock3, ChevronLeft, ChevronRight } from "lucide-react";
 import { SlidersHorizontal as AccessIcon, Plug, BarChart3 } from "lucide-react";
 import { Button, Field, Sheet, cn, useToast, FlapShuffle, PhoneInput } from "@/components/ui";
-import { ViewSwitch, useViewPref } from "@/components/ui/ViewSwitch";
+import { ViewSwitch, ViewSide, useViewPref } from "@/components/ui/ViewSwitch";
 import { ROLE_LABEL, ROLE_HINT, ROLE_ACCESS, ROLE_DEFAULT, MODULE_GROUPS, MODULES_BY_TYPE, ALWAYS_ON, LEVELS, rolesIMayAssign, canManage, suggestedRole, positionByKey, departmentByKey, hierarchyFor, positionModules, sameModules, type Role, type PropertyType } from "@dineflow/shared";
 import { createInvite, setAccess, setPasswordRight, setAssistAccess, setGrant, addStaff, staffLogin, resetStaffPassword, sendStaffVerification, verifyStaffContact, setPosition, setEmergency, setStaffChecklists, sendStaffEmailCode, verifyStaffEmailCode, staffContactAvailable } from "./actions";
 import { EmailCodeField, sameEmail, type Verified } from "@/components/EmailCodeField";
@@ -132,7 +132,6 @@ export function StaffClient({ me, myRole, myModules, type, enabled, staff, invit
   /* 2026-10-25: the app's one ViewSwitch (a tap for this visit, the pin for this device's default); a pick kept before under
      df-staff-layout reads as pinned. */
   const lay = useViewPref("staff", ["cards", "table"] as const, { legacy: LAYOUT_KEY });
-  const layout = lay.chosen ?? "auto";
   const shownAs = lay.chosen ?? (lay.wide === null ? null : lay.wide ? "table" : "cards");
   /* a row of the grid opens the person: their card, today, the sections they open, who they report to and who reports to them */
   const [detail, setDetail] = useState<Staff | null>(null);
@@ -231,8 +230,9 @@ export function StaffClient({ me, myRole, myModules, type, enabled, staff, invit
       const mine = p.id !== me && canManage(myRole, p.role); const d = deptOf(p); const lv = levelFor(p, type); const hue = deptHue(d);
       const dot = !p.is_active ? "var(--color-red)" : p.must_change_password ? "var(--color-orange)" : "var(--color-green)";
       return (
-        /* one person: a card with their department's colour along the top */
-        <article key={p.id} data-person={p.id} className={cn("relative min-w-0 rounded-[24px] bg-[var(--color-bg-2)] border border-[var(--color-separator)] overflow-hidden flex flex-col transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_34px_-18px_rgb(0_0_0/0.5)]", !p.is_active && "opacity-70")}>
+        /* one person: a card with their department's colour along the top; in the list, the ones off the screen are not laid
+           out until they are near it (2026-12-26: 47 cards took a slow phone over a second) */
+        <article key={p.id} data-person={p.id} className={cn("relative min-w-0 rounded-[24px] bg-[var(--color-bg-2)] border border-[var(--color-separator)] overflow-hidden flex flex-col transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_34px_-18px_rgb(0_0_0/0.5)]", !close && "[content-visibility:auto] [contain-intrinsic-size:auto_346px]", !p.is_active && "opacity-70")}>
           <span className="h-1 w-full" style={{ background: `linear-gradient(90deg, ${hue}, color-mix(in srgb, ${hue} 25%, transparent))` }} aria-hidden />
           <div className="p-4 pb-3 flex items-start gap-3.5 min-w-0">
             <Avatar name={p.full_name} dept={d} size={52} dot={dot} />
@@ -376,16 +376,16 @@ export function StaffClient({ me, myRole, myModules, type, enabled, staff, invit
       <div className={cn("space-y-5", view !== "people" && "hidden")}>
         {/* Cards or the grid. Until someone picks on this device, CSS picks — cards on a phone, the grid from md (768, every
             iPad) — so the first paint is right at every width with nothing to correct after load. */}
-        <div className={cn("grid gap-3 sm:grid-cols-2 xl:grid-cols-3 min-[1700px]:grid-cols-4", layout === "auto" ? "md:hidden" : layout === "table" && "hidden")} data-people>
+        <ViewSide of={lay} as="cards" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 min-[1700px]:grid-cols-4" data-people>
           {shown.map((p) => personCard(p))}
           {staff.length === 0 && <p className="p-6 text-sm text-steel">No staff yet</p>}
           {staff.length > 0 && shown.length === 0 && <p className="p-6 text-sm text-steel sm:col-span-2">No match</p>}
-        </div>
-        <div className={cn(layout === "auto" ? "hidden md:block" : layout === "cards" && "hidden")}>
+        </ViewSide>
+        <ViewSide of={lay} as="table">
           {staff.length === 0
             ? <p className="p-6 text-sm text-steel rounded-[24px] border border-[var(--color-separator)] bg-[var(--color-bg-2)]">No staff yet</p>
             : <StaffGrid people={shown} everyone={staff} type={type} me={me} duty={duty} howOf={howOf} phoneOut={phoneOut} onOpen={(p) => setDetail(p)} />}
-        </div>
+        </ViewSide>
 
         <div className="grid gap-3 md:grid-cols-2">
           <div className="rounded-[22px] border border-[var(--color-separator)] bg-[var(--color-bg-2)] p-4">

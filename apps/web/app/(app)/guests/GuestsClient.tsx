@@ -3,7 +3,7 @@ import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { Star, Phone, Mail, MapPin, MessageCircle, BedDouble, CalendarDays, Wallet, ChevronRight, LayoutGrid, Rows3, Heart, Sparkles } from "lucide-react";
-import { ViewSwitch, useViewPref } from "@/components/ui/ViewSwitch";
+import { ViewSwitch, ViewSide, useViewPref } from "@/components/ui/ViewSwitch";
 import { Field, Sheet, Pill, cn, useToast } from "@/components/ui";
 import { formatINR, fmtDate } from "@/lib/format";
 import { saveGuestFlags, saveGuestNotes } from "./actions";
@@ -57,7 +57,7 @@ export function GuestsClient({ guests }: { guests: Guest[] }) {
           phone as a tel link), one reserved line for what they like, and a footer of the same height pinned to the bottom —
           Stays · Last stay · Lifetime, or a single "New guest" chip when there is nothing to count. The card is one big button
           laid under its content (`data-guest-open`); only the phone link sits above it. */}
-      <div className={cn("grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 min-[1700px]:grid-cols-4", lay.chosen === "table" ? "hidden" : lay.chosen === "cards" ? "" : "md:hidden")} data-guest-cards>
+      <ViewSide of={lay} as="cards" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 min-[1700px]:grid-cols-4" data-guest-cards>
         {guests.map((g) => { const bs = live(g); const last = lastStay(g); const hue = g.vip ? "--color-orange" : hueOf(g.full_name); return (
           <div key={g.id} data-guest-card={g.id}
             className="feather feather-lift !rounded-[20px] relative min-w-0 h-full flex flex-col gap-3 p-4">
@@ -98,9 +98,9 @@ export function GuestsClient({ guests }: { guests: Guest[] }) {
                   </span>}
             </div>
           </div>); })}
-      </div>
+      </ViewSide>
 
-      <div className={cn("feather overflow-x-auto table-wrap", lay.chosen === "cards" ? "hidden" : lay.chosen === "table" ? "" : "hidden md:block")} data-guest-table>
+      <ViewSide of={lay} as="table" className="feather overflow-x-auto table-wrap" data-guest-table>
         <table className="w-full text-sm min-w-[860px]">
           <thead><tr>
             <th className="text-left px-4 py-3">Guest</th>
@@ -145,7 +145,7 @@ export function GuestsClient({ guests }: { guests: Guest[] }) {
             })}
           </tbody>
         </table>
-      </div>
+      </ViewSide>
 
       <Sheet open={!!current} onClose={() => setOpen(null)} title={current?.full_name ?? ""} wide>
         {current && <GuestDetail key={current.id} g={current} />}

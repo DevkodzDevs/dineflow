@@ -92,7 +92,8 @@ that. Probe: `staffrow.mjs`.
   were — their markup moved, unchanged, into `personCard(p, close?)` so the details sheet can show the same card. **The
   default is CSS, not script**: until a device picks, the cards are `md:hidden` and the grid `hidden md:block`, so every
   iPad (768 up) and laptop opens on the grid and a phone on the cards with nothing corrected after load; a pick is kept on
-  the device (`localStorage` `df-staff-layout`, read after mount). **The grid** (`StaffGrid.tsx`, `[data-staff-grid]`) is
+  the device (`localStorage` `df-staff-layout`). Since 2026-12-26 only the side that shows is built once the browser runs
+  (`ViewSide`, design-system.md). **The grid** (`StaffGrid.tsx`, `[data-staff-grid]`) is
   grouped by job — a band per department (`[data-staff-group]`, its icon on its colour and a count), people under it by
   level then name — with **Group by job** (`[data-staff-group-toggle]`) — **off at first since 2026-10-23** (the owner), so the grid opens as one flat list and the toggle groups it; every column sorts
   (`[data-sort]`); the department chips and the search filter it as they filter the cards. Columns come with the room the

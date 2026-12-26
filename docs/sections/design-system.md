@@ -869,7 +869,14 @@ wherever it is needed").** Since then every list that can be shown two ways uses
 `useViewPref(key, valid, { legacy, wideAt })`: `legacy` reads a choice kept under a screen's old key as this device's
 default (pinned), so nobody loses what they picked; `wideAt` is the width the screen's own CSS switches at (768 unless
 it says — Menu's is 640). A tap now is for this visit; only the pin saves. A new two-way list takes this switch, its
-`data` name, CSS defaults until something is chosen (`hidden md:block` / `md:hidden`), and a toast on the pin.
+`data` name, its two sides as `ViewSide`, and a toast on the pin.
+
+**Only the side that shows is built (2026-12-26).** Staff, Customers, Guests, Pantry, Invoices and Wages built the cards *and* the
+table for every row and hid one with CSS. `<ViewSide of={lay} as="cards|table" className=…>` puts both only in the server's page and
+the hydrating render (CSS picks, as before, so the first paint is right at every width); after that, and from the first render when
+the screen is opened by a tap, only the shown side exists. `useViewPref` reads the width and the kept default with
+`useSyncExternalStore` for this — do not go back to an effect: the tap would build both, then drop one. A probe that looks for the
+hidden side's `data-` name no longer finds it. The kept sort of a table is lost when switching to cards and back.
 
 - **A long choice in a select is cut before the arrow** (2026-10-23 — "Engineering & maintenance" ran under the chip). In the
   `appearance: base-select` mode the select is a flex box: its text does not shrink, ellipsis does not apply, and

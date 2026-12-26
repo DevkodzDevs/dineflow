@@ -7,7 +7,7 @@ import { motion } from "framer-motion";
 import { Plus, QrCode, Printer, Check, Banknote, Pencil, Link2, Copy, MessageCircle, Fingerprint, Camera, ClipboardCheck, MapPin, CalendarDays, LayoutGrid, Rows3 } from "lucide-react";
 import { copyText } from "@/lib/clipboard";
 import { Button, Sheet, Field, Card, Pill, StatTile, cn, Empty, useToast, PhoneInput } from "@/components/ui";
-import { ViewSwitch, useViewPref } from "@/components/ui/ViewSwitch";
+import { ViewSwitch, ViewSide, useViewPref } from "@/components/ui/ViewSwitch";
 import { formatINR } from "@/lib/format";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { LABOUR_SKILLS } from "@dineflow/shared";
@@ -107,7 +107,7 @@ export function LabourClient({ today, labourers, attendance, payments, tab, open
             onKeep={(v) => { wagesLay.keep(v); notify(v === "table" ? "Table set as default" : "Cards set as default"); }}
             options={[{ v: "cards", label: "Cards", icon: LayoutGrid, word: "Cards" }, { v: "table", label: "Table", icon: Rows3, word: "Table" }]} /></div>
         </div>
-        <div className={cn("grid gap-3 sm:grid-cols-2 xl:grid-cols-3", wagesLay.chosen === "table" ? "hidden" : wagesLay.chosen === "cards" ? "" : "md:hidden")} data-wage-cards>
+        <ViewSide of={wagesLay} as="cards" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-wage-cards>
           {labourers.map((l) => { const e = earned(l.id), p = paid(l.id), bal = e - p; return (
             <div key={l.id} className={cn("feather !rounded-[20px] p-4 min-w-0 flex flex-col gap-3", l.status !== "active" && "opacity-60")} data-wage-card={l.id}>
               <div className="flex items-center gap-3 min-w-0">
@@ -120,9 +120,9 @@ export function LabourClient({ today, labourers, attendance, payments, tab, open
                 <span className="min-w-0"><span className={cn("block num text-[13px] font-bold leading-none mt-1 truncate", bal > 0 && "text-chili")}>{formatINR(bal)}</span><span className="block text-[11px] text-steel mt-1">balance</span></span>
               </div>
             </div>); })}
-        </div>
-        <div className={cn("feather overflow-x-auto table-wrap", wagesLay.chosen === "cards" ? "hidden" : wagesLay.chosen === "table" ? "" : "hidden md:block")} data-wage-table><table className="w-full text-sm min-w-[720px]"><thead><tr><th className="text-left px-4 py-3">Worker</th><th className="text-right px-4 py-3">Days</th><th className="text-right px-4 py-3">Hours</th><th className="text-right px-4 py-3">Earned</th><th className="text-right px-4 py-3">Paid</th><th className="text-right px-4 py-3">Balance</th><th className="px-4 py-3"></th></tr></thead>
-          <tbody>{labourers.map((l) => { const e = earned(l.id), p = paid(l.id); return <tr key={l.id} className={cn("border-t border-line", l.status !== "active" && "opacity-50")}><td className="px-4 py-3"><div className="font-semibold">{l.full_name}</div><div className="text-xs text-steel">{l.skill} · {l.code}</div></td><td className="px-4 py-3 text-right num">{byL(l.id).length}</td><td className="px-4 py-3 text-right num">{byL(l.id).reduce((t, a) => t + Number(a.hours ?? 0), 0).toFixed(1)}</td><td className="px-4 py-3 text-right num">{formatINR(e)}</td><td className="px-4 py-3 text-right num text-steel">{formatINR(p)}</td><td className={cn("px-4 py-3 text-right num font-semibold", e - p > 0 && "text-chili")}>{formatINR(e - p)}</td><td className="px-4 py-3 text-right"><Button size="sm" variant="outline" onClick={() => setPay(l)}><Banknote size={14} /> Pay</Button></td></tr>; })}</tbody></table></div>
+        </ViewSide>
+        <ViewSide of={wagesLay} as="table" className="feather overflow-x-auto table-wrap" data-wage-table><table className="w-full text-sm min-w-[720px]"><thead><tr><th className="text-left px-4 py-3">Worker</th><th className="text-right px-4 py-3">Days</th><th className="text-right px-4 py-3">Hours</th><th className="text-right px-4 py-3">Earned</th><th className="text-right px-4 py-3">Paid</th><th className="text-right px-4 py-3">Balance</th><th className="px-4 py-3"></th></tr></thead>
+          <tbody>{labourers.map((l) => { const e = earned(l.id), p = paid(l.id); return <tr key={l.id} className={cn("border-t border-line", l.status !== "active" && "opacity-50")}><td className="px-4 py-3"><div className="font-semibold">{l.full_name}</div><div className="text-xs text-steel">{l.skill} · {l.code}</div></td><td className="px-4 py-3 text-right num">{byL(l.id).length}</td><td className="px-4 py-3 text-right num">{byL(l.id).reduce((t, a) => t + Number(a.hours ?? 0), 0).toFixed(1)}</td><td className="px-4 py-3 text-right num">{formatINR(e)}</td><td className="px-4 py-3 text-right num text-steel">{formatINR(p)}</td><td className={cn("px-4 py-3 text-right num font-semibold", e - p > 0 && "text-chili")}>{formatINR(e - p)}</td><td className="px-4 py-3 text-right"><Button size="sm" variant="outline" onClick={() => setPay(l)}><Banknote size={14} /> Pay</Button></td></tr>; })}</tbody></table></ViewSide>
       </>)}
 
       {tab === "labels" && <Labels property={property} labourers={active} rooms={rooms} ingredients={ingredients} />}

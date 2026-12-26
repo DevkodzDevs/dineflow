@@ -1,33 +1,42 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Pin, type LucideIcon } from "lucide-react";
 import { cn } from "./index";
 
 /**
  * How a list is shown, and the owner's say in it (2026-10-23 — Customers, Pantry, Attendance, OTA channels; since 2026-10-25
  * also Orders, Staff, Master control, Menu, Guests, Invoices and Labour's wages — the one switch for this in the app). `useViewPref(key, valid)` holds two things per device: what is chosen now (this visit) and the saved default
- * (`localStorage df-view:<key>`, read after mount so the server render and the first paint agree). `chosen` is the one to
+ * (`localStorage df-view:<key>`, null in the server render, so the first paint agrees). `chosen` is the one to
  * honour — now, else the default, else null, and null means the screen's own default, which a screen showing cards on a
  * phone and a grid from md decides with CSS, so the first paint is right at every width. `wide` (md and up) only lights the
  * right segment while nothing is chosen.
  */
 export function useViewPref<V extends string>(key: string, valid: readonly V[], opts?: { legacy?: string; wideAt?: number }) {
-  const [saved, setSaved] = useState<V | null>(null);
   const [now, setNow] = useState<V | null>(null);
-  const [wide, setWide] = useState<boolean | null>(null);
-  useEffect(() => {
-    /* `legacy`: the key a screen kept its choice under before it used this switch (2026-10-25 — Orders df-orders-view,
-       Staff df-staff-layout, Master control df-estate-view). A choice made there reads as this device's default (pinned). */
-    try {
-      const v = (localStorage.getItem(`df-view:${key}`) ?? (opts?.legacy ? localStorage.getItem(opts.legacy) : null)) as V | null;
-      if (v && valid.includes(v)) setSaved(v);
-    } catch { /* none kept */ }
-    // `wideAt`: the width the screen's own CSS switches at (768 unless it says, Menu 640)
-    const mq = matchMedia(`(min-width: ${opts?.wideAt ?? 768}px)`); const on = () => setWide(mq.matches); on();
-    mq.addEventListener("change", on); return () => mq.removeEventListener("change", on);
-  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
-  const keep = (v: V) => { setSaved(v); setNow(v); try { localStorage.setItem(`df-view:${key}`, v); } catch { /* fine */ } };
+  /* `legacy`: the key a screen kept its choice under before it used this switch (2026-10-25 — Orders df-orders-view,
+     Staff df-staff-layout, Master control df-estate-view). A choice made there reads as this device's default (pinned). */
+  const legacy = opts?.legacy;
+  const kept = useSyncExternalStore(onKept, () => { try { return localStorage.getItem(`df-view:${key}`) ?? (legacy ? localStorage.getItem(legacy) : null); } catch { return null; } }, () => null) as V | null;
+  const saved = kept && valid.includes(kept) ? kept : null;
+  /* `wideAt`: the width the screen's own CSS switches at (768 unless it says, Menu 640). Both this and the default are null
+     on the server and for the hydrating render, and known from the first render when the screen is opened by a tap. */
+  const query = `(min-width: ${opts?.wideAt ?? 768}px)`;
+  const wide = useSyncExternalStore(useCallback((f: () => void) => { const mq = matchMedia(query); mq.addEventListener("change", f); return () => mq.removeEventListener("change", f); }, [query]), () => matchMedia(query).matches, () => null as boolean | null);
+  const keep = (v: V) => { setNow(v); try { localStorage.setItem(`df-view:${key}`, v); } catch { /* fine */ } subs.forEach((f) => f()); };
   return { saved, now, wide, pick: setNow, keep, chosen: now ?? saved };
+}
+const subs = new Set<() => void>();
+const onKept = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
+
+/**
+ * One side of a list that shows as cards or as a table (2026-12-26). Both used to be built always, the other one hidden by
+ * CSS — Staff was 17,000 elements for one list. Now both exist only in the server's page, where CSS picks by the width (so
+ * the first paint is right); once the browser knows, only the side that is shown is built. `className` is the side's own.
+ */
+export function ViewSide({ of: lay, as, className, children, ...rest }: { of: { chosen: string | null; wide: boolean | null }; as: "cards" | "table"; className?: string; children: ReactNode } & { [data: `data-${string}`]: string | boolean | undefined }) {
+  const shown = lay.chosen ?? (lay.wide === null ? null : lay.wide ? "table" : "cards");
+  if (shown && shown !== as) return null;
+  return <div className={cn(className, !shown && (as === "cards" ? "md:hidden" : "hidden md:block"))} {...rest}>{children}</div>;
 }
 
 export type ViewOpt<V extends string> = { v: V; label: string; icon: LucideIcon; word?: string };
