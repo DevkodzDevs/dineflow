@@ -1,27 +1,37 @@
 "use client";
 /**
- * The Games tab (T4) — replaces CornerClient's `GamesTab`: the status of the games right now, a card for each game the owner
- * switched on, and the frame a game is played in.
+ * The Games tab (T4, look T4) — replaces CornerClient's `GamesTab`: the lobby. A rounded panel in the lobby world's own colours (the
+ * same in all four themes) with the status of the games right now, the minutes ring, a card for each game the owner switched on, and
+ * the frame a game is played in (a sibling of the panel, never inside it — see Lobby.module.css).
  *
  * The status is `gateOf` on the server's answer until the page is mounted; after that it is re-read every 15 s and whenever
  * new work comes in (`onWork`), so "Games open at 3:00 pm" moves by itself. Everything that reads the clock waits for mount.
+ * The pictures are `LobbyArt`, a `next/dynamic` chunk: each card shows its gradient first. Only `art/palette` is imported here.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { Clock, Flame, Footprints, CircleDot, Lock, Target, UtensilsCrossed, type LucideIcon } from "lucide-react";
-import { Button, Card, cn } from "@/components/ui";
+import { Clock, Gamepad2, Lock, Play } from "lucide-react";
+import { cn } from "@/components/ui";
 import { fmtTime } from "@/lib/format";
 import { getClient } from "@/lib/supabase/lazy";
 import {
-  GAMES, LOCK_KIND_WORDS, gateOf, inBreak, minutesLeft, sameISTDay, windowLabel,
+  GAMES, LOCK_KIND_WORDS, breakEndsAt, gateOf, inBreak, minutesLeft, sameISTDay, windowLabel,
   type Board, type CornerDish, type Gate, type GameKey, type LockKind,
 } from "@/lib/corner";
+import { worldVars } from "@/lib/corner/art/palette";
 import { onWork } from "@/lib/workSignal";
 import { GameFrame } from "./play/GameFrame";
-import { prefetchGames } from "./play/registry";
+import { baloo } from "./play/gameFont";
+import { GameButton } from "./play/hud";
+import { GAME_COMPONENTS, prefetchGames } from "./play/registry";
+import s from "./Lobby.module.css";
 
-/** Each game's picture — resolved here, on the client: a server page cannot hand a Lucide icon across the boundary. */
-const GAME_ICON: Record<GameKey, LucideIcon> = { menu_master: UtensilsCrossed, super_over: Target, kitchen_rush: Flame, tray_runner: Footprints, carrom: CircleDot };
+/** The lobby's pictures: their own chunk, never in the Corner page's (look.test.ts). The cards' gradients show until it arrives. */
+const LobbyArt = dynamic(() => import("./LobbyArt"), { ssr: false, loading: () => null });
+
+/** The order the cards stand in — a display choice; `GAME_KEYS` (and what the owner saves) keeps its own order. */
+const LOBBY_ORDER: readonly GameKey[] = ["kitchen_rush", "menu_master", "double_up"];
 /** How many dishes with a price a game that uses the menu needs. */
 const DISHES_NEEDED: Partial<Record<GameKey, number>> = { menu_master: 8, kitchen_rush: 6 };
 const MENU_KEY = "df-corner-menu";
@@ -120,7 +130,8 @@ export function CornerGames({ board, watches }: { board: Board; watches: LockKin
   const gate = gateOf(live, nowMs === null ? undefined : new Date(nowMs));
   const st = statusOf(live, gate, nowMs === null ? board.now : new Date(nowMs).toISOString());
   const offlinePractice = !online && settings.offline_play && settings.games_on;
-  const shown = GAMES.filter((g) => settings.games.includes(g.key));
+  const shown = LOBBY_ORDER.filter((k) => settings.games.includes(k)).map((k) => GAMES.find((g) => g.key === k)!);
+  const vars = useMemo(() => worldVars("lobby") as CSSProperties, []);
 
   /* the menu: read from the browser's copy at once (so a card can say it needs dishes), fetched when a menu game is opened */
   const menuRef = useRef<CornerDish[] | null>(null);
@@ -183,45 +194,100 @@ export function CornerGames({ board, watches }: { board: Board; watches: LockKin
     prefetchGames(settings.games);
   }, [settings.games]);
 
-  return (
-    <div className="space-y-5" data-corner-games>
-      <Card className="flex items-start gap-3" data-gate={gate.state}>
-        <span className={cn("h-9 w-9 rounded-xl grid place-items-center shrink-0",
-          st.tone === "ok" ? "bg-[var(--color-green-2)] text-[var(--color-green)]" : st.tone === "wait" ? "bg-[var(--color-orange-2)] text-[var(--color-orange)]" : "bg-[var(--color-fill)] text-[var(--color-label-2)]")}>
-          {st.tone === "off" ? <Lock size={16} /> : <Clock size={16} />}
-        </span>
-        <div className="min-w-0 pt-1">
-          <h3 className="text-base font-semibold break-words" data-gate-title>{st.title}</h3>
-          {st.note && <p className="text-sm text-[var(--color-label-2)] mt-0.5 break-words">{st.note}</p>}
-          {offlinePractice && <p className="text-sm text-[var(--color-label-2)] mt-0.5">You are offline. Rounds are practice and are not counted.</p>}
-        </div>
-      </Card>
+  /* the font is only fetched when text uses it: ask once, online, so the service worker has it before anyone goes offline */
+  useEffect(() => {
+    if (!online) return;
+    try { void document.fonts?.load(`800 20px ${baloo.style.fontFamily}`); } catch { /* an old browser: the font loads when it is used */ }
+  }, [online]);
 
-      <div className="grid gap-3 grid-cols-[repeat(1,minmax(0,1fr))] sm:grid-cols-[repeat(2,minmax(0,1fr))] xl:grid-cols-[repeat(3,minmax(0,1fr))]">
-        {shown.map((g) => {
-          const Icon = GAME_ICON[g.key];
-          const need = DISHES_NEEDED[g.key];
-          const short = !!need && cachedCount !== null && cachedCount < need;
-          const note = notes[g.key] ?? (short ? `Needs at least ${need} dishes with prices on the menu.` : undefined);
-          const canPlay = (gate.state === "open" || offlinePractice) && !short;
-          return (
-            <div key={g.key} className="card p-4 min-w-0 flex flex-col gap-3" data-game={g.key}>
-              <div className="flex items-start gap-3 min-w-0">
-                <span className="h-10 w-10 rounded-xl bg-[var(--color-fill)] grid place-items-center shrink-0 text-[var(--color-label-2)]"><Icon size={18} /></span>
-                <div className="min-w-0">
-                  <div className="text-base font-semibold truncate">{g.label}</div>
-                  <p className="text-sm text-[var(--color-label-2)] mt-0.5">{g.hint}</p>
+  const nowIso = nowMs === null ? board.now : new Date(nowMs).toISOString();
+  const closesAt = gate.state === "open" && settings.break_mode === "windows" && nowMs !== null ? breakEndsAt(settings.breaks, new Date(nowMs)) : null;
+  const minsLeft = minutesLeft(live.remaining_s);
+  const frac = Math.min(1, Math.max(0, live.remaining_s / (Math.max(1, settings.daily_minutes) * 60)));
+  const subs = [gate.state === "open" ? "Pick a game" : st.note, offlinePractice ? "You are offline. Rounds are practice and are not counted." : undefined].filter((t): t is string => !!t);
+
+  /** What a card says about the best score: today's when there is one, else the best ever, else nothing. */
+  const bestOf = (key: GameKey): { label: string; n: number } | null => {
+    const b = board.bests.find((x) => x.game === key);
+    if (!b) return null;
+    if (b.today !== null && b.today > 0) return { label: "Best today", n: b.today };
+    return b.best > 0 ? { label: "Best", n: b.best } : null;
+  };
+
+  return (
+    <div data-corner-games>
+      <section className={cn(baloo.variable, s.panel)} style={vars} data-corner-world="lobby" data-gate={gate.state}>
+        <div className={s.inner}>
+          <header className={s.head}>
+            <div className={s.headText}>
+              <div className={s.titleRow}>
+                <h2 className={s.title} data-gate-title>{st.title}</h2>
+                {gate.state === "open"
+                  ? <span className={s.mark} aria-hidden><LobbyArt name="popper" /></span>
+                  : <span className={cn(s.mark, s.markIcon)} aria-hidden>{st.tone === "off" ? <Lock size={28} /> : <Clock size={28} />}</span>}
+              </div>
+              {subs.map((t) => <p key={t} className={s.sub}>{t}</p>)}
+            </div>
+            {settings.games_on && (
+              <div className={s.time} data-lobby-time>
+                <svg className={s.ring} viewBox="0 0 60 60" aria-hidden>
+                  <circle className={s.ringTrack} cx="30" cy="30" r="24" />
+                  <circle className={s.ringFill} cx="30" cy="30" r="24" strokeDasharray="150.8" strokeDashoffset={150.8 * (1 - frac)} transform="rotate(-90 30 30)" />
+                </svg>
+                <div className={s.timeText}>
+                  <b translate="no">{minsLeft} min</b>
+                  <small>left today{closesAt ? ` · games close at ${whenLabel(closesAt.toISOString(), nowIso)}` : ""}</small>
                 </div>
               </div>
-              {note && <p className="text-[13px] text-[var(--color-orange)] break-words" data-game-note>{note}</p>}
-              <Button type="button" variant={canPlay ? "primary" : "gray"} disabled={!canPlay} loading={busyKey === g.key} onClick={() => void play(g.key)}
-                className="mt-auto w-full !min-h-[44px]" data-play={g.key}>
-                {offlinePractice || (!online && canPlay) ? "Practice" : "Play"}
-              </Button>
+            )}
+          </header>
+
+          {shown.length === 0 && (
+            <div className={s.empty} data-games-empty>
+              <span className={s.emptyIcon} aria-hidden><Gamepad2 size={22} /></span>
+              <div className="min-w-0">
+                <h3 className={s.emptyTitle}>No game is on</h3>
+                <p className={s.emptyText}>The owner picks the games in Setup.</p>
+              </div>
             </div>
-          );
-        })}
-      </div>
+          )}
+
+          <div className={s.cards} data-count={shown.length}>
+            {shown.map((g) => {
+              const need = DISHES_NEEDED[g.key];
+              const built = !!GAME_COMPONENTS[g.key];   // a game whose screen is not built yet is shown, not opened
+              const short = !!need && cachedCount !== null && cachedCount < need;
+              const note = notes[g.key] ?? (!built ? "Coming soon" : short ? `Needs at least ${need} dishes with prices on the menu.` : undefined);
+              const canPlay = (gate.state === "open" || offlinePractice) && !short && built;
+              const best = bestOf(g.key);
+              const busy = busyKey === g.key;
+              return (
+                <article key={g.key} className={cn(s.card, s[`card_${g.key}`])} data-game={g.key}>
+                  <LobbyArt name={g.key} />
+                  {best && (
+                    <div className={s.tags}>
+                      <span className={s.best} data-best={g.key}>{best.label} · <span translate="no">{best.n.toLocaleString("en-IN")}</span></span>
+                    </div>
+                  )}
+                  <div className={s.meta}>
+                    <div className={s.words}>
+                      <h3 className={s.name}>{g.label}</h3>
+                      <p className={s.hint}>{g.hint}</p>
+                      {note && <p className={s.note} data-game-note>{note}</p>}
+                    </div>
+                    <div className={s.playWrap}>
+                      <GameButton tone="white" block disabled={!canPlay} loading={busy} onClick={() => void play(g.key)} data-play={g.key}>
+                        {!busy && <Play size={18} fill="currentColor" aria-hidden />}
+                        {offlinePractice || (!online && canPlay) ? "Practice" : "Play"}
+                      </GameButton>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </div>
+      </section>
 
       {open && <GameFrame key={open} game={open} board={board} menu={frameMenu} watches={watches} onClose={closeFrame} onDone={onDone} />}
     </div>

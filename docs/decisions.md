@@ -35,6 +35,7 @@ detail.)
 
 - 2026-11-16 — Four themes only: dark, paper, royal classic, ember. The two colourful themes are retired.
 - 2026-11-16 — Money flow, stars, seam, burn, orbit, bell touches (mock first, then code).
+- 2026-12-17 — Staff corner games wear their own look: each game has a fixed world, palette and display font (Baloo 2) that do not follow the app theme, so a game looks the same in dark, paper, royal and ember. The one exception to 'colours are tokens, never hex'; the hex live only in `apps/web/lib/corner/art/`. Board, Music and Setup stay on tokens.
 
 ## Billing and money
 
@@ -279,3 +280,6 @@ detail.)
   No email, no property name. [pet-robot.md](sections/pet-robot.md)
 - 2026-12-26 — **The robot's weather can also go by the season** (owner): a second choice beside the real sky; it picks by itself what suits the month and the
   hour. [pet-robot.md](sections/pet-robot.md)
+
+- 2026-12-17 — Tray Runner is retired; the corner has four games (Super Over, Carrom, Kitchen Rush, Menu Master). Old rounds stay in the database and are not shown.
+- 2026-12-18 — The corner keeps three games: Kitchen Rush, Menu Master and Double Up (new, 0244); Super Over and Carrom are retired like Tray Runner — old rounds stay in the database and are not shown.

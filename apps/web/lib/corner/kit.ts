@@ -5,7 +5,11 @@
  *   component, default-exported, loaded with `next/dynamic` (`ssr: false`), so the Corner page carries no game code.
  * - `seeded`: the server's seed → the same run of numbers on every device (mulberry32, shared with the TV loop).
  * - `startLoop`: a fixed-step loop on requestAnimationFrame that runs only while asked; the game stops it on pause and unmount.
- * - `fitCanvas`, `themeColors`: a sharp canvas (device pixel ratio capped at 2) in the theme's own colours — never a hex.
+ * - `fitCanvas`: a sharp canvas (device pixel ratio capped at 2, or lower: `maxDpr`, which `perf.ts` perfGuard cuts on a slow phone).
+ * - `topInset`: the HUD band a game keeps clear — the frame floats its HUD over the scene and gives a new-look game's root
+ *   `padding-top: var(--hud-top)`; canvas code reads the resolved number from that padding (look, T3).
+ * - `themeColors`: the app theme's colours, for the old games only. The new look does not follow the theme: its colours are
+ *   `lib/corner/art/palette.ts` (docs/decisions.md, 2026-12-17), and `themeColors` goes when the last game has moved (T8).
  * - `sfx`: a few short WebAudio blips of our own (no audio files), silent until a tap has unlocked sound (`lib/notify.ts`).
  *
  * Words are never drawn on a canvas: every label is a DOM overlay, so whole-app Tamil and Hindi keep working; a number that
@@ -22,7 +26,7 @@ export type GameProps = {
   seed: number;
   /** The seconds this round may run. The frame flips `timeUp` when they are spent. */
   allowS: number;
-  /** A practice round (offline, or a game that only scores live): it is never sent to the board. */
+  /** A practice round (offline): it is never sent to the board. */
   practice: boolean;
   /** True while the round must stand still — new work locked it, or the tab is hidden. Stop the loop and ignore input. */
   paused: boolean;
@@ -34,12 +38,10 @@ export type GameProps = {
   onScore: (score: number) => void;
   /** Exactly once: the game is over, or the time is up. */
   onEnd: (end: GameEnd) => void;
-  /** The server's round (null for a round with no server: offline). Carrom's live match needs it. */
+  /** The server's round (null for a round with no server: offline). */
   session?: string | null;
   /** True while new work has locked the round (the lock screen is up over the game). */
   locked?: boolean;
-  /** A practice round has become a counted one: a live Carrom match has started (T10). */
-  onLive?: () => void;
 };
 
 /** A seeded generator in [0, 1) plus the helpers every game wants. */
@@ -85,11 +87,11 @@ export function startLoop(step: (dt: number) => void, draw: () => void, hz = 60)
 }
 
 /**
- * Size a canvas to its box at the device's pixel ratio (capped at 2) and return the context, scaled so drawing is in CSS pixels.
- * Call it on mount and when the box changes (a ResizeObserver).
+ * Size a canvas to its box at the device's pixel ratio (capped at `maxDpr`, default 2) and return the context, scaled so drawing is in CSS pixels.
+ * Call it on mount and when the box changes (a ResizeObserver). A game passes a lower `maxDpr` once perfGuard has stepped quality down.
  */
-export function fitCanvas(canvas: HTMLCanvasElement): { ctx: CanvasRenderingContext2D | null; w: number; h: number } {
-  const dpr = Math.min(2, typeof window === "undefined" ? 1 : window.devicePixelRatio || 1);
+export function fitCanvas(canvas: HTMLCanvasElement, maxDpr = 2): { ctx: CanvasRenderingContext2D | null; w: number; h: number } {
+  const dpr = Math.min(Math.max(1, maxDpr), typeof window === "undefined" ? 1 : window.devicePixelRatio || 1);
   const r = canvas.getBoundingClientRect();
   const w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height));
   if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
@@ -98,6 +100,16 @@ export function fitCanvas(canvas: HTMLCanvasElement): { ctx: CanvasRenderingCont
   const ctx = canvas.getContext("2d");
   ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
   return { ctx, w, h };
+}
+
+/**
+ * The pixels the frame's HUD takes from the top of a game's root: its resolved `padding-top` (`var(--hud-top)`, the HUD's height plus the
+ * safe area). A game that draws on a canvas calls this on mount and on resize and keeps its play field below it. 0 for no element.
+ */
+export function topInset(el: Element | null): number {
+  if (!el || typeof getComputedStyle === "undefined") return 0;
+  const v = parseFloat(getComputedStyle(el).paddingTop);
+  return Number.isFinite(v) ? v : 0;
 }
 
 /** The theme's colours, read from the CSS tokens — read at round start and again when the theme changes (`onThemeChange`). */

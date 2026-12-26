@@ -1,7 +1,9 @@
 import { describe, it, expect } from "vitest";
+import { readdirSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import {
-  GAMES, GAME_KEYS, BOUNDS, DEFAULT_SETTINGS, MAX_BREAKS, PRIZE_MAX, MIN_START_S,
-  validateSettings, asSettings, asBoard, inBreak, nextBreakStart, gateOf, clock12, daysLabel, windowLabel, minutesLeft, sameISTDay,
+  GAMES, GAME_KEYS, RETIRED_GAMES, BOUNDS, DEFAULT_SETTINGS, MAX_BREAKS, PRIZE_MAX, MIN_START_S,
+  validateSettings, asSettings, asBoard, inBreak, breakEndsAt, nextBreakStart, gateOf, clock12, daysLabel, windowLabel, minutesLeft, sameISTDay,
   type BreakWindow, type Board, type Settings,
 } from "./corner";
 
@@ -14,15 +16,21 @@ describe("the games and their bounds", () => {
   it("every game has a label, a hint and exactly one set of bounds", () => {
     expect(GAMES.map((g) => g.key)).toEqual([...GAME_KEYS]);
     expect(Object.keys(BOUNDS).sort()).toEqual([...GAME_KEYS].sort());
-    expect(GAMES.map((g) => g.label)).toEqual(["Menu Master", "Super Over", "Kitchen Rush", "Tray Runner", "Carrom"]);
+    expect(GAMES.map((g) => g.label)).toEqual(["Menu Master", "Kitchen Rush", "Double Up"]);
     for (const g of GAMES) expect(g.hint.length).toBeGreaterThan(10);
   });
-  it("the bounds are the server's", () => {
+  it("a retired game is not a game: no key, no label, no bounds", () => {
+    expect(RETIRED_GAMES).toEqual(["tray_runner", "super_over", "carrom"]);
+    for (const k of RETIRED_GAMES) {
+      expect(GAME_KEYS as readonly string[]).not.toContain(k);
+      expect(Object.keys(BOUNDS)).not.toContain(k);
+      expect(GAMES.map((g) => g.key as string)).not.toContain(k);
+    }
+  });
+  it("the bounds (as the client holds them)", () => {
     expect(BOUNDS.menu_master).toEqual({ capS: 180, maxScore: 1500, perSecond: null, minS: 10 });
-    expect(BOUNDS.super_over).toEqual({ capS: 240, maxScore: 150, perSecond: 2, minS: 20 });
     expect(BOUNDS.kitchen_rush).toEqual({ capS: 180, maxScore: 9000, perSecond: 50, minS: 20 });
-    expect(BOUNDS.tray_runner).toEqual({ capS: 180, maxScore: 5400, perSecond: 30, minS: 10 });
-    expect(BOUNDS.carrom).toEqual({ capS: 300, maxScore: null, perSecond: null, minS: 20 });
+    expect(BOUNDS.double_up).toEqual({ capS: 180, maxScore: 30000, perSecond: 160, minS: 10 });
     // a game cannot be shorter than its minimum nor longer than its cap
     for (const b of Object.values(BOUNDS)) expect(b.minS).toBeLessThan(b.capS);
   });
@@ -109,6 +117,70 @@ describe("nextBreakStart", () => {
   });
 });
 
+describe("breakEndsAt — when the running break closes (look, T4)", () => {
+  const iso = (d: Date | null) => d?.toISOString() ?? null;
+  const at = (d: Date) => iso(d);
+  it("a plain window closes at its `to`, the same day", () => {
+    const b = [win([1, 2, 3, 4, 5], "15:00", "17:00")];
+    expect(iso(breakEndsAt(b, ist(1, 15, 0)))).toBe(at(ist(1, 17, 0)));    // from is inclusive
+    expect(iso(breakEndsAt(b, ist(3, 16, 59)))).toBe(at(ist(3, 17, 0)));
+    expect(breakEndsAt(b, ist(1, 17, 0))).toBeNull();                       // to is exclusive
+    expect(breakEndsAt(b, ist(1, 14, 59))).toBeNull();
+    expect(breakEndsAt(b, ist(6, 15, 30))).toBeNull();                      // Saturday is not ticked
+  });
+  it("a window past midnight: the evening closes tomorrow, the small hours close today", () => {
+    const b = [win([5], "22:00", "01:00")];    // Friday 22:00 to Saturday 01:00
+    expect(iso(breakEndsAt(b, ist(5, 22, 0)))).toBe(at(ist(6, 1, 0)));
+    expect(iso(breakEndsAt(b, ist(5, 23, 30)))).toBe(at(ist(6, 1, 0)));
+    expect(iso(breakEndsAt(b, ist(6, 0, 0)))).toBe(at(ist(6, 1, 0)));
+    expect(iso(breakEndsAt(b, ist(6, 0, 59)))).toBe(at(ist(6, 1, 0)));
+    expect(breakEndsAt(b, ist(6, 1, 0))).toBeNull();
+    expect(breakEndsAt(b, ist(5, 0, 30))).toBeNull();                       // Friday's small hours belong to Thursday
+    expect(breakEndsAt(b, ist(6, 22, 30))).toBeNull();                      // Saturday evening is not ticked
+    // the week wraps: Sunday evening closes on Monday
+    expect(iso(breakEndsAt([win([7], "23:00", "02:00")], ist(7, 23, 30)))).toBe(at(ist(8, 2, 0)));
+  });
+  it("from = to is no window; windows that do not read are no window; none is null", () => {
+    expect(breakEndsAt([win(ALL, "15:00", "15:00")], ist(1, 15, 0))).toBeNull();
+    expect(breakEndsAt([win(ALL, "3pm", "5pm")], ist(1, 15, 30))).toBeNull();
+    expect(breakEndsAt([], ist(1, 15, 30))).toBeNull();
+    expect(breakEndsAt(null, ist(1, 15, 30))).toBeNull();
+    expect(breakEndsAt(undefined, ist(1, 15, 30))).toBeNull();
+    expect(breakEndsAt([win(ALL, "15:00", "17:00")], new Date("nope"))).toBeNull();
+    // an unreadable window beside a good one does not spoil it
+    expect(iso(breakEndsAt([win(ALL, "3pm", "5pm"), win(ALL, "15:00", "17:00")], ist(2, 16, 0)))).toBe(at(ist(2, 17, 0)));
+  });
+  it("overlapping windows: the latest end among those that hold the moment", () => {
+    const b = [win(ALL, "15:00", "17:00"), win([1], "16:00", "18:00")];
+    expect(iso(breakEndsAt(b, ist(1, 15, 30)))).toBe(at(ist(1, 18, 0)));    // only the first holds it, but the second is running when it ends
+    expect(iso(breakEndsAt(b, ist(1, 16, 30)))).toBe(at(ist(1, 18, 0)));    // both hold it: the later end
+    expect(iso(breakEndsAt([win(ALL, "15:00", "17:30"), win(ALL, "16:00", "17:00")], ist(1, 16, 30)))).toBe(at(ist(1, 17, 30)));   // the longer one, whichever is listed first
+    expect(iso(breakEndsAt(b, ist(1, 17, 30)))).toBe(at(ist(1, 18, 0)));    // only the second
+    expect(iso(breakEndsAt(b, ist(2, 16, 30)))).toBe(at(ist(2, 17, 0)));    // the second is Monday's
+  });
+  it("back-to-back windows run on to the last one's end", () => {
+    const b = [win(ALL, "15:00", "17:00"), win(ALL, "17:00", "19:00"), win(ALL, "19:00", "20:00")];
+    expect(iso(breakEndsAt(b, ist(2, 16, 0)))).toBe(at(ist(2, 20, 0)));
+    expect(iso(breakEndsAt(b, ist(2, 19, 59)))).toBe(at(ist(2, 20, 0)));
+    expect(breakEndsAt(b, ist(2, 20, 0))).toBeNull();
+    // a window that starts in a gap is not joined to the one before it
+    expect(iso(breakEndsAt([win(ALL, "15:00", "17:00"), win(ALL, "17:01", "18:00")], ist(2, 16, 0)))).toBe(at(ist(2, 17, 0)));
+    // an overnight window continues into the next day's own window
+    expect(iso(breakEndsAt([win([1], "22:00", "00:00"), win([2], "00:00", "01:00")], ist(1, 22, 30)))).toBe(at(ist(2, 1, 0)));
+  });
+  it("a chain that never stops has no closing time", () => {
+    expect(breakEndsAt([win(ALL, "00:00", "12:00"), win(ALL, "12:00", "00:00")], ist(3, 9, 0))).toBeNull();
+  });
+  it("what it returns is a moment inBreak agrees is the end (a minute before: in; at it: out)", () => {
+    for (const a of [ist(1, 15, 0), ist(3, 16, 30), ist(5, 16, 59)]) {
+      const e = breakEndsAt(DEFAULT_SETTINGS.breaks, a)!;
+      expect(e.getTime()).toBeGreaterThan(a.getTime());
+      expect(inBreak(DEFAULT_SETTINGS.breaks, new Date(e.getTime() - 60000))).toBe(true);
+      expect(inBreak(DEFAULT_SETTINGS.breaks, e)).toBe(false);
+    }
+  });
+});
+
 describe("validateSettings", () => {
   const good = (): Settings => ({ ...DEFAULT_SETTINGS, games: [...DEFAULT_SETTINGS.games], breaks: DEFAULT_SETTINGS.breaks.map((w) => ({ ...w, days: [...w.days] })), music_loops: [] });
   const bad = (patch: Record<string, unknown>) => validateSettings({ ...good(), ...patch });
@@ -140,12 +212,17 @@ describe("validateSettings", () => {
     for (const v of [1, 5, 30, "10"]) expect(bad({ lock_minutes: v }).ok).toBe(true);
     for (const v of [0, 31, 2.5, "", "abc"]) expect(err({ lock_minutes: v }), String(v)).toMatch(/lock the games/);
   });
-  it("games: a subset of the five, at least one, kept in the usual order", () => {
-    const r = bad({ games: ["carrom", "menu_master", "carrom"] });
-    expect(r.ok && r.value.games).toEqual(["menu_master", "carrom"]);
+  it("games: a subset of the three, at least one, kept in the usual order", () => {
+    const r = bad({ games: ["double_up", "menu_master", "double_up"] });
+    expect(r.ok && r.value.games).toEqual(["menu_master", "double_up"]);
     expect(err({ games: [] })).toMatch(/at least one game/);
     expect(err({ games: ["chess"] })).toMatch(/A game is one of/);
-    expect(err({ games: "carrom" })).toMatch(/A game is one of/);
+    expect(err({ games: "double_up" })).toMatch(/A game is one of/);
+  });
+  it("a retired game cannot be saved: the save path refuses it, in words that name only the three", () => {
+    const e = err({ games: ["tray_runner"] });
+    expect(e).toMatch(/A game is one of Menu Master, Kitchen Rush or Double Up\./);
+    expect(err({ games: ["menu_master", "tray_runner"] })).toBe(e);
   });
   it("break mode is windows or any; flags are on or off", () => {
     expect(bad({ break_mode: "any" }).ok).toBe(true);
@@ -190,7 +267,30 @@ describe("validateSettings", () => {
   });
   it("asSettings keeps what reads and defaults what does not", () => {
     expect(asSettings(null)).toEqual(DEFAULT_SETTINGS);
-    expect(asSettings({ daily_minutes: 30, lock_minutes: "lots", games: ["carrom"], prize: "A cake" })).toEqual({ ...DEFAULT_SETTINGS, daily_minutes: 30, games: ["carrom"], prize: "A cake" });
+    expect(asSettings({ daily_minutes: 30, lock_minutes: "lots", games: ["double_up"], prize: "A cake" })).toEqual({ ...DEFAULT_SETTINGS, daily_minutes: 30, games: ["double_up"], prize: "A cake" });
+  });
+  it("asSettings drops a retired game and keeps the owner's other choices (not 'all the games')", () => {
+    const s = asSettings({ games: ["menu_master", "tray_runner"], daily_minutes: 20 });
+    expect(s.games).toEqual(["menu_master"]);
+    expect(s.daily_minutes).toBe(20);
+    expect(asSettings({ games: [...GAME_KEYS, "tray_runner"] }).games).toEqual([...GAME_KEYS]);   // the old default list of five
+    expect(asSettings({ games: ["tray_runner", "kitchen_rush", "double_up"], prize: "A cake" })).toEqual({ ...DEFAULT_SETTINGS, games: ["kitchen_rush", "double_up"], prize: "A cake" });
+    // the four-game list saved before 2026-12-18 loses Super Over and Carrom and keeps the owner's other choices
+    expect(asSettings({ games: ["menu_master", "super_over", "kitchen_rush", "carrom"] }).games).toEqual(["menu_master", "kitchen_rush"]);
+    // a list that held only Super Over and Carrom stays empty (no game on), like Tray Runner's
+    expect(asSettings({ games: ["super_over", "carrom"] }).games).toEqual([]);
+  });
+  it("asSettings: a list that held only the retired game stays empty — no game is on, it does not fall back to all three", () => {
+    const s = asSettings({ games: ["tray_runner"], daily_minutes: 20 });
+    expect(s.games).toEqual([]);
+    expect(s.daily_minutes).toBe(20);
+    expect(asSettings({ games: ["tray_runner", "tray_runner"] }).games).toEqual([]);
+    // the input is not changed
+    const input = { games: ["tray_runner"] }; asSettings(input); expect(input.games).toEqual(["tray_runner"]);
+    // an empty list that never held the retired game is not read as "none on": it falls back, as before
+    expect(asSettings({ games: [] }).games).toEqual([...GAME_KEYS]);
+    // a bad key next to the retired one is still just a bad key
+    expect(asSettings({ games: ["tray_runner", "chess"] }).games).toEqual([...GAME_KEYS]);
   });
 });
 
@@ -237,12 +337,12 @@ describe("asBoard", () => {
   const raw = {
     me: { id: "u1", name: "Asha", role: "waiter", can_setup: false, can_void: false },
     settings: DEFAULT_SETTINGS, in_break: true, next_break: null, used_s: 120, remaining_s: 780, lock_until: null, lock_kind: null,
-    bests: [{ game: "menu_master", best: 840, today: 700 }, { game: "carrom", best: 12, today: null }], now: "2026-12-14T09:30:00Z",
+    bests: [{ game: "menu_master", best: 840, today: 700 }, { game: "double_up", best: 12, today: null }], now: "2026-12-14T09:30:00Z",
   };
   it("reads a board", () => {
     const b = asBoard(raw)!;
     expect(b.me).toEqual({ id: "u1", name: "Asha", role: "waiter", can_setup: false, can_void: false });
-    expect(b.bests).toEqual([{ game: "menu_master", best: 840, today: 700 }, { game: "carrom", best: 12, today: null }]);
+    expect(b.bests).toEqual([{ game: "menu_master", best: 840, today: 700 }, { game: "double_up", best: 12, today: null }]);
     expect(b.remaining_s).toBe(780);
     expect(b.settings).toEqual(DEFAULT_SETTINGS);
   });
@@ -258,6 +358,14 @@ describe("asBoard", () => {
     expect(b.remaining_s).toBe(0);
     expect(b.used_s).toBe(12);
     expect(asBoard({ ...raw, lock_kind: "kot", lock_until: "2026-12-14T09:35:00Z", me: { ...raw.me, can_setup: true } })).toMatchObject({ lock_kind: "kot", me: { can_setup: true } });
+  });
+  it("drops the best of a game that is not offered (the database still returns a retired game's)", () => {
+    const b = asBoard({ ...raw, bests: [{ game: "super_over", best: 100, today: 50 }, { game: "carrom", best: 9, today: null }, { game: "tray_runner", best: 3000, today: 2000 }, ...raw.bests, { game: "chess", best: 1, today: null }] })!;
+    expect(b.bests).toEqual([{ game: "menu_master", best: 840, today: 700 }, { game: "double_up", best: 12, today: null }]);
+  });
+  it("reads a saved settings list that still names the retired game", () => {
+    const b = asBoard({ ...raw, settings: { ...DEFAULT_SETTINGS, games: ["menu_master", "tray_runner"] } })!;
+    expect(b.settings.games).toEqual(["menu_master"]);
   });
 });
 
@@ -288,4 +396,30 @@ describe("the words", () => {
     expect(sameISTDay("2026-12-14T18:29:00Z", "2026-12-14T00:00:00Z")).toBe(true);    // 23:59 and 05:30, both the 14th in India
     expect(sameISTDay("2026-12-14T18:30:00Z", "2026-12-14T18:29:00Z")).toBe(false);   // midnight in India
   });
+});
+
+/**
+ * The client's BOUNDS are the server's: read them from the migrations, the latest definition of `_corner_game` winning
+ * (0233 defines it, 0244 adds double_up). Every game the corner offers must be in that definition and match it.
+ */
+describe("BOUNDS match the latest _corner_game in the migrations", () => {
+  const dir = resolve(__dirname, "../../../supabase/migrations");
+  const files = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
+  let latest: string | null = null;
+  for (const f of files) {
+    const sql = readFileSync(join(dir, f), "utf8");
+    const m = /create or replace function public\._corner_game\(p_game text\)[\s\S]*?\$\$;/i.exec(sql);
+    if (m) latest = m[0];
+  }
+  const sqlBounds = new Map<string, { cap: number; max: number | null; rate: number | null; min: number }>();
+  for (const m of (latest ?? "").matchAll(/when '(\w+)'\s+then '(\{[^']*\})'::jsonb/g)) sqlBounds.set(m[1], JSON.parse(m[2]));
+
+  it("finds the function", () => { expect(latest).not.toBeNull(); expect(sqlBounds.size).toBeGreaterThan(0); });
+  for (const k of GAME_KEYS) {
+    it(`${k}: capS, maxScore, perSecond and minS are the server's`, () => {
+      const q = sqlBounds.get(k);
+      expect(q, `${k} is in the latest _corner_game`).toBeDefined();
+      expect(BOUNDS[k]).toEqual({ capS: q!.cap, maxScore: q!.max, perSecond: q!.rate, minS: q!.min });
+    });
+  }
 });

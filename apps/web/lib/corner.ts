@@ -10,29 +10,33 @@
 
 /* ───────── the games ───────── */
 
-export const GAME_KEYS = ["menu_master", "super_over", "kitchen_rush", "tray_runner", "carrom"] as const;
+export const GAME_KEYS = ["menu_master", "kitchen_rush", "double_up"] as const;
 export type GameKey = (typeof GAME_KEYS)[number];
 export const isGameKey = (k: unknown): k is GameKey => typeof k === "string" && (GAME_KEYS as readonly string[]).includes(k);
 
+/**
+ * Games that were once offered and are not any more (Tray Runner 2026-12-17; Super Over and Carrom 2026-12-18 — decisions.md). The database still knows these keys on purpose — its check
+ * constraint, `_corner_game`, `corner_settings_save` and the saved defaults are untouched and old rounds stay in `corner_sessions` — so a
+ * saved settings list may still name one. The code strips them where it reads (`asSettings`, `asBoard`, `asScores`); it never shows them.
+ */
+export const RETIRED_GAMES: readonly string[] = ["tray_runner", "super_over", "carrom"];
+const isRetired = (k: unknown): boolean => typeof k === "string" && RETIRED_GAMES.includes(k);
+
 export const GAMES: { key: GameKey; label: string; hint: string }[] = [
-  { key: "menu_master", label: "Menu Master", hint: "Match the dish to its price, as fast as you can" },
-  { key: "super_over", label: "Super Over", hint: "Six balls to hit as many runs as you can" },
-  { key: "kitchen_rush", label: "Kitchen Rush", hint: "Tickets pour in, plate them before they time out" },
-  { key: "tray_runner", label: "Tray Runner", hint: "Carry the tray across the floor without a spill" },
-  { key: "carrom", label: "Carrom", hint: "Pocket your coins before the clock runs out" },
+  { key: "menu_master", label: "Menu Master", hint: "Match dishes to prices" },
+  { key: "kitchen_rush", label: "Kitchen Rush", hint: "Plate the tickets fast" },
+  { key: "double_up", label: "Double Up", hint: "Slide, match, double up" },
 ];
 export const gameLabel = (k: string): string => GAMES.find((g) => g.key === k)?.label ?? k;
 
 /**
  * What a session of each game may last and score — the server's bounds (a score above `maxScore`, above `perSecond` × the seconds
- * played, or from a session shorter than `minS` is refused). `null` = no bound of that kind (Carrom is scored by the server's replay).
+ * played, or from a session shorter than `minS` is refused). `null` = no bound of that kind.
  */
 export const BOUNDS: Record<GameKey, { capS: number; maxScore: number | null; perSecond: number | null; minS: number }> = {
   menu_master: { capS: 180, maxScore: 1500, perSecond: null, minS: 10 },
-  super_over: { capS: 240, maxScore: 150, perSecond: 2, minS: 20 },
   kitchen_rush: { capS: 180, maxScore: 9000, perSecond: 50, minS: 20 },
-  tray_runner: { capS: 180, maxScore: 5400, perSecond: 30, minS: 10 },
-  carrom: { capS: 300, maxScore: null, perSecond: null, minS: 20 },
+  double_up: { capS: 180, maxScore: 30000, perSecond: 160, minS: 10 },
 };
 
 /* ───────── settings ───────── */
@@ -109,10 +113,10 @@ export function validateSettings(input: unknown): Checked<Settings> {
     out[k] = r;
   }
 
-  // which games: a subset of the five, at least one
+  // which games: a subset of the three, at least one
   let games: GameKey[] = d.games;
   if (o.games !== undefined) {
-    if (!Array.isArray(o.games) || o.games.some((g) => !isGameKey(g))) return fail("A game is one of Menu Master, Super Over, Kitchen Rush, Tray Runner or Carrom.");
+    if (!Array.isArray(o.games) || o.games.some((g) => !isGameKey(g))) return fail("A game is one of Menu Master, Kitchen Rush or Double Up.");
     const set = new Set(o.games as string[]);
     games = GAME_KEYS.filter((k) => set.has(k));
     if (!games.length) return fail("Keep at least one game.");
@@ -174,8 +178,26 @@ export function validateSettings(input: unknown): Checked<Settings> {
   };
 }
 
-/** The settings as the database answered, read defensively: anything that does not read falls back to the defaults. */
+/**
+ * The settings as the database answered, read defensively: anything that does not read falls back to the defaults.
+ * A retired game (`RETIRED_GAMES`) in the saved list is dropped first, on this read path only — otherwise the whole list would fail
+ * to read and an owner who had ticked a subset would silently get every game. If the list held nothing else it stays `[]`
+ * (no game is on; the Games tab says so) rather than falling back to all of them. `validateSettings`, the save path, still refuses it.
+ */
 export function asSettings(v: unknown): Settings {
+  const o = (v && typeof v === "object" && !Array.isArray(v) ? v : {}) as Record<string, unknown>;
+  let src: unknown = v;
+  let emptied = false;
+  if (Array.isArray(o.games) && o.games.some(isRetired)) {
+    const kept = o.games.filter((g) => !isRetired(g));
+    if (kept.length) src = { ...o, games: kept };
+    else { const rest = { ...o }; delete rest.games; src = rest; emptied = true; }
+  }
+  const s = readSettings(src);
+  return emptied ? { ...s, games: [] } : s;
+}
+
+function readSettings(v: unknown): Settings {
   const r = validateSettings(v);
   if (r.ok) return r.value;
   // one bad key must not hide the rest: keep each key that reads on its own
@@ -230,7 +252,7 @@ export function asBoard(v: unknown): Board | null {
   if (!me || typeof o.now !== "string" || !Number.isFinite(Date.parse(o.now))) return null;
   const bests: Best[] = (Array.isArray(o.bests) ? o.bests : [])
     .map((b) => (b && typeof b === "object" ? (b as Record<string, unknown>) : null))
-    .filter((b): b is Record<string, unknown> => !!b && typeof b.game === "string")
+    .filter((b): b is Record<string, unknown> => !!b && isGameKey(b.game))   // a retired game's best (the database still returns it) is not shown
     .map((b) => ({ game: String(b.game), best: int0(b.best), today: b.today === null || b.today === undefined ? null : int0(b.today) }));
   return {
     me: { id: String(me.id ?? ""), name: String(me.name ?? ""), role: String(me.role ?? ""), can_setup: me.can_setup === true, can_void: me.can_void === true },
@@ -273,6 +295,44 @@ export function inBreak(breaks: readonly BreakWindow[] | null | undefined, at: D
     if (f < e) return days.includes(dow) && min >= f && min < e;
     return (days.includes(dow) && min >= f) || (days.includes(prev) && min < e);
   });
+}
+
+/**
+ * When the break that holds `at` ends — the "games close at 5:00 pm" line — or null when `at` is in no window. Same rules as `inBreak`
+ * (India time, `from` inclusive, `to` exclusive, a window may pass midnight, from = to or an unreadable window is no window). When several
+ * windows hold `at` the latest end wins, and when another window is running at that moment the break goes on to its end (back-to-back
+ * 3–5 and 5–7 close at 7). A chain that never stops (windows that cover the whole week) has no closing time: null after seven days.
+ */
+export function breakEndsAt(breaks: readonly BreakWindow[] | null | undefined, at: Date): Date | null {
+  if (!Array.isArray(breaks) || Number.isNaN(at.getTime())) return null;
+  /** The end, as an instant, of the latest-ending window that holds `t` — or null. */
+  const endHolding = (t: number): number | null => {
+    const { dow, min } = istClock(new Date(t));
+    const prev = dow === 1 ? 7 : dow - 1;
+    const midnight = Math.floor((t + IST_MS) / DAY_MS) * DAY_MS - IST_MS;   // India's midnight today, as a real instant
+    let best: number | null = null;
+    for (const b of breaks) {
+      if (!b || !readable(b)) continue;
+      const days = b.days.map(Number);
+      const f = toMin(b.from), e = toMin(b.to);
+      let end: number | null = null;
+      if (f < e) { if (days.includes(dow) && min >= f && min < e) end = midnight + e * 60000; }
+      else if (days.includes(dow) && min >= f) end = midnight + DAY_MS + e * 60000;   // the evening part: it ends tomorrow
+      else if (days.includes(prev) && min < e) end = midnight + e * 60000;            // the small hours: it ends today
+      if (end !== null && (best === null || end > best)) best = end;
+    }
+    return best;
+  };
+  const t0 = at.getTime();
+  let end = endHolding(t0);
+  if (end === null) return null;
+  for (let guard = 0; guard < 64; guard++) {
+    if (end - t0 > 7 * DAY_MS) return null;
+    const more = endHolding(end);
+    if (more === null || more <= end) return new Date(end);
+    end = more;
+  }
+  return null;
 }
 
 /** When the next break window starts after `at`, within seven days — or null. (A window already running does not count.) */

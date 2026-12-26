@@ -1,7 +1,10 @@
 "use client";
 import Link from "next/link";
 import { BellRing, ChefHat, HandPlatter, ShoppingBag, type LucideIcon } from "lucide-react";
+import { cn } from "@/components/ui";
 import type { LockKind } from "@/lib/corner";
+import { GameButton, PaperCard, gameButtonClass } from "./hud";
+import s from "./Game.module.css";
 
 const ICON: Record<LockKind, LucideIcon> = { kot: ChefHat, ready: BellRing, call: HandPlatter, online: ShoppingBag };
 const WORDS: Record<LockKind, string> = {
@@ -18,25 +21,24 @@ const OPEN: Record<LockKind, { href: string; label: string }> = {
 };
 
 /**
- * Covers the stage when new work comes in during a round: what came in, that the round is not counted, and one tap to the
- * screen that has it. `kind` is null when the server (not this device) found the work. `onLeave` closes the game first.
+ * Covers the stage when new work comes in during a round (look, T3: a paper card on a dark scrim over the world, under the HUD):
+ * what came in, that the round is not counted, and one tap to the screen that has it. `kind` is null when the server (not this
+ * device) found the work. `onLeave` closes the game first.
  */
 export function LockOverlay({ kind, onBack, onLeave }: { kind: LockKind | null; onBack: () => void; onLeave: () => void }) {
   const Icon = kind ? ICON[kind] : BellRing;
   const open = kind ? OPEN[kind] : { href: "/orders", label: "Open orders" };
   return (
-    <div className="absolute inset-0 z-20 grid place-items-center p-6 bg-[color-mix(in_srgb,var(--color-bg)_88%,transparent)] backdrop-blur-sm" role="alertdialog" aria-live="assertive" aria-label="New work came in" data-lock-overlay={kind ?? "work"}>
-      <div className="w-full max-w-[22rem] min-w-0 text-center space-y-4">
-        <span className="mx-auto h-16 w-16 rounded-2xl grid place-items-center bg-[var(--color-orange-2)] text-[var(--color-orange)]"><Icon size={30} aria-hidden /></span>
+    <div className={cn(s.scrim, s.lockScrim)} role="alertdialog" aria-live="assertive" aria-label="New work came in" data-lock-overlay={kind ?? "work"}>
+      <PaperCard>
+        <span className={s.iconDisc}><Icon size={30} aria-hidden /></span>
         <div className="space-y-1">
-          <h2 className="text-xl font-semibold break-words">{kind ? WORDS[kind] : "New work came in."}</h2>
-          <p className="text-sm text-[var(--color-label-2)]">This round is not counted.</p>
+          <h2 className={cn(s.cardTitle, "break-words")}>{kind ? WORDS[kind] : "New work came in."}</h2>
+          <p className={s.cardText}>This round is not counted.</p>
         </div>
-        <div className="flex flex-col gap-2">
-          <Link href={open.href} onClick={onLeave} className="btn btn-filled !min-h-[44px] w-full inline-flex items-center justify-center" data-lock-open>{open.label}</Link>
-          <button type="button" onClick={onBack} className="btn btn-gray !min-h-[44px] w-full" data-lock-back>Back to games</button>
-        </div>
-      </div>
+        <Link href={open.href} onClick={onLeave} className={gameButtonClass("gold", "lg", s.btnBlock)} data-lock-open>{open.label}</Link>
+        <GameButton tone="soft" size="lg" block onClick={onBack} data-lock-back>Back to games</GameButton>
+      </PaperCard>
     </div>
   );
 }
