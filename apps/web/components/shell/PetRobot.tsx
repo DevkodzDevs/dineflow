@@ -4,9 +4,11 @@ import { usePathname } from "next/navigation";
 import { useFeature } from "@/components/shell/Features";
 import { HEROES, PET_DEFAULT, PET_EVENT, dressForPath, noteSignIn, reactionFor, readPet, signInAllowed, type Outfit, type PetPrefs, type WorkOutfit } from "@/lib/petRobot";
 import { TOAST_EVENT } from "@/components/ui";
-import { IDLE_STATE, idleShowing } from "@/lib/idleScreen";
+import { IDLE_STATE, MADZ_IDLE, idleShowing } from "@/lib/idleScreen";
 import type { PetHost, PetState } from "@/lib/pet-robot/host";
+import { MadzTalk } from "@/components/shell/MadzTalk";
 import type { PetMode } from "@/lib/pet-robot/types";
+import { usePetWeather } from "@/components/shell/usePetWeather";
 
 /** the scene that goes with each work dress (they differ only in where the robot starts along the bottom) */
 const MODE_OF: Record<WorkOutfit, PetMode> = { chef: "kitchen", waiter: "orders", manager: "dashboard", formal: "rooms", staff: "staff" };
@@ -14,6 +16,7 @@ const MODE_OF: Record<WorkOutfit, PetMode> = { chef: "kitchen", waiter: "orders"
 const AWAY = ["/corner/play", "/scan", "/pulse/qr", "/lock", "/voice"];
 const away = (path: string) => AWAY.some((p) => path === p || path.startsWith(p + "/"));
 const HERO_KEY = "df-pet-hero";
+const NONE: string[] = [];
 
 /**
  * The pet robot in the app's frame (the `pet-robot` add-on, 2026-12-23 — lib/petRobot.ts, lib/pet-robot/). Nothing of it
@@ -21,7 +24,8 @@ const HERO_KEY = "df-pet-hero";
  * Appearance or My profile → This device). Then the engine is fetched and started in a worker of its own.
  *
  * It is drawn on a see-through layer that never takes a tap (pointer-events: none), under the phone's tab bar, every menu
- * and every dialog; on the idle screen it comes up over the picture, big, in a hero suit. On Auto its work dress follows the
+ * and every dialog; on its own idle screen (Madz) it comes up big, in a hero suit; over the
+ * four idle pictures it does not show at all (the owner, 2026-12-24) and rests. On Auto its work dress follows the
  * screen (dressForPath); a screen with no job keeps whoever was on duty. If the device cannot draw it, or it stopped
  * three times, it simply is not there for this visit.
  *
@@ -29,7 +33,8 @@ const HERO_KEY = "df-pet-hero";
  * property with the add-on (noteSignIn), only beside the wall (1024 px and wider — on a phone the form is the whole screen),
  * big, in the front-desk dress on Auto, reading along as the login id is typed and looking away from the password.
  */
-export function PetRobot({ place = "app" }: { place?: "app" | "sign-in" }) {
+/** `may`: the screens this person's menu reaches, for Madz (lib/madz/may.ts) */
+export function PetRobot({ place = "app", may }: { place?: "app" | "sign-in"; may?: string[] }) {
   const signIn = place === "sign-in";
   const feature = useFeature("pet-robot");
   const [noted, setNoted] = useState(false);
@@ -37,6 +42,8 @@ export function PetRobot({ place = "app" }: { place?: "app" | "sign-in" }) {
   const allowed = signIn ? noted && wide : feature;
   const [prefs, setPrefs] = useState<PetPrefs>(PET_DEFAULT);
   const [idle, setIdle] = useState(false);
+  /* one of the four idle pictures is up: out of sight, and the drawing paused, until it closes */
+  const [behind, setBehind] = useState(false);
   const [state, setState] = useState<PetState | null>(null);
   const path = usePathname() || "/";
   const box = useRef<HTMLDivElement>(null);
@@ -69,9 +76,10 @@ export function PetRobot({ place = "app" }: { place?: "app" | "sign-in" }) {
       i = (i + 1) % HEROES.length; hero.current = HEROES[i];
       try { localStorage.setItem(HERO_KEY, String(i)); } catch { /* this visit only */ }
     };
-    const onIdle = (e: Event) => { const v = !!(e as CustomEvent<boolean>).detail; if (v) nextHero(); setIdle(v); };
+    const show = (v: boolean) => { const own = v && document.querySelector<HTMLElement>("[data-idle-screen]")?.dataset.idleScreen === MADZ_IDLE.key; if (own) nextHero(); setIdle(own); setBehind(v && !own); };
+    const onIdle = (e: Event) => show(!!(e as CustomEvent<boolean>).detail);
     if (signIn) return;
-    if (idleShowing()) { nextHero(); setIdle(true); }
+    if (idleShowing()) show(true);
     window.addEventListener(IDLE_STATE, onIdle);
     return () => window.removeEventListener(IDLE_STATE, onIdle);
   }, [signIn]);
@@ -97,7 +105,7 @@ export function PetRobot({ place = "app" }: { place?: "app" | "sign-in" }) {
   if (work) lastWork.current = work;
   const mode: PetMode = signIn ? "sign-in" : idle ? "idle" : path === "/settings" || path.startsWith("/settings/") ? "settings" : MODE_OF[lastWork.current];
   const outfit: Outfit = prefs.dress !== "auto" ? prefs.dress : signIn ? "formal" : idle ? hero.current : lastWork.current;
-  const hidden = !signIn && !idle && away(path);
+  const hidden = !signIn && !idle && (behind || away(path));
 
   /* start it when it is wanted, stop it (and free everything) when it is not */
   const latest = useRef({ mode, outfit, size: prefs.size, pace: prefs.pace });
@@ -120,7 +128,11 @@ export function PetRobot({ place = "app" }: { place?: "app" | "sign-in" }) {
   useEffect(() => { host.current?.pace(prefs.pace); }, [prefs.pace, state]);
   useEffect(() => { host.current?.pause(hidden); }, [hidden, state]);
 
+  /* the weather over the property (the pet-weather add-on): never on the sign-in page, never while the robot is out of sight */
+  usePetWeather(host, on && !signIn && !hidden && prefs.weather && state === "ready", idle);
+
   if (!on || state === "failed" || state === "resting") return null;
-  return <div ref={box} aria-hidden data-pet-robot={state ?? "starting"} data-pet-mode={mode} data-pet-outfit={outfit}
-    className="pointer-events-none fixed inset-0 h-[100dvh] w-screen" style={{ zIndex: idle ? 9996 : signIn ? 1 : 29, visibility: hidden ? "hidden" : undefined }} />;
+  /* Madz (lib/madz/): double-tap the robot on a work screen and it listens — not on the sign-in page, not on the idle screen (a tap there goes back) */
+  return <>{!signIn && !idle && !hidden && state === "ready" && <MadzTalk host={host} may={may ?? NONE} />}<div ref={box} aria-hidden data-pet-robot={state ?? "starting"} data-pet-mode={mode} data-pet-outfit={outfit}
+    className="pointer-events-none fixed inset-0 h-[100dvh] w-screen" style={{ zIndex: idle ? 9996 : signIn ? 1 : 29, visibility: hidden ? "hidden" : undefined }} /></>;
 }

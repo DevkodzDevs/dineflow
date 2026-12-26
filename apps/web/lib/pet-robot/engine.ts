@@ -18,6 +18,8 @@ import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js"
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import type { Outfit } from "@/lib/petRobot";
+import type { Sky } from "@/lib/weather/sky";
+import { makeWeather } from "./weather";
 import type { EnginePort, PetEnv, PetMode, Perch, Look, ToEngine, ReactKind, PetStats } from "./types";
 
 const inWorker = typeof document === "undefined";
@@ -33,6 +35,9 @@ type Mode = {
 type FlameMesh = THREE.Mesh<THREE.CylinderGeometry, THREE.ShaderMaterial>;
 type Jet = { g: THREE.Group; fl: THREE.Group; noz: THREE.Group; outerF: FlameMesh; core: FlameMesh; glow: THREE.Sprite; seed: number; acc: number; last: THREE.Vector3 | null; lean: THREE.Vector3; burst: number };
 
+type Bone = { o: THREE.Object3D; q: THREE.Quaternion; p: THREE.Vector3 };
+/** the joints the sleeping pose turns */
+const BONES = ["Hips", "Hip_L", "Hip_R", "Knee_L", "Knee_R", "Shoulder_L", "Shoulder_R"];
 /** the parts each outfit file measures once: kept beside the file, not on it */
 const restOf = new WeakMap<GLTF, Rest>(), cullOf = new WeakMap<GLTF, THREE.Mesh[]>();
 const textures = (mat: THREE.Material): THREE.Texture[] => {
@@ -74,13 +79,13 @@ function workerDecoder() {
     as soon as the module loads, which on the page's thread the CSP refuses (a logged error), so this file never imports it. */
 export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
   /* what the page has told it */
-  const S: PetEnv & { hold: number; look: Look; lid: boolean; rects: Float32Array; perches: Perch[] } = {
-    mode: "orders", want: "waiter", psize: "small", pace: "normal", pet: true, vis: true, W: 800, H: 500, dpr: 1, pad: 0, reduce: false, files: {}, low: false,
-    hold: 0, look: null, lid: false, rects: new Float32Array(0), perches: [],
+  const S: PetEnv & { hold: number; look: Look; lid: boolean; rects: Float32Array; perches: Perch[]; roofs: Perch[] } = {
+    mode: "orders", want: "waiter", psize: "small", pace: "normal", pet: true, vis: true, W: 800, H: 500, dpr: 1, pad: 0, left: 0, right: 0, reduce: false, files: {}, low: false,
+    hold: 0, look: null, lid: false, rects: new Float32Array(0), perches: [], roofs: [],
   };
-  let said = "", labelled = "";
-  type Api = { react: (k: ReactKind, x: number, y: number, l?: string) => void; mode: (k: PetMode) => void; enter: () => void; resize: () => void; pace: () => void;
-    wear: (o: Outfit, why?: string) => void; perform: (n: string) => void; ptr: (m: Extract<ToEngine, { t: "ptr" }>) => void; key: () => void; loop: () => void;
+  let said = "", labelled = "", listening = false, skyNow: Sky = "off", skyLight = false;
+  type Api = { weather: (k: Sky, l: boolean) => void; react: (k: ReactKind, x: number, y: number, l?: string) => void; mode: (k: PetMode) => void; enter: () => void; resize: (force?: boolean) => void; pace: () => void;
+    wear: (o: Outfit, why?: string) => void; perform: (n: string) => void; visit: (x: number, y: number, id: number, l: string) => void; listen: (on: boolean) => void; ptr: (m: Extract<ToEngine, { t: "ptr" }>) => void; key: () => void; loop: () => void;
     stats: () => PetStats; kill: () => void; lose: () => void };
   let E: Api | null = null, unpacker: ReturnType<typeof workerDecoder> | null = null;
   const say = (t: string) => { if (t && t !== said) { said = t; port.post({ t: "say", s: t }); } };
@@ -89,9 +94,10 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
   port.on = (m) => {
     switch (m.t) {
       case "init": return init(m.canvas, m.s);
-      case "dom": S.rects = m.rects; S.perches = m.perches; return;
+      case "dom": S.rects = m.rects; S.perches = m.perches; S.roofs = m.roofs || []; return;
+      case "slide": for (const p of S.roofs) p.y += m.dy; return;
       case "look": S.look = m.v; S.lid = m.lid; return;
-      case "view": S.W = m.W; S.H = m.H; S.dpr = m.dpr; S.pad = m.pad; E?.resize(); return;
+      case "view": S.W = m.W; S.H = m.H; S.dpr = m.dpr; S.pad = m.pad; S.left = m.left; S.right = m.right; E?.resize(m.force); return;
       case "vis": S.vis = m.v; E?.loop(); return;
       case "pet": S.pet = m.on; if (E) { if (m.on) E.enter(); E.loop(); } return;
       case "mode": S.mode = m.k; E?.mode(m.k); return;
@@ -100,8 +106,11 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
       case "pace": S.pace = m.v; E?.pace(); return;
       case "react": E?.react(m.kind, m.x, m.y, m.label); return;
       case "perform": E?.perform(m.name); return;
+      case "visit": if (E) E.visit(m.x, m.y, m.id, m.label); else port.post({ t: "arrived", id: m.id }); return;
+      case "listen": listening = m.on; E?.listen(m.on); return;
       case "ptr": E?.ptr(m); return;
       case "key": E?.key(); return;
+      case "weather": skyNow = m.k; skyLight = m.light; E?.weather(m.k, m.light); return;
       case "stats": port.post({ t: "stats", ...(E ? E.stats() : { st: "loading" as const }) }); return;
       /* the page asks it to step aside for a moment (a tap, a key, a busy app): nothing is updated or drawn until then */
       case "yield": S.hold = Math.max(S.hold, performance.now() + m.ms); return;
@@ -122,7 +131,7 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
     const scene = new THREE.Scene();
     const pm = new THREE.PMREMGenerator(renderer);
     scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose();
-    scene.add(new THREE.HemisphereLight(0xfff4e0, 0x1a1f28, 0.5));
+    const hemi = new THREE.HemisphereLight(0xfff4e0, 0x1a1f28, 0.5); scene.add(hemi);
     const keyL = new THREE.DirectionalLight(0xffffff, 1.5); keyL.position.set(-1.2, 2, 3); scene.add(keyL);
     const rim = new THREE.DirectionalLight(0xffcf86, 1.3); rim.position.set(2.5, 1.5, -2); scene.add(rim);
     scene.matrixWorldAutoUpdate = false; /* updated once a frame by the frame loop, before the hidden parts are skipped */
@@ -340,8 +349,11 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
       const sh = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshBasicMaterial({ map: canvasTex(128, 128, (x) => { const r = x.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, "rgba(0,0,0,.55)"); r.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = r; x.fillRect(0, 0, 128, 128); }), transparent: true, depthWrite: false }));
       sh.rotation.x = -Math.PI / 2; sh.position.y = 0.005; sh.renderOrder = -1; outer.add(sh);
       const qLook = new THREE.Quaternion(), eLook = new THREE.Euler(0, 0, 0, "YXZ");
+      let moved = false;
+      let WX: ReturnType<typeof makeWeather> | null = null;
       let shrink: THREE.Mesh[] = [], root: THREE.Object3D | null = null, mixer: THREE.AnimationMixer | null = null, acts: Record<string, THREE.AnimationAction> = {};
       let neck: THREE.Object3D | null = null, neckQ0 = new THREE.Quaternion(), eyes: THREE.Object3D[] = [], eyeP0: THREE.Vector3[] = [];
+      let bones: Record<string, Bone> = {};
       let jets: ReturnType<typeof boosters> | null = null, MH = 1, wearing: Outfit = o0;
       let curA: THREE.AnimationAction | null = null, curName = "Standing", onDone: (() => void) | null = null;
       /* body height without the chef hat or cap, so every outfit stands the same size */
@@ -372,9 +384,10 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
         g.animations.forEach((c) => { acts[c.name] = mx.clipAction(c); });
         mx.addEventListener("finished", (e) => { if (e.action === curA && onDone) { const d = onDone; onDone = null; d(); } });
         neck = N("Neck") || null; eyes = [N("Eye_L"), N("Eye_R")].filter((e): e is THREE.Object3D => !!e); neckQ0 = u.neck; eyeP0 = u.eyes;
+        bones = {}; for (const k of BONES) { const o = N(k); if (o) bones[k] = { o, q: o.quaternion.clone(), p: o.position.clone() }; } moved = false;
         /* the parts a move can shrink to nothing: listed once per outfit, skipped while they are too small to see */
         let cl = cullOf.get(g); if (!cl) { cl = listShrinkable(r); cullOf.set(g, cl); } shrink = cl;
-        jets = boosters(N);
+        jets = boosters(N); WX?.dress(N, inner, MH);
         curA = null; onDone = null; play(curName);
       }
       function play(name: string, o: { reps?: number; restart?: boolean; speed?: number; fade?: number; done?: (() => void) | null } = {}) {
@@ -386,6 +399,31 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
         a.setEffectiveWeight(1); a.play();
         if (curA && curA !== a) a.crossFadeFrom(curA, o.fade ?? 0.3, false);
         curA = a; onDone = o.reps ? (o.done || null) : null;
+      }
+      /* asleep it lies down or sits (2026-12-25, the owner: "it must never sleep standing"). The model has a sleepy clip but no
+         lying one, so while that clip plays the body is laid on its side with the knees drawn up, or sat down with the legs
+         out (over the edge, on a card), and stood up again as it wakes. The clip's own values are put back before each
+         update: a clip writes only what changed, so without that every frame's turn would add to the last. */
+      const nap = { k: 0, how: "lie" as "lie" | "sit", side: 1, perch: false }, qA = new THREE.Quaternion(), eA = new THREE.Euler();
+      const unpose = () => { if (!moved) return; moved = false; for (const k in bones) { const b = bones[k]; b.o.quaternion.copy(b.q); b.o.position.copy(b.p); } };
+      const bend = (k: string, x: number, y: number, z: number, w: number) => { const b = bones[k]; if (b) b.o.quaternion.slerp(qA.setFromEuler(eA.set(x, y, z)), w); };
+      function repose(dt: number) {
+        const sitting = !!WX?.sit && R.st === "idle", asleep = (curName === "Sleepy" || sitting) && !S.reduce;
+        if (asleep && nap.k < 0.02) { nap.perch = !!R.perch && !onFloor(); nap.how = nap.perch || sitting || Math.random() < 0.35 ? "sit" : "lie"; nap.side = R.x > W() / 2 ? 1 : -1; }
+        nap.k += ((asleep ? 1 : 0) - nap.k) * ease(dt * (asleep ? 3 : 8));
+        if (nap.k < 0.004) { nap.k = 0; return; }
+        moved = true; for (const k in bones) { const b = bones[k]; b.q.copy(b.o.quaternion); b.p.copy(b.o.position); }
+        const w = nap.k, s = nap.side, hips = bones.Hips; if (!hips) return;
+        const y0 = hips.p.y;
+        if (nap.how === "lie") {
+          bend("Hips", 0, 0, s * 1.36, w); hips.o.position.y = y0 + (0.87 - y0) * w; hips.o.position.x = hips.p.x + s * 0.45 * w;
+          bend("Hip_L", -1.0, 0, 0, w); bend("Hip_R", -0.75, 0, 0, w); bend("Knee_L", 1.35, 0, 0, w); bend("Knee_R", 1.1, 0, 0, w);
+          bend(s > 0 ? "Shoulder_L" : "Shoulder_R", -1.1, 0, 0, w);
+        } else {
+          hips.o.position.y = y0 + ((nap.perch ? 0.27 : 0.52) - y0) * w; bend("Hips", 0.06, 0, 0, w);
+          bend("Hip_L", -1.42, 0.12, 0, w); bend("Hip_R", -1.42, -0.12, 0, w);
+          const kn = nap.perch ? 1.35 : 0.12; bend("Knee_L", kn, 0, 0, w); bend("Knee_R", kn, 0, 0, w);
+        }
       }
       wear(g0, o0);
 
@@ -409,15 +447,16 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
         "sign-in": { size: (W, H) => H * 0.6, floor: (W, H) => H * 0.95, xr: (W) => [W * 0.14, W * 0.36], air: (W, H, h) => ({ x0: W * 0.16, x1: W * 0.34, y0: h + H * 0.03, y1: H * 0.8 }),
           walk: 0.16, fly: 0.45, nap: 90, acts: { walk: 2, hover: 1.2, wave: 2, think: 1.5, wink: 1.5, scan: 2, happy: 1, jump: 0.6, spin: 0.6, stay: 0.6 },
           enter: ["Waving", 2, "Waving hello"], wander: "Keeping you company", label: () => "Big · 60% of the screen", login: true, start: 0.26 },
-        idle: { size: (W, H) => H * 0.52, floor: (W, H) => H * 0.95, xr: (W) => [W * 0.3, W * 0.8], air: (W, H, h) => ({ x0: W * 0.5, x1: W * 0.82, y0: h + H * 0.03, y1: H * 0.8 }),
+        idle: { size: (W, H) => H * 0.46, floor: (W, H) => H * 0.95, xr: (W) => [W * 0.3, W * 0.8], air: (W, H, h) => ({ x0: W * 0.5, x1: W * 0.82, y0: h + H * 0.03, y1: H * 0.8 }),
           walk: 0.18, fly: 0.45, nap: 70, acts: { walk: 2, hover: 2, dance: 2.5, wave: 1, wink: 1, jump: 1, happy: 1, excited: 1, scan: 1, think: 0.6, spin: 1, showoff: 1.5, stay: 0.5 },
-          enter: ["Dancing", 2, "Dancing on the idle screen"], wander: "Strolling across the idle screen", label: () => "Big · 52% of the screen", start: 0.62 },
+          enter: ["Dancing", 2, "Dancing on the idle screen"], wander: "Strolling across the idle screen", label: () => "Big · 46% of the screen", start: 0.62 },
       };
       const LINES: Record<string, string> = { Wink: "Winking at you", Waving: "Waving hello", Thinking: "Thinking", Happy: "Feeling happy", Dancing: "Dancing", Flying: "Flying about", Excited: "Excited", Pointing: "Pointing", Surprised: "Surprised", Jumping: "Jumping", Sleepy: "Sleepy", Running: "Running", Walking: "Walking", Landing: "Landing", "Motion sequence": "Showing off", Standing: "Standing", Default: "Standing" };
 
       /* R: where it is and what it is doing. v: walking speed; F: the flight in progress; D: the drift of a hover */
       const R = { x: 0, y: 0, yaw: 0, h: 80, st: "idle", t: 2, tx: 0, ty: 0, kind: "", dest: "", run: false, perch: "", ly: 0, lp: 0, look: null as Pt | null, lookUntil: 0,
-        scan: [] as (Pt & { t: number })[], queued: null as { name: string; msg?: string } | null, still: 0, v: 0, vx: 0, vy: 0, spin: 0 };
+        scan: [] as (Pt & { t: number })[], queued: null as { name: string; msg?: string } | null, still: 0, v: 0, vx: 0, vy: 0, spin: 0,
+        errand: null as { id: number; label: string } | null, tilt: 0 };
       const D = { x: 0, y: 0, ph: 0 };
       let F: { x0: number; y0: number; x1: number; y1: number; x2: number; y2: number; x3: number; y3: number; t: number; T: number } | null = null, bank = 0;
       let M: Mode = MODES.orders, P: Pt | null = null, lastMove = 0, lastIn = performance.now();
@@ -436,6 +475,8 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
         if (kind === "floor" && onFloor() && R.st !== "fly" && R.st !== "hover") {
           if (R.st !== "walk") R.v = 0;
           R.st = "walk"; play(run ? "Running" : "Walking", { speed: run ? 1.15 : 1.3, fade: 0.25 });
+        } else if (R.errand && onFloor() && grounded() && Math.abs(p.y - fy()) < R.h * 0.6 && Math.abs(p.x - R.x) < R.h * 4.5) {
+          R.st = "walk"; R.v = 0; R.ty = fy(); R.run = true; play("Running", { speed: 1.7, fade: 0.15 });   // close by: it runs there
         } else fly();
         if (why) say(why);
       }
@@ -446,20 +487,42 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
         const lift = Math.min(H() * 0.22, d * 0.3 + R.h * 0.35), top = R.h * 1.05;
         const cy = (y: number) => Math.max(top, y);
         F = { x0, y0, x1: x0 + (x3 - x0) * 0.12, y1: cy(Math.min(y0, y3) - lift), x2: x3 - (x3 - x0) * 0.12, y2: cy(Math.min(y0, y3) - lift * 0.75), x3, y3, t: 0, T: 1 };
-        F.T = clamp((d + lift * 1.4) / (M.fly * R.h), 0.9, 4.5);
+        F.T = R.errand ? clamp((d + lift * 1.4) / (M.fly * 2.6 * R.h), 0.6, 1.7) : clamp((d + lift * 1.4) / (M.fly * R.h), 0.9, 4.5);   // someone is waiting for the button
         if (R.st !== "fly") play("Flying", { fade: 0.35 });
         R.st = "fly"; R.perch = "";
       }
       const bez = (a: number, b: number, c: number, d: number, u: number) => { const v = 1 - u; return v * v * v * a + 3 * v * v * u * b + 3 * v * u * u * c + u * u * u * d; };
       function arrive() {
-        if (R.st === "walk") { if (R.queued) return doQueued(); return stand(undefined, M.login ? "Keeping you company" : "Watching the screen"); }
+        if (R.st === "walk") { if (R.errand) return pressIt(); if (R.queued) return doQueued(); return stand(undefined, M.login ? "Keeping you company" : "Watching the screen"); }
         F = null;
+        if (R.errand) { R.perch = R.dest; return pressIt(); }
         if (R.kind === "hover") { R.st = "hover"; R.t = rnd(2, 4.5) * Math.min(1.3, Math.max(0.7, PF())); D.ph = Math.random() * 6; say("Flying about"); return; }
         R.perch = R.kind === "perch" ? R.dest || "a card" : "";
         /* touch down: a short landing, then on with the day */
-        const then = () => { if (R.queued) return doQueued(); stand(rnd(0.8, 2), R.perch ? "Sitting on " + R.perch : "Landed on the floor"); };
+        const then = () => {
+          if (R.queued) return doQueued(); stand(rnd(0.8, 2), R.perch ? "Sitting on " + R.perch : "Landed on the floor");
+        };
         R.st = "act"; play("Landing", { reps: 1, restart: true, speed: 2.2, fade: 0.2, done: then });
         say(R.perch ? "Landing on " + R.perch : "Landing");
+      }
+      /* the press (2026-12-25, the owner: "different, creative ways of clicking"): never the same way twice running. `at` is how far
+         into the move the button goes down — the page presses it then, so the move and the button read as one. */
+      const PRESSES: { clip: string; speed: number; at: number; spin?: number; line: string }[] = [
+        { clip: "Pointing", speed: 1.3, at: 260, line: "Pressing " },
+        { clip: "Jumping", speed: 1.5, at: 520, line: "Jumping on " },
+        { clip: "Landing", speed: 1.6, at: 140, line: "Stamping on " },
+        { clip: "Happy", speed: 1.3, at: 420, spin: 0.6, line: "A spin, and pressing " },
+        { clip: "Excited", speed: 1.4, at: 320, line: "Pressing with both hands: " },
+        { clip: "Wink", speed: 1.3, at: 300, line: "A wink, and pressing " },
+      ];
+      let lastPress = -1;
+      function pressIt() {
+        const e = R.errand; if (!e) return stand(1);
+        R.errand = null;
+        let i = Math.floor(Math.random() * PRESSES.length); if (i === lastPress) i = (i + 1) % PRESSES.length; lastPress = i;
+        const p = PRESSES[i]; R.spin = p.spin ? 1.2 : 0;
+        setTimeout(() => port.post({ t: "arrived", id: e.id }), p.at);
+        perform(p.clip, 1, p.line + e.label, () => stand(rnd(2, 3)), p.speed);
       }
       function doQueued() { const q = R.queued!; R.queued = null; perform(q.name, loopy(q.name) ? 2 : 1, q.msg || LINES[q.name]); }
 
@@ -482,8 +545,27 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
         if (away) return pool.reduce((a, c) => (Math.hypot(c.x - away.x, c.y - away.y) > Math.hypot(a.x - away.x, a.y - away.y) ? c : a));
         return pool[Math.floor(Math.random() * pool.length)];
       }
+      /** the part of the floor it uses: the ends of the bar it lives on, and not behind the round buttons in the corner */
+      function span(): [number, number] {
+        const [a, b] = M.xr(W(), H(), R.h); if (!M.perch) return [a, b];
+        const x0 = Math.max(a, S.left + R.h * 0.4), x1 = Math.min(b, W() - S.right - R.h * 0.4);
+        return x1 - x0 > R.h ? [x0, x1] : [a, b];
+      }
+      /** the floor rose or sank under it (a bar came or went): it hops to the new one, awake, and is pleased about it. In the
+          air, it lands there instead. On a card clear of the bar, or on an errand for Madz: nothing to do. */
+      function refloor(was: number) {
+        const y = fy(), up = y < was, late = R.y > y + 1; if (Math.abs(R.y - y) < 2) return;
+        if (S.reduce) { if (late || Math.abs(R.y - was) < 2) { const [x0, x1] = span(); R.y = y; R.x = clamp(R.x, x0, x1); R.perch = ""; } return; }
+        if (R.errand) return;
+        const [x0, x1] = span();
+        if (R.st === "fly") { if (R.kind === "floor" || R.ty > y) goTo({ x: clamp(R.tx, x0, x1), y }, "floor"); return; }
+        if (!late && Math.abs(R.y - was) >= 2) return;
+        lastIn = performance.now(); R.spin = 0; R.scan = [];
+        if (up && !listening && !R.queued) R.queued = { name: ["Waving", "Happy", "Dancing", "Excited"][Math.floor(Math.random() * 4)], msg: "Up on the bar" };
+        goTo({ x: clamp(R.x + rnd(-1, 1) * R.h, x0, x1), y }, "floor", up ? "Hopping up onto the bar" : "Hopping back down");
+      }
       function floorSpot(away: Pt | null, farFrom?: boolean) {
-        const [x0, x1] = M.xr(W(), H(), R.h), y = fy(), c: Spot[] = [];
+        const [x0, x1] = span(), y = fy(), c: Spot[] = [];
         for (let i = 0; i < 10; i++) c.push({ x: rnd(x0, x1), y });
         if (farFrom) { const f = c.filter((p) => Math.abs(p.x - R.x) > (x1 - x0) * 0.35); if (f.length) return pickClear(f, away, 0.1); }
         return pickClear(c, away, 0.1);
@@ -494,7 +576,7 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
         const here = R.perch && !onFloor() ? R.perch : ""; /* sitting on a card: go to another one */
         perches().forEach((p) => {
           const y = p.y; if (here && p.name === here) return;
-          if (y - R.h < 6 || p.w < R.h * 0.9 || y > fy() - R.h * 0.5) return;
+          if (y - R.h * (WX?.tall() ?? 1) < (WX?.busy() ? 62 : 6) || p.w < R.h * 0.9 || y > fy() - R.h * 0.5) return;
           const x0 = p.x + R.h * 0.3, x1 = p.x + p.w - R.h * 0.3;
           for (let i = 0; i < 4; i++) c.push({ x: x0 + (x1 - x0) * (i / 3), y, name: p.name });
         });
@@ -504,14 +586,14 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
       }
       function airSpot() {
         const a = M.air(W(), H(), R.h), c: Spot[] = [];
-        for (let i = 0; i < 10; i++) c.push({ x: rnd(a.x0, a.x1), y: rnd(a.y0, Math.max(a.y0, a.y1)) });
+        for (let i = 0; i < 10; i++) { const y0 = WX?.busy() ? Math.max(a.y0, 62 + R.h * WX.tall()) : a.y0; c.push({ x: rnd(a.x0, a.x1), y: rnd(y0, Math.max(y0, a.y1)) }); }
         return pickClear(c, null, 0.1);
       }
       const someCard = () => { const ps = perches().filter((p) => p.y > 0 && p.y < H()); return ps.length ? ps[Math.floor(Math.random() * ps.length)] : null; };
 
       /* what it does next, when nothing is going on: always something, and never the same thing standing still for long */
       function next() {
-        const w = { ...M.acts };
+        if (WX) WX.sit = false; const w: Record<string, number> = { ...(WX?.acts() ?? M.acts) };
         const tune = (ks: string[], f: number) => ks.forEach((x) => { if (w[x]) w[x] *= f; });
         if (S.pace === "calm") tune(["hover", "run", "showoff", "spin", "jump", "dance", "perch"], 0.4);
         else if (S.pace === "lively") tune(["walk", "hover", "perch", "run", "dance", "spin", "showoff"], 1.5);
@@ -542,6 +624,13 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
             return k === "point" ? perform("Pointing", 1, "Pointing at " + c.name) : perform("Thinking", 1, "Reading " + c.name);
           }
           case "scan": { const y = R.y - R.h * 0.7; R.scan = [{ x: R.x - R.h * 4, y, t: now + 1000 }, { x: R.x + R.h * 4, y, t: now + 2100 }, { x: R.x, y: R.y - R.h * 3, t: now + 2900 }]; return stand(3, "Looking around"); }
+          case "puddle": if (!onFloor()) return goTo(floorSpot(P), "floor"); setTimeout(() => WX?.burst(), 760); return perform("Jumping", 1, "Jumping in a puddle");
+          case "catch": return perform(Math.random() < 0.5 ? "Jumping" : "Excited", 1, "Trying to catch a leaf");
+          case "lookup": case "fanself": case "sipping": R.look = { x: R.x + R.h * (Math.random() - 0.5) * 2, y: R.y - R.h * (k === "lookup" ? 4 : 1.1) }; R.lookUntil = now + 3600; return stand(rnd(3.5, 5), { lookup: "Looking up at the sky", fanself: "Fanning itself", sipping: "Warming up with filter coffee" }[k]);
+          case "snowcatch": WX?.play("flake"); R.look = { x: R.x + R.h * 0.5, y: R.y - R.h * 0.9 }; R.lookUntil = now + 4200; return stand(4.8, "Catching a snowflake");
+          case "snowball": WX?.play("ball"); return stand(3.2, "Throwing a snowball");
+          case "shake": WX?.play("shake"); return stand(2, "Shaking off the snow");
+          case "sit": case "gaze": if (WX) WX.sit = true; if (k === "gaze") { R.look = { x: R.x + R.h * 1.5, y: R.y - R.h * 3 }; R.lookUntil = now + 8000; } return stand(rnd(6, 9), k === "gaze" ? "Sitting and watching the stars" : "Resting out of the sun");
           default: return stand();
         }
       }
@@ -549,7 +638,29 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
       const REACT: Record<ReactKind, [string | null, string]> = { add: ["Happy", "Watching you add {l}"], send: ["Pointing", "Order sent to the kitchen"], paid: ["Excited", "Bill paid: cheering"], oops: ["Surprised", "Oops"],
         look: ["Thinking", "Looking at {l}"], login: ["Excited", "Signed in: welcome back!"], wake: ["Waving", "Good to see you"],
         ready: ["Happy", "Order up: {l} is ready"], checkin: ["Waving", "Welcoming the guest to {l}"], clockin: ["Happy", "{l} clocked in: have a good shift"], task: ["Happy", "Task done: {l}"], saved: ["Happy", "Done"] };
+      /* Madz is listening (2026-12-24, the owner: "while I talk it must do nothing else, only listen — and when I start again it
+         stops wherever it is"). On: it stops on the spot — standing on the floor or a card, or hovering where it was in the
+         air — faces the person, its head a little to one side, and starts nothing by itself: no walk, no nap, no hop away from
+         a finger, no cheer for a toast. An errand Madz sent it on (a button to press) still finishes. Off: on with its day. */
+      function hold() {
+        R.queued = null; R.scan = []; R.look = null; R.spin = 0; R.still = 0; R.yaw = wrap(R.yaw);
+        if (R.errand) return;
+        if (R.st === "fly" || R.st === "hover") {
+          F = null; R.vx = R.vy = 0; R.perch = "";
+          if (R.y - fy() > -2) { R.y = fy(); return stand(1, "Listening"); }
+          if (R.st === "fly") D.ph = Math.random() * 6;
+          R.st = "hover"; R.t = 1; say("Listening"); return;
+        }
+        R.v = 0; if (R.st !== "idle") play("Standing", { fade: 0.2 }); R.st = "idle"; R.t = 1; say("Listening");
+      }
+      function listen(on: boolean) {
+        lastIn = performance.now(); if (S.reduce) return;
+        if (on) return hold();
+        if (R.st === "hover") R.t = 0.4; else if (R.st === "idle") R.t = Math.min(R.t, 0.6);
+      }
+
       function react(kind: ReactKind, x: number, y: number, lbl?: string) {
+        if (listening) return;
         lastIn = performance.now(); R.look = { x, y }; R.lookUntil = lastIn + 3500;
         if (S.reduce) return;
         const [clip, msg] = REACT[kind] || [null, ""], text = msg.replace("{l}", lbl || "");
@@ -560,19 +671,22 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
         R.spin = 0;
         perform(clip, 1, text, () => {
           if (kind === "paid") return perform("Dancing", 2, "A little dance for a paid bill");
-          const s = x > R.x ? -1 : 1, [x0, x1] = M.xr(W(), H(), R.h), gx = clamp(x + s * R.h, x0, x1);
+          const s = x > R.x ? -1 : 1, [x0, x1] = span(), gx = clamp(x + s * R.h, x0, x1);
           if (far && Math.abs(gx - R.x) > R.h * 0.5) goTo({ x: gx, y: fy() }, "floor", "Coming over to watch");
           else stand(rnd(2, 3.5));
         });
       }
 
       function mode(k: PetMode) {
+        const stay = listening && M.perch && (MODES[k] || MODES.orders).perch && R.y > 0 && !S.reduce, x0 = R.x, y0 = R.y;   // a new screen while it listens: it stays where it is
         M = MODES[k] || MODES.orders;
         R.h = M.size(W(), H()); R.x = W() * M.start; R.y = fy();
+        if (R.errand) { port.post({ t: "arrived", id: R.errand.id }); R.errand = null; }
         R.yaw = 0; R.ly = R.lp = 0; R.look = null; R.scan = []; R.perch = ""; R.queued = null; R.v = R.vx = R.vy = 0; R.spin = 0; R.still = 0;
         D.x = D.y = 0; F = null; bank = 0; FX.clear(); lastIn = performance.now();
         showLabel();
         if (S.reduce) { play("Standing"); say("Motion is reduced on this device, so the robot stands still"); return; }
+        if (stay) { R.x = x0; if (y0 < fy() - 2) { R.y = y0; R.st = "hover"; R.t = 1; play("Flying", { fade: 0.2 }); say("Listening"); } else stand(1, "Listening"); return; }
         if (M.enter) perform(M.enter[0], M.enter[1], M.enter[2]); else stand(1.2, M.wander);
       }
       function enter() {
@@ -590,6 +704,7 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
         P = { x: m.x, y: m.y }; lastMove = t;
         if (m.k === "move") { if (m.mouse) lastIn = t; if (R.st === "nap") wake(); return; }
         lastIn = t;
+        if (listening) return;   // the second half of the double tap that woke it, or a tap to stop: not a tickle
         if (R.st === "nap") { wake(); return; }
         if (!S.reduce && grounded() && Math.abs(m.x - R.x) < R.h * 0.3 && m.y < R.y && m.y > R.y - R.h) {
           R.spin = 0;
@@ -613,26 +728,29 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
 
       function tick(dt: number, now: number) {
         if (S.reduce) return;
-        if (R.st === "idle" && (now - lastIn) / 1000 > M.nap) { R.st = "nap"; R.t = rnd(8, 14); play("Sleepy", { fade: 0.6 }); say("A short nap: nobody has touched the screen for " + M.nap + " s"); }
+        if (listening) lastIn = now;
+        R.tilt += ((listening && R.st !== "fly" ? 0.2 : 0) - R.tilt) * ease(dt * 5);
+        if (R.st === "idle" && (now - lastIn) / 1000 > M.nap) { R.st = "nap"; R.t = rnd(20, 40); play("Sleepy", { fade: 0.6 }); say("A short nap: nobody has touched the screen for " + M.nap + " s"); }
         if (R.st === "nap") { R.t -= dt; if (R.t <= 0) { lastIn = now; perform("Happy", 1, "Woke up by itself, carrying on"); } }
         if (R.scan.length && now > R.scan[0].t) R.scan.shift();
         let L: Look = null;
         if (R.st !== "nap") {
-          if (M.login) L = S.look;
+          if (listening && !R.errand) L = null;   // straight at the person
+          else if (M.login) L = S.look;
           if (!L && R.look && now < R.lookUntil) L = R.look;
           if (!L && R.scan.length) L = R.scan[0];
           if (!L && P && now - lastMove < 4000) L = P;
         }
         if (R.st === "walk") {
           /* speeds up from a stand, slows into the stop; the steps keep time with the speed so the feet never slide */
-          const dx = R.tx - R.x, d = Math.abs(dx), vmax = (R.run ? 1.15 : M.walk) * R.h, acc = vmax * 4;
+          const dx = R.tx - R.x, d = Math.abs(dx), vmax = (R.errand ? 4 : R.run ? 1.15 : M.walk) * R.h, acc = vmax * 4;
           const want = Math.max(vmax * 0.2, Math.min(vmax, Math.sqrt(2 * acc * d)));
           R.v = Math.min(want, R.v + acc * dt);
           const step = R.v * dt;
           if (d <= Math.max(0.75, step)) { R.x = R.tx; R.v = 0; arrive(); }
           else {
             R.x += Math.sign(dx) * step; turnTo(Math.sign(dx) * 1.35, dt, 9);
-            if (curA) curA.timeScale = (R.run ? 1.15 : 1.3) * clamp(R.v / vmax, 0.4, 1);
+            if (curA) curA.timeScale = (R.errand ? 1.7 : R.run ? 1.15 : 1.3) * clamp(R.v / vmax, 0.4, 1);
           }
         } else if (R.st === "fly" && F) {
           F.t += dt; const k = Math.min(1, F.t / F.T), u = k * k * (3 - 2 * k);
@@ -643,16 +761,20 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
         } else if (R.st === "idle" || R.st === "act") {
           if (R.spin > 0) { const s = Math.min(R.spin, dt); R.yaw += s * Math.PI * 2 / 1.2; R.spin -= s; if (R.spin <= 0) R.yaw = wrap(R.yaw); }
           else turnTo(L && L !== "away" ? clamp(Math.atan2(L.x - R.x, R.h * 1.7) * 0.75, -1.1, 1.1) : 0, dt, 3);
-          if (R.st === "idle") { R.t -= dt; if (R.t <= 0) next(); }
+          if (R.st === "idle" && !listening) { R.t -= dt; if (R.t <= 0) next(); }
         } else if (R.st === "hover") {
-          turnTo(0, dt, 2); R.t -= dt;
+          turnTo(0, dt, 2); if (!listening) R.t -= dt;
+          else { /* caught half over an edge: it glides in, so its head and the listening doodle are all on the screen */
+            const [x0, x1] = M.xr(W(), H(), R.h), k = ease(dt * 4);
+            R.x += (clamp(R.x, x0 + R.h * 0.15, x1 - R.h * 0.15) - R.x) * k; R.y += (clamp(R.y, Math.min(fy(), R.h * 1.35), fy()) - R.y) * k;
+          }
           if (R.t <= 0) {
             if (Math.random() < 0.25) return goTo(airSpot(), "hover", "Another loop in the air");
             const p = M.perch && Math.random() < 0.45 ? perchSpot(P) : null;
             goTo(p || floorSpot(P), p ? "perch" : "floor", p ? "Flying over to " + p.name : "Coming back down");
           }
         } else if (R.st === "nap") turnTo(0, dt, 2);
-        if (M.avoid && P && now - lastMove < 1500 && (R.st === "idle" || R.st === "hover")) {
+        if (!listening && M.avoid && P && now - lastMove < 1500 && (R.st === "idle" || R.st === "hover")) {
           if (Math.abs(P.x - R.x) < R.h * 0.8 && P.y > R.y - R.h * 1.15 && P.y < R.y + R.h * 0.2) {
             if (onFloor()) goTo(floorSpot(P), "floor", "Stepping out of your way", true);
             else { const p = Math.random() < 0.5 ? perchSpot(P) : null; goTo(p || floorSpot(P), p ? "perch" : "floor", "Flying out of your way"); }
@@ -667,43 +789,50 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
       function pose(dt: number, now: number) {
         if (neck) neck.quaternion.copy(neckQ0);
         eyes.forEach((e, i) => { if (eyeP0[i]) e.position.copy(eyeP0[i]); });
-        mixer?.update(S.reduce ? 0 : dt);
-        eLook.set(R.lp, R.ly, 0); qLook.setFromEuler(eLook); neck?.quaternion.multiply(qLook);
+        WX?.unpose(); unpose(); mixer?.update(S.reduce ? 0 : dt); repose(dt);
+        eLook.set(R.lp, R.ly, R.tilt); qLook.setFromEuler(eLook); neck?.quaternion.multiply(qLook);
         eyes.forEach((e) => { e.position.x += R.ly * 0.06; e.position.y -= R.lp * 0.05; });
         const t = now / 1000, hov = R.st === "hover";
-        const dxT = hov ? Math.sin(t * 0.7 + D.ph) * R.h * 0.2 : 0, dyT = hov ? Math.sin(t * 1.3 + D.ph) * R.h * 0.06 : 0;
+        const dxT = hov && !listening ? Math.sin(t * 0.7 + D.ph) * R.h * 0.2 : 0, dyT = hov ? Math.sin(t * 1.3 + D.ph) * R.h * 0.06 : 0;
         const kd = ease(dt * 2.5); D.x += (dxT - D.x) * kd; D.y += (dyT - D.y) * kd;
         const bT = R.st === "fly" ? clamp(-R.vx / (R.h * 6), -0.26, 0.26) : hov ? clamp(-Math.cos(t * 0.7 + D.ph) * 0.06, -0.1, 0.1) : 0;
         bank += (bT - bank) * ease(dt * 4);
         const jt = R.st === "fly" ? (R.vy < -R.h * 0.15 ? 1 : 0.75) : hov ? 0.8 : 0;
         const shT = R.st === "fly" || hov ? 0 : 1; sh.material.opacity += (shT - sh.material.opacity) * ease(dt * 6);
-        outer.position.set(R.x + D.x, -(R.y + D.y), 0); outer.scale.setScalar(R.h / MH); inner.rotation.y = R.yaw; outer.rotation.z = bank;
+        outer.position.set(R.x + D.x, -(R.y + D.y), 0); outer.scale.setScalar(R.h / MH); inner.rotation.y = R.yaw; outer.rotation.z = bank + (WX?.lean() ?? 0); inner.position.x = WX?.shiver() ?? 0; inner.position.y = WX?.sit && onFloor() && M.perch ? nap.k * 0.42 : inner.position.y * 0.8;
+        outer.updateMatrixWorld(true); WX?.pose(dt); WX?.update(dt);
         outer.updateMatrixWorld(true);
         jets?.update(dt, S.reduce ? 0 : jt, now, R.h / MH);
         FX.update(dt);
       }
 
       let sw = 0, shh = 0, spr = 0, spad = 0;
-      function size() {
+      /* force: back from the background the graphics may have been let go or left at another size, whatever we last asked for */
+      let due = false;
+      /* The canvas changes shape only in the frame that draws into it (called right before render): resized on its own, as on a
+         return before the drawing had started again, the old picture stood in the new shape — squashed — for half a second */
+      function fit() { due = false; renderer.setPixelRatio(spr); renderer.setSize(sw, shh, false); FX.pr(renderer.getPixelRatio()); cam.right = sw; cam.bottom = -shh; cam.updateProjectionMatrix(); }
+      function size(force?: boolean) {
         const w = W(), h = H(); R.h = M.size(w, h); showLabel();
-        const p = pr(); if (w === sw && h === shh && p === spr && S.pad === spad) return;
-        const first = !sw, moved = w !== sw || h !== shh || S.pad !== spad; sw = w; shh = h; spr = p; spad = S.pad;
-        renderer.setPixelRatio(p); renderer.setSize(w, h, false); FX.pr(renderer.getPixelRatio());
-        cam.right = w; cam.bottom = -h; cam.updateProjectionMatrix();
-        if (!moved) return;
+        const p = pr(); if (!force && w === sw && h === shh && p === spr && S.pad === spad) return;
+        const first = !sw, turned = w !== sw || h !== shh, shifted = turned || S.pad !== spad, was = fy() + (M.perch ? S.pad - spad : 0); sw = w; shh = h; spr = p; spad = S.pad;
+        due = true; if (first) fit();
+        if (!shifted) return;
         const [x0, x1] = M.xr(w, h, R.h); R.x = clamp(R.x, x0, x1);
+        if (!turned) return refloor(was);
         if (!first && !onFloor()) { R.y = fy(); R.perch = ""; F = null; stand(1); }
       }
 
       /* the frame loop: it sleeps while the robot is off or out of sight, and steps its quality down on a slow device:
          fewer pixels first, then 30 frames a second */
       const raf = typeof requestAnimationFrame === "function" ? (f: FrameRequestCallback) => requestAnimationFrame(f) : (f: FrameRequestCallback) => setTimeout(() => f(performance.now()), 16);
-      let queued = false, last = 0, skip = false, beat = 0, stWas = "", stSince = 0, rescued = 0;
+      let toldW = 0, toldH = 0, toldAt = 0;   // the size last reported to the page (again every 2 s)
+      let queued = false, last = 0, skip = false, half = false, beat = 0, stWas = "", stSince = 0, rescued = 0;
       function schedule() { if (!queued && S.pet && S.vis) { queued = true; raf(frame); } }
       function watch(gap: number, now: number) {
         Q.frames++; if (!Q.f0) Q.f0 = now; if (now - Q.f0 >= 1000) { Q.fps = Math.round(Q.frames * 1000 / (now - Q.f0)); Q.frames = 0; Q.f0 = now; }
         if (gap > 250) return;
-        Q.n++; if (gap > (Q.cap ? 45 : 27)) Q.slow++;
+        Q.n++; if (gap > (half ? 45 : 27)) Q.slow++;
         if (!Q.t0) Q.t0 = now; if (now - Q.t0 < 2000) return;
         const f = Q.slow / Q.n; Q.n = Q.slow = 0; Q.t0 = now;
         if (!inWorker) { const b = Q.busy ? Q.work > 3 : Q.work > 6; if (b !== Q.busy) { Q.busy = b; Q.cap = Q.tier >= 3 || Q.busy; return; } }
@@ -733,10 +862,12 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
         if (!S.pet || !S.vis) { last = 0; return; }
         schedule();
         if (now < S.hold) { last = 0; return; } /* stepping aside for the app; carries on from where it was */
-        if (Q.cap && (skip = !skip)) return;
+        half = Q.cap || (!WX?.busy() && (R.st === "nap" || (R.st === "idle" && !listening)));   // standing about or asleep: half the frames look the same and cost half
+        if (half && (skip = !skip)) return;
         const gap = last ? now - last : 16.7; last = now;
         if (now - beat > 2000) { beat = now; port.post({ t: "beat" }); }
         if (R.st !== stWas) { stWas = R.st; stSince = now; }
+        else if (listening) stSince = now;
         else if (now - stSince > 45000 && (R.st === "act" || R.st === "walk" || R.st === "fly" || R.st === "hover") && !S.reduce) {
           /* a move that never ended: back on its feet and carry on (never seen in testing; it is here so it can never stay stuck) */
           rescued++; stSince = now; D.x = D.y = 0; F = null; bank = 0; R.perch = ""; R.y = fy(); R.v = 0; outer.rotation.z = 0; stand(0.5, "Back on its feet");
@@ -744,7 +875,7 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
         watch(gap, now);
         const dt = Math.min(0.05, gap / 1000);
         const w0 = performance.now();
-        try { tick(dt, now); pose(dt, now); cull(); renderer.render(scene, cam); Q.work = Q.work * 0.9 + (performance.now() - w0) * 0.1; }
+        try { tick(dt, now); pose(dt, now); cull(); if (due) fit(); renderer.render(scene, cam); if (sw !== toldW || shh !== toldH || now - toldAt > 2000) { toldW = sw; toldH = shh; toldAt = now; port.post({ t: "drawn", W: sw, H: shh }); } Q.work = Q.work * 0.9 + (performance.now() - w0) * 0.1; }
         catch (e) { /* never a stream of errors: after three, the robot stops and says so once */
           if (++Q.err === 1) port.post({ t: "err", s: String((e as Error)?.message || e) });
           if (Q.err >= 3) { S.pet = false; say("The robot stopped after an error"); }
@@ -765,12 +896,25 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
           if (S.reduce) { play("Standing"); say(line); return; }
           if (R.st === "nap") { play("Sleepy"); say(line); return; }
           if (R.st === "fly" || R.st === "hover") { play("Flying"); say(line); return; }
+          if (listening && !R.errand) { play("Standing"); R.st = "idle"; return; }
           if (R.st === "walk") { play(R.run ? "Running" : "Walking", { speed: R.run ? 1.15 : 1.3 }); say(line); return; }
           perform("Happy", 1, line);
         });
       }
+      /* Madz asked it to press something (lib/madz/press.ts): fly there, land with its feet at (x, y), point, and say so.
+         Reduced motion, or not drawing: "arrived" at once, so the page never waits on the robot. */
+      function visit(x: number, y: number, id: number, lbl: string) {
+        lastIn = performance.now();
+        if (S.reduce || !S.pet) { port.post({ t: "arrived", id }); return; }
+        if (R.errand) port.post({ t: "arrived", id: R.errand.id });   // a newer errand replaces an unfinished one
+        if (R.st === "nap") stand(0.2);
+        R.queued = null; R.errand = { id, label: lbl }; R.spin = 0;
+        const [x0, x1] = M.xr(W(), H(), R.h);
+        goTo({ x: clamp(x, x0, x1), y: clamp(y, R.h * 1.05, H()), name: lbl }, "perch", "Going to " + lbl);
+      }
       function performCmd(name: string) {
         lastIn = performance.now(); if (S.reduce || !acts[name]) return; /* only moves the model has */
+        if (listening && (!grounded() || R.st === "walk" || name === "Flying" || name === "Walking" || name === "Running")) return; /* while it listens: a small gesture on the spot, never a trip */
         if (name === "Flying") return goTo(airSpot(), "hover", "Taking off");
         if (name === "Walking" || name === "Running") return goTo(floorSpot(null, true), "floor", name === "Running" ? "Running along the bottom" : "Walking along the bottom", name === "Running");
         if (!grounded()) { R.queued = { name }; return goTo(floorSpot(null), "floor", "Coming down first"); }
@@ -778,7 +922,7 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
       }
       function stats(): PetStats {
         const i = renderer.info.render;
-        return { st: R.st, x: Math.round(R.x), y: Math.round(R.y), h: Math.round(R.h), wearing, kept: kept.join(","), rescued, low: S.low, geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures, fps: Q.fps, work: +Q.work.toFixed(1), busy: Q.busy, tier: Q.tier, cap: Q.cap, pr: +renderer.getPixelRatio().toFixed(2), calls: i.calls, tris: i.triangles, said, worker: inWorker };
+        return { st: R.st, x: Math.round(R.x), y: Math.round(R.y), h: Math.round(R.h), wearing, kept: kept.join(","), rescued, low: S.low, geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures, fps: Q.fps, work: +Q.work.toFixed(1), busy: Q.busy, tier: Q.tier, cap: Q.cap, pr: +renderer.getPixelRatio().toFixed(2), calls: i.calls, tris: i.triangles, said, worker: inWorker, listening };
       }
 
       function pace() {
@@ -789,9 +933,17 @@ export function boot(port: EnginePort, decoder?: typeof MeshoptDecoder) {
       }
       function kill() { try { renderer.dispose(); } catch { /* already gone */ } }
       function lose() { renderer.getContext().getExtension("WEBGL_lose_context")?.loseContext(); }
-      E = { react, mode, enter, resize: size, pace, wear: dressAs, perform: performCmd, ptr, key, loop: schedule, stats, kill, lose };
+      WX = makeWeather({ scene, S, R, lights: { key: keyL, rim, hemi }, floor: fy, still: () => listening, big: () => !M.perch, much: () => [1, 0.85, 0.65, 0.5][Q.tier], bench: { ms: inWorker ? 8 : 3, upload: (t) => renderer.initTexture(t), warm: () => renderer.compileAsync(scene, cam) }, startle: () => { if (listening || !grounded() || R.st === "walk") return; perform("Surprised", 1, "Thunder!", () => stand(2)); } });
+      { const r0 = root as unknown as THREE.Object3D; WX.dress((n) => r0.getObjectByName(n), inner, MH); }
+      function weather(k: Sky, l: boolean) {
+        const was = WX!.sky; WX!.set(k, l); if (k === was || S.reduce) return; WX!.sit = false; lastIn = performance.now();
+        if (k === "off" || listening || !grounded() || R.errand) return; R.spin = 0;
+        const [clip, line] = ({ rain: ["Surprised", "It's raining: raincoat and umbrella"], storm: ["Surprised", "A storm is coming"], sun: ["Happy", "What a sun: hat, shades and visiri"], wind: ["Surprised", "Hold on, it's windy"], mist: ["Thinking", "Brrr: sweater, scarf and hot coffee"], night: ["Happy", "A clear night: lantern lit"], snow: ["Happy", "Snow! Warm coat, wool cap and mittens"] } as Record<string, [string, string]>)[k];
+        perform(clip, 1, line, () => (R.y - R.h * WX!.tall() < 62 && !onFloor() ? goTo(floorSpot(null), "floor") : stand(4.2)), 1.5);
+      }
+      E = { weather, react, mode, enter, resize: size, pace, wear: dressAs, perform: performCmd, visit, listen, ptr, key, loop: schedule, stats, kill, lose };
       port.post({ t: "ready" });
-      size(); enter(); schedule();
+      size(); enter(); schedule(); if (skyNow !== "off") weather(skyNow, skyLight);
     }
   }
 }

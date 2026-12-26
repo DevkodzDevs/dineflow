@@ -69,6 +69,8 @@ export default function Privacy() {
           ["InstaBox", "Keeps a copy of our backups on a cloud computer we rent from them, so the data can be restored if something goes wrong. The machine is in a place InstaBox chooses, which may be outside India. Only DineFlow's own staff can reach it; InstaBox does not use the data for anything else."],
           ["Razorpay", "Processes card and UPI payments. Receives the payment details needed to take the payment."],
           ["An AI provider", "Only when you use the assistant. Receives the question and the figures needed to answer it. Off unless the feature is switched on for your server."],
+          ["A voice provider", "Only when you talk to Madz, the robot, and only if the feature is switched on for your server. Receives the short sentence Madz speaks, which can include a name, a room or a bill amount, and, in a browser that cannot listen by itself, the few seconds of your speech, to turn it into words. We do not keep the recording."],
+          ["MET Norway", "The weather service, only where the weather is switched on for the robot. Receives the property's place, rounded to about a kilometre, to tell us the weather there. It receives no name and nothing about any person."],
           ["Delivery and channel partners", "Swiggy, Zomato, an OTA or a channel manager — only where you have connected them yourself, and only the order or booking data that connection needs."],
         ]} />
         <P>

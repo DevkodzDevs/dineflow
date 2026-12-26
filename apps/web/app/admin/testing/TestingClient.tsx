@@ -51,6 +51,44 @@ const RANK: Record<Status, number> = { pass: 0, skip: 0, warn: 1, fail: 2 };
 const worst = (checks: Check[]): "pass" | "warn" | "fail" => checks.some((c) => c.status === "fail") ? "fail" : checks.some((c) => c.status === "warn") ? "warn" : "pass";
 const ago = (iso: string) => { const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000); return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
 const secs = (ms: number) => ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`;
+
+/** The sizes the page's style sheets give under a touch screen: every rule inside `@media (pointer: coarse)` (or
+ *  any-pointer) whose other conditions hold at this width, as { selector, width, height } in px — the larger of
+ *  width/min-width and height/min-height. Lengths are measured on a hidden box, so `calc(var(--spacing) * 11)` and rem
+ *  come out as the browser would draw them. Cross-origin sheets are skipped. */
+function touchRules(d: Document, win: Window): { sel: string; w: number; h: number }[] {
+  const fw = win as Window & typeof globalThis;   // the frame's own CSSMediaRule / CSSStyleRule: instanceof is per window
+  const COARSE = /\((?:any-)?pointer:\s*coarse\)/g;
+  const box = d.createElement("div"); box.style.cssText = "position:absolute;visibility:hidden;pointer-events:none;left:-9999px;top:0";
+  d.body.appendChild(box);
+  const px = (v: string, prop: "width" | "height") => {
+    if (!v || /%|auto|fit|max-content|min-content/.test(v)) return 0;
+    box.style[prop] = v.replace(/!important/, "").trim();
+    const n = parseFloat(fw.getComputedStyle(box)[prop]); box.style[prop] = "";
+    return Number.isFinite(n) ? n : 0;
+  };
+  const out: { sel: string; w: number; h: number }[] = [];
+  const walk = (rules: CSSRuleList, touch: boolean) => {
+    for (const r of [...rules]) {
+      if (r instanceof fw.CSSMediaRule) {
+        const cond = r.conditionText ?? r.media.mediaText;
+        const hasCoarse = COARSE.test(cond); COARSE.lastIndex = 0;
+        if (!fw.matchMedia(cond.replace(COARSE, "(min-width: 0px)")).matches) continue;   // the rest of the condition must hold here
+        walk(r.cssRules, touch || hasCoarse);
+      } else if (touch && r instanceof fw.CSSStyleRule) {
+        const s = r.style;
+        const w = Math.max(px(s.getPropertyValue("width"), "width"), px(s.getPropertyValue("min-width"), "width"));
+        const h = Math.max(px(s.getPropertyValue("height"), "height"), px(s.getPropertyValue("min-height"), "height"));
+        // a :where() floor weighs nothing — any class beats it — so it says nothing about a given key (the global
+        // 44px button floor would otherwise pass every button)
+        if ((w || h) && !r.selectorText.trim().startsWith(":where(")) out.push({ sel: r.selectorText, w, h });
+      } else if ("cssRules" in r && (r as CSSGroupingRule).cssRules) walk((r as CSSGroupingRule).cssRules, touch);
+    }
+  };
+  for (const sh of [...d.styleSheets]) { try { walk(sh.cssRules, false); } catch { /* another origin's sheet */ } }
+  box.remove();
+  return out;
+}
 const scoreOf = (checks: Check[]) => { const p = checks.filter((c) => c.status === "pass").length, w = checks.filter((c) => c.status === "warn").length, f = checks.filter((c) => c.status === "fail").length; return p + w + f ? Math.round(((p + w * 0.5) / (p + w + f)) * 100) : null; };
 
 /** The browser suite: each screen in a hidden frame, three times — a phone, an iPad and a laptop. */
@@ -95,9 +133,29 @@ async function runBrowser(acting: boolean, onStep: (n: number, of: number) => vo
         // only buttons a person can see (a closed menu's items keep their boxes while hidden), named by any text they carry
         const buttons = [...d.querySelectorAll("button, [role=button]")].filter(shown) as HTMLElement[];
         const nameless = buttons.filter((b) => !((b.textContent ?? "").trim() || b.getAttribute("aria-label") || b.getAttribute("title") || b.getAttribute("aria-labelledby") || b.querySelector("img[alt]"))).length;
-        // a finger needs about 44px; under 40 is a miss waiting to happen on a phone or an iPad (inline text links aside)
+        // a finger needs about 44px; under 40 is a miss waiting to happen on a phone or an iPad (inline text links aside).
+        // What a finger can press is the box AND an invisible ring round it: the app keeps the Back key (36px), the switch
+        // (51x31) and a dish's + small to the eye and gives them a 44px ::before ring (globals.css, backKey.ts) — a press on
+        // the ring is a press on the key. 2026-12-23: measuring the box alone flagged those as misses on /menu, /settings
+        // and the till.
+        // And a touch screen is not the master's laptop: much of the app is 36px under a mouse and grows to 44 under
+        // `@media (pointer: coarse)` (pointer-coarse:h-11, .tap, .icon-btn…). This frame has a mouse, so those rules are
+        // off here — read them from the style sheets and count the size a finger would get (2026-12-23: Inventory's
+        // +/− keys, Staff's department chips and Reports' range pills were flagged at 36px that are 44 on any phone).
+        const coarse = touchRules(d, fw);
+        const reach = (b: HTMLElement, r: DOMRect) => {
+          const ring = fw.getComputedStyle(b, "::before");
+          const hasRing = !!ring.content && ring.content !== "none" && ring.position === "absolute" && ring.pointerEvents !== "none";
+          // a ring drawn by insets (before:-inset-[9px]) and switched off under a mouse ([@media(pointer:fine)]:before:hidden,
+          // so it cannot steal a laptop click from its neighbour) has no width here — size it from its insets
+          const side = (v: string) => parseFloat(v) || 0;
+          const rw = parseFloat(ring.width) || r.width - side(ring.left) - side(ring.right), rh = parseFloat(ring.height) || r.height - side(ring.top) - side(ring.bottom);
+          let w = Math.max(r.width, hasRing ? rw : 0), h = Math.max(r.height, hasRing ? rh : 0);
+          for (const c of coarse) { let on = false; try { on = b.matches(c.sel); } catch { /* a selector this browser can't test */ } if (on) { if (!b.style.width && !b.style.minWidth) w = Math.max(w, c.w); if (!b.style.height && !b.style.minHeight) h = Math.max(h, c.h); } }   // an inline size beats any sheet
+          return { w, h };
+        };
         const small = width < 1000 ? [...buttons, ...[...d.querySelectorAll("a[href]")].filter((a) => shown(a) && fw.getComputedStyle(a).display !== "inline")]
-          .filter((b) => { const r = (b as HTMLElement).getBoundingClientRect(); return r.width > 0 && r.height > 0 && (r.width < 40 || r.height < 40) && fw.getComputedStyle(b as HTMLElement).pointerEvents !== "none"; }) : [];
+          .filter((b) => { const r = (b as HTMLElement).getBoundingClientRect(); if (!(r.width > 0 && r.height > 0) || fw.getComputedStyle(b as HTMLElement).pointerEvents === "none") return false; const t = reach(b as HTMLElement, r); return t.w < 40 || t.h < 40; }) : [];
         const fields = [...d.querySelectorAll("input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select, textarea")].filter(shown) as HTMLInputElement[];
         const unlabelled = fields.filter((x) => !(x.getAttribute("aria-label") || x.getAttribute("aria-labelledby") || x.getAttribute("placeholder") || x.getAttribute("title") || x.closest("label") || (x.id && d.querySelector(`label[for="${CSS.escape(x.id)}"]`)))).length;
         const h1 = !!d.querySelector("h1");

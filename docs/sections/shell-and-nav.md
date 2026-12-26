@@ -379,6 +379,16 @@ follows; More opens the sheet).
   button and *Open <screen>*; a tapped fix turns to *Fixed*), PDF cards (`[data-assist-pdf]`: Download, and Share where
   `navigator.canShare` takes files) and action buttons. While it works the header line runs a light (`.assist-scan`)
   and *Stop* aborts the stream.
+  **With the pet robot on the page it works with Madz (2026-12-24 — [madz.md](madz.md), *With Assist*; `lib/madz/link.ts`).**
+  The panel opens out of the orb (a `clip-path` circle growing from the bottom corner, 0.42 s, once — it replaced the slide
+  in from the right). The orb wears an orbit (`.link-orbit`), the header shows the Assist mark beside Madz's face and
+  "Assist × Madz", the empty panel adds *Madz does these on the screen* (three asks). Typed or said into the box, an ask
+  Madz's rules understand goes to Madz, not the model: a question about a bill, room, table or the day is answered by Madz
+  in the chat (`[data-assist-msg=madz]`, said aloud, *Read it aloud* to hear it again); one that changes the screen closes
+  the panel, a spark flies to the robot and the robot does it — its answer lands in the chat (`wait` until then, 25 s at
+  most). Suggestion buttons always go to the model. With the robot off none of this shows and every ask goes to the model.
+- **The microphone** (2026-12-24): Madz keeps it open between two double taps on the robot, on any work screen, across page changes
+  ([madz.md](madz.md)); it shows a sign on the robot all that time and shuts it in the background.
 - **`FlipRow` was deleted (2026-10-10).** It was imported by nothing — `StatTile` covers the screens
   that needed split-flap tiles. Do not bring back a third way to do the same thing.
 
@@ -652,9 +662,16 @@ board counts as pinned in Edit bar (it was filtered by modules and dropped).
   till or a hotel's front desk. Six tones are synthesised with WebAudio (no files); a browser makes
   sound only after a gesture, so the provider arms `armAudioUnlock()` (`lib/notify.ts`): pointerup, touchend, click and keydown
   for the whole visit — **not pointerdown**, which a touch screen does not count as a gesture (that was why phones and iPads
-  were silent, 2026-10-23). It also asks for a `playback` audio session (`navigator.audioSession`, with a moment of silence
-  through an `<audio>` element for older Safari) so an iPhone's silent switch does not mute the alerts, and resumes any
-  state that is not `running` (iOS leaves a context `interrupted`).
+  were silent, 2026-10-23). A tone asks for a `playback` audio session **only while it sounds** (`want("tone")` in
+  `lib/audioSession.ts`) so an iPhone's silent switch does not mute it, and resumes any state that is not `running` (iOS
+  leaves a context `interrupted`). **The lock screen (2026-12-25, the owner):** a locked iPhone showed "Control room ·
+  DineFlow" as a player with a play button — the moment of silence played through an `<audio>` element on the first tap,
+  and the `playback` session asked for on every tap, made the page a media player. Now every sound goes through
+  `lib/audioSession.ts`: `want(who, kind)` / `want(who, null)`; nobody left → the session is `auto`, `mediaSession` is
+  cleared and registered players (`onQuiet`; Madz's) suspend after 1.5 s; a hidden page lets go of all but `music` (the Staff
+  corner's songs, whose lock-screen controls are wanted). The silent `<audio>` is played only where `navigator.audioSession`
+  does not exist (iOS before 16.4) and is emptied once played. Madz's voice and ears ask the same way (`route()` in
+  `lib/madz/sound.ts`), and the ears let the microphone go when the page is hidden.
   On iPhone, system notifications need the Home Screen app. Nothing here is Web Push — a closed app
   hears nothing.
 - **The phone wordmark** "DineFlow" in the top bar is a link to `/dashboard`, like the sidebar's
@@ -1667,6 +1684,12 @@ minute, and every job was held for a person. sw.js turned every 502/503/504 into
   while frames run over 26 ms; context asked with `failIfMajorPerformanceCaveat` and `low-power`. Closing it terminates the
   worker, deletes every GL object and loses the context, so the GPU memory is given back. No WebGL, no worker, an error or a
   build over 20 s → it shows **Calm night** instead (`treeFailed`). Tests: `lib/idle-tree/tree.test.ts`.
+- **2026-12-24 — Madz's own idle screen** (`MADZ_IDLE`, key `madz`; `components/shell/MadzIdle.tsx` + `.module.css`). A fifth choice under the four pictures (a wide
+  tile, offered where this device's pet robot is on). It is DineFlow at rest: the mark, the app's flip clock (India's time) and the day, and a curved wall
+  of five panels with one line of light going from the order to the bill. `stay` (the layout passes `mods.includes("rooms")`) shows Rooms, Orders,
+  Kitchen, Cleaning, Bills; otherwise Orders, Tables, Kitchen, Stock, Bills. **No figures, names or amounts on it**: a guest may see it, and a drawing must not
+  be taken for today's numbers. Its code loads only when it is chosen; still under reduced motion. The robot stands in front here and on none of
+  the four pictures. (A 3-D restaurant courtyard was here first, for a few hours; the owner did not want it.)
 
 ## 2026-12-19 — Customers is gated; nobody is sent home to the page being refused; the logo goes to the person's home
 - **`/customers` is in `ROUTE_MODULE`** (`lib/routeModule.ts`). It was missing, so the page only asked for a sign-in: in the A-to-Z
@@ -1689,3 +1712,15 @@ minute, and every job was held for a person. sw.js turned every 502/503/504 into
 - `public/sw.js`: `/robot/…?v=` is served cache-first; `next.config.ts`: `/robot/` is `immutable` for a year (a changed file gets
   a new `v`). Checked on local staging: 14 quick screen moves, median 220 ms, slowest 1.1 s, robot running throughout; app frame
   p95 16.8 ms with the robot on and off at 4× slower CPU.
+
+## Coming back to the app (2026-12-25)
+
+- **`lib/resume.ts` — `onReturn(fn, turn)`.** Until now everything that listened for the return ran in the same instant: the screen's
+  refresh (twice, from `useLive`'s timer and its return rule), the bell, the ready dock, chat, the version check and the robot. On the
+  owner's iPad that was the lag after minimise → reopen. Now they take turns (`TURN`: screen 250 ms, robot 500, bell 900, dock 1500,
+  chat 2200, version 4000). Measured on local staging: 6 requests and two 60 ms long tasks in the first 400 ms → 2 requests and none;
+  the total is the same, spread over 2.2 s. **Anything new that re-reads on `visibilitychange` uses `onReturn` with a turn of its own.**
+- **The alert sound sleeps** (`lib/notify.ts`). Its player ran from the first tap to the end of the visit, which is how a page holds
+  an iPad's sound for itself (other apps' sound, and probably the auto-lock). It now wakes on the first tap once (iOS needs that),
+  sleeps, wakes for each tone and sleeps again. There is no wake lock in the app's own screens. Auto-lock itself can only be seen on a real iPad.
+- `--sab-gap` (`lib/splash.ts`) is measured again 60 and 600 ms after the return.

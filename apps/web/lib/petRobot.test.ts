@@ -18,11 +18,12 @@ describe("the pet robot", () => {
     }
   });
   it("is off on a device until that device switches it on; a broken or unknown choice falls back", () => {
-    expect(PET_DEFAULT).toEqual({ on: false, dress: "auto", size: "small", pace: "normal" });
+    expect(PET_DEFAULT).toEqual({ on: false, dress: "auto", size: "small", pace: "normal", weather: true });
     expect(parsePet(null)).toEqual(PET_DEFAULT);
     expect(parsePet("{not json")).toEqual(PET_DEFAULT);
     expect(parsePet('"on"')).toEqual(PET_DEFAULT);
-    expect(parsePet(JSON.stringify({ on: true, dress: "velli", size: "medium", pace: "lively" }))).toEqual({ on: true, dress: "velli", size: "medium", pace: "lively" });
+    expect(parsePet(JSON.stringify({ on: true, dress: "velli", size: "medium", pace: "lively" }))).toEqual({ on: true, dress: "velli", size: "medium", pace: "lively", weather: true });
+    expect(parsePet(JSON.stringify({ on: true, weather: false })).weather).toBe(false);
     expect(parsePet(JSON.stringify({ on: "yes", dress: "pirate", size: "huge", pace: "fast" }))).toEqual(PET_DEFAULT);
   });
   it("has five work dresses and four hero suits, each with a picture name", () => {

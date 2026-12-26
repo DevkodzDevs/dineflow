@@ -29,6 +29,8 @@ health.
 | `api/screen/[key]` | yes | the counter TV's feed (0103 `screen_feed`): menu and parcel tokens, by the secret screen key; 404 on a wrong or rotated key. Since 2026-11-10 the TV reads `screen_feed` straight from the database's API (`lib/screenFeed.ts`); this route is the **fallback** when that cannot be reached, and the check before the TV's 12-hour reload |
 | `api/screen/[key]/queue` | yes | 0179: the waiting-list board's feed (`screen_queue`) — numbers, party sizes, held tables; never a name or a phone. Same as above since 2026-11-10: the board reads `screen_queue` directly and this is the fallback (it is also what answers until 0179 is applied) |
 | `api/scan` | session | the recogniser behind `/scan` |
+| `api/madz`, `api/madz/voice`, `api/madz/ears` | session + `pet-robot` add-on | [Madz](madz.md): an ask (40 per 10 min); one line spoken and a few seconds heard by ElevenLabs (60 each per 10 min, 400 characters / 1.5 MB; 503 without `ELEVENLABS_API_KEY`) |
+| `api/weather` | session + `pet-robot` + `pet-weather` add-ons | the sky over the property for the robot: `{sky, temp, words}` or `{off: place / source / later}`; 30 per 10 min; asks MET Norway only with `WEATHER_CONTACT` set, and never before its answer expires ([pet-robot.md](pet-robot.md)) |
 | `api/assist`, `api/assist/act` | session | the AI panel: answer, check, make PDFs, and act — see *Assist* below |
 | `api/download/[file]` | session | installers (`lib/installers.ts`); only `FILES`' own names (`Object.hasOwn` — "constructor" was a 500, 2026-12-01) |
 | `api/admin/updates` | master (401 / 403), same-site only | 2026-11-30: Master control → Updates — POST `{op}`: `status`, `update {to}` (a checked *Before update* backup, then Vercel promote — `lib/release/flow.ts`), `revert {to}` (Vercel rollback), `cleanup` (before-update backups past 7 days). `to` must be the version the server itself picks. `maxDuration` 300. Off (503) until `VERCEL_TOKEN` / `VERCEL_PROJECT_ID` are set (`scripts/release.mjs --setup`). admin-and-membership.md, *Updates* |
@@ -113,6 +115,9 @@ Replay a webhook twice and confirm the second one changes nothing.
 model's reasoning summary — shown faint, folded under "How I worked it out"), `step` ("Reading Collections · This
 month"), `findings` (health-check cards), `doc` (a PDF's contents, drawn in the browser by `lib/tablePdf.ts`),
 `action` (a button), `error`. `mode: "insights"` is unchanged and now also returns the person's `topics`.
+A Claude failure becomes an `error` in words a waiter can act on (`say()`; 401/403 → "My link to Claude isn't set up") and, since
+2026-12-25, one log line with Claude's status and error kind (`assist: Claude answered 401 AuthenticationError …`, anything like a
+key cut out) — before that the log was silent and a refused `ANTHROPIC_API_KEY` looked like nothing at all.
 
 - **With `ANTHROPIC_API_KEY`:** Claude Opus 5.5 (`claude-opus-5-5`), adaptive thinking with `display: "summarized"`,
   effort `medium`, `fallbacks: "default"` (beta `server-side-fallback-2026-07-01`), a manual tool loop (≤ 8 turns,

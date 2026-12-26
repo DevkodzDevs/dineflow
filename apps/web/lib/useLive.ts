@@ -8,6 +8,7 @@ import { isOnline } from "@/lib/offline/sync";
 import { liveFilter } from "@/lib/liveScope";
 import { useLiveScope } from "@/components/shell/LiveScope";
 import { JOIN_GRACE_MS, timerShouldRefresh } from "@/lib/liveTimer";
+import { onReturn } from "@/lib/resume";
 /**
  * Subscribe to table changes and refresh the screen — but coalesce bursts.
  * A busy kitchen fires dozens of events a second; we refresh at most every 2 s, only when the tab is visible, and
@@ -60,15 +61,19 @@ export function useLive(tables: string[], every = 60000) {
       });
     })();
 
+    let lastTick = Date.now();
     const iv = setInterval(() => {
+      if (Date.now() - lastTick > every * 1.5) { lastTick = Date.now(); return; }   // the timer slept with the device: the return above has it
+      lastTick = Date.now();
       if (timerShouldRefresh({ visible: document.visibilityState === "visible", joined, sinceLast: Date.now() - lastAt })) r.now();
     }, every);
-    const vis = () => { if (document.visibilityState === "visible") r.now(); };
-    document.addEventListener("visibilitychange", vis);
+    /* the tab coming back: once, a moment after it has painted (lib/resume.ts) — the overdue timer and a re-joining socket
+       fire in the same instant on an iPad, and used to make it two or three whole renders (2026-12-25) */
+    const offReturn = onReturn(() => { if (Date.now() - lastAt > 1500) r.now(); }, "screen");
     return () => {
       gone = true;
       if (sb && ch) sb.removeChannel(ch);
-      clearInterval(iv); document.removeEventListener("visibilitychange", vis); removeEventListener("online", back); r.stop();
+      clearInterval(iv); offReturn(); removeEventListener("online", back); r.stop();
     };
   }, [router, tables.join("-"), every, rid]); // eslint-disable-line react-hooks/exhaustive-deps
 }

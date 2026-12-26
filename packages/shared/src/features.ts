@@ -82,6 +82,9 @@ export const FEATURES: Feature[] = [
   // watches the work. Off by default: the master switches it on per property, then each device still switches it on for
   // itself (Settings → Appearance or My profile → This device; lib/petRobot.ts). No database change: default_features() is untouched.
   { key: "pet-robot", label: "Pet robot", hint: "A 3-D robot that walks the screens, dressed for each job. Each device switches it on for itself", group: "Extras", kind: "feature", on: false },
+  // 2026-12-25 (the owner, after three rounds of previews): the robot feels the weather over the property — it dresses for rain, sun,
+  // wind, cold, snow and a clear night, and the cards catch the rain or the snow — for a short while, then it eases off. Needs the pet robot.
+  { key: "pet-weather", label: "Weather on the robot", hint: "The robot dresses for the real weather outside, and rain or snow falls on the screen for a minute. Needs Pet robot and the property's location", group: "Extras", kind: "feature", on: false },
 ];
 
 export const FEATURE_KEYS: string[] = FEATURES.map((f) => f.key);

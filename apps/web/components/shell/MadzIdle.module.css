@@ -1,0 +1,103 @@
+/* Madz's own idle screen (MadzIdle.tsx): DineFlow at rest. Theme tokens only; sizes in container units (cqw / cqh), so the
+   whole thing also fits the small tile in My profile. One turn of the light is --turn; panel k wakes at k/5 of it. */
+.scene { position: absolute; inset: 0; container-type: size; overflow: hidden; background: var(--color-bg); animation: in .7s ease-out both; }
+@keyframes in { from { opacity: 0; } }
+.room { --p: min(16.2cqw, 35cqh); --sheet: color-mix(in srgb, var(--color-paper) 90%, var(--color-bg)); --turn: 20s; --mid: 53.5cqh; --deep: color-mix(in srgb, var(--color-bg) 62%, black);
+  position: absolute; inset: 0; perspective: 130cqw; perspective-origin: 50% 46%; background: radial-gradient(120% 90% at 50% 42%, var(--color-bg) 30%, var(--deep)); }
+:global([data-theme="paper"]) .room { --deep: color-mix(in srgb, var(--color-bg) 88%, var(--color-label)); --sheet: color-mix(in srgb, var(--color-bg-3) 62%, var(--color-paper)); }
+
+/* one soft lamp in the theme's own tint behind the wall, and the floor it falls on */
+.light { position: absolute; inset: 0; background: radial-gradient(46cqw 44cqh at 50% 48%, color-mix(in srgb, var(--color-tint) 20%, transparent), transparent 72%); }
+.ground { position: absolute; left: 0; right: 0; bottom: 0; top: calc(var(--mid) + var(--p) * .82);
+  background: linear-gradient(color-mix(in srgb, var(--color-label) 7%, transparent), transparent 34%); border-top: 1px solid color-mix(in srgb, var(--color-label) 9%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); }
+
+.wall { position: absolute; left: 50%; top: var(--mid); width: 0; height: 0; transform-style: preserve-3d; animation: sway 34s ease-in-out infinite; }
+@keyframes sway { 0%, 100% { transform: rotateY(-2.4deg); } 50% { transform: rotateY(2.4deg); } }
+.panel { position: absolute; left: calc(var(--p) * -.5); top: calc(var(--p) * -.71); width: var(--p); height: calc(var(--p) * 1.42); font-size: calc(var(--p) * .066);
+  padding: 1.15em; border-radius: 1.35em; display: flex; flex-direction: column; gap: 1.15em; color: var(--color-label);
+  background: linear-gradient(165deg, color-mix(in srgb, var(--color-bg-2) 90%, var(--color-label)), var(--color-bg-2) 46%, color-mix(in srgb, var(--color-bg-2) 82%, var(--color-bg)));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-label) 11%, transparent), inset 0 1px 0 color-mix(in srgb, var(--color-label) 14%, transparent), 0 2.4em 3.4em -2em rgb(0 0 0 / .6);
+  transform: translateX(calc(var(--i) * var(--p) * 1.115)) translateZ(calc(var(--z) * var(--p) * .085)) rotateY(calc(var(--i) * -11deg)); }
+
+/* the panel the light is passing: its hue on the rim, a wash of it on the glass, and its glow on the floor */
+.lit { position: absolute; inset: 0; border-radius: inherit; opacity: 0; pointer-events: none;
+  background: linear-gradient(165deg, color-mix(in srgb, var(--hue) 20%, transparent), transparent 62%);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--hue) 75%, transparent), 0 0 3.6em -.6em color-mix(in srgb, var(--hue) 60%, transparent); }
+.shine { position: absolute; left: -14%; right: -14%; top: 107%; height: 24%; opacity: .16; background: radial-gradient(50% 50% at 50% 50%, color-mix(in srgb, var(--hue) 75%, transparent), transparent); }
+.lit, .shine { animation: wake var(--turn) linear infinite; animation-delay: calc(var(--turn) / 5 * var(--k)); }
+.shine { animation-name: glow; }
+@keyframes wake { 0% { opacity: 0; } 4%, 17% { opacity: 1; } 25%, 100% { opacity: 0; } }
+@keyframes glow { 0% { opacity: .16; } 4%, 17% { opacity: .6; } 25%, 100% { opacity: .16; } }
+
+/* the line of light, behind the panels: seen in the gaps between them */
+.thread { position: absolute; left: calc(var(--p) * -3.3); top: 0; width: calc(var(--p) * 6.6); height: max(2px, calc(var(--p) * .009)); border-radius: 9px; background: color-mix(in srgb, var(--color-label) 13%, transparent); transform: translateZ(calc(var(--p) * -.06)); }
+.pulse { position: absolute; left: 0; top: 0; height: 100%; width: 16%; border-radius: inherit; background: linear-gradient(90deg, transparent, var(--color-tint)); animation: run var(--turn) linear infinite; }
+@keyframes run { from { transform: translateX(80%); } to { transform: translateX(560%); } }
+
+.head { position: relative; display: flex; align-items: center; gap: .7em; font-family: var(--font-display); font-size: 1.5em; line-height: 1; letter-spacing: .02em; white-space: nowrap; }
+.icon { width: 1.75em; height: 1.75em; flex: none; border-radius: .55em; display: grid; place-items: center; color: var(--hue); background: color-mix(in srgb, var(--hue) 17%, transparent); }
+.icon svg { width: 1.05em; height: 1.05em; }
+.bar, .dot { display: block; background: color-mix(in srgb, var(--color-label) 20%, transparent); }
+
+/* orders and cleaning: lines, ticked one after another */
+.rows { position: relative; flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; }
+.row { display: flex; align-items: center; gap: .9em; } .row .bar { height: .72em; border-radius: 9px; flex: none; max-width: 62%; }
+.dot { width: .8em; height: .8em; border-radius: 50%; } .row .dot { background: color-mix(in srgb, var(--hue) 70%, transparent); }
+.tick { position: relative; width: 1.7em; height: 1.7em; border-radius: 50%; box-shadow: inset 0 0 0 .14em color-mix(in srgb, var(--color-label) 22%, transparent); } .dot ~ .tick { margin-left: auto; }
+.tick::before { content: ""; position: absolute; z-index: 1; left: 36%; top: 20%; width: 26%; height: 46%; border: solid var(--color-bg-2); border-width: 0 .2em .2em 0; rotate: 42deg; }
+.tick::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: color-mix(in srgb, var(--hue) 82%, var(--color-bg)); }
+.tick::before, .tick::after { animation: tick var(--turn) ease-out infinite both; animation-delay: calc(var(--turn) / 5 * var(--k) + var(--n) * .55s + .5s); }
+@keyframes tick { 0% { transform: scale(0); opacity: 1; } 2.5%, 62% { transform: scale(1); opacity: 1; } 72%, 100% { transform: scale(1); opacity: 0; } }
+
+/* the floor plan and the key board, in the app's own table and room colours */
+.floorplan, .keys { position: relative; flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1em; }
+.keys { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75em; }
+.table, .key { --c: var(--color-label); border-radius: .7em; background: color-mix(in srgb, var(--c) 24%, transparent); box-shadow: inset 0 0 0 .12em color-mix(in srgb, var(--c) 62%, transparent); }
+.table[data-round] { border-radius: 50%; aspect-ratio: 1; align-self: center; }
+:is(.table, .key)[data-k="f"] { --c: color-mix(in srgb, var(--color-label) 34%, transparent); background: transparent; } :is(.table, .key)[data-k="e"] { --c: var(--color-cyan); }
+:is(.table, .key)[data-k="b"] { --c: var(--color-violet); } :is(.table, .key)[data-k="c"] { --c: var(--color-orange); }
+
+/* the kitchen's paper tickets, the store's levels, the bill */
+.tickets { position: relative; flex: 1; display: grid; grid-template-rows: 1.25fr 1fr; gap: .9em; }
+.ticket, .receipt { background: var(--sheet); color: var(--color-paper-ink); border-radius: .6em; padding: .95em; display: flex; flex-direction: column; gap: .62em; }
+.ticket { border-top: .32em solid var(--hue); }
+.ink { display: block; height: .52em; border-radius: 9px; background: color-mix(in srgb, var(--color-paper-ink) 26%, transparent); } b.ink { height: .85em; background: color-mix(in srgb, var(--color-paper-ink) 78%, transparent); }
+.track { margin-top: auto; height: .62em; border-radius: 9px; overflow: hidden; background: color-mix(in srgb, var(--color-paper-ink) 12%, transparent); }
+.fill { display: block; height: 100%; border-radius: inherit; background: var(--hue); transform-origin: 0 50%; animation: fill var(--turn) ease-in-out infinite both; animation-delay: calc(var(--turn) / 5 * var(--k) + var(--n) * .3s); }
+@keyframes fill { 0% { transform: scaleX(.22); } 16%, 88% { transform: scaleX(1); } 100% { transform: scaleX(.22); } }
+.levels { position: relative; flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; }
+.level { height: 1em; border-radius: 9px; overflow: hidden; background: color-mix(in srgb, var(--color-label) 10%, transparent); }
+.receipt { position: relative; flex: 1; border-radius: .6em .6em 0 0; padding-bottom: 1.6em;
+  -webkit-mask: linear-gradient(#000 0 0) 0 0 / 100% calc(100% - .54em) no-repeat, conic-gradient(from -45deg at 50% 100%, #000 90deg, transparent 0) 50% 100% / 1.1em .55em repeat-x; mask: linear-gradient(#000 0 0) 0 0 / 100% calc(100% - .54em) no-repeat, conic-gradient(from -45deg at 50% 100%, #000 90deg, transparent 0) 50% 100% / 1.1em .55em repeat-x; }
+.sum, .total { display: flex; justify-content: space-between; } .total { border-top: 1px dashed color-mix(in srgb, var(--color-paper-ink) 40%, transparent); padding-top: .8em; margin-top: .2em; }
+.total .ink { width: 30%; height: .8em; background: color-mix(in srgb, var(--color-paper-ink) 78%, transparent); } .total .ink + .ink { width: 26%; }
+.paid { position: absolute; left: 50%; bottom: 1.7em; width: 4em; height: 4em; margin-left: -2em; border-radius: 50%; display: grid; place-items: center; color: var(--color-paper); background: color-mix(in srgb, var(--color-green) 88%, black); animation: paid var(--turn) cubic-bezier(.2, 1.3, .4, 1) infinite both; animation-delay: calc(var(--turn) / 5 * var(--k) + 1.2s); }
+.paid svg { width: 62%; height: 62%; }
+@keyframes paid { 0% { transform: scale(0); opacity: 0; } 3%, 60% { transform: scale(1); opacity: 1; } 68%, 100% { transform: scale(1); opacity: 0; } }
+
+/* the app's flip clock */
+.clock { position: absolute; left: 4.4cqw; top: calc(5.2cqh + env(safe-area-inset-top, 0px)); display: grid; justify-items: start; gap: clamp(10px, 1.7cqh, 18px); }
+.brand { display: flex; align-items: center; gap: .5em; font-family: var(--font-display); font-size: clamp(17px, 2.5cqh, 26px); letter-spacing: .02em; color: var(--color-label); }
+.brand img { width: 1.45em; height: 1.45em; object-fit: contain; }
+.time { display: flex; gap: clamp(12px, 1.6cqh, 20px); }
+.day { font-size: clamp(15px, 2.1cqh, 22px); font-weight: 650; color: var(--color-label-2); }
+
+/* a phone held sideways, a short window: the mark and the day beside the clock, not above and under it, so nothing meets the wall */
+@container (orientation: landscape) and (max-height: 640px) {
+  .room { --mid: 58cqh; }
+  .clock { left: max(4.4cqw, env(safe-area-inset-left, 0px)); grid-template: auto auto / auto auto; column-gap: 20px; row-gap: 4px; }
+  .time { grid-area: 1 / 1 / 3 / 2; } .brand { grid-area: 1 / 2; align-self: end; } .day { grid-area: 2 / 2; }
+}
+@container (orientation: portrait) {
+  .room { --p: min(46cqw, 25cqh); --mid: 55cqh; }
+  .clock { left: 0; right: 0; top: calc(6.5cqh + env(safe-area-inset-top, 0px)); justify-items: center; }
+}
+/* royal keeps every surface one solid colour (globals.css, ROYAL) */
+:global(html[data-palette="royal"]) :is(.room, .panel) { background: var(--color-bg-2); } :global(html[data-palette="royal"]) .room { background: var(--color-bg); } :global(html[data-palette="royal"]) .light { opacity: .45; } :global(html[data-palette="royal"]) .lit { background: color-mix(in srgb, var(--hue) 7%, transparent); }
+
+/* the tile in My profile: the wall alone, larger in its frame, nothing moving */
+.scene[data-still] .room { --p: 56cqh; --mid: 50cqh; perspective: 130cqw; } .scene[data-still] .ground { display: none; }
+.scene[data-still], .scene[data-still] :is(.wall, .lit, .shine, .pulse, .fill, .paid), .scene[data-still] .tick::before, .scene[data-still] .tick::after { animation: none; }
+.scene[data-still] .panel:nth-of-type(3) .lit { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .scene, .scene :is(.wall, .lit, .shine, .pulse, .fill, .paid), .scene .tick::before, .scene .tick::after { animation: none; } }

@@ -1030,7 +1030,7 @@ export function PosClient({ categories, items, tables, initialTable, initialType
       {/* The phone and tablet bar: a green strip above the tab bar (on a tablet, near the edge) — how
           many and how much on the left, which opens the ticket, and Send to kitchen on the right. It
           is gone, not parked half-hidden, while the ticket is empty. */}
-      <div className="lg:hidden fixed inset-x-4 z-30 bottom-[calc(var(--tabbar)+10px)] md:bottom-[max(16px,env(safe-area-inset-bottom))] pointer-events-none" data-cart-bar>
+      <div className="lg:hidden fixed inset-x-4 z-30 bottom-[calc(var(--tabbar)+10px)] md:bottom-[max(16px,env(safe-area-inset-bottom))] pointer-events-none" data-cart-bar data-robot-floor>
         <AnimatePresence>{count > 0 && (
           <motion.div initial={{ y: 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 24, opacity: 0 }} transition={{ type: "spring", stiffness: 420, damping: 34 }}
             className="pointer-events-auto w-full min-h-[72px] rounded-[22px] bg-[var(--color-tint)] text-[var(--color-on-tint)] flex items-center gap-2 p-2 shadow-[0_18px_40px_-16px_rgb(0_0_0/.7)]">

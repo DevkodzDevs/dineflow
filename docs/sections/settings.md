@@ -283,3 +283,4 @@ pnpm --filter @dineflow/web typecheck
   (`[data-pet-switch]`, off on every device until turned on), the dress (`[data-pet-dress]`: Auto, five work dresses, four hero
   suits — pictures `public/robot/dress-*.webp`), size and lively (`[data-pet-size]`, `[data-pet-pace]`). Kept on this device only
   (`localStorage` `df-pet`). Without the add-on nothing is drawn. Same controls on My profile → This device. [pet-robot.md](pet-robot.md)
+- 2026-12-25: with the `pet-weather` add-on, *Feels the weather* below them (`RobotWeather`, `[data-pet-weather]`): a switch, the sky now, seven to try.

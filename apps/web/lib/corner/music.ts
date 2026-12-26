@@ -17,6 +17,7 @@
  */
 import { useSyncExternalStore } from "react";
 import { mediaUrl, nextTrack, prevTrack, songTitle, hashSeed, type FeedMusic, type FeedTrack } from "@/lib/signage";
+import { want } from "@/lib/audioSession";
 import {
   KEEP_CACHE, KEEP_CAP_BYTES, KEEP_INDEX_KEY, applyKeep, asKeptIndex, cacheable, emptyKept, forgetPlan, isTrackKept, keepPlan, keptTotal,
   nextKeptPos, onMobileData, startOrder, type KeptIndex,
@@ -89,7 +90,7 @@ function ensure(): HTMLAudioElement | null {
   if (typeof window === "undefined") return null;
   if (au) return au;
   readKept();
-  try { const s = (navigator as unknown as { audioSession?: { type: string } }).audioSession; if (s && s.type !== "playback") s.type = "playback"; } catch { /* not this browser */ }
+  want("music", "playback");   // the one sound that may stay on the lock screen: music controls are wanted (lib/audioSession.ts)
   const a = new Audio();
   a.preload = "auto"; a.setAttribute("playsinline", "");
   a.volume = volume;

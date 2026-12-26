@@ -89,9 +89,9 @@ export const otpEcho = () => process.env.DINEFLOW_OTP_ECHO === "1" && process.en
  * score is the sender: a personal Gmail sending from a cloud server — Resend on dineflow.cloud with SPF/DKIM/DMARC is the
  * full fix; it wins when set.)
  *
- * The design: the app's icon and name above a rounded card; a check badge, a centred heading and lead; the code as six
- * digit tiles that are still ONE string (inline spans with nothing between them — a long-press copies "856885", iOS can
- * offer it for AutoFill); an expiry chip; three small cards (property, valid for, use); three numbered steps; an amber
+ * The design: the app's icon and name above a rounded card; a check badge, a centred heading and lead; the code as one
+ * word in one box that a single tap selects whole (`user-select: all`, 2026-12-25 — six tiles before, where a tap took one
+ * digit), iOS can offer it for AutoFill; an expiry chip; three small cards (property, valid for, use); three numbered steps; an amber
  * never-share note; and a footer that says why the email came. Tables and inline styles because that is what Gmail,
  * Outlook and Apple Mail all draw; a <style> block adds dark mode (prefers-color-scheme, Outlook.com's [data-ogsc]) and
  * the phone sizes — without it the light design still holds. Fixed colours: mail clients know no tokens.
@@ -135,8 +135,12 @@ export function renderCodeMail(m: CodeMail): { text: string; html: string } {
     : esc(m.lead);
   const site = SITE();
   const host = site.replace(/^https?:\/\//, "");
-  // six tiles, no whitespace between them, so the selection copies as one number
-  const tiles = [...m.code].map((d) => `<span class="df-tile" style="display:inline-block;width:38px;height:50px;line-height:50px;margin:0 2px;border-radius:14px;background:#ffffff;border:1.5px solid #cfe7da;box-shadow:0 1px 0 rgba(15,26,20,.04);font-family:${MONO};font-size:24px;font-weight:700;color:#0b4a35;text-align:center">${esc(d)}</span>`).join("");
+  /* the code as ONE word in one box, the whole of it selected by a single tap (2026-12-25, the owner: "one click to copy the
+     code"). It was six tiles, one per digit: a tap or a double-click took one digit. An email cannot run a Copy button — no
+     mail app runs a script — so this is the nearest thing: `user-select: all` selects all six at the first tap (Apple Mail,
+     iOS, Outlook, most webmail), then Copy; and on an iPhone the code box on the DineFlow screen offers it above the keyboard
+     ("From Mail"), because every code field there is `autocomplete="one-time-code"`. */
+  const codeBox = `<span class="df-code" style="display:inline-block;padding:12px 8px 12px 22px;border-radius:16px;background:#ffffff;border:1.5px solid #cfe7da;box-shadow:0 1px 0 rgba(15,26,20,.04);font-family:${MONO};font-size:34px;line-height:1.15;font-weight:700;letter-spacing:14px;color:#0b4a35;-webkit-user-select:all;-moz-user-select:all;user-select:all;cursor:text">${esc(m.code)}</span>`;
 
   const html = `<!doctype html>
 <html lang="en" xmlns="http://www.w3.org/1999/xhtml">
@@ -155,11 +159,11 @@ export function renderCodeMail(m: CodeMail): { text: string; html: string } {
   /* phone sizes are the default (an app that drops this block still fits a phone); wider screens grow */
   @media (min-width:541px) {
     .df-px { padding-left:40px !important; padding-right:40px !important; }
-    .df-tile { width:46px !important; height:58px !important; line-height:58px !important; font-size:28px !important; margin:0 3px !important; }
+    .df-code { font-size:40px !important; letter-spacing:18px !important; padding:14px 10px 14px 28px !important; }
   }
   @media (max-width:540px) { .df-h1 { font-size:25px !important; } .df-fact { padding:12px 6px !important; } }
   @media (max-width:340px) {
-    .df-tile { width:32px !important; height:44px !important; line-height:44px !important; font-size:21px !important; margin:0 1px !important; }
+    .df-code { font-size:28px !important; letter-spacing:9px !important; padding:10px 6px 10px 15px !important; }
   }
   @media (prefers-color-scheme: dark) {
     .df-bg { background:#0a0d0c !important; }
@@ -168,7 +172,7 @@ export function renderCodeMail(m: CodeMail): { text: string; html: string } {
     .df-t { color:#a7b3ac !important; }
     .df-m { color:#7d8a83 !important; }
     .df-codebox { background:#0e2219 !important; border-color:#1f4a35 !important; }
-    .df-tile { background:#132c20 !important; border-color:#2f6a4c !important; color:#e9fff2 !important; }
+    .df-code { background:#132c20 !important; border-color:#2f6a4c !important; color:#e9fff2 !important; }
     .df-chip { background:#16382a !important; color:#9be7bf !important; }
     .df-fact { background:#1a201d !important; border-color:#26302b !important; }
     .df-panel { background:#171d1a !important; border-color:#24302a !important; }
@@ -182,7 +186,7 @@ export function renderCodeMail(m: CodeMail): { text: string; html: string } {
   [data-ogsc] .df-card { background:#131816 !important; }
   [data-ogsc] .df-h { color:#f2f6f3 !important; }
   [data-ogsc] .df-t { color:#a7b3ac !important; }
-  [data-ogsc] .df-tile { background:#132c20 !important; color:#e9fff2 !important; }
+  [data-ogsc] .df-code { background:#132c20 !important; color:#e9fff2 !important; }
 </style>
 </head>
 <body class="df-bg" style="margin:0;padding:0;background:#edf2ee">
@@ -217,9 +221,9 @@ export function renderCodeMail(m: CodeMail): { text: string; html: string } {
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
     <td class="df-codebox" align="center" style="background:#f2f9f5;border:1px solid #d6ebdf;border-radius:22px;padding:22px 10px 18px">
       <div class="df-m" style="font-family:${FONT};font-size:11px;font-weight:700;letter-spacing:1.8px;text-transform:uppercase;color:#5f8a73;margin:0 0 14px">Your verification code</div>
-      <div aria-label="Your code is ${esc(m.code.split("").join(" "))}" style="white-space:nowrap">${tiles}</div>
+      <div aria-label="Your code is ${esc(m.code.split("").join(" "))}" style="white-space:nowrap">${codeBox}</div>
       <div class="df-chip" style="display:inline-block;margin:16px 0 0;padding:6px 12px;border-radius:999px;background:#e2f2e9;font-family:${FONT};font-size:12.5px;font-weight:600;color:#17794a">&#9679;&nbsp; ${esc(m.expiry)}</div>
-      <div class="df-m" style="margin:10px 0 0;font-family:${FONT};font-size:12px;color:#7d8a83">Tip: long-press or double-click the code to copy it</div>
+      <div class="df-m" style="margin:10px 0 0;font-family:${FONT};font-size:12.5px;line-height:1.5;color:#5f6d66">Tap the code once to select all of it, then <b>Copy</b>.<br>On iPhone, DineFlow&rsquo;s code box offers it above the keyboard.</div>
     </td>
   </tr></table>
 </td></tr>

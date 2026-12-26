@@ -12,6 +12,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { getClient } from "@/lib/supabase/lazy";
 import { whenSettled } from "@/lib/idle";
+import { onReturn } from "@/lib/resume";
 
 export type ChatUnread = { dm: number; announce: number };
 let state: ChatUnread = { dm: 0, announce: 0 };
@@ -41,9 +42,8 @@ export function useChatUnread(path: string, on = true): ChatUnread {
       .then(({ data }) => { if (live && data && typeof data === "object") setChatUnread(data as ChatUnread); })
       .catch(() => { /* offline: the live events and the next screen */ }); };
     const cancel = whenSettled(ask, 900);
-    const back = () => { if (document.visibilityState === "visible") ask(); };
-    document.addEventListener("visibilitychange", back);
-    return () => { live = false; cancel(); document.removeEventListener("visibilitychange", back); };
+    const offReturn = onReturn(ask, "chat");
+    return () => { live = false; cancel(); offReturn(); };
   }, [path, on]);
   return on ? v : SERVER;
 }

@@ -76,6 +76,14 @@ category with no station stays on the expo view only. The warn and target minute
   does not reach this screen. (`FlipRow`, an unused three-tile row meant for it, was deleted on
   2026-10-10 — use `StatTile` if tiles are ever wanted here.)
 
+## 2026-12-23 — Madz can press a ticket's button
+
+- Each ticket (`motion.article.kt`) also carries `data-kot-stage` (pending / preparing / ready — the column it is in),
+  `data-kot-order` (the order number) and `data-kot-table` (the table name, when there is one). Additive: nothing reads them but
+  [Madz](madz.md) (`lib/madz/press.ts`), which finds the ticket a cook named ("T2 is ready", "order 650 served"), sends the robot to
+  its `[data-kot-go]` button and presses it — the same `advance` / `move` and offline queue as a finger. Keep the three attributes
+  if the ticket is rebuilt.
+
 ## Verify
 
 ```

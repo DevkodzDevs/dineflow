@@ -1050,3 +1050,30 @@ Checked in paper, dark, royal and ember at 1920, 1440 and 834, scrolled and at r
   the toast. Nothing else about toasts changed. The pet robot cheers, looks surprised or dances from it ([pet-robot.md](pet-robot.md)).
 - `globals.css` has `@source not "../public/robot";` — Tailwind's scanner must not read the robot's 31 MB of 3-D files (the build
   ran out of memory without it). Keep it if `@source` lines are reordered.
+
+## 2026-12-24 — Madz's cartoon (`.mz-*`, end of `globals.css`; the glass bubble of the same day redrawn)
+- `.mz-bub` is a comic speech bubble for [Madz](madz.md): `--mz-paper` / `--mz-ink` are the theme's panel and text colours,
+  `--madz-a/b/c` the three accents (tint, cyan, violet; green / mint / cyan on `[data-madz-tone=ok]`, red / orange / violet on
+  `err`). `.mz-paper` (shadow, dots), two `.mz-line` outlines, `.mz-tail`, `.mz-tag` (sticker), `.mz-w` (one word;
+  `[data-on]` said, `[data-key]` highlighted).
+- Listening, hearing, thinking, switched off, about its day: `.mz-wave`, five bars in `--madz-a` with a thin `--mz-paper` rim (46×26 px; `[data-madz-doodle]`
+  picks the motion: `mz-ripple`, `mz-buzz`, `mz-run`, `mz-sink`; `roaming` is 0.78 of the size), in `.mz-tip` over the hat; `.mz-corner` holds it on a finished answer.
+- The only place with its own typeface: *Baloo Thambi 2* (Latin and Tamil files by `unicode-range`), Madz only.
+- Every loop is transform or opacity (60 frames a second, no long tasks while listening); all of them stop under reduced motion.
+  `.madz-face`, `.madz-eye` and `.madz-orbit` stay for Assist.
+
+## 2026-12-24 — Madz's own idle screen (`components/shell/MadzIdle.module.css`)
+- Theme tokens only, so dark, paper, royal and ember each get their own; royal keeps its surfaces one solid colour. The clock is the app's `Flip`.
+- Every size is in container units (`cqw` / `cqh` of `.scene`), so the same component is the whole screen and the 86 px tile in My profile (`still`).
+- One turn is `--turn` (20 s); panel `--k` wakes at k/5 of it, and what is inside a panel (ticks, bars, the paid stamp) starts with it. Only transform and
+  opacity move. In a CSS module a rule needs a class of its own: `[data-k="f"] {…}` alone fails the build.
+
+## 2026-12-24 — Madz × Assist (`.madz-vars`, `.link-*`, `.madz-chat`, end of `globals.css`)
+- `.madz-vars` gives Madz's three colours (and the `data-madz-tone` variants) to anything outside the bubble — its face and
+  messages in the Assist panel. `.link-orbit` (on the Assist orb while the robot is on): one box turned by `transform`, a thin
+  conic arc cut to a ring by a radial `mask` (`-webkit-mask` first) and a spark (`i`) riding it; `[data-link=busy]` turns fast,
+  `[data-link=new]` pulses the spark (scale). `.link-spark` is the hand-over spark (fixed, z-70, moved by the Web Animations
+  API in `lib/madz/link.ts`, transform and opacity only). `.link-duo` (mark + face in the header), `.link-x` ("× Madz" in a
+  gradient), `.madz-chat` (a message with a gradient edge: two backgrounds, `padding-box` / `border-box`), `.link-chip`.
+- The Assist panel opens with a `clip-path` circle from the orb's corner — a one-off 0.42 s, not a loop, so the perf rule for
+  loops does not apply; nothing loops on `clip-path`.

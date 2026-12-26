@@ -210,3 +210,70 @@ detail.)
   it runs in a worker of its own and nothing of it loads without both switches. On the sign-in page it stays **big** beside
   the wall (≥ 1024 px), over part of the clock and headline but never the form — the owner chose big over smaller and lower.
   [pet-robot.md](sections/pet-robot.md)
+- 2026-12-23 — **Madz: double-tap the pet robot to talk to the app; it may make two bounded writes.** It answers about bills,
+  rooms, tables and the day, opens screens, and — with the person's own sign-in and rights — adds tables (owner / manager) and
+  joins two tables' open orders (`merge_orders`). This **reverses, for these two commands only, "Assist never changes data"**
+  (owner's request, 2026-12-23): everything else Madz and Assist do still only reads. Rules first, the model only to pick one of
+  the same commands. [madz.md](sections/madz.md)
+- 2026-12-23 — **A tap on the robot's own body belongs to the robot** (reverses the pet robot's "a tap must never land on the
+  robot", same day): a double tap opens Madz; a single tap is handed to what is under it 300 ms later. Taps beside it, and on
+  anything drawn above it, are untouched. [pet-robot.md](sections/pet-robot.md)
+- 2026-12-23 — **Madz answers in a small bubble over the robot's head and out loud, and presses on-screen buttons for you**
+  (owner, same day: "no big message box"; replaces the v1 chat card). Short answers, spoken in the language asked — English,
+  Tamil or Tanglish — with the device's own voices (no audio service, nothing sent away). Asked to do something on the screen
+  (send to kitchen, start / ready / served on a Kitchen ticket), the robot flies to that **real button** and presses it, so the
+  button's own checks, rights and offline queue apply; it then says honestly whether the screen changed. [madz.md](sections/madz.md)
+- 2026-12-24 — **Madz's reply language is a setting: Auto, English, தமிழ் or Mix; the bubble is glass with a colour ring**
+  (owner: "a reply-language setting like English, Tamil, Mixed or auto"; "more creative and modern"). Per device, in the bubble
+  and in Settings → Appearance. Auto answers a Tamil or Tanglish ask in Mix; தமிழ் has no English words. Replaces the paper
+  doodle bubble and its EN / த microphone chip of 2026-12-23. [madz.md](sections/madz.md)
+- 2026-12-24 — **Assist and Madz work together when the robot is on** (owner: "how does the AI chat box collaborate with Madz,
+  with a modern animation"). An ask typed into Assist that Madz's rules understand goes to Madz — questions answered by Madz in
+  the chat, screen asks done by the robot after the panel steps aside; one Madz can't handle goes to Assist. Typing the ask is
+  the tap: Assist's own actions still wait for a tap on their button. The panel opens out of the orb instead of sliding in.
+  [madz.md](sections/madz.md) · [shell-and-nav.md](sections/shell-and-nav.md)
+- 2026-12-24 — **Double-tap switches Madz's listening on, double-tap again switches it off** (owner). In between it listens ask after
+  ask and stands still; after 10 quiet seconds the robot goes about its day with the microphone still on, and stops where it is when
+  spoken to. Ours: off by itself after 10 minutes, and overheard talk is ignored unless it is clearly an ask. [madz.md](sections/madz.md)
+- 2026-12-24 — **Madz is drawn as a cartoon; no text box, language or speaker button on the bubble** (owner). Reverses the same day's
+  glass bubble and its language pill: reply language and voice are in Settings → Appearance only. [madz.md](sections/madz.md)
+- 2026-12-24 — **Madz gets a real voice from ElevenLabs, when the owner adds the key** (owner: "a good voice, like a real person").
+  Reverses 2026-12-23's "no audio service, nothing sent away": with `ELEVENLABS_API_KEY` set, the line Madz says goes there, and on a
+  browser that cannot listen by itself the few seconds of speech too. Without the key nothing is sent. [madz.md](sections/madz.md)
+- 2026-12-24 — **Madz's listening sign is one circle and one pill** (owner: "simple and better design"). Reverses the same day's pen-drawn waves,
+  bars and stars round its head. The cartoon answer bubble stays. [madz.md](sections/madz.md)
+- 2026-12-24 — **Madz talks like a cheerful colleague, in a young voice** (owner: "lively, cute, like a normal person, proper pronunciation"): answers
+  reworded in all three languages, numbers and English words written out as people say them, the voice acts each line. Default voice Janani
+  (Yazhini and Thendral offered; the owner has yet to choose). [madz.md](sections/madz.md)
+- 2026-12-24 — **With the robot on, a quiet page gets an evening street behind its cards** (owner: "idle, the background is plain — set a nice one").
+  Behind only, never over an order; gone at the first touch. [shell-and-nav.md](sections/shell-and-nav.md)
+- 2026-12-24 — **No picture behind the app's own pages; the robot's own idle screen gets the background instead** (owner: "not inside the application"; "the
+  robot had an idle screen of its own, that is the one I meant; do not disturb the login screen or the four pictures"). Reverses the line above, never
+  shipped. *Madz* is a fifth idle picture: a clock and the robot in a courtyard at dusk. [shell-and-nav.md](sections/shell-and-nav.md)
+- 2026-12-24 — **Madz's idle screen is DineFlow itself at rest, not a scene** (owner on the courtyard above: "not good; a decent background based on our
+  application"): the flip clock and five panels of what the app runs, in the device's theme. No figures or names on it, a guest may be looking.
+  [shell-and-nav.md](sections/shell-and-nav.md)
+- 2026-12-24 — **The robot does not show over the four idle pictures**, only on its own idle screen (owner). Reverses "a hero on the idle screen"
+  (2026-12-23). The sign-in page keeps its robot. [pet-robot.md](sections/pet-robot.md)
+- 2026-12-24 — **Madz's listening sign is one small wave, nothing else** (owner: "even simpler and smaller, just one wave or a vibration"). Reverses the same
+  day's circle and pill; the words being heard are no longer shown. [madz.md](sections/madz.md)
+- 2026-12-24 — **Madz speaks warmly and clearly, not acted** (owner: "more beautiful, clear pronunciation"): calmer directions, finer sound, a light polish for
+  small speakers. Voices offered: Janani (default), Gayathri, Sumadhura; the owner has yet to choose. [madz.md](sections/madz.md)
+- 2026-12-25 — **Madz switches itself off after 3 minutes with nothing asked, and when the app was away for more than 25 seconds** (owner: "it must not disturb
+  the iPad's other apps"). Reverses 10 minutes (2026-12-24). [madz.md](sections/madz.md)
+- 2026-12-25 — **Madz never presses, by voice, what deletes, cancels, refunds, takes money, confirms or signs out.** Everything else on the screen it may press
+  (owner: "it must do nearly everything itself"). [madz.md](sections/madz.md)
+- 2026-12-25 — **On iPhones with iOS 26.2 to 27.1 Madz lets the microphone go while it speaks** (owner: "the voice buzzes; clean and clear"). Narrows the same
+  day's "once double-tapped, keep it on", which stays everywhere else: those phones spoil the sound while a microphone is open. [madz.md](sections/madz.md)
+- 2026-12-25 — **Madz's whole answer shows at once; the voice follows** (owner: "the text comes too late"). Reverses words popping in as they are said
+  (2026-12-24). [madz.md](sections/madz.md)
+- 2026-12-25 — **The robot lies down or sits to sleep, never standing** (owner). [pet-robot.md](sections/pet-robot.md)
+- 2026-12-25 — **The robot lives on top of a bar that floats over the foot of the screen, never behind it** (owner, on *Send to kitchen*). [pet-robot.md](sections/pet-robot.md)
+- 2026-12-25 — **On its own idle screen the robot is 46 % of the screen high, not 52 %** (owner). [pet-robot.md](sections/pet-robot.md)
+- 2026-12-25 — **After the app is reopened, its parts re-read in turns, the screen first** — the bell, chat and version check come up to 4 s later.
+  [shell-and-nav.md](sections/shell-and-nav.md)
+- 2026-12-25 — **The robot feels the weather over the property** (owner, after three rounds of previews: "not a widget", "more lively, not artificial", "smoother,
+  and snow"). An Extras add-on, off by default; a minute at a time on work screens so it never sits over the work; not on the sign-in page nor the four idle
+  pictures. MET Norway, because the free forecast many use is not for businesses. [pet-robot.md](sections/pet-robot.md)
+- 2026-12-26 — **MET Norway may have DineFlow's public website address and each property's place to about 1 km** (owner), so the robot follows the real weather.
+  No email, no property name. [pet-robot.md](sections/pet-robot.md)

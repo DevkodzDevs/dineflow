@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { IDLE_AFTER, IDLE_DEFAULT, IDLE_PICTURES, IDLE_STYLES, idleAllowedOn, idleMs, isPainting, parseIdle } from "./idleScreen";
+import { IDLE_AFTER, IDLE_DEFAULT, IDLE_PICTURES, IDLE_STYLES, MADZ_IDLE, idleAllowedOn, idleMs, isPainting, parseIdle } from "./idleScreen";
 import { eachLetter, letterSize, type DrawnPicture } from "./idleScenes";
 
 describe("the idle screen's setting", () => {
@@ -31,6 +31,11 @@ describe("the idle screen's setting", () => {
     expect(isPainting("calm")).toBe(true);
     expect(isPainting("ronin")).toBe(true);
     expect(isPainting("kitchen")).toBe(false);
+  });
+  it("keeps Madz's own screen as a separate choice: not one of the four pictures, no style, and remembered", () => {
+    expect(IDLE_PICTURES.some((p) => (p.key as string) === MADZ_IDLE.key)).toBe(false);
+    expect(isPainting("madz")).toBe(false);
+    expect(parseIdle(JSON.stringify({ after: "5m", picture: "madz", style: "paint" }))).toEqual({ after: "5m", picture: "madz", style: "paint" });
   });
   it("never covers the kitchen, the order board, the guests' QR, scanning, voice, a game, the lock or a bill being taken", () => {
     for (const p of ["/kitchen", "/kitchen/board", "/pulse/qr", "/scan", "/voice", "/corner/play", "/corner/play/rush", "/lock", "/billing/9f1c", "/billing/local"])

@@ -234,7 +234,7 @@ export function SettingsClient({ restaurant, tables, gateway, signInId, contactE
             {isHotel && (
               <Card>
                 <Section icon={<BedDouble size={16} />} title="Rooms & stays" description="Check-in and housekeeping">
-                  <Field label="Check-in and check-out" hint="Shown on bookings"><div className="grid grid-cols-2 gap-2"><input name="check_in_time" type="time" defaultValue={restaurant.check_in_time?.slice(0, 5)} className="num" /><input name="check_out_time" type="time" defaultValue={restaurant.check_out_time?.slice(0, 5)} className="num" /></div></Field>
+                  <Field label="Check-in and check-out" hint="Shown on bookings"><div className="grid grid-cols-2 gap-2"><input name="check_in_time" type="time" aria-label="Check-in time" defaultValue={restaurant.check_in_time?.slice(0, 5)} className="num" /><input name="check_out_time" type="time" aria-label="Check-out time" defaultValue={restaurant.check_out_time?.slice(0, 5)} className="num" /></div></Field>{/* one label, two boxes: each named (2026-12-23, Testing: "2 unlabelled fields" on a resort's Settings) */}
                   <label className="flex items-start gap-2.5 normal-case tracking-normal text-sm">
                     <input type="checkbox" name="hk_inspect_required" className="mt-0.5" defaultChecked={restaurant.hk_inspect_required ?? false} />
                     <span>Inspect rooms before sale<span className="block text-xs text-steel mt-0.5">Supervisor approves each clean</span></span>
@@ -321,7 +321,7 @@ export function SettingsClient({ restaurant, tables, gateway, signInId, contactE
               const title = pending ? "Saving…" : failed ? "Couldn't save" : dirty ? "Unsaved changes" : saved ? "All changes saved" : "No changes yet";
               const sub = pending ? "Saving all cards" : failed ? msg : dirty ? "Saves every card" : saved ? "Saved just now" : "Edit, then save";
               return (
-                <div className={cn("settings-savebar sticky bottom-[calc(var(--tabbar)+12px)] md:bottom-6 z-10 flex items-center gap-3 border transition-[margin,border-radius,box-shadow,background-color] duration-200",
+                <div data-robot-floor={floating ? "" : undefined} className={cn("settings-savebar sticky bottom-[calc(var(--tabbar)+12px)] md:bottom-6 z-10 flex items-center gap-3 border transition-[margin,border-radius,box-shadow,background-color] duration-200",
                   floating
                     ? "mr-[72px] rounded-[22px] pl-2.5 pr-2 py-2 material-thick border-[var(--color-separator)] shadow-[var(--shadow-pop)]"
                     : "rounded-[22px] pl-3 pr-3 py-3 bg-[var(--color-bg-2)] border-[var(--color-separator)]")}>

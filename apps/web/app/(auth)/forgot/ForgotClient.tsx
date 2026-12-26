@@ -33,9 +33,14 @@ export function ForgotClient() {
       ) : step === "code" ? (
         <>
           <h1 className="text-4xl">Check your email</h1>
-          <p className="text-steel mt-2">
-            If <span className="num">{loginId}</span> has an email on file, a 6-digit code is on its way.
-            It expires in 10 minutes.
+          {/* where the code goes, said plainly (2026-12-25, the owner read "If manoh@dineflow.in has an email on file" as the code
+              going to the login ID). Still the same words for every id, so the screen never tells whether a login exists. */}
+          <p className="text-steel mt-2" data-forgot-sent>
+            If this is a DineFlow login, a 6-digit code is on its way to <b className="text-ink font-semibold">the person&rsquo;s own email</b>,
+            the one given when the login was made. Not to the login ID. It expires in 10 minutes.
+          </p>
+          <p className="text-steel text-sm mt-2" data-forgot-hint>
+            Nothing in a minute? Look in spam, and check the login ID: ours end in <span className="num">@dineflow.cloud</span>.
           </p>
           {rState?.echoed && (
             <p className="text-sm bg-[var(--color-fill)] rounded-xl px-3 py-2 mt-4">
@@ -69,7 +74,7 @@ export function ForgotClient() {
         <>
           <h1 className="text-4xl">Forgot your password</h1>
           <p className="text-steel mt-2">
-            Enter your login ID. We email your property a code.
+            Enter your login ID. We send a code to your own email, the one given when your login was made.
           </p>
           <form action={rAct} className="mt-7 space-y-4">
             <Field label="Login ID" hint="The ID you sign in with">

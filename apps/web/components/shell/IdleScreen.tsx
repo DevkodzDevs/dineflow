@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { IDLE_DEFAULT, IDLE_EVENT, IDLE_SHOW, IDLE_STATE, IDLE_WAKE, idleAllowedOn, idleMs, isPainting, readIdle, type IdlePrefs } from "@/lib/idleScreen";
 import { drawIdle, idleBackground } from "@/lib/idleScenes";
@@ -7,6 +8,10 @@ import { PAINTING_BG, drawPainting, newPaintState, preloadPainting } from "@/lib
 
 /** Anything a person does on this device restarts the count (capture: a screen that stops an event still counts). */
 const ACTIVITY = ["pointerdown", "pointermove", "keydown", "wheel", "touchstart", "scroll", "input"] as const;
+
+/** Madz's own screen (MadzIdle.tsx): its code comes only when it is chosen. */
+const wall = () => import("@/components/shell/MadzIdle").then((m) => m.MadzIdle);
+const MadzIdle = dynamic(wall, { ssr: false });
 
 /**
  * The idle screen (2026-12-21 — lib/idleScreen.ts). Mounted once in the app's frame, not on a view-locked device. After
@@ -16,7 +21,7 @@ const ACTIVITY = ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"
  * `idleAllowedOn` refuses, and in a hidden tab; the drawing stops when the tab is hidden and is one still frame when the
  * device asks for less motion.
  */
-export function IdleScreen() {
+export function IdleScreen({ stay = false }: { /** a property with rooms: Madz's screen shows Rooms and Cleaning */ stay?: boolean }) {
   const [prefs, setPrefs] = useState<IdlePrefs>(IDLE_DEFAULT);
   const [on, setOn] = useState(false);
   const path = usePathname();
@@ -49,6 +54,8 @@ export function IdleScreen() {
   const tree = prefs.picture === "tree" && !treeFailed;
   const painting = isPainting(prefs.picture) ? prefs.picture : prefs.picture === "tree" && treeFailed ? "calm" : null;
   useEffect(() => { if (painting && prefs.after !== "off") preloadPainting(painting); }, [painting, prefs.after]);
+  const madz = prefs.picture === "madz";
+  useEffect(() => { if (madz && prefs.after !== "off") wall().catch(() => { /* offline: tried again when it comes on */ }); }, [madz, prefs.after]);
 
   /* the count: checked once a second, so 10 seconds means 10 seconds; a refused page or an open dialog starts it again */
   const ms = idleMs(prefs.after);
@@ -99,7 +106,7 @@ export function IdleScreen() {
   }, [on, tree]);
 
   useEffect(() => {
-    if (!on || tree) return;
+    if (!on || tree || madz) return;
     const c = canvas.current, ctx = c?.getContext("2d");
     if (!c || !ctx) return;
     const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
@@ -119,15 +126,16 @@ export function IdleScreen() {
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [on, tree, painting, prefs.style]);
+  }, [on, tree, madz, painting, prefs.style]);
 
   if (!on) return null;
   return (
     <div role="button" tabIndex={-1} aria-label="Idle screen — tap to go back" data-idle-screen={prefs.picture}
       onClick={wake} onWheel={wake} onPointerMove={(e) => { if (e.pointerType === "mouse" && Math.abs(e.movementX) + Math.abs(e.movementY) > 2) wake(); }}
       onContextMenu={(e) => { e.preventDefault(); wake(); }}
-      className="fixed inset-0 h-[100dvh] w-screen cursor-none select-none touch-none" style={{ zIndex: 9995, background: tree ? "#000" : painting ? PAINTING_BG[painting] : idleBackground("kitchen") }}>
-      {tree ? <canvas key="tree" ref={treeCanvas} className="block h-full w-full" aria-hidden />
+      className="fixed inset-0 h-[100dvh] w-screen cursor-none select-none touch-none" style={{ zIndex: 9995, background: madz ? "var(--color-bg)" : tree ? "#000" : painting ? PAINTING_BG[painting] : idleBackground("kitchen") }}>
+      {madz ? <MadzIdle stay={stay} />
+        : tree ? <canvas key="tree" ref={treeCanvas} className="block h-full w-full" aria-hidden />
         : <canvas key="flat" ref={canvas} className="block h-full w-full" aria-hidden />}
       <span className="idle-hint pointer-events-none absolute left-1/2 -translate-x-1/2 rounded-full bg-black/55 px-4 py-2 text-[13px] font-semibold text-white/80 whitespace-nowrap"
         style={{ bottom: "calc(18px + env(safe-area-inset-bottom, 0px))" }}>Tap to go back</span>

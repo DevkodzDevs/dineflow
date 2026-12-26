@@ -1,7 +1,7 @@
 /**
  * The pet robot (2026-12-23 — the `pet-robot` add-on, packages/shared/src/features.ts). The property's add-on says whether
  * the robot may appear at all; this file holds what each device chose for itself — on or off (off until switched on), its
- * dress, its size on work screens and how lively it is — in localStorage `df-pet`, announced by the `df-pet` window event.
+ * dress, its size on work screens, how lively it is and whether it feels the weather — in localStorage `df-pet`, announced by the `df-pet` window event.
  * Nothing of the robot loads while it is off. The robot itself is components/shell/PetRobot.tsx and lib/pet-robot/.
  */
 
@@ -10,7 +10,7 @@ export type Outfit = WorkOutfit | "kavasam" | "puyal" | "vaanam" | "velli";
 export type Dress = "auto" | Outfit;
 export type PetSize = "small" | "medium";
 export type PetPace = "calm" | "normal" | "lively";
-export type PetPrefs = { on: boolean; dress: Dress; size: PetSize; pace: PetPace };
+export type PetPrefs = { on: boolean; dress: Dress; size: PetSize; pace: PetPace; weather: boolean };
 
 /** Five work dresses, each for its screens, and four hero suits for the idle screen. `name` is used in its sentences. */
 export const OUTFITS: { key: Outfit; label: string; name: string; where: string; hero?: boolean }[] = [
@@ -27,8 +27,10 @@ export const OUTFITS: { key: Outfit; label: string; name: string; where: string;
 export const HEROES: Outfit[] = OUTFITS.filter((o) => o.hero).map((o) => o.key);
 const isOutfit = (v: unknown): v is Outfit => OUTFITS.some((o) => o.key === v);
 
-export const PET_DEFAULT: PetPrefs = { on: false, dress: "auto", size: "small", pace: "normal" };
+export const PET_DEFAULT: PetPrefs = { on: false, dress: "auto", size: "small", pace: "normal", weather: true };
 export const PET_EVENT = "df-pet";
+/** "See it now" in the robot's settings: a window event with the sky to show (lib/weather/sky.ts) */
+export const PET_SKY = "df-pet-sky";
 const KEY = "df-pet";
 
 /** What was stored, checked field by field: anything broken or unknown falls back to the default (off). */
@@ -41,6 +43,7 @@ export function parsePet(raw: string | null): PetPrefs {
       dress: v.dress === "auto" || isOutfit(v.dress) ? v.dress : "auto",
       size: v.size === "medium" ? "medium" : "small",
       pace: v.pace === "calm" || v.pace === "lively" ? v.pace : "normal",
+      weather: v.weather !== false,   // only means something with the pet-weather add-on
     };
   } catch { return PET_DEFAULT; }
 }

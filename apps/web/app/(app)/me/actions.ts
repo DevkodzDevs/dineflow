@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { requireSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { sendContactVerification } from "@/lib/email";
 import { friendlyContactError } from "@/lib/contactErrors";
@@ -90,4 +91,16 @@ export async function myCard(): Promise<{ card?: MyCard; error?: string }> {
     emergency: [str("emergency_name"), str("emergency_phone")].filter(Boolean).join(" · ") || null,
     languages: (p.languages as string[] | null) ?? [], about: str("about"), avatar_tone: str("avatar_tone"),
   } };
+}
+
+/**
+ * Where the property is, set from the robot's weather (2026-12-26). The same place as Settings → Attendance (0086): the ways to mark and
+ * the radius are handed back as they are, and set_attendance_settings refuses anyone but the owner.
+ */
+export async function setPropertyPlace(lat: number, lng: number): Promise<{ error: string | null }> {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return { error: "That is not a place. Try again." };
+  const { restaurant } = await requireSession(), was = restaurant as unknown as { attendance_methods?: string[] | null; attend_radius_m?: number | null };
+  if (!was.attendance_methods) return { error: "Could not read the settings. Try again." };
+  const { error } = await (await createClient()).rpc("set_attendance_settings", { p_methods: was.attendance_methods, p_lat: +lat.toFixed(6), p_lng: +lng.toFixed(6), p_radius: was.attend_radius_m ?? 150 });
+  return { error: error?.message ?? null };
 }

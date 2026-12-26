@@ -43,6 +43,7 @@ processor list in the Privacy Policy.
   gateway's reviewer.
 - **Add a processor, update the Privacy Policy in the same commit.** Sentry, for example, is agreed
   but not yet wired, and when it is, it goes on that list.
+- **MET Norway is on the list (2026-12-26)**: the robot's weather. It gets a place rounded to ~1 km and the website address, nothing about a person.
 - **InstaBox is on the processor list (2026-12-13, Cloud Box B21).** Section 5 has its row and section 7's storage bullet
   says a backup copy may be on an InstaBox machine "which may be outside India". InstaBox's docs name no country: when
   the owner learns it from the account, replace "a place InstaBox chooses, which may be outside India" with the country

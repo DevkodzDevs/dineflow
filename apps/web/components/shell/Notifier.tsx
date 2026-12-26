@@ -13,6 +13,7 @@ import { cn, Sheet, Switch, useToast } from "@/components/ui";
 import { wakeIdle } from "@/lib/idleScreen";
 import { KINDS, STATIONS, TONES, kindsFor, deptSees, loadPrefs, savePrefs, playTone, unlockAudio, armAudioUnlock, stationPrefs, type NotifyKind, type NotifyPrefs, type StationId, type ToneId } from "@/lib/notify";
 import { buzz } from "@/lib/buzz";
+import { onReturn } from "@/lib/resume";
 import { bumpChat, isChatOpen, preview } from "@/lib/chat";
 import { shouldRing } from "@/lib/touches";
 import { CallAlert, type LiveCall } from "./CallAlert";
@@ -384,9 +385,8 @@ export function NotifierProvider({ modules, propertyType, me, role = "", dept = 
     };
     const first = setTimeout(() => void sync(), 2500);
     const every = setInterval(() => void sync(), 60000);
-    const back = () => { if (document.visibilityState === "visible") void sync(); };
-    document.addEventListener("visibilitychange", back);
-    return () => { dead = true; clearTimeout(first); clearInterval(every); document.removeEventListener("visibilitychange", back); };
+    const offReturn = onReturn(() => void sync(), "calls");
+    return () => { dead = true; clearTimeout(first); clearInterval(every); offReturn(); };
   }, [hearsCalls, tableOf]);
 
   const markAllRead = useCallback(() => setFeed((f) => f.map((i) => ({ ...i, read: true }))), []);

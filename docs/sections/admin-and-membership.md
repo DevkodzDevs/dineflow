@@ -97,20 +97,33 @@ that is not clear):
   locked ones (reached only through functions).
 - **Live operations** — `selftest_ops()`: online orders still new after 30 min, accepted and not picked up after 6 h,
   riders out 6 h, guests past check-out, reservations past arrival never marked, failed OTA syncs in 24 h, cash-ups off by
-  more than ₹500 in 30 days, orders open and bills unpaid over a day, expired demos not swept — across every property.
+  more than ₹500 in 30 days, orders open and bills unpaid over a day, expired demos not swept — across every property except
+  live demo sandboxes (`demo_expires_at` set; 0246, 2026-12-23: a visitor walking a demo left open orders, online orders and
+  overstays that made the owner's report look broken — the demos are swept on expiry, so counting them only made noise).
+  **Database** skips demo sandboxes the same way for negative stock and orders open over 24 h.
 - **Database performance** — `selftest_dbperf()`: table and index cache hit ratios (99% / 95%), foreign keys without an
   index (a warning above 10), tables over 5,000 rows read mostly by scanning, dead rows, unused indexes over 1 MB,
   connections against `max_connections`, sessions idle in a transaction, the five slowest statements in
   `pg_stat_statements` (warning over 1 s on average), the largest tables.
 - **Load test** — bursts at once: 20 health checks, 10 sign-in pages, 8 `session_bundle` calls, 6 Master control loads;
-  the median, 95th percentile, slowest and errors of each. Light enough for Supabase Micro; it writes nothing.
+  the median, 95th percentile, slowest and errors of each. Light enough for Supabase Micro; it writes nothing. A burst that
+  only *warns* on speed is run once more and the better 95th counts (the detail shows both); an error is never re-run away.
+  **API** and **Speed** do the same for one slow first answer (a cold Vercel instance or CDN miss) — `first X ms, then Y ms`
+  (2026-12-23: the report flagged robots.txt at 699 ms that answers in ~110 ms from cache).
 - The older suites grew: **Database** compares the server's and the database's clocks; **API** checks the service worker,
   that the support, grievance and privacy mail domains have an **MX record** (`node:dns`), and every server key the app
-  reads (service role, cron, cloud URL, rate-limit secret, Resend, Anthropic); **Security** checks a nonce in script-src,
+  reads (service role, cron, cloud URL, rate-limit secret, mail, Anthropic) — mail counts as on when Gmail
+  (`GMAIL_USER` + `GMAIL_APP_PASSWORD`) or Resend is set, by `emailVia()` (2026-12-23: it asked for Resend only and warned
+  while mail was going by Gmail); **Security** checks a nonce in script-src,
   16 tables read anonymously, an anonymous **write**, four master functions called anonymously, six signed-out screens,
   signed-out POSTs to /api/assist and /api/box/push, **CORS** (a stranger's origin is not allowed), `DINEFLOW_OTP_ECHO` off
   in production; **Speed** times 14 property screens and a cold and a warm answer; **Code checks** adds lakh grouping, GST
-  halves and the IST day turnover; **Screens** adds the iPad width, tap targets under 40px on touch widths, script errors
+  halves and the IST day turnover; **Screens** adds the iPad width, tap targets under 40px on touch widths — measured as a finger gets them, not as the master's mouse sees them
+  (2026-12-23): the invisible `::before` touch ring the Back key, the switch, a dish's + and the Recipe badge carry
+  (sized from its insets even where `[@media(pointer:fine)]:before:hidden` hides it), and every size the style sheets
+  give under `@media (pointer: coarse)` (`pointer-coarse:h-11`, `.tap`, `.icon-btn`…), read from the sheets because the
+  frame has a mouse. Zero-weight `:where()` floors and inline sizes are not counted. Checked against Chrome's touch
+  emulation (the only key under 40 there is the 36px Back key inside its ring) and a 20px button still counted as small, script errors
   after load, fields without a label, images without alt, page weight (script KB, element count), 21 property screens and
   80 links.
 - **Every warning and failure says what to do** — `Check.fix`, shown under the check (`[data-fix]`), in Needs attention,
@@ -698,8 +711,12 @@ Act as a property, confirm the banner, do something, confirm the `admin_log` row
   light and dark, plus the password and staff emails — no overflow, the code one string; a real send arrived in the
   Inbox.
 - **The design, second pass (same day, the owner: "better still").** The app icon and name above a 28px-radius card; a
-  check badge, an eyebrow chip, a centred heading; the code as six digit tiles that are still ONE string (spans with nothing
-  between them — a selection copies `856885`, checked in Chrome); an expiry chip and a copy tip; three small fact cards;
+  check badge, an eyebrow chip, a centred heading; the code as ONE word in one box (`.df-code`, letter-spaced) that a single
+  tap selects whole — `user-select: all` (2026-12-25, the owner: "one click to copy the code"; it was six digit tiles, where
+  a tap selected nothing and a double-click was needed — checked with Playwright in Chrome: one click / one phone tap now
+  selects `482913`, the tiles selected `""`). An email cannot hold a working Copy button (no mail app runs a script); the
+  tip says "Tap the code once to select all of it, then Copy. On iPhone, DineFlow's code box offers it above the keyboard"
+  (every code field is `autocomplete="one-time-code"`). The digits stay out of the subject (spam score, above); an expiry chip; three small fact cards;
   the steps in a panel; "Keep it private." note; a footer saying why the address got the email. **Phone-first**: the
   default sizes fit a phone and `min-width:541px` grows them — with the `<style>` block stripped (Outlook, Gmail on another
   provider's account) the first version ran 80px past a 360px screen; now 0 (`mail-nostyle.mjs`). A top gradient strip

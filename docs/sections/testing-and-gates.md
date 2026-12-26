@@ -1254,3 +1254,182 @@ nothing over). Gates: lint 0/0, typecheck, **1118 tests in 110 files**, build (5
   Front desk logs a CSP `script-src eval` report from Zod's own feature test (`try { Function("") } catch`) — caught, harmless,
   not the robot's. A full reload restarts the robot (it flies in; ~1 s at 0 fps is the counter, not a stall).
 - Gates: lint 0/0, typecheck, **1133 tests in 112 files**, build clean.
+## 2026-12-23 — Madz (talk to the robot): `lib/madz/commands.test.ts` (7) and `madz/probe.mjs` (scratchpad), local staging
+- Unit: the parser — join / create / bill / room / table / go / summary / help in English, Tanglish and Tamil, numbers in
+  words, zones ("First floor", "Family Section"), next table names in the property's style, unknown stays unknown.
+- `probe.mjs` on local staging (`next start -p 3167`, `pet-robot` switched on for FullTest Restaurant and Hotel): **46/46**.
+  Owner at 1440: single click on the robot is handed on to what is under it; a double click beside it does nothing; the
+  double click opens Madz in 51–74 ms **without clicking the tile under it**; summary, bill paid (English and Tamil), join two
+  free tables (explains), Tamil join of T4+T5 with two seeded open orders (the database shows T5's order merged into T4's,
+  T5 free), create 2 tables on the First floor (T15/T16 in the database and on the Tables screen), open the kitchen, a free
+  question with no AI key, card stays across the page change, Esc closes, 0 long tasks over 200 ms, no page errors. Waiter:
+  refused adding tables (14 → 14), bills not open to the role. Hotel owner at 412 (touch): card fits, buttons 44 px, room 101
+  occupied with guest and check-out, Tamil room 104 clean and free, "go to front desk", no sideways scroll. 1920, 1194, 834:
+  card on screen. Puts back: the seeded orders, both tables free, the two new tables deleted.
+- Probe lessons: `__dfPet.stats()` is a promise; the first app page may reload once after sign-in (wait it out); the card
+  keeps the last 8 lines, so wait for the newest reply's `data-line`, not a count; the app's CSP refuses `eval` in probe code.
+- Gates: lint 0/0, typecheck, **1140 tests in 113 files**, build clean.
+- v1 left a trace: the join test set T4/T5 occupied then free, and 0111's trigger made a cleaning job each time (8 rows, plus
+  one on T9 from a v2 till run). Found 2026-12-24 because "is table 4 clean" said "needs cleaning"; the 9 rows were removed by
+  id. A probe that frees a table also deletes the `table_cleanings` rows it caused (v2 does).
+
+## 2026-12-24 — Madz v8 (its idle screen is DineFlow at rest; no robot on the four pictures): `idleScreen.test.ts`, `madz7/wall.mjs` + `hide.mjs` (scratchpad), local staging
+- **The wall (24/24, and 7/7 at 1440):** 1440 dark, 1920 paper, 1194 royal (hotel), 834 ember (hotel), 412 paper: up, robot in front, the clock says India's time, Tables/Stock
+  for a restaurant and Rooms/Cleaning for a hotel, one touch or key closes it; 60 fps, 0 long tasks (one browser alone).
+- **No robot on the four pictures (15/15 at 1440, 15/15 at 412):** hidden from the first reading after each picture comes up, its position does not change (paused), back at
+  work after a touch; there and big on its own screen.
+- **Clock and wall never meet (13/13):** 1440x900, 1366x768, 1180x700, 1024x600, 932x430, 844x390, 667x375, 1024x1366, 834x1194, 768x1024, 412x915, 390x844,
+  360x640, measured on the real component in the demo page. The first measure failed at 768x1024, 834x1194 and 360x640 (upright) and sideways phones: look at short and
+  upright screens, a screenshot at five widths had missed it.
+- Gates: lint 0/0, tsc clean, 1170 tests in 118 files, production build exit 0.
+- Not proved: a real iPhone or iPad; an ElevenLabs key.
+
+## 2026-12-24 — Madz v7 (one small wave, a clearer voice, the robot's own idle screen; the street taken out of the pages): `idleScreen.test.ts`, `madz5/p5.mjs` + `themes.mjs`, `madz7/idle.mjs` + `places.mjs` + `fps.mjs` (scratchpad), local staging
+- Unit: a saved "madz" idle choice is kept, the four pictures are still four. `npx vitest run`: **1170 passed in 118 files**.
+- **A (23/23), B (12/12), C (13/13), themes (20/20)**: as for v6, with the wave (46×26 px over the head) and no circle, pill or street.
+- **The robot's idle screen: 1440 9/9, 412 8/8, 1920 + 1194 + 834 24/24**: offered under the four pictures only while the robot is on, the
+  picture drawn, the clock in India's time, one touch or key closes it, 60 fps, 0 long tasks.
+- **Not disturbed:** the sign-in page and the four pictures, photographed before and after, differ only in the robot's pose and the clock.
+- **Not proved:** a real iPhone, a real ElevenLabs key, and a listen-back of the new samples (the free speech-to-text was busy three times).
+- Probe lessons: measure fps in one browser alone (two sharing the GPU read 11–17 on a screen that runs at 60); `back.test.ts` reads every
+  screen file and hits its 5 s limit when a dev server and other work are using the disk (it passes on a quiet machine); "the robot's idle screen" meant the
+  Idle tab of the approved preview (clock + robot on plain dark), not the sign-in page and not the four pictures — ask the picture, not the word.
+
+## 2026-12-24 — Madz v6 (one circle and one pill, a livelier voice, the evening street behind an idle page): `say.test.ts`, `voice.test.ts`, `madz5/p5.mjs` + `p5d.mjs` + `themes.mjs` + `scene.mjs` (scratchpad), local staging
+- Unit: how each word is said (`say.ts`: room 102 → "one zero two", ₹1,240 → ஆயிரத்தி இருநூத்தி நாப்பது ரூபாய், 12 நிமிஷம் → பன்னெண்டு), and
+  the letter timings mapped back to the words on the screen. `npx vitest run`: **1169 passed**.
+- **A (22/22), B (12/12), C (13/13), press + speed (6/6), themes (20/20)** as for v5, on the new circle and pill; 60 fps, 0 long tasks.
+- **The street (30/30)**, six pages (1920 dark and 1194 royal dashboards, 1440 ember and 412 paper Kitchen, 834 dark Settings, 1440 paper
+  Rooms): it comes 10.1–11.0 s after the last touch, fills the card edge to edge, takes no tap, does not change the page's
+  size, a touch takes it away; 60 fps, 0 long tasks.
+- **Pronunciation:** the five real lines in Janani's voice went through ElevenLabs' own speech-to-text as a plain sound file. It wrote back every
+  number as meant; one word came back as a near variant (காணுமே for காணோமே). That is a machine's ear: whether it is *pleasant* is the owner's.
+- **Not proved:** a real iPhone, and the two voice routes with a real ElevenLabs key (none on staging).
+- Seen once: React #418 on /kitchen in one of three runs of part C. Then 0 in 62 loads (iPhone and plain phone, robot on and off, also with the
+  CPU slowed five times). The same now-and-then #418 is in this file from before Madz (second load in one browser profile). Still open.
+- Probe lessons: a transcription started from the *speech node* only hands the script back (0 credits, same timings), so upload the
+  sound as a file; a check that prints its text must also demand that the text is not empty (the "second ask" passed on "").
+
+## 2026-12-24 — Madz v5 (double-tap on/off, pen-drawn ears, cartoon answers, a real voice): `commands.test.ts`, `voice.test.ts`, `ears.test.ts`, `madz5/p5.mjs` + `p5d.mjs` + `themes.mjs` (scratchpad), local staging
+- Unit: `meantForMadz` (overheard talk while it wanders is not for it; "pass me the salt" and "I am ready" press nothing), the
+  end-of-speech detector, which browsers borrow Safari's engine, letter timings → words. `npx vitest run`: **1163 passed**.
+- **A (22/22):** double-tap listens, double-tap again stops; no pill, speaker or text box in the bubble; it stays where it is; hears,
+  answers, takes a second ask with no new tap; 10.0 s of quiet → it wanders with the small mic; ignores chatter; stops where it is
+  when spoken to. **B (12/12):** open a screen and keep listening, Esc, hand-over to Assist, Settings → Speaks / Silent, the
+  microphone closes with a hidden page and comes back. **C (13/13):** Chrome on iPhone (user agent only): no key → says so; key
+  (**stubbed**) → a recorded voice goes through the real recorder, one clip sent, the sample voice plays from a player opened inside the
+  tap, it does not hear itself; microphone refused. **Press + speed (6/6):** flew to a dummy ticket's button and pressed it; 60 fps,
+  0 long tasks while listening. **Themes (20/20):** 1920 paper, 1194 royal, 834 ember, 412 paper, restaurant and hotel; dark by eye.
+- **Not proved:** a real iPhone, and `/api/madz/voice` + `/api/madz/ears` with a real ElevenLabs key (none on staging).
+- Probe lessons: speech within 0.6 s of the robot's own voice is ignored as echo, so pause first; StrictMode mounts the bubble twice in
+  dev; a login brings its own theme back, so pin `data-theme`; staging has no fresh kitchen tickets, so inject one into the page.
+
+## 2026-12-24 — Madz × Assist (the chat box and the robot together): `link.test.ts` (4), `madz/probe4.mjs` (scratchpad), local staging
+- Unit: `madzKind` — bill / room / table / "what's happening" (English, Tanglish, Tamil) are Madz's to answer; open a screen,
+  send to kitchen, ready, join and create tables are the robot's to do; a dish question, a poem, a PDF, "hello" and the health
+  check stay with Assist; the hand-over line in all three languages (the Tamil one without English).
+- `probe4.mjs` (`node probe4.mjs <base> [duo|reverse|off|phone|widths]`; signs in like probe3; the Assist model is **stubbed**
+  with `page.route` — the A13 key is refused, and staging has none — so it checks the routing and the animation, not model
+  answers; writes nothing to the database). **34 checks.** **duo (17):** the orb's orbit turns (`madz-spin`), label "with Madz";
+  the panel opens as a growing `clip-path` circle (≈10–43 % at the first read → 150 %); header mark + face, "Assist × Madz";
+  three *Madz does these* chips; "what's happening" shows *working on it*, then Madz's answer in the chat with **0 model asks**,
+  said aloud, robot moods Thinking → Happy; *Read it aloud* 44×44 reads it again; a dish question goes to the model (Thinking →
+  Happy); "open the kitchen" closes the panel, **3 spark dots** fly, the orbit runs fast, the robot opens /kitchen, the orb's
+  spark pulses, reopened the chat has "Opening Kitchen." (it is kept across that screen change), opening clears the pulse; no
+  page errors. **reverse (4):** "write a short poem about dosa" said to Madz → "That one's for Assist — asking now.", a spark,
+  Assist opens with it marked *From Madz* and asks the model. **off (4):** robot off — no orbit, no Madz in the panel, every ask
+  to the model. **phone (3):** hotel 412 touch, chips 44 px, "What's happening?" answered in the chat, read button 44 px.
+  **widths (6):** 1920 paper, 1194 royal, 834 ember — panel on screen, Madz answers "is table 2 free" in the chat.
+- Results: every part passed run on its own; the one full run gave **33/34** — the miss a single 775 ms long task in duo that did
+  not come back in two more duo runs (longest 169 ms and 153 ms; the 153 is the panel opening). Staging was short of memory
+  (2.4 GB free): one run lost the database for ~40 s ("fetch failed") and sign-in took ~38 s — run the parts one at a time.
+- Found by the probe and fixed: Assist cleared its chat on every new screen, so the answer to "open the kitchen" vanished when
+  the robot opened it — the chat is now kept for a screen Madz opened (30 s window). Also: the probe's own spark count was
+  read after the sparks had started (count before typing).
+- Gates: lint 0/0, web typecheck clean, **1151 tests in 116 files**, build clean.
+
+## 2026-12-24 — Madz v3 (glass bubble, reply language, words lit as spoken): `commands.test.ts` (11), `voice.test.ts` (2), `tamil.test.ts` (1), `madz/probe3.mjs` (scratchpad), local staging
+- Unit: `replyLang` (Auto: English → en, Tamil / Tanglish → mix; a pick wins over the ask), `isPref`, the pure-Tamil asks the help
+  suggests ("அறை 102 சுத்தமா", "மேசை 4, 5 இணை", "சமையலறைக்கு அனுப்பு", "சமையலறையைத் திற"), a Tamil voice for Mix, `tamilWhen`
+  (month and part of the day in Tamil, India time, no Latin letters).
+- `probe3.mjs` (probe2 grown; `node probe3.mjs <base> [talk|kitchen|till|hotel|widths]`) on local staging: **57/57**. New in it: the
+  fake voice fires `onstart` and a word mark every `__wordMs`. **talk (30):** the ring turns and the wave moves while listening;
+  glass (`blur(14px) saturate(1.4)`), face, status "Listening", pill "Auto"; bubble 271×84; mid-speech 2 of 7 words lit and 1 being
+  said, status "Speaking", equaliser on; every word lit at the end; Auto + Tamil ask → Mix with the Tamil voice; the pill opens
+  four choices; தமிழ் listens in ta-IN, is remembered, and answers "ஆமா, பில் #655 செலுத்தியாச்சு — ₹221, டிசம்பர் 19, மாலை
+  6:49-க்கு."; EN answers a Tanglish ask in English (en-IN mic); Mix answers an English ask in Mix (ta-IN mic); voice off still
+  lights the words; Settings → Appearance *Madz replies in* saves Mix; 0 long tasks; no page errors. **kitchen (8), till (3)** as
+  in v2. **hotel 412 touch (8):** pill, voice and the four language choices 44 px; bubble on screen with the picker open.
+  **widths (8):** 1920 paper, 1194 royal, 834 ember, 1440 dark.
+- Buttons in the bubble measure 40 px at 1440 and 44 px on touch — the app's own floors (globals.css, *min-height 40 / 44*).
+- Gates: lint 0/0, web typecheck clean, **1147 tests in 115 files**, build clean. (In a worktree, `apps/mobile` has no
+  node_modules of its own and its typecheck picks up the wrong React types; in the main folder it is clean — not a code fault.)
+
+## 2026-12-24 — Madz v2 (bubble, voice, presses): `commands.test.ts` (9), `voice.test.ts` (2), `madz/probe2.mjs` (scratchpad), local staging
+- Unit: presses ("send to kitchen", "கிச்சனுக்கு அனுப்பு", "T2 order is ready", "order 650 served", "start cooking table 7";
+  "open the kitchen" still only opens it; a room is never a ticket), `langOf` (Tamil script, Tanglish → ta), `voiceScore`
+  (a natural India voice of the asked language first; an English voice is not a Tamil voice), `spoken` ("#23" → "number 23").
+- `probe2.mjs` on local staging (`next start -p 3167`): **46/46** across five parts (`node probe2.mjs <base> [talk|kitchen|till|hotel|widths]`).
+  The page gets a fake microphone (`window.__said` is what it hears, `__recDelay` how long it listens) and a fake voice
+  (`window.__spoken` records text, language and voice; three voices offered, one natural Tamil). **talk (20):** double click opens
+  the bubble in 65 ms and clicks nothing under the robot; bubble 267×68 px over the head; nothing heard → "I didn't catch that";
+  tap closes; bill 657 shown and spoken in en-IN; short (53 chars); fades by itself; Tamil and Tanglish asks answered in Tamil
+  with the natural Tamil voice; table 4; the த chip listens in ta-IN and is remembered; voice off speaks nothing; "open the
+  kitchen"; Esc; 0 long tasks; no page errors. **kitchen (8):** from the dashboard "T2 order is ready" opens the Kitchen and
+  KOT 650 goes preparing → ready (database and column); "start cooking" with two waiting asks "Which one? T11, T7."; the robot
+  is at T7's Start cooking button (robot 435,716 · button 433,731) before KOT 651 goes pending → preparing; Tamil "order 650
+  served" → served; "T9 is ready" with nothing cooking says so. **till (3):** an empty ticket → "add dishes first"; T9 picked,
+  one dish, Tamil "send this order to kitchen" → order on T9 with one KOT. **hotel 412 touch (7):** bubble on screen, language
+  and voice buttons 44 px (layout size), room 101 occupied, Tamil room 104 spoken in Tamil, no sideways scroll. **widths (8):**
+  1920 paper, 1194 royal, 834 ember, 1440 dark — bubble on screen, no page errors.
+- Puts back: KOTs 650–652 (status, times, who) and their 9 dish lines; the till's order, its KOT and dish, T9 free, and the
+  cleaning job freeing T9 made.
+- Probe lessons: the Kitchen board shows only today's tickets (staging's are older: the probe moves three to now and back);
+  the robot walks — tap it only when two readings 150 ms apart agree, else a missed double tap lands on a dish tile and adds
+  it; measure buttons with `offsetWidth` (the pop-in scales the bubble for 0.3 s); the login's saved theme beats a cookie set
+  before sign-in — set `df-theme` in the page, then the attributes (Theme.tsx's observer reads the cookie); the till's dish
+  button is covered by its `+` disc — call `click()` on it in the page.
+- Gates: lint 0/0, typecheck, **1144 tests in 114 files**, build clean.
+
+## The robot on the Send to kitchen bar (2026-12-25, production build on local staging)
+
+- `bar/bar.mjs <WxH> <theme> [property]`: add a dish, look at the robot 250 times in 32 s, listen there, empty the ticket. 390×664, 412×915,
+  834×1194 and a hotel, 7/7 each: on the bar in 1.5–1.8 s, behind it 0 times, off its ends 0, back down after. From 1024 up there is no bar.
+- Again: talk 8/8, wide 4/4, hide 15/15, real 0 wrong of 627 frames, 60 fps. Gates: lint 0/0, typecheck, **1213 tests in 125 files**, build clean.
+- Not walked: the Settings save bar and the Files selection (same mark, same rule).
+
+## Madz: clean voice, quicker answer (2026-12-25, production build on local staging, the voice service stubbed)
+
+- `madz9/ios.mjs`, Chrome-for-iPhone name, a recorded voice into the microphone: iOS 27.0 — microphone closed and session "playback" when the
+  voice starts, asked for again after; iOS 27.2 — kept, asked once. Both 8/8: whole answer (11 of 11 words) 61–75 ms after the stub's 700 ms
+  of hearing, no second trip, voice 45 ms after the stub's 900 ms.
+- The stub is a `--import` file that answers for api.elevenlabs.io, so the real routes run without a key. Its clip is 8 s: run `talk` / `kit` without it.
+- Clips measured in `OfflineAudioContext`: noise between words −55 → −61.5 dB (Flash), −69.7 → −74.7 dB (v4), no sample over full.
+- Again: talk 8/8, kit 10/10, misc 8/8, wide 9/9, hide 15/15 (412), 60 fps. Gates: lint 0/0, typecheck, **1209 tests in 124 files**, build clean.
+- **Not proved:** a real iPhone, and how long the real voice service takes.
+
+## Madz round 8 (2026-12-25, local staging, Docker)
+
+- `talk` 8/8 (misheard Pulse with no server call, take an order at a table, dishes, Send to kitchen, second double tap closes the
+  microphone), `kit` 10/10 (start / ready / served with misheard words, parcel, back, Expenses, three refusals, a button by name),
+  `misc` 8/8 (sound player asleep, microphone let go on minimise, off after a minute away, no wake lock), `hide` 15/15 (not on the four
+  pictures), `wide` 9/9 (1920, 1440, 1194, 834, 412, 768×1024, 844×390, restaurant and hotel), four themes by eye.
+- `back`: an iOS-like return (passing sizes while hidden) leaves the old code's robot at 0.49 of its right shape, the new at 1.0.
+- Frame rate 60 with the robot on and off, no long tasks.
+- Probe traps: a sentence "said" within 0.6 s of Madz's own voice is dropped on purpose (the echo guard) — wait 700 ms; the app
+  puts its own theme back — pin `data-theme` / `data-palette` (paper + royal, dark + ember) and read back a colour.
+- Gates: lint 0/0, typecheck, **1203 tests in 122 files**, build clean.
+- Worktree trap: with `node_modules` linked to the main folder, `@dineflow/shared` is the **main folder's** copy; `login.test.ts` failed
+  until it was aliased to this tree's `packages/shared/src/index.ts`.
+- Robot's shape, second pass (the owner: "sometimes squashed, sometimes normal"): `shape` on the demo page and `real` on /orders send an
+  iPad-like return that reports nothing, also one that settles 2–2.5 s late. First fix: never right again in the late case, and gone for half a
+  second in the others. Now: 0 wrong frames of ~1,000 on the demo, 0 of 645 over 12 returns on /orders. Compare every painted frame **and** look at pictures.
+- The same on Safari's engine: Playwright's WebKit for Windows has no `OffscreenCanvas`, and the Linux one (a Docker container, headed
+  under `xvfb-run`) has it but no 3-D inside a worker. So the real `host.ts` ran there with a stand-in worker drawing a circle: 199 × 200 at
+  852, 739 and 640 px. With the box left at the old size, `object-fit: contain` keeps it round and `fill` stretches it to 199 × 230 — keep
+  `contain`. A real iPhone is still the last word.
+
+**The rush (2026-12-25, local staging only, never live).** 40 throwaway tables, each person signed in over REST and sent as the app's session cookie, the
+real server actions replayed together (their ids are in `.next/static/chunks`); then the database is read. Traps: free the tables **before** deleting their
+`table_cleanings` (freeing one makes a cleaning); choose people by `has_module`; when comparing two versions of a function, warm every connection first.
+What it checks and its numbers: [orders-and-till.md](orders-and-till.md), same date.

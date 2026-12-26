@@ -4,6 +4,7 @@ import { ArrowUpCircle, Check, Download, Loader2, Sparkles, X, WifiOff } from "l
 import { Sheet, cn } from "@/components/ui";
 import { useOffline } from "@/lib/offline/OfflineProvider";
 import { flush } from "@/lib/offline/sync";
+import { onReturn } from "@/lib/resume";
 import {
   appUpdate, changeLines, notesSince, shellOf, siteUpdate, SHELL_KEY, UPDATED_KEY,
   type UpdateNote, type VersionInfo,
@@ -82,12 +83,11 @@ export function UpdateNotice() {
     }
     const first = setTimeout(check, raw ? 300 : 10_000);
     const t = setInterval(check, EVERY);
-    const back = () => { if (document.visibilityState === "visible" && Date.now() - lastAsk.current > 60_000) void check(); };
+    const offReturn = onReturn(() => { if (Date.now() - lastAsk.current > 60_000) void check(); }, "update");
     const now = () => void check();
-    document.addEventListener("visibilitychange", back);
     addEventListener("online", now);
     addEventListener("df-check-update", now);
-    return () => { clearTimeout(first); clearInterval(t); document.removeEventListener("visibilitychange", back); removeEventListener("online", now); removeEventListener("df-check-update", now); };
+    return () => { clearTimeout(first); clearInterval(t); offReturn(); removeEventListener("online", now); removeEventListener("df-check-update", now); };
   }, [check]);
 
   // "Updated" fades by itself after 30 s unless its notes are open
