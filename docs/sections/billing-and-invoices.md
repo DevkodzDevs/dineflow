@@ -111,9 +111,19 @@ a reading pane beside the list; on a phone that pane becomes a sheet.
   chosen, or no UPI ID, it is the bill link (`/pay/<token>`), which opens the bill on the guest's
   phone with UPI and card; UPI chosen without an ID says where to add one. The QR is a 216px white
   tile with the amount in large type under it; the link's Open / Copy link / WhatsApp sit in a footer
-  strip. The Take payment card carries no QR of its own — one QR on the screen, never two (the first
+  strip. The Take payment card carries no QR of its own: Scan to pay is the only place a code is drawn (the first
   version drew the UPI QR inside Take payment and the link card below it). Probe: `scan.mjs` (11,
   on a real unpaid bill: the amount in the QR, a split, Full cash, back to UPI; nothing is paid).
+- **Split between UPI payers: one code each (2026-12-27).** ÷2 of ₹360 used to draw one code for ₹360, because every UPI row was
+  added back together. Now two or more UPI rows with an amount are *shares* (`upiShares` in `lib/upi.ts`, tested): the card
+  (`[data-shares]`, `[data-share]`, `[data-share-amount]`) shows a code per row for that row's own amount, note "BILL-0042 1/2 …",
+  stacked so a camera sees one at a time, and drawn at four times its size (`<QR sharp>`), so a 148px code stays crisp on a
+  dense screen. One UPI row (alone, or beside cash or card) is the single code as before.
+  With Razorpay connected too, the shares use the plain UPI ID codes and the bill's one gateway code is **closed** (`DELETE`),
+  or the whole sum could be paid as well; `dyn` is dropped only once the route says it closed. With Razorpay and **no** UPI ID
+  there is one code per bill (0178), so the shares are picked one at a time (`[data-share-pick]`), asked for again on each
+  pick because equal shares would otherwise show a used code. A share paid by UPI never settles the bill: the counter checks
+  it arrived and presses Mark paid, or Take part payment for one share.
 
 
 - **Invoices' figures come from `invoice_summary` (0089)**, not from the rows on screen: *Invoiced*,

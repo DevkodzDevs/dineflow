@@ -17,7 +17,7 @@ import { PrinterOutput } from "@/components/receipt/PrinterOutput";
 import type { ReceiptData } from "@/components/receipt/Receipt";
 import { QR, qrDataUrl } from "@/components/QR";
 import { useLive } from "@/lib/useLive";
-import { upiUri, validVpa } from "@/lib/upi";
+import { upiShares, upiUri, validVpa } from "@/lib/upi";
 import { copyText } from "@/lib/clipboard";
 import { postToRoomAnywhere } from "@/lib/offline/desk";
 import { BedDouble, FileText } from "lucide-react";
@@ -66,7 +66,7 @@ export function BillClient({ order, bill, restaurant, cashier, inHouse = [], bil
   /* 0178: with Razorpay connected, the counter's code is a dynamic UPI QR Razorpay issues for exactly this amount — the bill
      settles by itself when the money lands (qr_code.credited → /api/webhooks/razorpay). 404 from the route means no gateway:
      the plain upi://pay code stays, as before. The code already issued rides in on the bill row. */
-  const [dyn, setDyn] = useState<{ id: string; url: string; amount: number } | null>(bill?.pay_qr_id && bill.pay_qr_url && bill.pay_qr_amount ? { id: bill.pay_qr_id, url: bill.pay_qr_url, amount: Number(bill.pay_qr_amount) } : null);
+  const [dyn, setDyn] = useState<{ id: string; url: string; amount: number; share?: number } | null>(bill?.pay_qr_id && bill.pay_qr_url && bill.pay_qr_amount ? { id: bill.pay_qr_id, url: bill.pay_qr_url, amount: Number(bill.pay_qr_amount) } : null);
   const [dynOff, setDynOff] = useState(false);
   // what the paper says about the business: the registration it files under, and the words the rules require
   const printRest = { name: restaurant.name, address: restaurant.address, phone: restaurant.phone, gstin: restaurant.gstin, fssai: restaurant.fssai_no ?? null, legalName: restaurant.legal_name ?? null, gstScheme: restaurant.gst_scheme ?? null, stateCode: restaurant.gst_state_code ?? null };
@@ -191,7 +191,16 @@ export function BillClient({ order, bill, restaurant, cashier, inHouse = [], bil
     ? Math.max(0, due - pays.filter((p) => p.method !== "upi").reduce((t, p) => t + Number(p.amount || 0), 0))
     : upiTyped) * 100) / 100;
   const hasVpa = validVpa(restaurant.upi_vpa);
-  const upiQr = bill ? upiUri({ vpa: restaurant.upi_vpa, payee: restaurant.upi_payee || restaurant.name, amount: upiAmount, note: `BILL-${String(bill.bill_no).padStart(4, "0")} ${restaurant.name}` }) : null;
+  const upiFor = (amount: number, part = "") => bill ? upiUri({ vpa: restaurant.upi_vpa, payee: restaurant.upi_payee || restaurant.name, amount, note: `BILL-${String(bill.bill_no).padStart(4, "0")}${part} ${restaurant.name}` }) : null;
+  const upiQr = upiFor(upiAmount);
+  /* Split between UPI payers (2026-12-27): each UPI row is a person paying, so each gets a code for their own amount — the
+     codes used to be added back together into one for the whole sum. With a UPI ID all of them are on the card at once. A
+     gateway alone (no UPI ID) keeps one code per bill, so there the shares are shown one at a time (shareAt). */
+  const shares = upiShares(pays);
+  const manyCodes = shares.length > 0 && hasVpa;
+  const [shareAt, setShareAt] = useState(0);
+  const oneShare = shares.length > 0 && !hasVpa ? shares[Math.min(shareAt, shares.length - 1)] : null;
+  const askAmount = oneShare?.amount ?? upiAmount, askShare = oneShare?.n;
   const where = order.dining_tables?.name ?? (order.type === "takeaway" ? "Takeaway" : order.type === "room_service" ? "Room service" : order.type === "dine_in" ? "Eat here" : "Delivery");
   const [copied, setCopied] = useState(false);
   /* the dynamic code follows the UPI amount on this screen: asked for half a second after the rows settle, re-issued when the
@@ -199,19 +208,28 @@ export function BillClient({ order, bill, restaurant, cashier, inHouse = [], bil
   const upiWanted = pays.some((p) => p.method === "upi");
   const qrToken = bill && bill.status === "unpaid" ? bill.pay_token ?? null : null;
   useEffect(() => {
-    if (!qrToken || !online || dynOff || !upiWanted || !(upiAmount > 0)) return;
-    if (dyn && Math.abs(dyn.amount - upiAmount) < 0.005) return;
+    if (!qrToken || !online || dynOff || !upiWanted || !(askAmount > 0)) return;
+    // each payer has a code of their own on the card: the one for the whole sum is closed, so it cannot be paid as well.
+    // dyn is dropped only when the route says it is closed — otherwise Mark paid still closes it
+    if (manyCodes) {
+      if (!dyn) return;
+      const t = setTimeout(() => { fetch(`/api/pay/${qrToken}/qr`, { method: "DELETE" }).then((r) => { if (r.ok) setDyn(null); }).catch(() => {}); }, 500);
+      return () => clearTimeout(t);
+    }
+    // the next payer may owe the same amount: asked again all the same, as the last code may be used up by now
+    if (dyn && Math.abs(dyn.amount - askAmount) < 0.005 && (!askShare || dyn.share === askShare)) return;
     const t = setTimeout(async () => {
       try {
-        const r = await fetch(`/api/pay/${qrToken}/qr`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ amount: upiAmount }) });
+        const r = await fetch(`/api/pay/${qrToken}/qr`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ amount: askAmount }) });
         if (r.status === 404 || r.status === 503) { setDynOff(true); return; }   // no gateway on this property, or none on this server
         const j = (await r.json()) as { id?: string; image_url?: string; amount?: number };
-        if (r.ok && j.id && j.image_url) setDyn({ id: j.id, url: j.image_url, amount: Number(j.amount ?? upiAmount) });
+        if (r.ok && j.id && j.image_url) setDyn({ id: j.id, url: j.image_url, amount: Number(j.amount ?? askAmount), share: askShare });
       } catch { /* the plain code stays */ }
     }, 500);
     return () => clearTimeout(t);
-  }, [qrToken, online, dynOff, upiWanted, upiAmount, dyn]);
-  const liveQr = !!dyn && !dynOff && upiWanted && !!qrToken;
+  }, [qrToken, online, dynOff, upiWanted, askAmount, askShare, manyCodes, dyn]);
+  // between two payers the last one's code is not shown under the next one's name
+  const liveQr = !!dyn && !dynOff && upiWanted && !!qrToken && !manyCodes && (!askShare || dyn.share === askShare);
   /* 0238: Take part payment — its own button, shown only while the rows are short of the balance (Mark paid stays the default
      and still needs all of it). It asks first, needs the line (lineOnly: never kept on the device), and the bill stays open
      with its table held. The rows keep their client ids until answered, so a retry after a lost answer is the same payment. */
@@ -407,7 +425,7 @@ export function BillClient({ order, bill, restaurant, cashier, inHouse = [], bil
                   onClick={() => { void printBill(billData({ rows: [], balance: due })).catch((e) => setErr((e as Error).message)); }}><Printer size={15} /> Print with balance</button>
               </div>
             )}
-            {/* the scan-to-pay QR lives in its own card below — one QR on the screen, never two */}
+            {/* the scan-to-pay QR lives in its own card below — one code for each UPI payer, never the same money twice */}
             {bill.pay_claim_ref && (
               <div className="mt-3 flex items-center gap-2 rounded-xl bg-mint-2 px-3 py-2 text-sm">
                 <Smartphone size={15} className="shrink-0 text-mint" />
@@ -478,7 +496,8 @@ export function BillClient({ order, bill, restaurant, cashier, inHouse = [], bil
           </Card>
           {/* Scan to pay — the QR is the card. With UPI among the methods (and a UPI ID in Settings →
               Payments) it is a UPI request for exactly the UPI amount: the whole bill, or the UPI part of
-              a split, redrawn as the rows above change — the guest's app opens with it filled in. With
+              a split, redrawn as the rows above change — the guest's app opens with it filled in. Split between
+              several UPI payers, it is one code each, for each one's own amount. With
               card or cash chosen it is the bill link instead, which opens this bill on their phone with
               UPI and card. The link's actions sit in a footer strip, edge to edge. */}
           {(upiQr || payUrl) && (() => {
@@ -491,24 +510,46 @@ export function BillClient({ order, bill, restaurant, cashier, inHouse = [], bil
                     <h3 className="text-[15px] font-semibold flex items-center gap-1.5"><QrCode size={16} /> {mode === "upi" ? "Scan to pay" : "Scan the bill"}</h3>
                     <span className="h-6 px-2.5 rounded-full text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0"
                       style={{ background: mode === "upi" ? "var(--color-green-2)" : "var(--color-fill)", color: mode === "upi" ? "var(--color-tint)" : "var(--color-label-2)" }}>
-                      <span className="h-1.5 w-1.5 rounded-full" style={{ background: "currentColor" }} />{liveQr ? "UPI · settles by itself" : mode === "upi" ? "UPI · exact amount" : "UPI or card"}
+                      <span className="h-1.5 w-1.5 rounded-full" style={{ background: "currentColor" }} />{manyCodes ? `UPI · ${shares.length} codes` : liveQr ? "UPI · settles by itself" : mode === "upi" ? "UPI · exact amount" : "UPI or card"}
                     </span>
                   </div>
+                  {/* no UPI ID, a gateway only: one payer's code at a time, picked here */}
+                  {oneShare && !dynOff && online && (
+                    <div className="mt-4 flex flex-wrap justify-center gap-1.5" data-share-pick>
+                      {shares.map((s, k) => <button key={s.row} type="button" aria-pressed={s.n === oneShare.n} onClick={() => setShareAt(k)}
+                        className={cn("h-11 px-3.5 rounded-full text-[13px] font-bold num", s.n === oneShare.n ? "bg-[var(--color-green-2)] text-[var(--color-tint)]" : "bg-[var(--color-fill)] hover:bg-[var(--color-fill-2)]")}>{s.n} · {formatINR(s.amount)}</button>)}
+                    </div>
+                  )}
+                  {/* one code for each UPI payer, stacked so a camera sees one at a time */}
+                  {manyCodes && (
+                    <ul className="mt-4 w-full space-y-3" data-shares>
+                      {shares.map((s) => (
+                        <li key={s.row} className="flex items-center gap-4 rounded-[24px] bg-[var(--color-fill)] p-3 text-left" data-share={s.n}>
+                          <div className="shrink-0 rounded-[18px] bg-white p-2.5 ring-1 ring-black/5" data-qr><QR value={upiFor(s.amount, ` ${s.n}/${s.of}`)!} size={148} sharp={4} className="align-top" /></div>
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold text-steel num">Share {s.n} of {s.of}</div>
+                            <div className="font-display num text-[24px] leading-tight mt-1 break-words" data-share-amount>{formatINR(s.amount)}</div>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                   {/* the code: a white tile a phone's camera reads at arm's length. 0178: Razorpay's own image for the dynamic code. */}
-                  <div className="mt-5 rounded-[24px] bg-white p-3 ring-1 ring-black/5 shadow-[0_18px_40px_-18px_rgb(0_0_0/.75)]" data-qr data-live-qr={liveQr ? dyn!.id : undefined}>
+                  {!manyCodes && <div className="mt-5 rounded-[24px] bg-white p-3 ring-1 ring-black/5 shadow-[0_18px_40px_-18px_rgb(0_0_0/.75)]" data-qr data-live-qr={liveQr ? dyn!.id : undefined}>
                     {liveQr
                       // eslint-disable-next-line @next/next/no-img-element -- Razorpay serves the image; it is not ours to optimise
                       ? <img src={dyn!.url} alt={`UPI QR for ${formatINR(dyn!.amount)}`} width={216} height={216} className="block h-[216px] w-[216px] object-contain" />
                       : <QR value={upiQr ?? payUrl!} size={216} />}
-                  </div>
+                  </div>}
                   {mode === "upi" ? (<>
                     <div className="mt-5 text-[11px] font-semibold uppercase tracking-[.16em] text-steel">Any UPI app</div>
-                    <div className="font-display num text-[44px] leading-none mt-1.5" data-upi-amount>{formatINR(upiAmount)}</div>
-                    {upiAmount + 0.01 < due ? <div className="text-xs text-steel mt-1.5 num">UPI part of {formatINR(due)}{partPaid ? " still to pay" : ""}</div>
+                    {!manyCodes && <div className="font-display num text-[44px] leading-none mt-1.5" data-upi-amount>{formatINR(askAmount)}</div>}
+                    {oneShare ? <div className="text-xs text-steel mt-1.5 num">Share {oneShare.n} of {oneShare.of}</div>
+                      : upiAmount + 0.01 < due ? <div className="text-xs text-steel mt-1.5 num">{manyCodes ? `${formatINR(upiAmount)} by UPI, part of ` : "UPI part of "}{formatINR(due)}{partPaid ? " still to pay" : ""}</div>
                       : partPaid && <div className="text-xs text-steel mt-1.5 num" data-qr-balance>Balance · bill {formatINR(totals.total)}</div>}
                     {liveQr ? (<>
                       <div className="mt-3 text-[13px] leading-snug max-w-full"><span className="text-steel">To </span><b className="break-words">{restaurant.name}</b><span className="text-steel"> · Razorpay</span></div>
-                      <div className="text-xs text-[var(--color-tint)] font-semibold mt-1">Marks itself paid when the money lands</div>
+                      {!oneShare && <div className="text-xs text-[var(--color-tint)] font-semibold mt-1">Marks itself paid when the money lands</div>}
                     </>) : (<>
                       <div className="mt-3 text-[13px] leading-snug max-w-full"><span className="text-steel">To </span><b className="break-words">{restaurant.upi_payee || restaurant.name}</b></div>
                       <div className="text-xs text-steel num break-all">{restaurant.upi_vpa}</div>

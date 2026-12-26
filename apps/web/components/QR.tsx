@@ -3,14 +3,15 @@ import { useEffect, useState } from "react";
 
 const INK = "#10201a";   // the receipt's ink green; reads as black to a scanner
 
-/** A QR code drawn in the browser. Shows a shimmer square until the code is ready. */
-export function QR({ value, size = 140, label, className = "" }: { value: string; size?: number; label?: string; className?: string }) {
+/** A QR code drawn in the browser. Shows a shimmer square until the code is ready. `sharp` draws it at that many times its
+    size, so a small code stays crisp on a dense screen instead of being stretched. */
+export function QR({ value, size = 140, label, className = "", sharp = 1 }: { value: string; size?: number; label?: string; className?: string; sharp?: number }) {
   const [src, setSrc] = useState<string | null>(null);
   useEffect(() => {
     let on = true;
-    qrDataUrl(value, size).then((s) => { if (on) setSrc(s); });
+    qrDataUrl(value, size * sharp).then((s) => { if (on) setSrc(s); });
     return () => { on = false; };
-  }, [value, size]);
+  }, [value, size, sharp]);
   return (
     <div className={`inline-flex flex-col items-center ${className}`}>
       {/* eslint-disable-next-line @next/next/no-img-element -- the QR is a data: URL; next/image would need every host listed */}

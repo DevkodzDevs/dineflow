@@ -83,6 +83,9 @@ detail.)
   502/503/504 → the reconnect page (a copy would hide that the server is back in a moment)": a page with a whole copy on the
   device now opens from it while the server is down (the reconnect page stays for a page with no copy). A statement timeout is not
   an outage (one slow query): it is retried and, after six tries, held for a person, as before. shell-and-nav.md.
+- 2026-12-27 — **A bill split between UPI payers shows one QR for each, for that person's own amount** (the owner). **Reverses**
+  2026-10-13's "one QR on the screen, never two", which added the shares back into one code for the whole bill.
+  billing-and-invoices.md.
 
 ## Plans, add-ons and membership
 
