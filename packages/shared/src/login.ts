@@ -95,14 +95,15 @@ export const loginAddressProblem = (raw: string): string | null => {
  * name already exists on the old domain, so the two can never mean different accounts.
  *
  * Our own name on another ending — "manoh@dineflow.in", "@dineflow.com" — is the house id mistyped (2026-12-25: the owner asked
- * for a reset code for manoh@dineflow.in, no such login exists, and nothing was sent). It is tried as the bare id. No login is
- * made on those endings: the database gives every new id @dineflow.cloud, and dineflow.in is not even ours.
+ * for a reset code for manoh@dineflow.in, no such login exists, and nothing was sent). It is tried AS TYPED first, then as the
+ * bare id. As typed must stay first: the master login itself is on @dineflow.in (made 2026-09-02), and for a day and a half
+ * this rewrote it to @dineflow.cloud and refused the right password (found 2026-12-26).
  */
 export const loginCandidates = (raw: string): string[] => {
-  let v = (raw ?? "").trim().toLowerCase();
+  const v = (raw ?? "").trim().toLowerCase();
   if (!v) return [];
   const typo = /^([^@\s]+)@dineflow\.(?!cloud$|local$)[a-z.]{2,}$/.exec(v);
-  if (typo) v = typo[1];
+  if (typo) return [v, ...loginCandidates(typo[1])];
   const first = toLoginAddress(v);
   if (v.includes("@") && !v.endsWith("@")) return [first];
   const house = `@${DINEFLOW_DOMAIN}`;
