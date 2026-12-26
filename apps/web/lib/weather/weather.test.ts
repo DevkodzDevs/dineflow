@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { DEFAULT_FEATURES, FEATURES, featuresFor } from "@dineflow/shared";
 import { fmtHour, placeOf, readForecast, roundPlace } from "./forecast";
+import { seasonAt, seasonSky } from "./season";
 import { REST, due, isSky, parseShown, skyFrom, wordsFor } from "./sky";
 
 const day = (symbol: string, temp = 28, wind = 2, hour = 13) => skyFrom({ symbol, temp, wind, hour });
@@ -20,6 +21,13 @@ describe("the weather the robot feels", () => {
     expect(day("clearsky_day", 34, 9)).toBe("wind"); expect(day("fog", 24)).toBe("mist"); expect(day("cloudy", 14)).toBe("mist");
     expect(day("clearsky_day", 34)).toBe("sun"); expect(day("clearsky_day", 27)).toBe("off"); expect(day("cloudy", 33)).toBe("off");
     expect(day("fair_night", 25, 2, 21)).toBe("night"); expect(day("clearsky", 25, 2, 22)).toBe("night"); expect(day("partlycloudy_day", 32, 2, 21)).toBe("sun");
+  });
+  it("by season: suits the month and the hour in India, varies, and is the same on every device", () => {
+    const at = (m: number, d: number, h: number) => Date.UTC(2027, m, d, h) - 330 * 60_000, seen = (m: number, h: number) => [...new Set(Array.from({ length: 28 }, (_, d) => seasonSky(at(m, d + 1, h))))].sort();
+    expect([0, 1, 2, 4, 5, 8, 9, 11].map((m) => seasonAt(at(m, 1, 0)))).toEqual(["winter", "winter", "summer", "summer", "southwest", "southwest", "northeast", "northeast"]);
+    expect(seen(0, 7)).toEqual(["mist", "wind"]); expect(seen(3, 13)).toEqual(["storm", "sun", "wind"]); expect(seen(10, 13)).toEqual(["rain", "storm", "sun", "wind"]); expect(seen(6, 13)).toContain("rain");
+    for (let m = 0; m < 12; m++) for (let h = 0; h < 24; h++) for (const k of seen(m, h)) { expect(k).not.toBe("snow"); if (h >= 18 || h < 6) expect(k).not.toBe("sun"); else expect(k).not.toBe("night"); }
+    expect(seasonSky(at(10, 5, 12))).toBe(seasonSky(at(10, 5, 13) + 59 * 60_000));
   });
   it("says it in words", () => { expect(wordsFor("lightrainshowers_day")).toBe("Light rain"); expect(wordsFor("partlycloudy_night")).toBe("Partly cloudy"); expect(wordsFor("something")).toBe("Ordinary weather"); });
   it("shows a new sky at once and the same one only after its rest; an ordinary sky never", () => {

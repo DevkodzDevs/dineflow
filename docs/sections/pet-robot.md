@@ -2,7 +2,7 @@
 
 **Routes** none of its own — it rides on every screen of the app's frame, the idle screen and `/login`
 **Files** `components/shell/PetRobot.tsx` · `components/shell/RobotControls.tsx` · `lib/petRobot.ts` (+ `.test.ts`) ·
-`lib/pet-robot/{host,engine,worker,meshopt.worker,types}.ts` · weather: `lib/pet-robot/{gear,weather}.ts`, `lib/weather/{sky,forecast,met}.ts`, `components/shell/{usePetWeather,RobotWeather}`, `app/api/weather` · `public/robot/*.glb` (9 outfits, ~31 MB) · `public/robot/dress-*.webp` (10 tiles)
+`lib/pet-robot/{host,engine,worker,meshopt.worker,types}.ts` · weather: `lib/pet-robot/{gear,weather}.ts`, `lib/weather/{sky,season,forecast,met}.ts`, `components/shell/{usePetWeather,RobotWeather}`, `app/api/weather` · `public/robot/*.glb` (9 outfits, ~31 MB) · `public/robot/dress-*.webp` (10 tiles)
 **Reads** the property's add-on list (`useFeature("pet-robot")`, from `restaurants.enabled_features` / the plan) · `localStorage`
 **Writes** nothing to the database. `localStorage` only: `df-pet` (this device's switch, dress, size, pace), `df-pet-signin`, `df-pet-hero`
 
@@ -67,6 +67,9 @@ listens (it stands still), double-tap again and it stops; a single tap on its bo
   selfie punch uses; ways and radius untouched), anyone else is told the owner can. **Went wrong:** it read `lat/lng`, which no screen sets, while the text
   sent people to Settings → Attendance, which saves `attend_lat/lng`; the test property had both, so the tests passed. MET Norway has its row in the
   Privacy Policy, section 5.
+- **By season (2026-12-26, the owner).** Beside *Real sky*, per device (`df-pet` `sky`, `[data-weather-from]`): `season.ts` picks a sky for the month and the
+  hour, again every two hours, from the weather department's four seasons with the odds leaning south. Same pick on every device and reload; no place, no
+  request, works offline. No snow; no sun at night. *Real sky* stays the one it starts on.
 - **How it is drawn.** In the robot's own worker and canvas (`weather.ts` effects, `gear.ts` clothes). Cloth textures are worked out in slices of 8 ms and the
   shaders compiled **before** the dressing starts; without that the first coat froze the robot for up to 2 s. Clothes hide by **layers**, because engine.ts
   writes `mesh.visible` itself.

@@ -112,7 +112,7 @@ export function RobotControls() {
             <Seg label="Madz's voice" items={VOICES} value={voice} onPick={(v) => { setVoice(v === "on"); setVoiceState(v); }} data="voice" />
           </div>
           </div>
-          <RobotWeather on={p.weather} onPick={(weather) => set({ weather })} />
+          <RobotWeather on={p.weather} onPick={(weather) => set({ weather })} from={p.sky} onFrom={(sky) => set({ sky })} />
         </div>
       )}
     </div>

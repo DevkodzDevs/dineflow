@@ -129,7 +129,7 @@ export function PetRobot({ place = "app", may }: { place?: "app" | "sign-in"; ma
   useEffect(() => { host.current?.pause(hidden); }, [hidden, state]);
 
   /* the weather over the property (the pet-weather add-on): never on the sign-in page, never while the robot is out of sight */
-  usePetWeather(host, on && !signIn && !hidden && prefs.weather && state === "ready", idle);
+  usePetWeather(host, on && !signIn && !hidden && prefs.weather && state === "ready", idle, prefs.sky);
 
   if (!on || state === "failed" || state === "resting") return null;
   /* Madz (lib/madz/): double-tap the robot on a work screen and it listens — not on the sign-in page, not on the idle screen (a tap there goes back) */

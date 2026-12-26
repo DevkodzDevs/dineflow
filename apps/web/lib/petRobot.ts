@@ -10,7 +10,9 @@ export type Outfit = WorkOutfit | "kavasam" | "puyal" | "vaanam" | "velli";
 export type Dress = "auto" | Outfit;
 export type PetSize = "small" | "medium";
 export type PetPace = "calm" | "normal" | "lively";
-export type PetPrefs = { on: boolean; dress: Dress; size: PetSize; pace: PetPace; weather: boolean };
+/** whose weather it feels: the real forecast over the property, or one that suits the season (lib/weather/season.ts) */
+export type PetSkyFrom = "real" | "season";
+export type PetPrefs = { on: boolean; dress: Dress; size: PetSize; pace: PetPace; weather: boolean; sky: PetSkyFrom };
 
 /** Five work dresses, each for its screens, and four hero suits for the idle screen. `name` is used in its sentences. */
 export const OUTFITS: { key: Outfit; label: string; name: string; where: string; hero?: boolean }[] = [
@@ -27,7 +29,7 @@ export const OUTFITS: { key: Outfit; label: string; name: string; where: string;
 export const HEROES: Outfit[] = OUTFITS.filter((o) => o.hero).map((o) => o.key);
 const isOutfit = (v: unknown): v is Outfit => OUTFITS.some((o) => o.key === v);
 
-export const PET_DEFAULT: PetPrefs = { on: false, dress: "auto", size: "small", pace: "normal", weather: true };
+export const PET_DEFAULT: PetPrefs = { on: false, dress: "auto", size: "small", pace: "normal", weather: true, sky: "real" };
 export const PET_EVENT = "df-pet";
 /** "See it now" in the robot's settings: a window event with the sky to show (lib/weather/sky.ts) */
 export const PET_SKY = "df-pet-sky";
@@ -44,6 +46,7 @@ export function parsePet(raw: string | null): PetPrefs {
       size: v.size === "medium" ? "medium" : "small",
       pace: v.pace === "calm" || v.pace === "lively" ? v.pace : "normal",
       weather: v.weather !== false,   // only means something with the pet-weather add-on
+      sky: v.sky === "season" ? "season" : "real",
     };
   } catch { return PET_DEFAULT; }
 }

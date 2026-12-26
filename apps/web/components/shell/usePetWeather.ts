@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useRef, type RefObject } from "react";
 import { useFeature } from "@/components/shell/Features";
-import { PET_SKY } from "@/lib/petRobot";
+import { PET_SKY, type PetSkyFrom } from "@/lib/petRobot";
 import type { PetHost } from "@/lib/pet-robot/host";
+import { seasonSky } from "@/lib/weather/season";
 import { STAY, due, isSky, parseShown, type Shown, type Sky, type WeatherNow } from "@/lib/weather/sky";
 
 /** asked again this often while the app is in front; the server itself asks the forecast far less (lib/weather/met.ts) */
@@ -14,13 +15,14 @@ const lightPage = () => document.documentElement.dataset.theme === "paper";   //
  * The weather over the property, handed to the robot (2026-12-25). On a work screen a new sky comes at once, stays 75 seconds and eases
  * off, and the same sky waits 40 minutes before it comes again (`due`), so it never sits over the work; on the robot's own idle
  * screen it stays. Nothing is asked without the add-on, offline, or while the app is behind. "See it now" in the settings shows
- * one sky the same way without asking anything. `live`: the robot is up, in sight, and this device wants the weather.
+ * one sky the same way without asking anything. `from` "season": the sky is worked out here from the month and the hour, so it
+ * needs no place and no internet, and nothing is asked. `live`: the robot is up, in sight, and this device wants the weather.
  */
-export function usePetWeather(host: RefObject<PetHost | null>, live: boolean, idle: boolean) {
+export function usePetWeather(host: RefObject<PetHost | null>, live: boolean, idle: boolean, from: PetSkyFrom) {
   const feature = useFeature("pet-weather"), on = feature && live;
-  const now = useRef<Sky>("off"), idleNow = useRef(idle);
-  idleNow.current = idle;
-  const again = useRef<() => void>(() => undefined);
+  const now = useRef<Sky>("off"), idleNow = useRef(idle), whose = useRef(from);
+  idleNow.current = idle; whose.current = from;
+  const again = useRef<() => void>(() => undefined), turn = useRef<() => void>(() => undefined);
 
   useEffect(() => {
     if (!on) return;
@@ -42,14 +44,16 @@ export function usePetWeather(host: RefObject<PetHost | null>, live: boolean, id
     };
     again.current = settle;
     const ask = async () => {
+      if (whose.current === "season") { if (!gone && !document.hidden) { now.current = seasonSky(Date.now()); settle(); } return; }
       if (gone || document.hidden || !navigator.onLine || Date.now() - asked < ASK) return;
       asked = Date.now();
       try {
         const r = await fetch("/api/weather", { cache: "no-store" }), v = (r.ok ? await r.json() : null) as WeatherNow | null;
-        if (gone || !v) return;
+        if (gone || !v || whose.current !== "real") return;
         now.current = "sky" in v && isSky(v.sky) ? v.sky : "off"; settle();
       } catch { /* offline: the last sky stands until it is asked again */ }
     };
+    turn.current = () => { asked = 0; now.current = "off"; void ask(); };
     /* the app's own first loading comes first */
     const first = window.setTimeout(() => void ask(), 6000), tick = window.setInterval(() => { void ask(); settle(); }, 60_000);
     const back = () => { if (!document.hidden) void ask(); };
@@ -59,10 +63,13 @@ export function usePetWeather(host: RefObject<PetHost | null>, live: boolean, id
     theme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     document.addEventListener("visibilitychange", back); window.addEventListener(PET_SKY, see);
     return () => {
-      gone = true; clearTimeout(end); clearTimeout(first); clearInterval(tick); theme.disconnect(); again.current = () => undefined;
+      gone = true; clearTimeout(end); clearTimeout(first); clearInterval(tick); theme.disconnect(); again.current = turn.current = () => undefined;
       document.removeEventListener("visibilitychange", back); window.removeEventListener(PET_SKY, see); box.current?.weather("off", false);
     };
   }, [on, host]);
 
   useEffect(() => { again.current(); }, [idle]);
+  /* changed from one to the other in the settings (not the first time: the app's own loading comes first) */
+  const had = useRef(from);
+  useEffect(() => { if (had.current !== from) { had.current = from; turn.current(); } }, [from]);
 }
