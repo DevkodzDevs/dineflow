@@ -1,5 +1,9 @@
 "use client";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { NextCard, type NextRow } from "@/components/work/NextCard";
+import { kitchenNext, type BoardNext, type CookItem } from "@/lib/nextUp";
+import { getClient } from "@/lib/supabase/lazy";
+import { whenSettled } from "@/lib/idle";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { Flame, Check, Bell, BellRing, CheckCheck, Clock, AlertTriangle, Printer, Boxes, Timer, Tv, RotateCcw, PauseCircle, Keyboard, ChefHat, QrCode, Globe, Bike } from "lucide-react";
@@ -83,8 +87,8 @@ function NeedsPanel({ n, col }: { n?: Needs[string]; col: Kot["status"] }) {
  * sees only its own lines, the colour of a ticket follows the property's own clock, an "all day"
  * strip sums what is still to cook, a bumped ticket can be recalled, and the number keys bump.
  */
-export function KitchenClient({ initial: raw, needs, stale = 0, bumped = [], stations = [], warnAt = 10, lateAt = 15, at }:
-  { initial: Kot[]; needs: Needs; stale?: number; bumped?: Bumped[]; stations?: string[]; warnAt?: number; lateAt?: number; at?: number }) {
+export function KitchenClient({ initial: raw, needs, stale = 0, bumped = [], stations = [], warnAt = 10, lateAt = 15, at, next = null }:
+  { initial: Kot[]; needs: Needs; stale?: number; bumped?: Bumped[]; stations?: string[]; warnAt?: number; lateAt?: number; at?: number; next?: BoardNext }) {
   const { printKot } = usePrinters();
   const [pending, start] = useTransition();
   /* The board's clock (2026-12-03). A ticket's age decides its colour and whether "N min left" shows, so the first draw in the
@@ -172,6 +176,34 @@ export function KitchenClient({ initial: raw, needs, stale = 0, bumped = [], sta
     if (view === "all") move(k.id, next);
     else moveLines(linesOf(k).filter((i) => i.status !== "ready").map((i) => i.id), next, k.id);
   };
+  /* The kitchen card (0257, lib/nextUp.ts): what to start now — a ticket's second dish at its moment, a ticket nobody has started,
+     one dish waiting on three tickets (one pan), the slow dish of a ticket first. Off = `next` is null and nothing is drawn. Its
+     Start moves those lines alone, as a station's button does; the tickets below are untouched and still work by themselves. */
+  const [told, setTold] = useState<Record<string, true>>({});
+  const asLine = (i: Line) => ({ id: i.id, name: i.name_snapshot, qty: i.qty, status: i.status, asks: !!i.notes || !!i.addons?.length });
+  const plan = next ? kitchenNext({ next, warnAt, now: clock, tickets: board.map((k) => ({ id: k.id, where: where(k), status: k.status, created_at: k.created_at, asks: !!k.orders?.notes?.trim(),
+    // a ticket moved here a moment ago, whose lines the server has not sent back yet, is already on its way
+    lines: optimistic[k.id] ? [] : k.order_items.filter(live).map(asLine), mine: optimistic[k.id] ? [] : linesOf(k).map(asLine) })) }).filter((x) => !told[x.key]) : [];
+  const startLines = (key: string, jobs: { kot: string; ids: string[] }[], said: string) => {
+    setTold((t) => ({ ...t, [key]: true }));
+    // offline, one job a ticket: the outbox keeps every move on one ticket in its order (kitchen.md, 2026-12-20)
+    start(async () => { const r = await sendOrQueue(() => setItemsStatus(jobs.flatMap((j) => j.ids), "preparing"), async () => { for (const j of jobs) await enqueue("item_status", { ids: j.ids, status: "preparing", kot: j.kot }, `Kitchen · ${said}`); });
+      if (r && "error" in r) { toast(r.error!, "err"); setTold((t) => { const n = { ...t }; delete n[key]; return n; }); } });
+  };
+  const at4 = (w: string, rest: React.ReactNode) => (w.length <= 5 ? { tile: w, title: rest } : { tile: null, title: <><span>{w}</span> · {rest}</> });   // a table's name fits the tile
+  const planRow = (x: CookItem): NextRow => {
+    if (x.kind === "late") return { key: x.key, data: "late", ...at4(x.where, <span>Not started yet</span>), Icon: Timer, hue: "--color-red", sub: <>Waiting <span>{x.mins} min</span></>, label: "Start", onClick: () => { const k = board.find((y) => y.id === x.kot); if (k) advance(k); } };
+    if (x.kind === "together") return { key: x.key, data: "together", tile: <>{x.qty}</>, Icon: Flame, hue: "--color-orange", title: <><span>{x.dish}</span> · <span>Cook together</span></>, sub: <><span>{x.where.join(" · ")}</span>{x.asks > 0 && <> · <span>{x.asks} with a request</span></>}</>, label: "Start", onClick: () => startLines(x.key, x.jobs, x.dish) };
+    const base = { key: x.key, data: x.kind, Icon: x.kind === "now" ? BellRing : ChefHat, hue: x.kind === "now" ? "--color-green" : "--color-blue", label: "Start", onClick: () => startLines(x.key, x.jobs, x.dish) };
+    return x.kind === "now" ? { ...base, ...at4(x.where, <><span>{x.dish}</span> · <span>Start now</span></>), sub: !x.other ? <>The rest is ready</> : x.left ? <><span>{x.other}</span> · <span>Ready in {x.left} min</span></> : <><span>{x.other}</span> · <span>Almost ready</span></> }
+      : { ...base, ...at4(x.where, <><span>{x.dish}</span> · <span>Start first</span></>), sub: <>The rest in {x.rest} min</> };
+  };
+  /* once a day, after the board is drawn, one screen asks the database to learn this kitchen's cooking times (learn_dish_times) */
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!next?.learn || asked.current) return;
+    return whenSettled(() => { asked.current = true; void getClient().then((c) => c.rpc("learn_dish_times")).then(() => {}, () => {}); }, 4000);
+  }, [next?.learn]);
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
@@ -194,6 +226,8 @@ export function KitchenClient({ initial: raw, needs, stale = 0, bumped = [], sta
           <Link href="/kitchen/board" title="Guest screen of order numbers" className="h-11 px-4 rounded-full inline-flex items-center justify-center gap-2 text-[15px] font-bold bg-[var(--color-fill)] hover:bg-[var(--color-fill-2)] transition-colors"><Tv size={16} aria-hidden /> Order board</Link>
         </>} />
       {stale > 0 && <p className="-mt-3 mb-4 text-[13px] font-semibold text-chili" title="Over a day old, never marked ready">{stale} older ticket{stale > 1 ? "s" : ""} still open</p>}
+
+      {plan.length > 0 && <NextCard name="What to cook now" rows={plan.map(planRow)} />}
 
       {known.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 mb-4" data-stations>

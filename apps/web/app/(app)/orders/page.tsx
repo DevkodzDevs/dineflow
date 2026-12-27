@@ -11,6 +11,7 @@ import { SvcHead } from "@/components/ui/Service";
 import { Say } from "@/components/ui/Say";
 import type { BookedRow, QueuedRow } from "@/lib/floor";
 import { mergedRows, mergedTables, type MergedRow } from "@/lib/merged";
+import type { FloorNext } from "@/lib/nextUp";
 import { OrdersClient } from "./OrdersClient";
 
 export const metadata = { title: "Orders" };
@@ -18,7 +19,9 @@ export const dynamic = "force-dynamic";
 
 type Floor = { tables: unknown[] | null; orders: unknown[] | null; calls: unknown[] | null; cleans: unknown[] | null; people: unknown[] | null; qr: unknown[] | null; merged_from: MergedRow[] | null;
   /** what holds a table (lib/floor.ts), from 0249 on: today's bookings still to come, the queue's tables */
-  booked?: BookedRow[] | null; queued?: QueuedRow[] | null };
+  booked?: BookedRow[] | null; queued?: QueuedRow[] | null;
+  /** what the waiter card reads (0257) — null while the add-on is off */
+  next?: FloorNext };
 
 /* The floor's seven lists in one request (0214, 2026-12-05): the live API has 10 database connections for everyone, and
    seven requests at once for one screen made taps queue ("stays loading", shell-and-nav.md). orders_floor() reads the same
@@ -48,7 +51,7 @@ async function readFloor(s: Awaited<ReturnType<typeof createClient>>): Promise<F
 
 export default async function OrdersPage() {
   const s = await createClient(); const held = holdDue(s);   // a booking due now holds its table or room (0154)
-  const [session, { tables, orders, calls, cleans, people, qr, merged_from: mergedFrom, booked, queued }] = await Promise.all([requireSession(), readFloor(s)]);
+  const [session, { tables, orders, calls, cleans, people, qr, merged_from: mergedFrom, booked, queued, next }] = await Promise.all([requireSession(), readFloor(s)]);
   const merged = mergedTables(mergedFrom, (orders ?? []) as { id: string; table_id: string | null }[]);
   const staff = (people ?? []) as { id: string; full_name: string; role: string; department: string | null; position: string | null }[];
   const nameOf = new Map(staff.map((p) => [p.id, p.full_name]));
@@ -86,7 +89,7 @@ export default async function OrdersPage() {
           <Link href="/orders/new?type=takeaway" className="svc-btn go sm !px-5" data-new-parcel><ShoppingBag size={19} aria-hidden /><Say w="parcel" /></Link>
         </>} />
       <OrdersClient tables={(tables ?? []) as never} orders={(orders ?? []) as never} calls={(calls ?? []) as never} qrOrders={(qr ?? []) as never} lateAt={Number(session.restaurant.kds_target_minutes ?? 15)}
-        cleaning={cleaning} me={session.profile.id} boss={boss} cleaner={cleaner} crew={crew} merged={merged} booked={booked ?? []} queued={queued ?? []} bar={featureOn(session, "bar")} />
+        cleaning={cleaning} me={session.profile.id} boss={boss} cleaner={cleaner} crew={crew} merged={merged} booked={booked ?? []} queued={queued ?? []} bar={featureOn(session, "bar")} next={next ?? null} seesAll={["owner", "manager", "supervisor", "supervisor_2"].includes(role)} at={Date.now()} />
     </>
   );
 }

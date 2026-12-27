@@ -14,7 +14,8 @@ import { orderState, SVC_WORD } from "@/lib/service";
 import { formatINR, fmtSince } from "@/lib/format";
 import { DishImage } from "@/components/menu/DishImage";
 import { Rail } from "@/components/ui/Rail";
-import { placeOrder, addItems, parseOrder, phoneCard, setDelivery } from "../actions";
+import { placeOrder, addItems, parseOrder, phoneCard, setDelivery, guestUsual } from "../actions";
+import { sameAgain, type HadLine } from "@/lib/nextUp";
 import { lookupCustomer } from "../../billing/actions";
 import { enqueue, sendOrQueue, fromDeviceCopy, needsLine } from "@/lib/offline/sync";
 import { useOffline } from "@/lib/offline/OfflineProvider";
@@ -51,7 +52,7 @@ const typedItem = (name: string, price: number): Item => ({ id: `manual:${name.t
 const LINE_NOTES = ["Less spicy", "Extra spicy", "No onion", "No garlic", "Jain", "Parcel", "Well done", "No ice"];
 const QUICK_NOTES = ["Less spicy", "Extra spicy", "No onion", "No garlic", "Jain", "Kids portion", "Serve together", "Pack separately"];
 
-export function PosClient({ categories, items, tables, initialTable, initialType = null, inHouse = [], stock = {}, running = [], ai = false, promise = null, pairs = {}, popular = {}, notFree = {}, stockBlock = true, addTo = null, manual = false, barTab = false, happyHour = null }: { happyHour?: HappyHour | null; barTab?: boolean; manual?: boolean; addTo?: AddTo | null; categories: Cat[]; items: Item[]; tables: Table[]; initialTable: string | null; initialType?: "takeaway" | "delivery" | null; inHouse?: Guest[]; stock?: Record<string, Cover>; running?: Running[]; ai?: boolean; promise?: { minutes: number; pct: number } | null; pairs?: Record<string, { id: string; n: number }[]>; popular?: Record<string, number>; notFree?: Record<string, "occupied" | "reserved" | "cleaning">; stockBlock?: boolean }) {
+export function PosClient({ categories, items, tables, initialTable, initialType = null, inHouse = [], stock = {}, running = [], ai = false, promise = null, pairs = {}, popular = {}, notFree = {}, stockBlock = true, addTo = null, manual = false, barTab = false, happyHour = null, usual = false, had = [] }: { usual?: boolean; had?: HadLine[]; happyHour?: HappyHour | null; barTab?: boolean; manual?: boolean; addTo?: AddTo | null; categories: Cat[]; items: Item[]; tables: Table[]; initialTable: string | null; initialType?: "takeaway" | "delivery" | null; inHouse?: Guest[]; stock?: Record<string, Cover>; running?: Running[]; ai?: boolean; promise?: { minutes: number; pct: number } | null; pairs?: Record<string, { id: string; n: number }[]>; popular?: Record<string, number>; notFree?: Record<string, "occupied" | "reserved" | "cleaning">; stockBlock?: boolean }) {
   const router = useRouter();
   // a parcel or a delivery starts from Orders' header button (?type=), a table from the floor (?table=)
   const [type, setType] = useState<"dine_in" | "takeaway" | "delivery" | "room_service">(addTo?.type ?? initialType ?? "dine_in");
@@ -114,6 +115,13 @@ export function PosClient({ categories, items, tables, initialTable, initialType
     lookupCustomer(customer.phone).then((r) => { if (!on || "error" in r) return; setKnown(r.customer); if (r.customer?.name) setCustomer((c) => (c.name ? c : { ...c, name: r.customer!.name! })); }, () => {});
     return () => { on = false; };
   }, [customer.phone]);
+  /* what they always eat (0257, the waiter card's switch): the dishes on two or more of this guest's orders here */
+  const [always, setAlways] = useState<{ id: string; variant_id: string | null }[]>([]);
+  useEffect(() => {
+    setAlways([]); if (!usual || customer.phone.replace(/\D/g, "").length < 10) return;
+    let on = true; guestUsual(customer.phone).then((r) => { if (on && "usual" in r && r.usual) setAlways(r.usual); }, () => {});
+    return () => { on = false; };
+  }, [customer.phone, usual]);
   const [err, setErr] = useState<string | null>(null);
   const { online } = useOffline();
   const { printKot } = usePrinters();
@@ -360,6 +368,18 @@ export function PosClient({ categories, items, tables, initialTable, initialType
     return [...score.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => byId.get(id))
       .filter((it): it is Item => !!it && it.is_available && !(stock[it.id] && stock[it.id].portions <= 0)).slice(0, 4);
   }, [lines, pairs, items, stock]);
+  /* The table's last round (0257, lib/nextUp.ts sameAgain): drinks first, one tap a dish with the count it had — and all the drinks in one
+     tap when there are two or more. The guest's usual dishes join the same row once their phone number is typed. A dish that is sold out, or
+     that the pantry cannot make, is not offered; one whose choices must be made opens them. */
+  const again = useMemo(() => {
+    const byId = new Map(items.map((i) => [i.id, i])); const ok = (it: Item | undefined): it is Item => !!it && it.is_available && !(stock[it.id] && stock[it.id].portions <= 0);
+    const drink = (id: string) => { const it = byId.get(id); return !!it && (it.liquor_vat != null || ["Coffee", "CupSoda"].includes(catIcon(categories.find((c) => c.id === it.category_id)?.name ?? ""))); };
+    const size = (it: Item, v: string | null) => it.variants?.find((x) => x.id === v) ?? defaultVariant(it);
+    const table = adding && adding.id === addTo?.id ? sameAgain(had, drink).flatMap((h) => { const it = byId.get(h.id); return ok(it) ? [{ it, v: size(it, h.variant_id), qty: h.qty, drink: h.drink }] : []; }).slice(0, 8) : [];
+    const guest = always.flatMap((u) => { const it = byId.get(u.id); return ok(it) && !table.some((t) => t.it.id === it.id) ? [{ it, v: size(it, u.variant_id), qty: 1, drink: false }] : []; });
+    return { table, guest, drinks: table.filter((t) => t.drink) };
+  }, [had, always, items, stock, categories, adding, addTo?.id]);
+  const putAgain = (xs: { it: Item; v: Variant | null; qty: number }[]) => { for (const x of xs) { if (outOf(x.it, x.qty)) { refuse(x.it); continue; } if (optionProblem(x.it, [])) { setChooser({ item: x.it, qty: x.qty, variant: x.v }); continue; } putLine(x.it, x.v, [], x.qty); } };
   /** Dishes on this ticket the pantry cannot cover, with how far short it is — counted across sizes. */
   const shortfalls = (() => {
     const by = new Map<string, { item: Item; qty: number }>();
@@ -943,6 +963,19 @@ export function PosClient({ categories, items, tables, initialTable, initialType
           {cats.map((c) => catBtn(c))}
         </Rail>
         <div className="min-w-0">
+            {([["Same again", again.table], ["Usual", again.guest]] as const).map(([label, list]) => list.length > 0 && (
+              <Rail key={label} wrapClassName="mb-3" className="rail-fade flex items-center gap-2 overflow-x-auto -mx-4 px-4 md:mx-0 md:px-0 pb-1 [scrollbar-width:none]" arrowClassName="!bottom-1" label={label}>
+                <span className="eyebrow shrink-0 flex items-center gap-1" data-again={label}><Repeat size={12} className="text-[var(--color-tint)]" /> {label}</span>
+                {label === "Same again" && again.drinks.length > 1 && <button type="button" onClick={() => putAgain(again.drinks)} data-again-drinks
+                  className="shrink-0 h-11 rounded-full px-4 flex items-center gap-1.5 text-sm font-bold bg-[var(--color-tint)] text-[var(--color-on-tint)] hover:brightness-110 transition"><Plus size={14} aria-hidden /><span>All drinks</span></button>}
+                {list.map((x) => (
+                  <button key={`${x.it.id}${x.v?.id ?? ""}`} type="button" onClick={() => putAgain([x])} data-again-dish={x.it.name}
+                    className="shrink-0 h-11 rounded-full pl-2.5 pr-3.5 flex items-center gap-1.5 text-sm font-semibold border border-[var(--color-separator)] bg-[var(--color-fill)] text-[var(--color-label)] hover:brightness-110 transition">
+                    <Plus size={14} className="text-[var(--color-tint)]" aria-hidden />{x.qty > 1 && <span className="num font-bold">{x.qty} ×</span>}<span>{lineName(x.it, x.v)}</span>
+                  </button>
+                ))}
+              </Rail>
+            ))}
             {goesWith.length > 0 && (
               <Rail wrapClassName="mb-3" className="rail-fade flex items-center gap-2 overflow-x-auto -mx-4 px-4 md:mx-0 md:px-0 pb-1 [scrollbar-width:none]" arrowClassName="!bottom-1" label="Goes well with">
                 <span className="eyebrow shrink-0 flex items-center gap-1"><Sparkles size={12} className="text-[var(--color-tint)]" /> Goes well with</span>

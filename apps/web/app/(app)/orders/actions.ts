@@ -165,6 +165,11 @@ export async function phoneCard(phone: string) {
   const s = await createClient(); const { data, error } = await s.rpc("phone_order_card", { p_phone: phone });
   if (error) return { error: error.message }; return { ok: true as const, card: data as PhoneCard };
 }
+/** What this guest orders again and again (0257) — asked only while the waiter card is on, once a phone number is whole. */
+export async function guestUsual(phone: string) {
+  const s = await createClient(); const { data, error } = await s.rpc("guest_usual", { p_phone: phone });
+  if (error) return { error: error.message }; return { ok: true as const, usual: (data ?? []) as { id: string; variant_id: string | null; n: number }[] };
+}
 /** Where a delivery goes — on the order, and kept on the customer for the next call (0105 order_delivery). */
 export async function setDelivery(orderId: string, address: string) {
   const s = await createClient(); const { error } = await s.rpc("order_delivery", { p_order: orderId, p_address: address });

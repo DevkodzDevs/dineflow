@@ -692,3 +692,14 @@ orders, cleaning and bookings alone and never read it. Pulse, the front desk, th
 - **Proof:** `lib/tableLink.test.ts` (5 tests); a staging browser run on FullTest Restaurant and Resort, 18/18 — floor links
   carry no id, a tap opens the till on that table, `?table=<id>` and `?table=t3` open the same table, `?table=NoSuchTable`
   opens no table with no error, the Tables sheet link carries the name, no page errors.
+
+## 2026-12-27 — the waiter card, Same again, Usual (0257, add-on `waiter-card`, off by default)
+
+- **Orders:** one slim line above the state chips (`NextCard`, rules in `lib/nextUp.ts` `waiterNext`): food ready → *Served*, a table's call → *On my way*, a QR
+  order → *Accept*, seated five minutes (`SEAT_MIN`) with no order → *Take order*. Hot food first, then who has waited longest. The buttons run the same
+  handlers as the tiles. Food goes to the person who took the order; bosses see all; a QR order is everybody's.
+- *Seated* is known only from the queue and bookings (`seated_at`). A table someone just sat at, with no booking, cannot be known until it orders.
+- **The till:** *Same again* — what the table had, drinks first, the last round's quantity; two or more drinks add *All drinks*. *Usual* — with a phone number
+  on the ticket, dishes on two or more of the guest's last 20 orders (`guest_usual`: dishes only, no name or money). A tap puts it on the ticket; nothing
+  is sent by itself. An 86'd dish is not offered.
+- The floor is still one request (`orders_floor().next`, null while off). *Same again* and *Usual* are read only when the add-on is on.

@@ -2138,3 +2138,12 @@ What they do: inventory.md, same date.
   the 0204 / 0175 text with one question added. Every change of place, lock or radius goes to the audit trail by a trigger, whichever
   door it came through, and raises an alert while a lock is on. **Apply both before the code**: the screens select `resumed_at`.
 - Cost with no lock anywhere: one look at a partial index. Staging, 60 reads each: 15.5 ms off, 15.4 ms on.
+
+## 2026-12-27 — 0257, the waiter and kitchen cards
+
+- New tables `dish_times`, `dish_times_day`: RLS, read by the property, no write grant. `learn_dish_times()` and `guest_usual(phone)` check module and add-on.
+- `orders_floor()` = 0249 and `kitchen_board()` = 0216, each with one more key, `next`. **The next change to either starts from 0257.**
+- The card's reads live in `floor_next()` / `board_next()`, not in the boards' own text: written inside, they were *planned* on every open even with the switch
+  off (+3 ms). They are SECURITY DEFINER so the property is asked for once, not once per table; every read is held to that id. Inside the database, off / on:
+  floor 0.24 / 0.57 ms, board 0.29 / 0.82 ms.
+- Additive: the old screens ignore `next`, so the migration goes first.

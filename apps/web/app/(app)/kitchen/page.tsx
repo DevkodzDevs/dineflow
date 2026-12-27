@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { readBoard } from "@/lib/board";
 import { requireSession } from "@/lib/auth";
+import type { BoardNext } from "@/lib/nextUp";
 import { KitchenClient, type Needs, type Bumped } from "./KitchenClient";
 export const metadata = { title: "Kitchen" };
 export const dynamic = "force-dynamic";
@@ -27,10 +28,10 @@ export default async function KitchenPage() {
     requireSession(),
     readBoard("kitchen_board", () => s.rpc("kitchen_board", { p_since: since, p_recent: recent })),   // a failed read is an error, not an empty kitchen (lib/board.ts)
   ]);
-  const { kots: withCook, needs, stale, bumped } = (board ?? {}) as { kots?: unknown[]; needs?: unknown; stale?: number; bumped?: unknown[] };
+  const { kots: withCook, needs, stale, bumped, next } = (board ?? {}) as { kots?: unknown[]; needs?: unknown; stale?: number; bumped?: unknown[]; next?: BoardNext };
   const r = session.restaurant;
   return (
     <KitchenClient initial={(withCook ?? []) as never} needs={(needs ?? {}) as Needs} stale={(stale as number) ?? 0} bumped={(bumped ?? []) as never as Bumped[]}
-      stations={r.kds_stations ?? []} warnAt={r.kds_warn_minutes ?? 10} lateAt={r.kds_target_minutes ?? 15} at={Date.now()} />
+      stations={r.kds_stations ?? []} warnAt={r.kds_warn_minutes ?? 10} lateAt={r.kds_target_minutes ?? 15} at={Date.now()} next={next ?? null} />
   );
 }

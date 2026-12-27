@@ -1,8 +1,10 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
+import { NextCard, type NextRow } from "@/components/work/NextCard";
+import { waiterNext, type FloorNext, type WaiterItem } from "@/lib/nextUp";
 import { motion } from "framer-motion";
-import { Users, Clock, ChevronRight, Armchair, ShoppingBag, BedDouble, Bike, CalendarClock, CalendarX, Plus, LayoutGrid, List, HandPlatter, Check, Sparkles, Phone, Receipt, GlassWater, QrCode, UserPlus, Search, Link2, CloudOff } from "lucide-react";
+import { Users, Clock, ChevronRight, Armchair, ShoppingBag, BedDouble, Bike, CalendarClock, CalendarX, Plus, LayoutGrid, List, HandPlatter, Check, Sparkles, Phone, Receipt, GlassWater, QrCode, UserPlus, Search, Link2, CloudOff, BellRing } from "lucide-react";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { useLive } from "@/lib/useLive";
 import { cn, Empty, Sheet, useToast } from "@/components/ui";
@@ -14,14 +16,14 @@ import { formatINR, fmtSince } from "@/lib/format";
 import { holds, tableMark, type BookedRow, type QueuedRow } from "@/lib/floor";
 import { tableParam } from "@/lib/tableLink";
 import { orderState, isLate, SVC_WORD, type Svc } from "@/lib/service";
-import { setTableStatus, answerCall } from "./actions";
+import { setTableStatus, answerCall, setKotStatus } from "./actions";
 import { acceptOnline } from "../online-orders/actions";
 import { assignJob } from "../cleaning/actions";
 import { takeJobAnywhere as takeJob, finishJobAnywhere as finishJob } from "@/lib/offline/daily";
 import { useOffline } from "@/lib/offline/OfflineProvider";
 import { useJobs } from "@/lib/offline/useJobs";
 import { cacheSet } from "@/lib/offline/db";
-import { needsLine } from "@/lib/offline/sync";
+import { needsLine, sendOrQueue, enqueue } from "@/lib/offline/sync";
 import { floorWith, isLocal, cidOf, FLOOR_SNAP, type FloorSnap } from "@/lib/offline/local";
 
 type Table = { id: string; name: string; capacity: number; zone: string; status: "free" | "occupied" | "reserved" };
@@ -60,11 +62,11 @@ const PLATE: Record<string, { word: "ordered" | "cooking" | "food_ready" | "eati
 /** Someone a table can be given to (page.tsx: on duty first, then the cleaners). */
 export type Crew = { id: string; name: string; title: string | null; on_duty: boolean; cleans: boolean };
 
-export function OrdersClient({ tables, orders: fromServer, calls = [], qrOrders = [], lateAt = 15, cleaning = [], me = "", boss = false, cleaner = false, crew = [], merged = {}, booked = [], queued = [], bar = false }: { tables: Table[]; orders: Order[]; calls?: Call[]; qrOrders?: QrOrder[]; lateAt?: number; cleaning?: Clean[]; me?: string; boss?: boolean; cleaner?: boolean; crew?: Crew[]; merged?: Record<string, string[]>; booked?: BookedRow[]; queued?: QueuedRow[]; bar?: boolean }) {
+export function OrdersClient({ tables, orders: fromServer, calls = [], qrOrders = [], lateAt = 15, cleaning = [], me = "", boss = false, cleaner = false, crew = [], merged = {}, booked = [], queued = [], bar = false, next = null, seesAll = false, at }: { next?: FloorNext; seesAll?: boolean; at?: number; tables: Table[]; orders: Order[]; calls?: Call[]; qrOrders?: QrOrder[]; lateAt?: number; cleaning?: Clean[]; me?: string; boss?: boolean; cleaner?: boolean; crew?: Crew[]; merged?: Record<string, string[]>; booked?: BookedRow[]; queued?: QueuedRow[]; bar?: boolean }) {
   /* the table an owner, manager or supervisor is giving to someone (2026-10-30): a sheet of the crew, on duty first */
   const [giving, setGiving] = useState<{ table: Table; job: Clean } | null>(null); const [find, setFind] = useState("");
   const [pending, start] = useTransition(); const toast = useToast();
-  const [, tick] = useState(0);
+  const [clock, tick] = useState(() => at ?? Date.now());   // first drawn with the server's time (kitchen: #418), then the device's
   /* This device's own work, on the floor (2026-11-22, offline Step 2 — lib/offline/local.ts). An order taken with no line is
      in the outbox, not on the server: until now its table still read Free and it could not be opened. `orders` is the
      server's open orders plus the dishes queued for them, plus the orders that exist only here, less any paid here. An
@@ -77,7 +79,7 @@ export function OrdersClient({ tables, orders: fromServer, calls = [], qrOrders 
   const hrefOf = (o: Order) => isLocal(o.id) ? `/billing/local?c=${cidOf(o.id)}` : online ? `/orders/${o.id}` : `/billing/local?o=${o.id}`;
   const noOf = (o: Order) => (isLocal(o.id) ? "Offline" : `#${o.order_no}`);
   useLive(["orders", "order_items", "dining_tables", "bills", "service_calls", "table_cleanings", "online_orders", "reservations", "walkins"], 30000);
-  useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 30000); return () => clearInterval(t); }, []);
+  useEffect(() => { const t = setInterval(() => tick(Date.now()), 30000); const f = setTimeout(() => tick(Date.now()), 0); return () => { clearInterval(t); clearTimeout(f); }; }, []);
   /* Tables · List as the app's one view switch (2026-10-25, the owner: "this design, everywhere it is needed"): a tap shows
      the other for this visit, the pin keeps it as this device's default; a choice kept before (df-orders-view) reads as pinned. */
   const lay = useViewPref("orders", ["tables", "list"] as const, { legacy: "df-orders-view" });
@@ -150,6 +152,21 @@ export function OrdersClient({ tables, orders: fromServer, calls = [], qrOrders 
        border: 12px) (2026-10-27, the owner: "more space above than beside"); the card's
        content starts 12px under the last one; LATE moves up off the bar (alertCls) */
     return { pad: { paddingTop: 10 + rows.length * 44 + (rows.length - 1) * 6 + 12 }, cls: "[&>.late-tag]:!-top-[20px]", el: <div className={cn("absolute z-[2] flex flex-col gap-1.5", outside ? "top-3 inset-x-3" : "top-2.5 inset-x-2.5")} data-table-alerts>{rows}</div> };
+  };
+  /* The waiter card (0257, lib/nextUp.ts): the one thing to do first, out of what this floor already knows. Off = `next` is null and
+     nothing is drawn. Every line does what a button elsewhere already does: Served (the ready bubble's), On my way and Accept
+     (the bars in the table's card), Take order (the table's own link). */
+  const servedHere = new Set(jobs.filter((j) => j.kind === "kot_status" && (j.args as { status?: string }).status === "served").map((j) => (j.args as { id?: string }).id));
+  const toDo = waiterNext({ next: next && { ...next, ready: next.ready.filter((r) => !servedHere.has(r.kot)) }, tables, calls, qr: qrOrders, me, all: seesAll, done: answered, now: clock,
+    busy: new Set(tables.filter((t) => orderAt(t)).map((t) => t.id)) });
+  const nextRow = (x: WaiterItem): NextRow => {
+    const base = { key: x.key, tile: x.name, data: `${x.kind}:${x.name}` }; const wait = <>{x.mins} min</>;
+    const doing = (go: (id: string) => Promise<unknown>, said: string, one = false) => () => { settle(x.ids, true); start(async () => { for (const id of one ? x.ids.slice(0, 1) : x.ids) { const r = (await go(id)) as { error?: string } | null; if (r && r.error) { toast(r.error, "err"); settle(x.ids, false); return; } } toast(`${x.name} · ${said}`); if (x.kind === "ready") setTimeout(() => settle(x.ids, false), 20000); }); };   // a ticket the kitchen recalls can come back
+    if (x.kind === "ready") return { ...base, Icon: BellRing, hue: "--color-green", title: <>Food ready</>, sub: <>{wait}{x.what && <> · <span>{x.what}</span></>}</>, label: "Served",
+      onClick: doing((id) => sendOrQueue(() => setKotStatus(id, "served"), () => enqueue("kot_status", { id, status: "served" }, `${x.name} · served`)), "served") };
+    if (x.kind === "qr") return { ...base, Icon: QrCode, hue: "--color-violet", title: <>New order</>, sub: wait, label: "Accept", onClick: doing((id) => needsLine(() => acceptOnline(id)), "sent to kitchen") };
+    if (x.kind === "seat") return { ...base, Icon: Users, hue: "--color-blue", title: <>No order yet</>, sub: <>Seated {wait}</>, label: "Take order", href: `/orders/new?table=${tableParam(x.table, tables)}` };
+    return { ...base, Icon: CALL_ICON[x.kind], hue: "--color-orange", title: <>{CALL_WORD[x.kind]}</>, sub: wait, label: "On my way", onClick: doing(() => needsLine(() => answerCall(x.table)), "on your way", true) };
   };
   const reserve = (t: Table) => start(async () => { const r = await needsLine(() => setTableStatus(t.id, t.status === "reserved" ? "free" : "reserved")); if ("error" in r) toast(r.error!, "err"); });
 
@@ -260,6 +277,7 @@ export function OrdersClient({ tables, orders: fromServer, calls = [], qrOrders 
   const GRID = "grid grid-cols-2 min-[35rem]:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 min-[87.5rem]:grid-cols-6 gap-3 md:gap-4";
   return (
     <div className="space-y-6">
+      {toDo.length > 0 && <NextCard name="What to do now" rows={toDo.map(nextRow)} />}
       {/* what each colour means, with how many tables are in it — tap one to see only those */}
       {/* On a phone the chips are one compact row that slides sideways (they wrapped into three uneven rows);
           from sm they wrap beside Tables · List. .rail-fade's mask is unlayered: only an !important utility

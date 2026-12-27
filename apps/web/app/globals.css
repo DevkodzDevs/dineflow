@@ -2322,6 +2322,21 @@ a.fdt:hover .fdt-go { background: var(--hue); color: var(--color-bezel); }
 .ready-go[disabled] { opacity: .5; }
 @media (max-width: 399.98px) { .ready-go { min-width: 48px; padding: 0 12px; } .ready-go span { display: none; } }
 
+/* ═══ 2026-12-27 · what to do now (components/work/NextCard.tsx, 0257) — one slim line in the hue of what it is (--hue) ═══ */
+.next-card { display: grid; gap: 8px; min-width: 0; }
+.next-row { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 64px; padding: 8px 8px 8px 8px; border-radius: 20px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--hue) 13%, var(--color-bg-2)), var(--color-bg-2) 60%); border: 1px solid color-mix(in srgb, var(--hue) 34%, var(--color-separator)); }
+.next-tile { flex: none; min-width: 48px; max-width: 84px; height: 48px; padding: 0 8px; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  color: var(--hue); background: color-mix(in srgb, var(--hue) 16%, transparent); }
+.next-tile b { font-weight: 500; font-size: 17px; line-height: 1; color: var(--color-label); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.next-tile b:empty { display: none; }
+.next-go { flex: none; height: 48px; min-width: 92px; padding: 0 16px; border-radius: 14px; display: inline-flex; align-items: center; justify-content: center; font-size: 14.5px; font-weight: 800; white-space: nowrap;
+  color: var(--color-on-tint); background: var(--color-tint); -webkit-tap-highlight-color: transparent; transition: transform var(--dur-fast) var(--ease-out); }
+.next-go:active { transform: scale(.96); }
+.next-more { flex: none; height: 44px; min-width: 44px; padding: 0 10px; border-radius: 14px; display: inline-flex; align-items: center; justify-content: center; gap: 3px; font-size: 13.5px; font-weight: 800;
+  color: var(--color-label-2); background: var(--color-fill); }
+@media (max-width: 479.98px) { .next-row { gap: 9px; } .next-go { min-width: 76px; padding: 0 12px; font-size: 13.5px; } }
+
 /* ═══ 2026-11-11 · SCAN — the one-camera console (app/(app)/scan) ════════════════════════════════════════════════════
    The chosen mode carries a hue (--hue, set inline from a token: violet Auto, orange product, green dish, blue room, cyan
    labour) and everything on the screen follows it: the mode dock's thumb, the stage's brackets, glow and sweep, the code

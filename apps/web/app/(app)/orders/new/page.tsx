@@ -8,6 +8,7 @@ import { withOptions } from "@/lib/menuOptions";
 import { optionReads, optionsFor } from "@/lib/scoped";
 import { asHappyHour } from "@dineflow/shared";
 import { tableFromParam } from "@/lib/tableLink";
+import type { HadLine } from "@/lib/nextUp";
 import { PosClient } from "./PosClient";
 
 export const metadata = { title: "New order" };
@@ -18,7 +19,7 @@ export default async function NewOrderPage({ searchParams }: { searchParams: Pro
   const { table: asked, type, add, tab } = await searchParams;
   const s = await createClient(); const held = holdDue(s);   // a booking due now holds its table or room (0154)
   // the session travels with the page's own rows, not in front of them: one trip, not two
-  const [session, { data: categories }, { data: items }, { data: tables }, { data: inHouse }, { data: stock }, { data: running }, v0, g0, l0, c0, { data: pairings }, { data: sold }, { data: booked }, { data: cleans }, { data: addRow }] = await Promise.all([
+  const [session, { data: categories }, { data: items }, { data: tables }, { data: inHouse }, { data: stock }, { data: running }, v0, g0, l0, c0, { data: pairings }, { data: sold }, { data: booked }, { data: cleans }, { data: addRow }, { data: had }] = await Promise.all([
     requireSession(),
     s.from("categories").select("id, name").order("sort_order"),
     // 0221: how each dish is taxed — liquor carries VAT, not GST (the offline bill draws it before the server pins it)
@@ -43,6 +44,15 @@ export default async function NewOrderPage({ searchParams }: { searchParams: Pro
     s.from("table_cleanings").select("table_id").in("status", ["pending", "in_progress"]),
     // *Add items* on an open order (0165): the order the new dishes join, as a new kitchen ticket on it
     add && /^[0-9a-f-]{36}$/i.test(add) ? s.from("orders").select("id, order_no, table_id, type, status, customer_name, bills(status)").eq("id", add).maybeSingle() : Promise.resolve({ data: null }),
+    // "Same again" (0257): what the order being added to has had — asked only while the waiter card is on
+    (add && /^[0-9a-f-]{36}$/i.test(add)) || asked ? requireSession().then(async (ss) => {
+      if (!featureOn(ss, "waiter-card")) return { data: null };
+      const q = s.from("order_items").select("menu_item_id, variant_id, qty, status, kot_id, created_at, orders!inner(id, table_id, status, dining_tables(name))").eq("orders.status", "open");
+      if (add) return q.eq("order_id", add);
+      // the address names the table (lib/tableLink.ts) and its id is not known until these reads are back: ask by either
+      return /^[0-9a-f-]{36}$/i.test(asked!) ? q.eq("orders.table_id", asked!)
+        : s.from("order_items").select("menu_item_id, variant_id, qty, status, kot_id, created_at, orders!inner(id, table_id, status, dining_tables!inner(name))").eq("orders.status", "open").eq("orders.dining_tables.name", asked!.trim());
+    }) : Promise.resolve({ data: null }),
   ]);
   // ?table= says the table by its name ("T3", 2026-12-27) or, as before, by its id (lib/tableLink.ts): from here on it is the id
   const table = tableFromParam(asked, (tables ?? []) as { id: string; name: string }[]);
@@ -90,5 +100,5 @@ export default async function NewOrderPage({ searchParams }: { searchParams: Pro
     inHouse={(inHouse ?? []) as never} stock={(stock ?? {}) as never} running={(running ?? []) as never}
     /* 0175: the spoken order needs the server's key and the AI and "Say the order" add-ons; the promise its own add-on */
     ai={aiEnabled() && featureOn(session, "ai") && featureOn(session, "till-voice")}
-    promise={session.restaurant.promise_enabled && featureOn(session, "promise") ? { minutes: Number(session.restaurant.promise_minutes ?? 30), pct: Number(session.restaurant.promise_pct ?? 0) } : null} pairs={pairs} popular={popular} notFree={notFree} />;
+    promise={session.restaurant.promise_enabled && featureOn(session, "promise") ? { minutes: Number(session.restaurant.promise_minutes ?? 30), pct: Number(session.restaurant.promise_pct ?? 0) } : null} usual={featureOn(session, "waiter-card")} had={into ? ((had ?? []) as unknown as (HadLine & { orders: { id: string } })[]).filter((h) => h.orders.id === into.id).map(({ orders: _o, ...h }) => h) : []} pairs={pairs} popular={popular} notFree={notFree} />;
 }

@@ -206,3 +206,20 @@ A line bump queued offline (`item_status`) now carries its ticket (`kot`), so th
 order it was made, even when one fails and backs off (before, *Ready* could land before *Start* and the ticket jumped back).
 Recall needs the line: offline it says so instead of throwing the board to the error card. Why and numbers: shell-and-nav.md,
 same date.
+
+## 2026-12-27 — the kitchen card (0257, add-on `kitchen-card`, off by default)
+
+One slim line above the to-cook pills (`components/work/NextCard.tsx`) naming the one thing to do first; `+n` opens up to five. Nothing to do = no
+card. The app only says: a person presses Start. Rules, tested, no screen in them: `lib/nextUp.ts` `kitchenNext`. In this order:
+
+1. **Start now** — part of a ticket is on the fire and the waiting dish needs as long as the slowest has left.
+2. **Not started yet** — a ticket still New at the board's own warning time.
+3. **Cook together** — the same dish waiting on three or more tickets (`PAN`). A dish with a request is counted and said, not hidden.
+4. **Start first** — one dish of a ticket takes five minutes (`GAP_MIN`) or more longer than the rest. Only with a known time, never a guess.
+
+- **Start on the card moves only the lines it names** (`item_status`), not the ticket; the ticket's own buttons are unchanged. *Not started yet* starts the ticket.
+- A station screen is told only about its own dishes, but the timing looks at the whole ticket.
+- **Cooking times** are learned from this kitchen's tickets, Start to Ready: `learn_dish_times()`, once a day, asked by the first kitchen screen after it has
+  settled. Tickets of one dish give its time (middle of three or more); else the menu's prep minutes; else the quick quarter of five shared tickets.
+- Times come with the board (`kitchen_board().next`, null while off): still one request, no polling. The clock is the board's own.
+- Verify: testing-and-gates.md, same date.

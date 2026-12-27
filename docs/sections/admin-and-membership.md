@@ -800,3 +800,7 @@ No migration: the backup is a `manual` one with a fixed label.
 - `lib/backup/advisor.ts` `records.last_nightly_failed` (the newest finished nightly record failed); `advisor-rules.ts` adds a
   **bad** finding "Last night's backup failed" → Records. It used to warn only at two failures in a week. Test in advisor.test.ts.
   Still not a push or an email: the owner sees it in Master control → Data.
+
+## 2026-12-27 — add-ons Waiter card and Kitchen card (0257)
+`waiter-card` and `kitchen-card` (packages/shared/src/features.ts, Extras): off everywhere, not in `default_features()`, switched per property like the others.
+`_card_on()` reads the property's list, else its plan's. What they do: orders-and-till.md, kitchen.md.
