@@ -12,6 +12,7 @@ import { StateChip, SVC_ICON, stClass } from "@/components/ui/Service";
 import { Rail } from "@/components/ui/Rail";
 import { formatINR, fmtSince } from "@/lib/format";
 import { holds, tableMark, type BookedRow, type QueuedRow } from "@/lib/floor";
+import { tableParam } from "@/lib/tableLink";
 import { orderState, isLate, SVC_WORD, type Svc } from "@/lib/service";
 import { setTableStatus, answerCall } from "./actions";
 import { acceptOnline } from "../online-orders/actions";
@@ -214,14 +215,14 @@ export function OrdersClient({ tables, orders: fromServer, calls = [], qrOrders 
           </div>
           {s === "hold" && <div className="tstate"><CalendarClock size={18} aria-hidden /><Say w="reserved" start /></div>}
           {s === "hold" && heldBy.get(t.id) && <div className="-mt-1 min-w-0 truncate text-[12.5px] font-semibold text-[var(--color-label-2)] num" data-held-for>{heldBy.get(t.id)!.at_time ? `${clock12(heldBy.get(t.id)!.at_time!)} · ` : ""}{heldBy.get(t.id)!.guest_name}</div>}
-          <Link href={`/orders/new?table=${t.id}`} className="svc-take mt-auto after:absolute after:inset-0 after:rounded-[20px]" aria-label={`Take order at ${t.name}`}><Plus size={20} aria-hidden /><Say w="take_order" /></Link>
+          <Link href={`/orders/new?table=${tableParam(t.id, tables)}`} className="svc-take mt-auto after:absolute after:inset-0 after:rounded-[20px]" aria-label={`Take order at ${t.name}`}><Plus size={20} aria-hidden /><Say w="take_order" /></Link>
         </motion.div>
       );
     }
     return (
       <motion.div key={t.id} {...motionProps} className="min-w-0 flex relative">
         {al?.el}
-        <Link href={o ? hrefOf(o) : `/orders/new?table=${t.id}`} className={cn("svc-table flex-1", stClass(s), al?.cls)} style={al?.pad} data-table-card={t.name} data-state={s} data-late={late || undefined} data-local={o && isLocal(o.id) ? "" : undefined}>
+        <Link href={o ? hrefOf(o) : `/orders/new?table=${tableParam(t.id, tables)}`} className={cn("svc-table flex-1", stClass(s), al?.cls)} style={al?.pad} data-table-card={t.name} data-state={s} data-late={late || undefined} data-local={o && isLocal(o.id) ? "" : undefined}>
           <div className="flex items-center gap-2 min-w-0"><span className="tname">{t.name}</span>{seats}</div>
           <div className="tstate"><I size={19} aria-hidden className={cn(s === "ready" && "animate-pulse")} /><Say w={o ? SVC_WORD[s] : "at_table"} start /></div>
           {(joined || others.length > 0) && <div className="mt-1.5 self-start max-w-full h-7 px-2.5 rounded-full inline-flex items-center gap-1 text-[12.5px] font-bold num bg-[color-mix(in_srgb,var(--st)_18%,transparent)] text-[var(--st-ink)]" data-merged={joined ? "joined" : "into"} title={joined ? `Merged with ${joined}` : `Merged with ${others.join(", ")}`}>

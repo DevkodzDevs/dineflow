@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireSession, featureOn } from "@/lib/auth";
 import { Button } from "@/components/ui";
 import { mergedRows, mergedTables } from "@/lib/merged";
+import { tableParam } from "@/lib/tableLink";
 import { OrderDetail } from "./OrderDetail";
 
 export const dynamic = "force-dynamic";
@@ -47,7 +48,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           <div className={`w-full sm:w-auto sm:ml-auto grid ${canBill ? "grid-cols-2" : "grid-cols-1"} sm:flex gap-2`}>
             {billed
               ? <Button variant="outline" className="w-full max-sm:!h-12" disabled data-add-items-blocked aria-label="Add items — the bill is printed; void it to add more" title="The bill is printed — void it to add more"><Lock size={16} /> Add items<span className="text-[12px] font-semibold opacity-75"> · Bill printed</span></Button>
-              : <Link href={`/orders/new?table=${order.table_id ?? ""}&add=${order.id}`} className="min-w-0" data-add-items><Button variant="outline" className="w-full max-sm:!h-12"><Plus size={16} /> Add items</Button></Link>}
+              : <Link href={`/orders/new?table=${order.table_id ? tableParam(order.table_id, tables) : ""}&add=${order.id}`} className="min-w-0" data-add-items><Button variant="outline" className="w-full max-sm:!h-12"><Plus size={16} /> Add items</Button></Link>}
             {canBill && <Link href={`/billing/${order.id}`} className="min-w-0"><Button className="w-full max-sm:!h-12"><Receipt size={16} /> Bill</Button></Link>}
           </div>
         )}

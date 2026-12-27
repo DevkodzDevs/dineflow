@@ -11,6 +11,7 @@ import { cacheGet, type Job } from "@/lib/offline/db";
 import { useOffline } from "@/lib/offline/OfflineProvider";
 import { orderFor, whereOf, isLocal, cidOf, LOCAL, FLOOR_SNAP, type FloorSnap, type PaidShow, type LocalLine } from "@/lib/offline/local";
 import { usePrinters } from "@/lib/print/usePrinter";
+import { tableParam } from "@/lib/tableLink";
 import { PrinterOutput } from "@/components/receipt/PrinterOutput";
 import type { ReceiptData } from "@/components/receipt/Receipt";
 
@@ -128,7 +129,7 @@ export function LocalBill({ restaurant, cashier }: { restaurant: Rest; cashier: 
   if ((order.bills ?? []).some((b) => b.status === "unpaid" || b.status === "paid")) return note("A bill is already out", "This order was billed before the connection dropped. Its payment is taken on that bill.",
     <><Link href={`/billing/${order.id}`} className="btn btn-filled">Open the bill</Link><Link href="/orders" className="btn btn-gray">Orders</Link></>);
 
-  const addHref = isLocal(order.id) ? `/orders/new?${order.table_id ? `table=${order.table_id}&` : `type=${order.type}&`}local=${cidOf(order.id)}` : `/orders/new?${order.table_id ? `table=${order.table_id}&` : ""}add=${order.id}`;
+  const addHref = isLocal(order.id) ? `/orders/new?${order.table_id ? `table=${tableParam(order.table_id, snap?.tables ?? [])}&` : `type=${order.type}&`}local=${cidOf(order.id)}` : `/orders/new?${order.table_id ? `table=${tableParam(order.table_id, snap?.tables ?? [])}&` : ""}add=${order.id}`;
   const cashAt = pays.findIndex((p) => p.method === "cash");
   return (
     <div className="grid gap-6 lg:grid-cols-[420px_minmax(0,1fr)]" data-local-bill="open">

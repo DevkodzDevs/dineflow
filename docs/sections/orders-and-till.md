@@ -674,3 +674,21 @@ orders, cleaning and bookings alone and never read it. Pulse, the front desk, th
   calls it is drawn, and behind that screen's own read. So the room read *Vacant · Book* on Housekeeping, the Control room and the first draw of Rooms. They say Reserved
   from the bookings now, in reads they already made.
 - An old table marked occupied with no order (left over from before) now reads In use on Tables as it always did on Orders: free it with the button.
+
+## 2026-12-27 — the till's address names the table (`lib/tableLink.ts`, no migration)
+
+- **What the owner asked:** `/orders/new?table=a5d5cf4f-…` showed the table's id in the address bar; it should say only the
+  table — `/orders/new?table=T3`.
+- **Writing:** every link that opens the till on a table (Orders floor card and *Take order*, Tables sheet, Reservations
+  *Take order*, `/orders/<id>` *Add items*, the offline `/billing/local` *Add items*) goes through `tableParam(id, tables)`. It
+  writes the name (spaces as `+`) and falls back to the id when the table is not in the list it was given, has no name, or
+  shares its name with another table of the property (names are not unique in the database — live had no repeats on
+  2026-12-27, 64 tables in 6 properties).
+- **Reading:** `new/page.tsx` turns `?table=` into the id with `tableFromParam(asked, tables)` right after the reads, and
+  everything below it (`notFree`, `busyOn`, `first`) works on the id as before; the till's after-mount offline path does the
+  same against its `tables` prop. It accepts the id (so old links, bookmarks and device copies keep working), or a name only
+  one table has (case and outer spaces ignored); anything else is **no table** — the till opens with none chosen, as for a
+  table being cleaned. `&add=<order id>` and `&local=` are unchanged.
+- **Proof:** `lib/tableLink.test.ts` (5 tests); a staging browser run on FullTest Restaurant and Resort, 18/18 — floor links
+  carry no id, a tap opens the till on that table, `?table=<id>` and `?table=t3` open the same table, `?table=NoSuchTable`
+  opens no table with no error, the Tables sheet link carries the name, no page errors.

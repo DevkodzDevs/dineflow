@@ -24,6 +24,7 @@ import { usePrinters } from "@/lib/print/usePrinter";
 import { OptionChooser } from "@/components/OptionChooser";
 import { hasOptions, defaultVariant, linePrice, lineKey, lineName, lineExtras, optionProblem, tilePrice, happyHourPct, happyPrice, validateTabName, isBarTab, TAB_NAME_MAX, type Optioned, type Variant, type Addon, type HappyHour } from "@dineflow/shared";
 import Link from "next/link";
+import { tableFromParam } from "@/lib/tableLink";
 
 type Cat = { id: string; name: string };
 type Item = Optioned & { gst_rate?: number | null; liquor_vat?: number | null; prep_minutes?: number | null; is_veg: boolean; category_id: string | null; is_available: boolean; image_url: string | null; station?: string | null; categories?: { station: string | null } | null };
@@ -84,7 +85,7 @@ export function PosClient({ categories, items, tables, initialTable, initialType
         if (o && !(o.bills ?? []).some((b) => b.status === "unpaid" || b.status === "paid")) { setType(o.type as AddTo["type"]); setTableId(o.table_id); setAdding({ id: o.id, order_no: o.order_no, table_id: o.table_id, type: o.type as AddTo["type"] }); return; }
       }
       if (ty === "takeaway" || ty === "delivery") setType(ty);
-      else if (t && tables.some((x) => x.id === t)) { setType("dine_in"); setTableId(t); }
+      else { const id = tableFromParam(t, tables); if (id) { setType("dine_in"); setTableId(id); } }   // by name or, as before, by id
     })();
     return () => { on = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arrival

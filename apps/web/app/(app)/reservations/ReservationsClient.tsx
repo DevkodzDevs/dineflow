@@ -9,6 +9,7 @@ import { Button, Card, Field, Pill, Sheet, cn, Empty, useToast, FlapClock, ask, 
 import { Say } from "@/components/ui/Say";
 import { SvcHead } from "@/components/ui/Service";
 import { useLive } from "@/lib/useLive";
+import { tableParam } from "@/lib/tableLink";
 import { replyReview, draftReviewReply } from "./actions";
 import { addReservationAnywhere, setReservationAnywhere, type AddShow } from "@/lib/offline/reserve";
 import { lineOnly } from "@/lib/offline/sync";
@@ -141,7 +142,7 @@ export function ReservationsClient({ day, today, days, list: served, tables, rev
         </div>
         <div className="mt-3.5 flex items-center gap-2">
           {r.status === "seated"
-            ? <>{tbl ? <Link href={`/orders/new?table=${tbl.id}`} className="svc-btn quiet sm flex-1"><ClipboardList size={18} aria-hidden /><Say w="take_order" /></Link> : null}
+            ? <>{tbl ? <Link href={`/orders/new?table=${tableParam(tbl.id, tables)}`} className="svc-btn quiet sm flex-1"><ClipboardList size={18} aria-hidden /><Say w="take_order" /></Link> : null}
                 <button type="button" className={cn("svc-btn quiet sm", !tbl && "flex-1")} disabled={pending} onClick={() => act(r, "completed")}><Check size={18} aria-hidden /> Done</button></>
             : <button type="button" className="svc-btn go sm flex-1" onClick={() => setSeating(r)} data-seat><Armchair size={18} aria-hidden /><Say w="seat_now" /></button>}
           <a href={`tel:${r.guest_phone}`} aria-label={`Call ${r.guest_name}`} title="Call" className="h-11 w-11 [@media(pointer:coarse)]:h-12 [@media(pointer:coarse)]:w-12 shrink-0 rounded-[14px] grid place-items-center bg-[var(--color-fill)] hover:bg-[var(--color-fill-2)]"><Phone size={18} /></a>

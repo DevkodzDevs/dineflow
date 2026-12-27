@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { useLive } from "@/lib/useLive";
 import { holds, stillDue, tableMark, type Hold, type QueuedRow } from "@/lib/floor";
 import { needsLine } from "@/lib/offline/sync";
+import { tableParam } from "@/lib/tableLink";
 import { setTableStatus } from "../orders/actions";
 import { formatINR, fmtSince } from "@/lib/format";
 import { balanceDue, paidSoFar } from "@dineflow/shared";
@@ -167,7 +168,7 @@ export function TablesClient({ tables, open, paid, booked, cleaning, names, slug
       {tables.length > 0 && shown.length === 0 && <p className="text-[14px] text-steel rounded-2xl border border-dashed border-[var(--color-separator)] p-6 text-center">No tables {filter === "all" ? "in this zone" : ST[filter as St].label.toLowerCase()}</p>}
 
       <Sheet open={!!t} onClose={() => setPick(null)} title={t ? `Table ${t.name}` : ""} wide>
-        {t && <TableDetail t={t} st={stOf(t)} o={orderAt(t.id)} pals={partners(t.id)} bookings={bookingsOf(t.id)} bills={paidOf(t.id)} clean={stOf(t) === "clean" ? cleanBy.get(t.id) : undefined} sat={satOf(t.id)} hold={heldBy.get(t.id)} names={names} qrUrl={t.qr_token && slug && origin ? `${origin}/dine/${slug}?t=${t.qr_token}` : null} />}
+        {t && <TableDetail tables={tables} t={t} st={stOf(t)} o={orderAt(t.id)} pals={partners(t.id)} bookings={bookingsOf(t.id)} bills={paidOf(t.id)} clean={stOf(t) === "clean" ? cleanBy.get(t.id) : undefined} sat={satOf(t.id)} hold={heldBy.get(t.id)} names={names} qrUrl={t.qr_token && slug && origin ? `${origin}/dine/${slug}?t=${t.qr_token}` : null} />}
       </Sheet>
     </div>
   );
@@ -175,7 +176,7 @@ export function TablesClient({ tables, open, paid, booked, cleaning, names, slug
 
 /** One table, completely: its facts, what is on it now, today's bookings and bills on it, cleaning — and the moves. Its QR
  *  is not drawn here (2026-10-30, the owner: "no need to show here") — the head's Table QR codes has every table's. */
-function TableDetail({ t, st, o, pals = [], bookings, bills, clean, sat: satBy, hold, names, qrUrl }: { t: TableRow; st: St; o?: OpenOrder; pals?: string[]; bookings: Booking[]; bills: PaidBill[]; clean?: Clean; sat?: Booking; hold?: Hold; names: Record<string, string>; qrUrl: string | null }) {
+function TableDetail({ t, st, o, pals = [], bookings, bills, clean, sat: satBy, hold, names, qrUrl, tables }: { t: TableRow; st: St; o?: OpenOrder; pals?: string[]; bookings: Booking[]; bills: PaidBill[]; clean?: Clean; sat?: Booking; hold?: Hold; names: Record<string, string>; qrUrl: string | null; tables: { id: string; name: string }[] }) {
   /* the bill is printed (unpaid) or paid: nothing more goes on it (0165/0167 refuse it too) — Add items is shown, switched off */
   const billed = !!o?.bills?.some((b) => b.status === "unpaid" || b.status === "paid");
   const items = o?.order_items.filter((i) => i.status !== "cancelled") ?? [];
@@ -263,7 +264,7 @@ function TableDetail({ t, st, o, pals = [], bookings, bills, clean, sat: satBy, 
             /* bill out (2026-11-04, the owner: "when the bill is out, Add items should be disabled") */
             ? <button type="button" disabled className="svc-btn go flex-1" data-add-items-blocked aria-label="Add items — the bill is printed; void it to add more">
                 <Lock size={17} aria-hidden /><span className="flex flex-col items-start leading-tight"><span>Add items</span><span className="text-[11.5px] font-semibold opacity-80">Bill printed</span></span></button>
-            : <Link href={o ? `/orders/new?table=${o.table_id}&add=${o.id}` : `/orders/new?table=${t.id}`} className="svc-btn go flex-1" data-add-items={o ? "" : undefined}><Plus size={18} aria-hidden />{o ? "Add items" : "Take order"}</Link>}
+            : <Link href={o ? `/orders/new?table=${o.table_id ? tableParam(o.table_id, tables) : ""}&add=${o.id}` : `/orders/new?table=${tableParam(t.id, tables)}`} className="svc-btn go flex-1" data-add-items={o ? "" : undefined}><Plus size={18} aria-hidden />{o ? "Add items" : "Take order"}</Link>}
         {!o && st === "use" && <button type="button" onClick={free} disabled={pending} className="svc-btn quiet flex-1" data-free-table><DoorOpen size={17} aria-hidden />Free the table</button>}
         {o && <Link href={`/billing/${o.id}`} className="svc-btn quiet flex-1"><Receipt size={17} aria-hidden />Bill</Link>}
       </div>

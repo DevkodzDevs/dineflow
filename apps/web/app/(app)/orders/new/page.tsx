@@ -7,6 +7,7 @@ import { todayIST } from "@/lib/format";
 import { withOptions } from "@/lib/menuOptions";
 import { optionReads, optionsFor } from "@/lib/scoped";
 import { asHappyHour } from "@dineflow/shared";
+import { tableFromParam } from "@/lib/tableLink";
 import { PosClient } from "./PosClient";
 
 export const metadata = { title: "New order" };
@@ -14,7 +15,7 @@ export const metadata = { title: "New order" };
 const MENU = "id, name, price, gst_rate, is_veg, category_id, is_available, is_combo, image_url, station, prep_minutes, categories(station)";
 
 export default async function NewOrderPage({ searchParams }: { searchParams: Promise<{ table?: string; type?: string; add?: string; tab?: string }> }) {
-  const { table, type, add, tab } = await searchParams;
+  const { table: asked, type, add, tab } = await searchParams;
   const s = await createClient(); const held = holdDue(s);   // a booking due now holds its table or room (0154)
   // the session travels with the page's own rows, not in front of them: one trip, not two
   const [session, { data: categories }, { data: items }, { data: tables }, { data: inHouse }, { data: stock }, { data: running }, v0, g0, l0, c0, { data: pairings }, { data: sold }, { data: booked }, { data: cleans }, { data: addRow }] = await Promise.all([
@@ -43,6 +44,8 @@ export default async function NewOrderPage({ searchParams }: { searchParams: Pro
     // *Add items* on an open order (0165): the order the new dishes join, as a new kitchen ticket on it
     add && /^[0-9a-f-]{36}$/i.test(add) ? s.from("orders").select("id, order_no, table_id, type, status, customer_name, bills(status)").eq("id", add).maybeSingle() : Promise.resolve({ data: null }),
   ]);
+  // ?table= says the table by its name ("T3", 2026-12-27) or, as before, by its id (lib/tableLink.ts): from here on it is the id
+  const table = tableFromParam(asked, (tables ?? []) as { id: string; name: string }[]);
   // it joins while it is open and no bill is printed on it (0145's rule for QR rounds); otherwise the till sends a separate order
   const ar = addRow as { id: string; order_no: number; table_id: string | null; type: string; status: string; customer_name: string | null; bills: { status: string }[] | null } | null;
   const addTo = ar && ar.status === "open" && !(ar.bills ?? []).some((b) => b.status === "unpaid" || b.status === "paid")
