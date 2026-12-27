@@ -4,6 +4,7 @@ import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthe
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simplewebauthn/server";
 import { adminClient, serviceRoleConfigured } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { dayBefore, dutyRow } from "@/lib/duty";
 
 /**
  * Attendance that is not a manager's tick or a scanned card: Biometric (a passkey — the person's
@@ -50,15 +51,17 @@ export async function methodsFor(restaurant: string): Promise<Methods> {
   return { methods: data?.attendance_methods ?? ["manual", "qr"], lat: data?.attend_lat ?? null, lng: data?.attend_lng ?? null, radius: data?.attend_radius_m ?? 150 };
 }
 
+const COLS = "work_date, in_at, out_at, method_in, method_out, hours, resumed_at";
 /** Today (IST) for this person: in, out, how, and whether a passkey is set up. */
 export async function todayFor(sub: Subject) {
   const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
   const s = db();
   const att = sub.labourer
-    ? await s.from("labour_attendance").select("in_at, out_at, method_in, method_out, hours").eq("labourer_id", sub.labourer).eq("work_date", today).maybeSingle()
-    : await s.from("staff_attendance").select("in_at, out_at, method_in, method_out, hours").eq("profile_id", sub.profile!).eq("work_date", today).maybeSingle();
+    ? await s.from("labour_attendance").select(COLS).eq("labourer_id", sub.labourer).gte("work_date", dayBefore(today))
+    : await s.from("staff_attendance").select(COLS).eq("profile_id", sub.profile!).gte("work_date", dayBefore(today));
   const keys = await s.from("attendance_passkeys").select("id", { count: "exact", head: true }).eq(sub.labourer ? "labourer_id" : "profile_id", (sub.labourer ?? sub.profile)!);
-  return { today: att.data ?? null, passkeys: keys.count ?? 0 };
+  return { today: dutyRow(att.data ?? [], today) ?? null,   // 0255: the night duty still open, else today's
+    passkeys: keys.count ?? 0 };
 }
 
 async function rp() {

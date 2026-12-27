@@ -73,10 +73,10 @@ export function PunchPanel({ token, name, property, methods, today, passkeys, lo
 
   const next: "in" | "out" | "done" = !today?.in_at ? "in" : !today.out_at ? "out" : "done";
   const bio = methods.includes("biometric"), selfie = methods.includes("selfie");
-  const word = next === "in" ? "Punch in" : "Punch out";
+  const word = next === "out" ? "Punch out" : next === "done" ? "Punch in again" : "Punch in";   // 0255: back for a second duty the same day
   const done = (r: { error?: string; event?: string; at?: string; hours?: number }) => {
     if (r.error) { setMsg({ tone: "bad", text: r.error }); return; }
-    setMsg({ tone: "good", text: r.event === "in" ? `Punched in at ${time(r.at ?? new Date().toISOString())}` : r.event === "out" ? `Punched out${r.hours != null ? ` · ${r.hours} h today` : ""}` : "You are already punched out for today" });
+    setMsg({ tone: "good", text: r.event === "in" ? `Punched in at ${time(r.at ?? new Date().toISOString())}` : r.event === "out" ? `Punched out${r.hours != null ? ` · ${r.hours} h today` : ""}` : "You have just punched out" });
     setShot(null); setPos(null); router.refresh();
   };
 
@@ -136,14 +136,14 @@ export function PunchPanel({ token, name, property, methods, today, passkeys, lo
               <div className="text-[11.5px] text-[var(--color-label-2)] truncate">{at ? METHOD[m ?? ""] ?? m : k === "in" ? "Not yet" : today?.in_at ? "Still at work" : "—"}</div>
             </div>); })}
         </div>
-        {next === "done" && <p className="mt-3 text-center text-[13px] text-[var(--color-label-2)]"><Check size={14} className="inline -mt-0.5 text-[var(--color-green)]" /> Done for today{today?.hours != null && <> · <b className="num text-[var(--color-label)]">{today.hours} h</b></>}</p>}
+        {next === "done" && <p className="mt-3 text-center text-[13px] text-[var(--color-label-2)]"><Check size={14} className="inline -mt-0.5 text-[var(--color-green)]" /> Punched out{today?.hours != null && <> · <b className="num text-[var(--color-label)]">{today.hours} h</b></>}</p>}
       </section>
 
-      {offline && next !== "done" && (bio || selfie) && !msg && <p role="status" className="rounded-2xl bg-[var(--color-orange-2)] text-[var(--color-label)] border-l-4 border-[var(--color-orange)] px-4 py-3 text-[13.5px] font-semibold" data-punch-offline>{needsLine(methods.includes("qr"))}</p>}
+      {offline && (bio || selfie) && !msg && <p role="status" className="rounded-2xl bg-[var(--color-orange-2)] text-[var(--color-label)] border-l-4 border-[var(--color-orange)] px-4 py-3 text-[13.5px] font-semibold" data-punch-offline>{needsLine(methods.includes("qr"))}</p>}
 
       {msg && <div role="status" className={cn("rounded-2xl px-4 py-3 text-[14px] font-medium", msg.tone === "good" ? "bg-[color-mix(in_srgb,var(--color-green)_16%,transparent)] text-[var(--color-label)]" : "bg-[var(--color-red-2)] text-[var(--color-red)]")}>{msg.text}</div>}
 
-      {next !== "done" && (
+      {(
         <section className="space-y-3">
           {bio && (canBio === false
             ? <p className="feather p-4 text-[13px] text-[var(--color-label-2)]"><Fingerprint size={15} className="inline -mt-0.5" /> Fingerprint won&apos;t work here. Use Chrome (Android) or Safari (iPhone).</p>

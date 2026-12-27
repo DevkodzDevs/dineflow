@@ -403,3 +403,17 @@ year. See [my-day.md](my-day.md).
   the line cut). T7's who-may in `dry-final.mjs` 279/279 rolled back (owner, manager, chef, store keeper, supervisor, an employee
   ticked to Scan punch — a chef the manager's badge; front desk, waiter, cashier, housekeeping, an employee refused; Scan + Labour
   off refuses the owner too). 0240 was applied live on 2026-12-17.
+
+## 2026-12-27 — A night duty is one duty, and a second duty the same day counts (0255)
+
+- **Was:** a punch was matched by today's date alone. In at 6 pm, out at 1 am: the 1 am punch was the next day's punch *in*; the
+  evening stayed open with no hours. Lunch duty, then back for dinner: "done for today", the evening never counted.
+- **Now** `_attend` closes the duty that is open — today's, or yesterday's when it (or its second part) began less than 14 hours
+  ago. Older than that is a forgotten punch out, and the punch starts a new day. A punch after the day's *out* opens the same
+  row again: `earlier_hours` holds the hours so far, `resumed_at` when this part began, `hours` is the sum. Still one row a
+  person a day, so the register and payroll read it as before. A tap within 2 minutes of the *out* changes nothing.
+- `_on_duty(profile)` is the database's one answer to "at work now" (`clean_board`, `clean_auto_assign`, `chain_overview`);
+  `lib/duty.ts` (`isOnDuty`, `dutyRow`) is the screens'. **Never ask `work_date = today and out_at is null` again** — it loses the
+  night duty at midnight. Labourers follow the same rule in `_attend`; the Labour page's own list still reads by date.
+- **The owner's permission for a manager outside the work area** is in Access (`components/work/OutsideRight.tsx`): No · Look only ·
+  All work, and until a day. The owner alone sees it; `work_away_set` checks it. [auth-and-session.md](auth-and-session.md)
