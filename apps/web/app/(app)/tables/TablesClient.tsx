@@ -87,7 +87,7 @@ export function TablesClient({ tables, open, paid, booked, cleaning, names, slug
     <div className="space-y-5">
       <SvcHead icon="tables" title="Tables" sub="Tap for details"
         actions={canEdit ? <>
-          <Link href="/settings/table-qr" className="svc-btn quiet sm"><QrCode size={17} aria-hidden /> Table QR codes</Link>
+          <Link href="/qr/tables" className="svc-btn quiet sm"><QrCode size={17} aria-hidden /> Table QR codes</Link>
           <Link href="/settings#tables" className="svc-btn quiet sm"><Settings2 size={17} aria-hidden /> Set up tables</Link>
         </> : undefined} />
 

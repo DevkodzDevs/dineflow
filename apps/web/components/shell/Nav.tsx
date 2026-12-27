@@ -337,7 +337,7 @@ export function BottomNav({ role, type, dept = null, enabled, allowed: personal,
       const cur = sheetRef.current?.querySelector('[aria-current="page"]') as HTMLElement | null;
       if (!box || !cur) return;
       const b = box.getBoundingClientRect(), c = cur.getBoundingClientRect();
-      if (c.top >= b.top + 8 && c.bottom <= b.bottom - 8) return;
+      if (c.top >= b.top + (sheetRef.current?.querySelector("[data-menu-codes]")?.clientHeight ?? 0) + 8 && c.bottom <= b.bottom - 8) return;
       box.scrollTo({ top: box.scrollTop + (c.top - b.top) - (b.height - c.height) / 2, behavior: "smooth" });
     }, 80);
     return () => clearTimeout(t);
@@ -371,6 +371,7 @@ export function BottomNav({ role, type, dept = null, enabled, allowed: personal,
   const moreBadge = rest.reduce((n, i) => n + badge(i.key), 0) + (owner ? unread : 0);
   /* the foot's links: the menu's last group less the one the account row already is (/settings or /me) */
   const foot = endFor(role, features).filter((i) => i.href !== accountHref);
+  const codes = allowed.filter((i) => i.key === "table-qr" || i.key === "room-qr");
   /* the same headings as the sidebar (menuGroups); a "fresh" link already on the bar is not repeated here */
   const groups = menuGroups([...allowed, ...fresh.filter((i) => !bar.some((p) => p.key === i.key))], myDay ? [myDay] : []);
   /* The bar (2026-10-22, the owner's picture, "exactly"): a floating capsule (`nav.tabbar`, globals.css) of icons only —
@@ -406,13 +407,21 @@ export function BottomNav({ role, type, dept = null, enabled, allowed: personal,
       <ProfileCard open={card} onClose={() => setCard(false)} accountHref={accountHref} />
       <Sheet open={open} onClose={() => setOpen(false)} title="Menu">
         <div className="space-y-5" ref={sheetRef} data-more>
+          {/* the guests' codes, held at the top while the list scrolls (2026-12-27): the sheet opens scrolled to the section you
+              are on, which put them out of sight — one tap, wherever you are */}
+          {codes.length > 0 && !editing && (
+            <div className="sticky -top-4 z-10 -mx-5 sm:-mx-6 -mt-4 px-5 sm:px-6 pt-4 pb-3 flex gap-2 bg-[var(--color-bg-2)] border-b border-[var(--color-separator)]" data-menu-codes>
+              {codes.map(({ key, href, label, Icon }) => (
+                <Link prefetch={false} key={key} href={href} aria-current={isOn(path, href) ? "page" : undefined}
+                  className={cn("flex-1 min-w-0 h-12 rounded-2xl px-3 inline-flex items-center justify-center gap-2 text-[14px] font-bold transition-colors", isOn(path, href) ? "bg-[var(--color-tint)] text-[var(--color-on-tint)]" : "bg-[color-mix(in_srgb,var(--color-tint)_14%,var(--color-bg-2))] text-[var(--color-tint)]")}><Icon size={18} aria-hidden /><span className="truncate">{label}</span></Link>))}
+            </div>)}
           <div className={cn("flex items-center gap-2 rounded-2xl p-2.5 pl-3.5", editing ? "bg-[var(--color-green-2)]" : "bg-[var(--color-fill)]")}>
             <span className="flex-1 min-w-0 text-[12.5px] leading-snug">{editing ? <><b>Tap to pin</b> · max 4</> : <>Your bar: <b>{bar.map((i) => i.label).join(" · ")}</b></>}</span>
             {editing && pins && <button type="button" onClick={() => savePins(null)} className="h-10 px-3 rounded-xl text-[12.5px] font-semibold text-[var(--color-label-2)] hover:text-[var(--color-label)]">Reset</button>}
             <button type="button" onClick={() => setEditing((v) => !v)} aria-pressed={editing}
               className={cn("h-10 px-3.5 rounded-xl text-[13px] font-semibold shrink-0 transition-colors", editing ? "bg-[var(--color-tint)] text-[var(--color-on-tint)]" : "bg-[var(--color-bg-2)] text-[var(--color-label)] shadow-[0_1px_2px_rgb(0_0_0/.15)]")}>{editing ? "Done" : "Edit bar"}</button>
           </div>
-          {groups.map((g) => (
+          {(editing ? groups : groups.map((g) => ({ ...g, items: g.items.filter((i) => !codes.includes(i)) })).filter((g) => g.items.length > 0)).map((g) => (
             <section key={g.title ?? "top"}>
               {g.title && <div className="text-[11px] font-semibold uppercase tracking-[.12em] text-[var(--color-label-3)] mb-2">{g.title}</div>}
               <div className="grid grid-cols-3 gap-2">

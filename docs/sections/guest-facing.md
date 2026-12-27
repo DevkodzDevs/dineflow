@@ -82,11 +82,11 @@ paused. The banner is a courtesy; `dine_order` enforces the pause itself. See
 
 ## Before you edit
 
-- **Batch 1 (0103, 2026-10-17).** On a table-QR visit (`atTable`) the Order tab opens with *Need something at T1?* —
+- **Batch 1 (0103, 2026-10-17; the page's look is now *The order page* at the foot of this note).** On a table-QR visit (`atTable`) —
   `TableCalls.tsx`: **Call waiter · Bill please · Water** (84px tiles), each turning orange "… asked for" and then
   green **On the way** once a waiter taps the badge on their floor; it asks `dine_call_status` every 15 s. Its
   messages are inline (`data-call-msg`): **public pages have no `ToastProvider`, so `useToast()` is a silent no-op
-  here.** Under it, *How was your meal? Rate us* → `/feedback/[slug]?t=…`. The plain storefront has none of this.
+  here.** At the foot of the page, *Rate your meal* → `/feedback/[slug]?t=…`. The plain storefront has none of this.
 - **`/feedback/[slug]`** (paper): five stars first — since 2026-11-16 **a constellation** (`[data-feedback-sky]`, design-system.md *The six
   touches*): a night-sky strip in the card, the stars joining up as they light, coral / amber / blue by the score, the word and
   `n.0 / 5` under them; the taps are the same five radios over the sky, ≥ 44px each — one tap is an answer — then tags that follow the score
@@ -131,9 +131,10 @@ paused. The banner is a courtesy; `dine_order` enforces the pause itself. See
 - **The forms say who uses the details** (`components/legal/GuestNotice.tsx`; its privacy link is a 44px target by vertical padding with the same negative margin, so the line does not move): the order sheet and the table
   booking on the storefront, `/book`, `/queue` and `/checkin` — "<Property> uses your details for this order.
   DineFlow runs this page for them — how your details are looked after" (→ /legal/privacy).
-- **Library dish photos are credited** on the storefront: `dine_storefront` sends `image_credit`; the photo
-  carries "Illustrative · <author> · <licence> · Wikimedia Commons" (CC BY / BY-SA require it) and the full text
-  as its title.
+- **Library dish photos are credited** on the storefront: `dine_storefront` sends `image_credit`; since
+  2026-12-27 it is off the picture and said in full on the dish's own sheet ("Illustrative · <author> · <licence> · Wikimedia
+  Commons") and in the *Photos are illustrative · credits* list under the menu (`[data-photo-credits]`). CC BY / BY-SA require
+  it: never drop both.
 - **Limits on the public writes** (0098, 2026-10-13 — see [data-and-rls.md](data-and-rls.md)). An order
   needs a phone number with at least eight digits; ten orders an hour per number and 300 an hour per
   place, at most 100 lines and 99 of a dish. A table booking: five a day per number, 60 an hour per
@@ -413,7 +414,7 @@ Confirm by hand: `/legal/terms` and `/get` return 200 with **no** auth round tri
   the name, phone, note, address and whether the sheet was open, so the privacy page, the browser's Back or a reload bring the
   guest back to the same basket. **The privacy link carries `?from=`** (GuestNotice is a client component now) and the legal
   pages' Back returns there — see legal.md. The cover's Back to the directory is gone at a table.
-- **The storefront redrawn for the table (2026-10-27, the owner's screenshots: "not looking good").** **Dish cards**: the food
+- **The storefront redrawn for the table (cards since moved to `MenuBrowse.tsx`, see *The order page*) (2026-10-27, the owner's screenshots: "not looking good").** **Dish cards**: the food
   mark (and Combo, and "n in basket"), the name, the description, the price at the foot; a dish with choices says what it asks
   (`[data-dish-options]`, "Choose · 2 sizes · add-ons" — a tap opens the chooser); on the right always a picture — the photo or,
   without one, **`DishArt.tsx`** (`[data-dish-art]`): the dish's kind drawn on a plate (`glyphFor`, as Menu's cards) on a veg-green
@@ -502,7 +503,7 @@ Confirm by hand: `/legal/terms` and `/get` return 200 with **no** auth round tri
   Not done: a notice on landing before the basket (dine_storefront would have to say the table is being cleaned).
 
 ## 2026-11-03 — order from the room (0170; the owner: "guests in rooms scan the room's QR, order, and the bill goes to the room")
-- **`/dine/[slug]?r=<rooms.qr_token>`** — the room's code (Settings → Rooms & stays → **Print room codes**, `/settings/room-qr`,
+- **`/dine/[slug]?r=<rooms.qr_token>`** — the room's code (Settings → Rooms & stays → **Print room codes**, or Menu → Room QR, `/qr/rooms`,
   a card per room like the table codes). `dine_storefront(p_slug, p_table, p_room)` returns `room: { number, in_house }` — never
   who is staying — and opens an unlisted property for a room code as it does for a table code.
 - **The page (`atRoom`, `inPlace = atTable || atRoom`)**: no booking tabs, no back link, never paused; priced like the table
@@ -582,3 +583,24 @@ The order on WhatsApp carries this link. No login: `purchase_orders.link` (a ran
 by `supply_view`, written by `supply_reply`, both service role only; the write goes through `publicWrite("supply")` (120 an hour per
 visitor). It answers for 14 days and only while the order is *sent*; after that it says closed. The answer fills the offer columns, never
 the stock: a person here still taps *All came*. An order edited after the answer clears it. `/supply/` is in both middleware lists and in `robots.ts`.
+
+## The order page from a table's or room's code (2026-12-27)
+
+The owner: "modern, clean, full, on every screen, mostly the phone — the mobile view must never break". The first dish sat
+about 900 px down with no search and no way to jump to a section; it is now 545 px at a table, 441 px in a room (390 wide).
+
+- **The cover** is short (216 px) at a table or in a room: the name, how it is paid, a call key, and where the food will come
+  as a glass tile (`[data-table-banner]` / `[data-room-banner]`). The address, hours and price for two are for the plain
+  storefront only. A room with nobody checked in says so in red under it (`[data-room-closed]`).
+- **`TableCalls`**: three small tiles, no heading; the time shows only once something was asked. Polling and dialog unchanged.
+- **Offers** are one 40 px row; at a table or in a room only the ones that count there (scope dining or both).
+- **`MenuBrowse.tsx`** (also the online order tab): search, a **Veg** switch where the menu has both kinds, the sections as a
+  **rail pinned to the top** (`[data-menu-rail]`, 62 px) that follows the scroll, sold-out dishes last in their section, and a
+  tap on a card opens the dish large (`[data-dish-sheet]`). No server request: it is all in the page already.
+  **The rail keeps its own state** so a scroll never re-renders the dish cards — do not lift it into the page.
+  A parent with `overflow: hidden` would unpin it.
+- **`TableOrders` no longer sticks to the top** (it did from 2026-10-27; the rail is there now). When the card has scrolled
+  away its right-edge tab shows, and a tap goes back up to it. Placing an order returns the page to the top.
+- The dish name is a button stretched over the card; + and the options chip are `z-10` above it. It carries `!min-h-0`
+  because touch devices give every button a 44 px floor, which pushed the name away from its food mark.
+- The table and room pages use up to `max-w-6xl` (three columns from 1280); the plain storefront keeps `max-w-4xl`.

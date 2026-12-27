@@ -1459,3 +1459,25 @@ What it checks and its numbers: [orders-and-till.md](orders-and-till.md), same d
   request, so cut `/api/work/here` by replacing `window.fetch`; `.deck-foot` overflows `main` by 12 px — measure the scroller, not `main`;
   a `.switch` is 31 px drawn with a 44 px target round it.
 - Not provable here: a real iPhone's permission question. Gates: lint 0/0, typecheck, **1299 tests in 130 files**, build clean.
+
+## Waiter and kitchen cards (0257, 2026-12-27, local staging only)
+
+- Flow (22, at 1194 and 412): off = no card on either screen; times learned from past tickets; each kitchen line in its order; Start moves only its lines;
+  Served, On my way, Take order; Same again; nothing is sent by itself; no console errors.
+- Safety: another property gets nothing, signed out 401, times not writable (403), *Usual* by phone, a Start made offline lands on reconnect.
+- Screens: restaurant, resort and hotel × four themes × five widths × Orders, Kitchen, till = 180 views; Tamil and Hindi at 1194 and 412.
+- Speed over REST, old → new: Orders 15.9 → 15.9 ms off, 17.9 on; Kitchen 28.4 → 30.5 off, 32.4 on (0.3 ms of it inside the database; the rest is the run's own spread).
+- **Trap: a theme cookie alone does not change the theme.** The login's saved theme wins, so a run that set only the cookie looked at dark four times. Set
+  `user_prefs.theme` for the test login, assert `<html data-theme / data-palette>`, and put it back.
+
+## Table QR, Room QR and the guest's order page (2026-12-28, local staging only)
+
+- Menu by role: owner and manager of a resort see both rows, a restaurant only Table QR, a waiter none (and `/qr/tables` sends them home). One tap, ready
+  in 0.4–0.6 s. The room's code opens that room; Save gives a picture, Print a page.
+- QR board and the phone menu: four themes, six widths, Tamil and Hindi, 36 views.
+- Guest page: table, room, restaurant and online link × 320 to 1920 and a phone on its side, 40 views: nothing past the edge, no text cut, 44 px. The first
+  dish is at 545 px on a 390 px phone (about 900 before).
+- Table order (12): search, Veg, dish, basket, place, the tab back to the order, water, rate link. Room order (5): on the room bill, order more, empty room.
+- **Traps:** the test properties are `is_listed = false`, so the online link is a 404 until the probe switches it on (and back). Do not run the guest order and the
+  kitchen cards on one property at once: the *water* notice of the first lies over the card's button in the second. The call is in `service_calls`.
+- A till link names its table since 3b2614e (`?table=T3`): *Same again* is checked with the name and with the id.

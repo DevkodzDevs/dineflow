@@ -1,11 +1,11 @@
 import { describe, it, expect } from "vitest";
 import { modulesFor } from "@dineflow/shared";
-import { ITEMS, freshFor, myDayFor, modOf, menuGroups } from "@/components/shell/sections";
+import { rowsFor, freshFor, myDayFor, menuGroups } from "@/components/shell/sections";
 
 /** What a person's menu reads as: each heading with its rows' keys. */
 const menu = (role: Parameters<typeof freshFor>[0], type: "restaurant" | "hotel" | "resort", dept: string | null = null) => {
   const mods = modulesFor(type, role, null, null);
-  const rows = [...ITEMS.filter((i) => mods.includes(modOf(i))), ...freshFor(role, dept)];
+  const rows = [...rowsFor(mods, role, ["connections", "reports"]), ...freshFor(role, dept)];
   const day = myDayFor(role);
   return menuGroups(rows, day ? [day] : []).map((g) => [g.title, g.items.map((i) => i.key)] as const);
 };
@@ -41,11 +41,16 @@ describe("the menu's headings (2026-10-21)", () => {
     for (const role of ["owner", "manager", "waiter", "chef", "cashier", "housekeeping", "frontdesk"] as const) {
       for (const type of ["restaurant", "hotel", "resort"] as const) {
         const mods = modulesFor(type, role, null, null);
-        const want = [...ITEMS.filter((i) => mods.includes(modOf(i)) && i.key !== "settings"), ...freshFor(role, null)].map((i) => i.key);
+        const want = [...rowsFor(mods, role, ["connections", "reports"]).filter((i) => i.key !== "settings"), ...freshFor(role, null)].map((i) => i.key);
         const got = menu(role, type).flatMap(([, k]) => k).filter((k) => k !== "home");
         expect(got.slice().sort()).toEqual(want.slice().sort());
       }
     }
+  });
+  it("2026-12-27: Table QR and Room QR sit in the first rows, for the owner and a manager only, and only where there are tables or rooms", () => {
+    const top = (role: "owner" | "manager" | "supervisor" | "waiter" | "frontdesk", type: "restaurant" | "resort") => menu(role, type).flatMap(([t, k], i) => (i === 0 && t === null ? k : [])).filter((k) => k.endsWith("-qr"));
+    for (const role of ["owner", "manager"] as const) { expect(top(role, "resort")).toEqual(["table-qr", "room-qr"]); expect(top(role, "restaurant")).toEqual(["table-qr"]); }
+    for (const role of ["supervisor", "waiter", "frontdesk"] as const) expect(menu(role, "resort").flatMap(([, k]) => k).filter((k) => k === "table-qr" || k === "room-qr")).toEqual([]);
   });
   it("Tables comes first under Guests & tables for anyone who holds Orders", () => {
     for (const role of ["owner", "waiter"] as const) expect(menu(role, "restaurant").find(([t]) => t === "Guests & tables")?.[1][0]).toBe("tables");

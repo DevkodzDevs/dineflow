@@ -263,7 +263,7 @@ export function ConnectionsClient({ base, role, ota, orderChannels, types, gatew
           <GoogleLinks base={base} slug={restaurant.slug} listed={restaurant.listed} dining={restaurant.dining} ordering={restaurant.ordering} rooms={lodging} />
           <div className="flex flex-wrap gap-2 text-[13px]">
             <Link href="/pulse/qr" className="svc-btn quiet sm !px-4"><QrCode size={16} aria-hidden /> Join by QR</Link>
-            <Link href="/settings/table-qr" className="svc-btn quiet sm !px-4"><QrCode size={16} aria-hidden /> Table QR codes</Link>
+            <Link href="/qr/tables" className="svc-btn quiet sm !px-4"><QrCode size={16} aria-hidden /> Table QR codes</Link>
             <Link href="/settings/screens" className="svc-btn quiet sm !px-4"><Smartphone size={16} aria-hidden /> Screens & feedback</Link>
           </div>
         </> : <p className="text-sm text-steel">No web address yet</p>}

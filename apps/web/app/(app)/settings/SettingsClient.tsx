@@ -244,7 +244,7 @@ export function SettingsClient({ restaurant, tables, gateway, signInId, contactE
                   <LateCheckoutRule key={`${restaurant.late_checkout_on}-${restaurant.late_half_after_min}-${restaurant.late_full_after_min}`} on={restaurant.late_checkout_on ?? true} half={restaurant.late_half_after_min ?? 180} full={restaurant.late_full_after_min ?? 360} />
                   {/* 0170: a code in each room — the guest orders food and it goes on the room bill */}
                   <div className="mt-3 grid gap-2 sm:flex sm:flex-wrap sm:items-center" data-room-qr-link>
-                    <Link href="/settings/room-qr" className="btn btn-filled"><QrCode size={16} /> Print room codes</Link>
+                    <Link href="/qr/rooms" className="btn btn-filled"><QrCode size={16} /> Print room codes</Link>
                     {!restaurant.booking_slug && <span className="text-xs text-steel">Set web name first</span>}
                   </div>
                 </Section>
@@ -475,7 +475,7 @@ export function SettingsClient({ restaurant, tables, gateway, signInId, contactE
           <Section icon={<QrCode size={16} />} title="Order from the table"
             description="Table QR ordering">
             <div className="grid gap-2 sm:flex sm:flex-wrap sm:items-center">
-              <Link href="/settings/table-qr" className="btn btn-filled"><QrCode size={16} /> Print table codes</Link>
+              <Link href="/qr/tables" className="btn btn-filled"><QrCode size={16} /> Print table codes</Link>
               <Link href="/channels" className="btn btn-gray">Auto-accept · Channels</Link>
               {!restaurant.booking_slug && <span className="text-xs text-steel">Set web name first</span>}
             </div>

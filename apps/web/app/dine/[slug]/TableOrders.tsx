@@ -40,11 +40,13 @@ export function keepTableOrder(slug: string, token: string, id: string) {
 }
 
 /**
- * After a guest orders at the table (2026-10-27): a card that sticks to the top of the screen while they browse — the stage
+ * After a guest orders at the table (2026-10-27): a card at the top of the page — the stage
  * as a coloured tile and a headline, the order's number, dishes and total, and a six-step bar (Sent · Kitchen · Cooking ·
  * Ready · Served · Paid; "Your bill is ready" between the last two, 0145). It asks `dine_table_orders` every 6 s while the
  * kitchen is on it, every 12 s once served (for the bill), every 60 s once paid — only while the page is on screen — buzzes
  * on each change and opens by itself for a moment.
+ * It stuck to the top of the screen until 2026-12-27; the menu's sections are pinned there now, so once the card has scrolled
+ * away its tab takes over, and a tap on that goes back up to it.
  * **Out of the way** (2026-10-27, the owner: "after served hide it — a close, swipe left or right, and an arrow to open it
  * again"): ✕ or a sideways swipe tucks it into a tab on the right edge (‹ and the stage), which brings it back; once the
  * meal is served it tucks itself after 20 s, and a new stage brings it out again. A paid or refused order can be put away
@@ -58,6 +60,7 @@ export function TableOrders({ slug, token }: { slug: string; token: string }) {
   const [fresh, setFresh] = useState<string | null>(null);
   const before = useRef<Record<string, Stage>>({});
   const auto = useRef(false);
+  const [away, setAway] = useState(false); const spot = useRef<HTMLDivElement>(null);
   const tuckKey = `${keyOf(slug, token)}:tucked`;
   const setTucked = useCallback((v: boolean) => { setTuckedState(v); try { sessionStorage.setItem(tuckKey, v ? "1" : "0"); } catch { /* private */ } }, [tuckKey]);
 
@@ -90,7 +93,8 @@ export function TableOrders({ slug, token }: { slug: string; token: string }) {
   }, [load, pace]);
   /* a new or changed order opens the card; it folds itself away again after a while so the menu is free */
   useEffect(() => { if (!open || !auto.current) return; const t = setTimeout(() => { auto.current = false; setOpen(false); setFresh(null); }, 9000); return () => clearTimeout(t); }, [open, orders]);
-  const top = orders[0];
+  const top = orders[0]; const has = !!top;
+  useEffect(() => { const el = spot.current; if (!el) return; const io = new IntersectionObserver(([e]) => setAway(!e.isIntersecting)); io.observe(el); return () => io.disconnect(); }, [has]);
   /* 0148: a bill the guest can pay from here is not calm — the card stays out with its Pay button */
   const calm = !!top && !MOVING.includes(top.stage) && !(top.stage === "bill" && !!top.pay);
   // where the pay page sends the guest back to: this table's menu
@@ -108,11 +112,11 @@ export function TableOrders({ slug, token }: { slug: string; token: string }) {
   const tuck = () => { auto.current = false; setOpen(false); setTucked(true); };
 
   return (
-    <div className="sticky top-[max(10px,env(safe-area-inset-top))] z-30 mb-5" data-table-orders data-tucked={tucked || undefined} style={{ ["--hue" as string]: s.hue, ["--hue-2" as string]: s.hue2 }}>
+    <div ref={spot} className={cn("scroll-mt-4", !tucked && "mb-5")} data-table-orders data-tucked={tucked || undefined} style={{ ["--hue" as string]: s.hue, ["--hue-2" as string]: s.hue2 }}>
       <AnimatePresence initial={false} mode="popLayout">
-        {tucked ? (
+        {(tucked || away) && (
           /* the tab on the right edge, low, just above the basket bar (it covered the contact card at mid-height): ‹, the stage's tile and its word — a tap brings the card back */
-          <motion.button key="tab" type="button" onClick={() => { setTucked(false); auto.current = false; }} aria-label={`Show your order — ${s.title}`} data-order-tab
+          <motion.button key="tab" type="button" onClick={() => { setTucked(false); auto.current = false; if (away) window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }} aria-label={`Show your order — ${s.title}`} data-order-tab
             initial={{ x: 90, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 90, opacity: 0 }} transition={{ type: "spring", stiffness: 420, damping: 34 }}
             className="fixed right-0 bottom-[max(96px,calc(env(safe-area-inset-bottom)+92px))] z-40 h-[52px] pl-2 pr-3 rounded-l-[20px] flex items-center gap-1.5 bg-[var(--color-bg-2)] border border-r-0 border-[color-mix(in_srgb,var(--hue)_40%,var(--color-separator))] shadow-[0_14px_32px_-14px_rgb(0_0_0/.55)] active:scale-95 transition">
             <ChevronLeft size={18} strokeWidth={2.6} className="text-[var(--color-label-2)]" aria-hidden />
@@ -122,7 +126,8 @@ export function TableOrders({ slug, token }: { slug: string; token: string }) {
             </span>
             <span className="text-[12.5px] font-bold">{s.word}</span>
           </motion.button>
-        ) : (
+        )}
+        {!tucked && (
           <motion.div key="card" layout drag="x" dragConstraints={{ left: 0, right: 0 }} dragElastic={0.7} dragSnapToOrigin
             onDragEnd={(_, i) => { if (Math.abs(i.offset.x) > 80 || Math.abs(i.velocity.x) > 500) tuck(); }}
             initial={{ opacity: 0, y: -12, scale: .97 }} animate={{ opacity: 1, x: 0, y: 0, scale: 1 }} exit={{ opacity: 0, x: 120, scale: .96 }} transition={{ type: "spring", stiffness: 380, damping: 30 }}

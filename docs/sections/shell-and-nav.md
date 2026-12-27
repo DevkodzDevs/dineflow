@@ -1724,3 +1724,14 @@ minute, and every job was held for a person. sw.js turned every 502/503/504 into
   an iPad's sound for itself (other apps' sound, and probably the auto-lock). It now wakes on the first tap once (iOS needs that),
   sleeps, wakes for each tone and sleeps again. There is no wake lock in the app's own screens. Auto-lock itself can only be seen on a real iPad.
 - `--sab-gap` (`lib/splash.ts`) is measured again 60 and 600 ms after the return.
+
+## Table QR and Room QR in the menu (2026-12-27)
+
+The owner could not find the codes, and a manager could never open them: they sat under Settings, which is the owner's
+module. They are their own rows now — `table-qr` (`/qr/tables`, module orders) and `room-qr` (`/qr/rooms`, module rooms) —
+in the first group beside Scan, and on a phone two buttons held at the top of the More sheet
+(`[data-menu-codes]`, sticky: the sheet opens scrolled to the section you are on, which hid them). `Section.roles` is the new gate:
+**owner and manager only**, whatever Access gives anyone else; `app/(app)/qr/[kind]/page.tsx` checks the same on the server.
+`QrBoard.tsx` gets both lists in one read (the Tables | Rooms switch asks nothing); a tap on a card shows that code large
+with Share, Save (a 1080 × 1440 picture, `picture.ts`), Print and Open menu; Print all lays out six cards to an A4 page in
+`[data-print-root]`. The old `/settings/table-qr` and `/settings/room-qr` redirect here.

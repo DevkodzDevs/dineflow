@@ -3,24 +3,22 @@ import { isMobile } from "@/lib/phone";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
-import { Star, MapPin, Phone, Clock, Percent, Check, ChevronLeft, ChevronRight, Minus, Plus, Bike, ShoppingBag, UtensilsCrossed, BedDouble, Users, CalendarDays, Building2, TreePalm, Trash2, User, Wallet, AlertCircle, Send, LoaderCircle, SlidersHorizontal } from "lucide-react";
+import { Star, MapPin, Phone, Clock, Percent, Check, ChevronLeft, ChevronRight, Minus, Plus, Bike, ShoppingBag, UtensilsCrossed, BedDouble, Users, CalendarDays, Building2, TreePalm, Trash2, User, Wallet, AlertCircle, Send, LoaderCircle } from "lucide-react";
 import { Button, Field, Segmented, Sheet, Select, cn, PhoneInput } from "@/components/ui";
 import { formatINR } from "@/lib/format";
-import { DishImage } from "@/components/menu/DishImage";
 import { slots as fetchSlots, reserve, placeOrder, trackToken, applyCoupon } from "../actions";
 import { OptionChooser } from "@/components/OptionChooser";
-import { hasOptions, linePrice, lineKey, lineName, lineExtras, tilePrice, billTax, type Variant, type Addon, type AddonGroup } from "@dineflow/shared";
+import { hasOptions, linePrice, lineKey, lineName, lineExtras, billTax, type Variant, type Addon, type AddonGroup } from "@dineflow/shared";
 import { GuestNotice } from "@/components/legal/GuestNotice";
 import { TableCalls } from "./TableCalls";
 import { StoreCover, coverKind } from "./StoreCover";
-import { DishArt } from "./DishArt";
+import { MenuBrowse, FoodMark, type Item } from "./MenuBrowse";
 import { TableOrders, keepTableOrder } from "./TableOrders";
 import { reach } from "@/lib/reach";
 
 /** As the storefront sends it: the add-on groups are carried once on the property, and a dish
  *  names the ones it offers by id. `resolve` below puts them back together for the screen. */
-type RawItem = { id: string; name: string; price: number; gst_rate?: number | null; is_veg: boolean; description: string | null; available: boolean; online?: boolean; image_url?: string | null; image_credit?: string | null; variants?: Variant[]; addon_group_ids?: string[]; is_combo?: boolean; components?: { name: string; qty: number }[] };
-type Item = Omit<RawItem, "addon_group_ids"> & { addon_groups?: AddonGroup[] };
+type RawItem = Omit<Item, "addon_groups"> & { addon_group_ids?: string[] };
 /** One basket line: a dish with the size and extras it was chosen with. */
 type CartLine = { key: string; item: Item; variant: Variant | null; addons: Addon[]; qty: number };
 type Cat = { id: string; name: string; items: RawItem[] };
@@ -196,41 +194,44 @@ export function StorefrontClient({ slug, d, initialSlots, tab, tableToken = null
     if (atRoom && typeof o.pass === "string") { try { localStorage.setItem(passKey, o.pass); } catch { /* private window */ } setPass(o.pass); setDigits(""); }
     // 0181: a prepaid order is held until the guest pays — take them to its UPI pay page rather than a confirmation
     if (o.prepay && typeof o.pay_token === "string") { setCart([]); setNote(""); try { sessionStorage.removeItem(bk); } catch { /* private window */ } window.location.href = `/dine/pay/${o.pay_token}`; return; }
-    if (atTable) { keepTableOrder(slug, tableToken!, String(o.id)); setCart([]); setNote(""); setCartOpen(false); }
+    if (atTable) { keepTableOrder(slug, tableToken!, String(o.id)); setCart([]); setNote(""); setCartOpen(false); window.scrollTo({ top: 0 }); }
     else { if (atRoom) { setCart([]); setNote(""); } setCartOpen(false); setDone({ kind: "order", data: o }); }
   });
 
   if (done) return <Confirmation kind={done.kind} data={done.data} name={d.name} slug={slug} back={atRoom ? `/dine/${slug}?r=${roomToken}` : undefined} onBack={atRoom ? () => setDone(null) : undefined} />;
-  const roomBanner = atRoom && (d.room!.in_house ? (
-    <div className="mb-5 rounded-2xl border border-[var(--color-tint)] bg-[var(--color-green-2)] px-4 py-3 flex items-center gap-3" data-room-banner>
-      <BedDouble size={18} className="text-[var(--color-tint)] shrink-0" />
-      <div className="min-w-0"><div className="font-semibold">Ordering to Room {d.room!.number}</div><div className="text-xs text-[var(--color-label-2)]">Brought to your room · added to your room bill, paid at check-out.</div></div>
-    </div>
-  ) : (
-    <div className="mb-5 rounded-2xl bg-[var(--color-red-2)] text-[var(--color-red)] px-4 py-3 flex items-center gap-3 text-sm" data-room-closed>
-      <BedDouble size={18} className="shrink-0" />
-      <div className="min-w-0"><b>Room {d.room!.number} has no guest checked in.</b> The menu is here to look at — to order, please call reception.</div>
-    </div>
-  ));
-  const tableBanner = atTable && (
-    <div className="mb-5 rounded-2xl border border-[var(--color-tint)] bg-[var(--color-green-2)] px-4 py-3 flex items-center gap-3" data-table-banner>
-      <UtensilsCrossed size={18} className="text-[var(--color-tint)] shrink-0" />
-      <div className="min-w-0"><div className="font-semibold">Ordering at Table {d.table!.name}</div><div className="text-xs text-[var(--color-label-2)]">Place your order — it comes to your table. Pay when you&apos;re done.</div></div>
-    </div>
-  );
+  /* where this phone is ordering from, as a tile on the cover: read once, it stays out of the way of the menu */
+  const place = atTable ? { word: "Table", name: d.table!.name, say: "Pay at the table" } : atRoom ? { word: "Room", name: d.room!.number, say: "On your room bill" } : null;
+  const width = inPlace ? "max-w-6xl" : "max-w-4xl";
+  const offers = inPlace ? d.offers.filter((o) => o.scope === "dining" || o.scope === "both") : d.offers;
 
   return (
-    <div className="min-h-dvh bg-[var(--color-bg)] pb-32">
+    <div className={cn("min-h-dvh bg-[var(--color-bg)]", inPlace ? "pb-44" : "pb-32")}>
       {/* hero: the property's photo, or a drawn cover for its kind (StoreCover, 2026-10-23) — glass controls on top,
           the name and the facts on glass chips at the foot; the page slides up over its bottom edge on a phone */}
-      <header className="store-hero relative h-[17rem] md:h-80 overflow-hidden text-white" data-store-hero={kind}>
+      <header className={cn("store-hero relative overflow-hidden text-white", inPlace ? "h-[13.5rem] md:h-64" : "h-[17rem] md:h-80")} data-store-hero={kind}>
         <StoreCover kind={kind} photo={d.photos?.[0]} />
         <div className="absolute inset-0 store-cover-shade" />
-        <div className="absolute top-0 inset-x-0 max-w-4xl mx-auto px-4 pt-4 flex items-center justify-between gap-3">
-          {inPlace ? <span /> : <Link href="/dine" aria-label="Back" className="h-11 w-11 rounded-full cover-glass grid place-items-center text-white active:scale-95 transition"><ChevronLeft size={20} /></Link>}
+        <div className={cn("absolute top-0 inset-x-0 mx-auto px-4 pt-4 flex items-center justify-between gap-3", width)}>
+          {inPlace ? null : <Link href="/dine" aria-label="Back" className="h-11 w-11 rounded-full cover-glass grid place-items-center text-white active:scale-95 transition"><ChevronLeft size={20} /></Link>}
           <span className="cover-glass h-9 px-3.5 rounded-full inline-flex items-center gap-1.5 text-[12.5px] font-semibold" data-store-kind><KindIcon size={14} aria-hidden /> {KIND_WORD[kind]}</span>
+          {inPlace && d.phone && <a href={`tel:${d.phone}`} aria-label={atRoom ? "Call reception" : "Call the restaurant"} className="h-11 w-11 rounded-full cover-glass grid place-items-center text-white active:scale-95 transition" data-place-call><Phone size={18} /></a>}
         </div>
-        <div className="absolute bottom-0 inset-x-0 max-w-4xl mx-auto px-5 pb-10 sm:pb-6">
+        {/* at a table or in a room (2026-12-27): the name, one line of facts, and where the food will come — nothing a guest
+            already sitting here needs telling (the address, the hours, the price for two) */}
+        {place ? (
+          <div className={cn("absolute bottom-0 inset-x-0 mx-auto px-5 pb-10 sm:pb-6 flex items-end gap-3", width)}>
+            <div className="flex-1 min-w-0">
+              <h1 className="font-display text-[30px] sm:text-[36px] md:text-5xl leading-[1.04] line-clamp-2 break-words [text-shadow:0_2px_18px_rgb(0_0_0/.45)]">{d.name}</h1>
+              <p className="mt-1.5 flex items-center gap-1.5 text-[13px] font-semibold text-white min-w-0 [text-shadow:0_1px_8px_rgb(0_0_0/.7)]" data-store-facts>
+                {d.rating ? <><Star size={13} fill="currentColor" className="text-[var(--cv-star)] shrink-0" aria-hidden /><span className="num">{d.rating}</span><span aria-hidden>·</span></> : null}
+                <span className="truncate">{place.say}</span></p>
+            </div>
+            <div className="cover-glass shrink-0 max-w-[42%] min-w-[84px] rounded-[20px] px-3.5 py-2.5 text-center" {...(atTable ? { "data-table-banner": true } : { "data-room-banner": true })}>
+              <span className="block text-[11px] font-bold uppercase tracking-[.14em] text-white/85">{place.word}</span>
+              <span className={cn("block font-display num leading-tight break-words line-clamp-2", place.name.length > 5 ? "text-[17px]" : "text-[28px]")}>{place.name}</span>
+            </div>
+          </div>
+        ) : <div className="absolute bottom-0 inset-x-0 max-w-4xl mx-auto px-5 pb-10 sm:pb-6">
           <h1 className="font-display text-[36px] md:text-5xl leading-[1.02] [text-shadow:0_2px_18px_rgb(0_0_0/.45)]">{d.name}</h1>
           {d.tagline && <p className="mt-1 text-[14px] text-white/80 line-clamp-1">{d.tagline}</p>}
           <div className="mt-3 flex flex-wrap gap-1.5 text-[12.5px] font-semibold" data-store-facts>
@@ -242,18 +243,23 @@ export function StorefrontClient({ slug, d, initialSlots, tab, tableToken = null
               {d.open_now ? "Open now" : "Closed"}<span className="text-white/65 font-medium num">· {d.opens_at.slice(0, 5)}–{d.closes_at.slice(0, 5)}</span>
             </span>
           </div>
-        </div>
+        </div>}
       </header>
 
-      {/* once the guest has an order here, its live card says where they are — the Ordering at Table banner steps aside */}
-      <main className="relative max-w-4xl mx-auto px-5 py-5 -mt-5 sm:mt-0 rounded-t-[26px] sm:rounded-none bg-[var(--color-bg)] [&:has([data-table-orders])_[data-table-banner]]:hidden">
+      <main className={cn("relative mx-auto px-5 py-5 -mt-5 sm:mt-0 rounded-t-[26px] sm:rounded-none bg-[var(--color-bg)]", width)}>
+        {atRoom && !d.room!.in_house && <div className="mb-5 rounded-2xl bg-[var(--color-red-2)] text-[var(--color-red)] px-4 py-3 flex items-center gap-3 text-sm" data-room-closed>
+          <BedDouble size={18} className="shrink-0" />
+          <div className="min-w-0"><b>Room {d.room!.number} has no guest checked in.</b> To order, please call reception.</div>
+        </div>}
+        {atTable && <TableOrders slug={slug} token={tableToken!} />}
+        {atTable && <TableCalls slug={slug} token={tableToken!} table={d.table!.name} />}
         {/* the property has switched online orders off, or paused them (0133): said before anyone fills a basket; a guest at
             a table (the QR) still orders */}
         {d.online_paused && !d.table && !atRoom && <div className="mb-4 rounded-2xl border border-[color-mix(in_srgb,var(--color-orange)_40%,transparent)] bg-[color-mix(in_srgb,var(--color-orange)_10%,var(--color-bg-2))] px-4 py-3 flex items-center gap-3 text-[14px] font-semibold" data-online-paused>
           <Clock size={18} className="shrink-0 text-[var(--color-orange)]" aria-hidden />Not taking online orders right now. Please check back soon.</div>}
         {/* Phone: address and phone as one contact card, each a full-width row with its own action
             (directions, call). Side by side they both wrapped mid-line. Wider screens keep the line. */}
-        {d.address && (
+        {!inPlace && d.address && (
           <div className="sm:hidden card !p-0 mb-4 overflow-hidden divide-y divide-[var(--color-separator)]">
             <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${d.name}, ${d.address}`)}`} target="_blank" rel="noreferrer" className="flex items-center gap-3 px-4 py-3 min-h-[60px]">
               <span className="h-10 w-10 rounded-xl grid place-items-center shrink-0 bg-[var(--color-green-2)] text-[var(--color-green)]"><MapPin size={18} /></span>
@@ -269,21 +275,18 @@ export function StorefrontClient({ slug, d, initialSlots, tab, tableToken = null
             )}
           </div>
         )}
-        {d.address && <div className="hidden sm:flex items-center gap-4 text-sm text-[var(--color-label-2)] mb-4"><span className="flex items-center gap-1.5"><MapPin size={14} /> {d.address}</span>{d.phone && <a href={`tel:${d.phone}`} className="flex items-center gap-1.5 py-3 -my-3 hover:text-[var(--color-label)]"><Phone size={14} /> {d.phone}</a>}</div>}
+        {!inPlace && d.address && <div className="hidden sm:flex items-center gap-4 text-sm text-[var(--color-label-2)] mb-4"><span className="flex items-center gap-1.5"><MapPin size={14} /> {d.address}</span>{d.phone && <a href={`tel:${d.phone}`} className="flex items-center gap-1.5 py-3 -my-3 hover:text-[var(--color-label)]"><Phone size={14} /> {d.phone}</a>}</div>}
 
-        {d.offers.length > 0 && (
-          <div className="flex gap-2 overflow-x-auto pb-2 mb-4 [scrollbar-width:none]">
-            {d.offers.map((o) => (
-              <div key={o.id} className="card px-4 py-3 shrink-0 border-dashed !border-[var(--color-champagne)]">
-                <div className="flex items-center gap-2 font-semibold text-sm"><Percent size={14} className="text-[var(--color-tint)]" /> {o.title}</div>
-                <div className="text-xs text-[var(--color-label-2)] mt-0.5">{o.min_order > 0 ? `on orders above ${formatINR(o.min_order)}` : "on every order"}{o.code ? ` · code ${o.code}` : ""}</div>
-              </div>
-            ))}
+        {offers.length > 0 && (
+          <div className="flex gap-2 overflow-x-auto -mx-5 px-5 mb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-offers>
+            {offers.map((o) => (
+              <span key={o.id} className="shrink-0 h-10 pl-3 pr-4 rounded-full inline-flex items-center gap-2 whitespace-nowrap text-[13px] bg-[var(--color-green-2)]">
+                <Percent size={14} className="text-[var(--color-green)]" aria-hidden /><b>{o.title}</b>
+                {(o.min_order > 0 || o.code) && <span className="text-[var(--color-label-2)]">{[o.min_order > 0 ? `above ${formatINR(o.min_order, { whole: true })}` : null, o.code ? `code ${o.code}` : null].filter(Boolean).join(" · ")}</span>}
+              </span>))}
           </div>
         )}
 
-        {tableBanner}
-        {roomBanner}
         {!inPlace && <div className="flex items-center gap-2 mb-5 flex-wrap">
           <Segmented value={mode} onChange={setMode} options={[
             ...(d.dining ? [{ value: "book" as const, label: <span className="flex items-center gap-1.5"><UtensilsCrossed size={13} /> Book a table</span> }] : []),
@@ -346,9 +349,6 @@ export function StorefrontClient({ slug, d, initialSlots, tab, tableToken = null
         {mode === "order" && (
           <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
             {/* the kitchen's pace, said before a basket is filled — a guest at a table is never paused */}
-            {/* at a table: call a waiter, ask for the bill or water, rate the meal (0103) */}
-            {atTable && <TableOrders slug={slug} token={tableToken!} />}
-            {atTable && <TableCalls slug={slug} token={tableToken!} table={d.table!.name} />}
             {!inPlace && busy?.paused_until && <div className="mb-5 rounded-2xl bg-[var(--color-red-2)] text-[var(--color-red)] px-4 py-3 text-sm"><b>Not taking online orders right now.</b> Back at {new Date(busy.paused_until).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })} — the menu is here to look at.</div>}
             {!inPlace && !busy?.paused_until && (busy?.extra_min ?? 0) > 0 && <div className="mb-5 rounded-2xl bg-[rgb(255_179_64/.14)] text-[var(--color-orange)] px-4 py-3 text-sm"><b>The kitchen is busy.</b> Orders are taking about {busy!.extra_min} minutes longer than usual.</div>}
             {!inPlace && lines.length === 0 && lastLines && (
@@ -357,14 +357,7 @@ export function StorefrontClient({ slug, d, initialSlots, tab, tableToken = null
                 <span className="h-9 px-3 rounded-xl bg-[var(--color-tint)] text-[var(--color-on-tint)] grid place-items-center font-semibold text-[13px] shrink-0">Add all</span>
               </button>
             )}
-            {menu.map((c) => c.items.length > 0 && (
-              <section key={c.id} className="mb-7">
-                <div className="flex items-baseline gap-2 mb-3"><h2 className="text-xl">{c.name}</h2><span className="text-[12.5px] font-semibold text-[var(--color-label-3)] num">{c.items.length} {c.items.length === 1 ? "dish" : "dishes"}</span></div>
-                <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-                  {c.items.map((i) => <DishCard key={i.id} i={i} cat={c.name} sells={sells(i)} qty={qtyOf(i.id)} onAdd={() => add(i.id, 1)} onLess={() => add(i.id, -1)} />)}
-                </div>
-              </section>
-            ))}
+            <MenuBrowse menu={menu} sells={sells} qtyOf={qtyOf} onAdd={add} wide={inPlace} />
           </motion.div>
         )}
 
@@ -379,6 +372,7 @@ export function StorefrontClient({ slug, d, initialSlots, tab, tableToken = null
               </div>))}</div>
           </section>
         )}
+        {atTable && <Link href={`/feedback/${slug}?t=${encodeURIComponent(tableToken!)}`} className="mt-6 h-12 rounded-full flex items-center justify-center gap-2 text-[14px] font-semibold border border-[var(--color-separator)] bg-[var(--color-bg-2)]" data-rate-link><Star size={16} aria-hidden /> Rate your meal</Link>}
       </main>
 
       {/* The basket bar (2026-10-27, the owner: "not looking good"): one capsule in the page's ink — the bag with its count on a
@@ -527,73 +521,6 @@ export function StorefrontClient({ slug, d, initialSlots, tab, tableToken = null
       {/* the question a dish asks: size, extras, how many */}
       <OptionChooser item={chooser} withNote={false} onClose={() => setChooser(null)} onAdd={(v, a, q) => { if (chooser) put(chooser, v, a, q); }} />
     </div>
-  );
-}
-
-/** The Indian food mark: a green square with a dot is vegetarian, a red one with a triangle is not. */
-const FoodMark = ({ veg }: { veg: boolean }) => (
-  <span role="img" aria-label={veg ? "Vegetarian" : "Non-vegetarian"} className="h-[15px] w-[15px] shrink-0 rounded-[3px] border-[1.5px] grid place-items-center bg-[var(--color-bg-2)]" style={{ borderColor: veg ? "var(--color-green)" : "var(--color-red)" }}>
-    {veg ? <span className="h-[7px] w-[7px] rounded-full bg-[var(--color-green)]" /> : <span className="h-0 w-0 border-x-[4px] border-x-transparent border-b-[7px] border-b-[var(--color-red)]" />}
-  </span>
-);
-
-/** + on a dish, or − n + once it is in the basket (2026-10-27, the owner: "no ADD — only a plus icon is enough"): a 44px
- *  round key in the tint, ringed in the card's colour, riding the photo's corner; the stepper sits centred under the photo.
- *  A dish that asks a question (a size, add-ons) opens the chooser on its own — it is never added blind. */
-function AddControl({ name, qty, onAdd, onLess, custom }: { name: string; qty: number; onAdd: () => void; onLess: () => void; custom: boolean }) {
-  return qty ? (
-    <div className="flex items-center h-11 rounded-full bg-[var(--color-tint)] text-[var(--color-on-tint)] ring-[3px] ring-[var(--color-bg-2)] shadow-[0_12px_24px_-12px_color-mix(in_srgb,var(--color-tint)_85%,transparent)]" data-dish-stepper>
-      <button type="button" onClick={onLess} className="h-11 w-11 grid place-items-center rounded-full active:scale-90 transition" aria-label={`One less ${name}`}><Minus size={17} strokeWidth={2.8} /></button>
-      <span className="num w-5 text-center font-extrabold text-[15px]" aria-live="polite">{qty}</span>
-      <button type="button" onClick={onAdd} className="h-11 w-11 grid place-items-center rounded-full active:scale-90 transition" aria-label={`One more ${name}`}><Plus size={17} strokeWidth={2.8} /></button>
-    </div>
-  ) : (
-    <button type="button" onClick={onAdd} aria-label={`Add ${name}${custom ? " — choose options" : ""}`} data-dish-add
-      className="h-11 w-11 rounded-full grid place-items-center bg-[var(--color-tint)] text-[var(--color-on-tint)] ring-[3px] ring-[var(--color-bg-2)] shadow-[0_12px_24px_-12px_color-mix(in_srgb,var(--color-tint)_85%,transparent)] active:scale-90 hover:brightness-110 transition">
-      <Plus size={22} strokeWidth={2.8} aria-hidden />
-    </button>
-  );
-}
-
-/** A dish on the storefront (2026-10-27, the owner: "the cards are not looking good"): the food mark (and Combo), the name on
- *  two lines at most, the description, then the price at the foot; a dish with choices says what it asks ("2 sizes ·
- *  add-ons") as a tappable line that opens the chooser. On the right always a picture — the photo, or the dish's drawn
- *  plate (DishArt) — with + on its corner. In the basket the card is ringed in the tint and says how many. */
-function DishCard({ i, cat, sells, qty, onAdd, onLess }: { i: Item; cat: string; sells: boolean; qty: number; onAdd: () => void; onLess: () => void }) {
-  const tp = tilePrice(i); const custom = hasOptions(i);
-  const asks = [(i.variants?.length ?? 0) > 1 ? `${i.variants!.length} sizes` : null, (i.addon_groups?.length ?? 0) > 0 ? "add-ons" : null].filter(Boolean).join(" · ") || "Options";
-  return (
-    <article className={cn("relative flex gap-3 rounded-[22px] bg-[var(--color-bg-2)] p-2.5 ring-1 ring-[var(--color-separator)] shadow-[0_14px_32px_-26px_rgb(0_0_0/.55)] transition-shadow", qty > 0 && "!ring-2 !ring-[color-mix(in_srgb,var(--color-tint)_55%,transparent)]", !sells && "opacity-60")} data-dish-row>
-      <div className="flex-1 min-w-0 flex flex-col pl-1.5 pt-1">
-        <div className="flex items-center gap-1.5 flex-wrap min-h-5">
-          <FoodMark veg={i.is_veg} />
-          {i.is_combo && <span className="h-5 px-2 rounded-full text-[10.5px] font-bold uppercase tracking-wide bg-[var(--color-violet-2)] text-[var(--color-violet)] inline-flex items-center">Combo</span>}
-          {qty > 0 && <span className="h-5 px-2 rounded-full text-[10.5px] font-bold bg-[var(--color-green-2)] text-[var(--color-green)] inline-flex items-center num" data-in-basket>{qty} in basket</span>}
-        </div>
-        {/* a div, not an h3: headings take the condensed display face, and a dish name reads better in the body face */}
-        <div role="heading" aria-level={3} className="mt-1 text-[15.5px] font-bold leading-snug text-[var(--color-label)] line-clamp-2">{i.name}</div>
-        {i.is_combo && (i.components?.length ?? 0) > 0 && <p className="mt-1 text-[12.5px] text-[var(--color-label-2)] line-clamp-2">Comes with {i.components!.map((c) => `${c.qty}× ${c.name}`).join(", ")}</p>}
-        {i.description && <p className="mt-0.5 text-[12.5px] leading-snug text-[var(--color-label-2)] line-clamp-2">{i.description}</p>}
-        {/* the foot: the price, and what a dish with choices asks as a small chip beside it (a 44px target by its ::before) */}
-        <div className="mt-auto pt-2 pb-0.5 flex items-center gap-x-2 gap-y-1 flex-wrap min-w-0">
-          <span className="inline-flex items-baseline gap-1">
-            {tp.from && <span className="text-[11.5px] font-semibold text-[var(--color-label-2)]">from</span>}
-            <span className="num text-[17px] font-bold text-[var(--color-label)]" data-dish-price>{formatINR(tp.price, { whole: true })}</span>
-          </span>
-          {custom && sells && <button type="button" onClick={onAdd} aria-label={`Choose ${asks} for ${i.name}`} className="relative h-7 px-2.5 rounded-full inline-flex items-center gap-1 text-[11.5px] font-bold bg-[color-mix(in_srgb,var(--color-orange)_14%,transparent)] text-[var(--color-orange)] max-w-full before:absolute before:-inset-y-2 before:inset-x-0 before:content-['']" data-dish-options><SlidersHorizontal size={12} aria-hidden className="shrink-0" /><span className="truncate">{asks}</span></button>}
-        </div>
-      </div>
-      <div className="relative shrink-0 w-[104px] sm:w-[124px] pb-2.5 self-start">
-        {i.image_url
-          ? <DishImage src={i.image_url} w={330} alt={i.name} title={i.image_credit ?? undefined} className={cn("h-[104px] sm:h-[124px] w-full rounded-[18px] object-cover bg-[var(--color-fill)]", !sells && "grayscale")} data-dish-photo />
-          : <DishArt name={i.name} category={cat} veg={i.is_veg} dim={!sells} className="h-[104px] sm:h-[124px] w-full rounded-[18px]" />}
-        {/* a library photo carries its author and licence (CC BY / BY-SA): illustrative, and credited */}
-        {i.image_url && i.image_credit && <span className="absolute left-1.5 top-1.5 max-w-[calc(100%-12px)] rounded-full bg-black/45 backdrop-blur-sm px-1.5 py-px text-[8.5px] leading-tight text-white/90 truncate" data-photo-credit>Illustrative · {i.image_credit.replace(/^Photo: /, "")}</span>}
-        {!sells ? <div className="absolute bottom-1 inset-x-0 flex justify-center"><span className="pill pill-served" data-not-sold={i.available ? "online" : "out"}>{i.available ? "not online" : "sold out"}</span></div>
-          : qty ? <div className="absolute bottom-0 -inset-x-2 flex justify-center"><AddControl name={i.name} qty={qty} onAdd={onAdd} onLess={onLess} custom={custom} /></div>
-          : <div className="absolute bottom-0 -right-0.5"><AddControl name={i.name} qty={qty} onAdd={onAdd} onLess={onLess} custom={custom} /></div>}
-      </div>
-    </article>
   );
 }
 

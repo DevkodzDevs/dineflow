@@ -1,8 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { HandPlatter, Receipt, GlassWater, Check, Star, X, BellRing, Footprints, Send, LoaderCircle } from "lucide-react";
+import { HandPlatter, Receipt, GlassWater, Check, X, BellRing, Footprints, Send, LoaderCircle } from "lucide-react";
 import { cn } from "@/components/ui";
 import { buzz } from "@/lib/buzz";
 import { callTable, tableCalls } from "../actions";
@@ -10,11 +9,11 @@ import { reach } from "@/lib/reach";
 
 type Kind = "waiter" | "bill" | "water";
 type Call = { kind: string; status: string; at?: string; done_at?: string | null };
-type Info = { label: string; idle: string; asked: string; title: string; next: (table: string) => string; Icon: typeof HandPlatter; hue: string; hue2: string };
+type Info = { label: string; asked: string; title: string; next: (table: string) => string; Icon: typeof HandPlatter; hue: string; hue2: string };
 const ASK: Record<Kind, Info> = {
-  waiter: { label: "Call waiter", idle: "Someone comes over", asked: "Waiter called", title: "Waiter called", next: (t) => `A waiter will come to Table ${t} shortly.`, Icon: HandPlatter, hue: "var(--color-tint)", hue2: "var(--color-green-2)" },
-  bill: { label: "Bill please", idle: "Bring the bill", asked: "Bill asked for", title: "Bill requested", next: (t) => `Your bill will be brought to Table ${t}. Pay by cash, UPI or card at the table.`, Icon: Receipt, hue: "var(--color-blue)", hue2: "var(--color-blue-2)" },
-  water: { label: "Water", idle: "A fresh jug", asked: "Water asked for", title: "Water requested", next: (t) => `Someone will bring water to Table ${t}.`, Icon: GlassWater, hue: "var(--color-cyan)", hue2: "var(--color-cyan-2)" },
+  waiter: { label: "Call waiter", asked: "Waiter called", title: "Waiter called", next: (t) => `A waiter will come to Table ${t} shortly.`, Icon: HandPlatter, hue: "var(--color-tint)", hue2: "var(--color-green-2)" },
+  bill: { label: "Bill please", asked: "Bill asked", title: "Bill requested", next: (t) => `Your bill will be brought to Table ${t}. Pay by cash, UPI or card at the table.`, Icon: Receipt, hue: "var(--color-blue)", hue2: "var(--color-blue-2)" },
+  water: { label: "Water", asked: "Water asked", title: "Water requested", next: (t) => `Someone will bring water to Table ${t}.`, Icon: GlassWater, hue: "var(--color-cyan)", hue2: "var(--color-cyan-2)" },
 };
 const KINDS: Kind[] = ["waiter", "bill", "water"];
 const hm = (iso?: string | null) => (iso ? new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "");
@@ -75,39 +74,29 @@ export function TableCalls({ slug, token, table }: { slug: string; token: string
   };
 
   return (
-    <div className="mb-6 rounded-[24px] border border-[var(--color-separator)] bg-[var(--color-bg-2)] p-4 shadow-[var(--shadow-card)]" data-table-calls>
-      <div className="flex items-center justify-between gap-2 mb-3.5">
-        <div className="min-w-0">
-          <div className="text-[16px] font-bold leading-tight">Need something at {table}?</div>
-          <div className="mt-0.5 text-[12.5px] text-[var(--color-label-2)]">Tap once — the staff are told straight away</div>
-        </div>
-        <span className="shrink-0 h-7 px-2.5 rounded-full inline-flex items-center gap-1.5 text-[11.5px] font-bold bg-[var(--color-green-2)] text-[var(--color-green)]"><span className="h-1.5 w-1.5 rounded-full bg-[var(--color-green)] animate-pulse" aria-hidden />Live</span>
-      </div>
-      <div className="grid grid-cols-3 gap-2.5">
+    <div className="mb-5" data-table-calls>
+      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] gap-2.5">
         {KINDS.map((k) => {
-          const { label, idle, asked, Icon, hue, hue2 } = ASK[k]; const c = onTile(k); const st = c?.status ?? null;
+          const { label, asked, Icon, hue, hue2 } = ASK[k]; const c = onTile(k); const st = c?.status ?? null;
           const busy = open?.kind === k && open.phase === "sending";
           return (
             <button key={k} type="button" disabled={busy} data-call-kind={k} data-state={st ?? "none"} onClick={() => void ask(k)}
               aria-label={st === "open" ? `${asked} — see details` : st === "done" ? `${label} — someone is on the way` : label}
               style={{ ["--hue" as string]: st === "done" ? "var(--color-green)" : hue, ["--hue-2" as string]: st === "done" ? "var(--color-green-2)" : hue2 }}
-              className={cn("relative min-h-[118px] rounded-[20px] p-2.5 pt-3 flex flex-col items-center justify-start gap-2 text-center border transition-[transform,background-color,border-color] duration-150 active:scale-[.96] select-none",
-                st ? "border-[color-mix(in_srgb,var(--hue)_45%,transparent)] bg-[color-mix(in_srgb,var(--hue)_9%,var(--color-bg-2))]" : "border-[var(--color-separator)] bg-[var(--color-bg)] hover:border-[color-mix(in_srgb,var(--hue)_40%,transparent)]")}>
-              <span className={cn("relative h-12 w-12 rounded-[16px] grid place-items-center bg-[var(--hue-2)] text-[var(--hue)]", st === "open" && "call-ring")} aria-hidden>
-                {busy ? <LoaderCircle size={24} className="animate-spin" /> : st === "done" ? <Check size={24} strokeWidth={2.8} /> : <Icon size={24} />}
+              className={cn("relative min-h-[84px] md:min-h-[64px] rounded-[20px] px-1.5 py-2.5 flex flex-col md:flex-row items-center justify-center gap-1.5 md:gap-3 text-center border transition-[transform,background-color,border-color] duration-150 active:scale-[.96] select-none",
+                st ? "border-[color-mix(in_srgb,var(--hue)_45%,transparent)] bg-[color-mix(in_srgb,var(--hue)_9%,var(--color-bg-2))]" : "border-[var(--color-separator)] bg-[var(--color-bg-2)] hover:border-[color-mix(in_srgb,var(--hue)_40%,transparent)]")}>
+              <span className={cn("relative h-10 w-10 shrink-0 rounded-[14px] grid place-items-center bg-[var(--hue-2)] text-[var(--hue)]", st === "open" && "call-ring")} aria-hidden>
+                {busy ? <LoaderCircle size={21} className="animate-spin" /> : st === "done" ? <Check size={21} strokeWidth={2.8} /> : <Icon size={21} />}
               </span>
-              <span className="text-[13.5px] font-bold leading-tight text-[var(--color-label)]">{st === "open" ? asked : st === "done" ? "On the way" : label}</span>
-              <span className={cn("text-[11px] font-semibold leading-tight", st ? "text-[var(--hue)]" : "text-[var(--color-label-3)]")}>
-                {st === "open" ? `Sent · ${minsSince(c?.at, now) ? `${minsSince(c?.at, now)} min` : "just now"}` : st === "done" ? "Someone's coming" : idle}
+              <span className="min-w-0 max-w-full">
+                <span className="block text-[13px] md:text-[14.5px] font-bold leading-tight text-[var(--color-label)]">{st === "open" ? asked : st === "done" ? "On the way" : label}</span>
+                {st === "open" && <span className="block mt-0.5 text-[11.5px] font-semibold leading-tight text-[var(--hue)] num">{minsSince(c?.at, now) ? `${minsSince(c?.at, now)} min ago` : "Just now"}</span>}
               </span>
             </button>
           );
         })}
       </div>
       {note && <p role="status" aria-live="polite" className="call-in mt-3 rounded-[14px] px-3 py-2.5 text-[13.5px] font-semibold text-center text-[var(--color-green)] bg-[var(--color-green-2)]" data-call-msg>{note}</p>}
-      <Link href={`/feedback/${slug}?t=${encodeURIComponent(token)}`} className="mt-3 min-h-11 rounded-xl flex items-center justify-center gap-1.5 text-[13.5px] font-semibold text-[var(--color-label-2)] hover:text-[var(--color-label)] hover:bg-[var(--color-fill)]" data-rate-link>
-        <Star size={15} aria-hidden /> How was your meal? Rate us
-      </Link>
       <CallDialog open={open} call={open ? latest(open.kind) : null} table={table} now={now} onClose={() => setOpen(null)} onRetry={(k) => void ask(k)} />
     </div>
   );

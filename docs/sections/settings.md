@@ -1,10 +1,10 @@
 # Settings
 
 **Routes** `/settings` · `/settings/storefront` · `/settings/booking-page` · `/settings/printers` ·
-`/settings/table-qr` · `/settings/screens`
+(`/settings/table-qr` and `/settings/room-qr` only redirect to `/qr/tables` · `/qr/rooms` since 2026-12-27 — shell-and-nav.md) · `/settings/screens`
 **Files** `app/(app)/settings/page.tsx` · `SettingsClient.tsx` · `actions.ts` ·
 `storefront/StorefrontSettings.tsx` · `booking-page/BookingPageClient.tsx` ·
-`printers/PrintersClient.tsx` · `table-qr/TableQrSheet.tsx` · `screens/ScreensClient.tsx` (+ their own `actions.ts`)
+`printers/PrintersClient.tsx` · `screens/ScreensClient.tsx` (+ their own `actions.ts`)
 **Reads** `restaurants`, `profiles`, `dining_tables`, `menu_items`, `offers`, `printers`,
 `payment_gateways`
 **Writes** `admin_acting_as`, `box_issue_token`, `seed_demo_data`, `clear_demo_data`, plus the

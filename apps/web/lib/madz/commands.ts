@@ -72,8 +72,8 @@ const MORE: { path: string; name: string; words: RegExp }[] = [
   { path: "/settings/printers", name: "Printers", words: /\bprinters?\b|பிரிண்டர்/ },
   { path: "/settings/screens", name: "Screens", words: /\b(?:settings screens|tv screens)\b/ },
   { path: "/settings/signage", name: "TV signage", words: /\bsignage\b/ },
-  { path: "/settings/table-qr", name: "Table QR", words: /\btable qr\b/ },
-  { path: "/settings/room-qr", name: "Room QR", words: /\broom qr\b/ },
+  { path: "/qr/tables", name: "Table QR", words: /\btable qr\b/ },
+  { path: "/qr/rooms", name: "Room QR", words: /\broom qr\b/ },
   { path: "/settings/booking-page", name: "Booking page", words: /\bbooking page\b/ },
   { path: "/settings/storefront", name: "Storefront", words: /\bstore ?front\b/ },
 ];

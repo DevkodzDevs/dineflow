@@ -3,7 +3,7 @@ import { positionByKey, featureByKey, hasFeature, type Role } from "@dineflow/sh
 
 /** A menu row. `key` names it (React, the phone bar's pins); `mod` is the module whose tick opens it when that is
  *  not its own key — Join by QR is a Pulse screen, the Order board a Kitchen one. */
-export type Section = { key: string; href: string; label: string; Icon: LucideIcon; mod?: string; grant?: string };
+export type Section = { key: string; href: string; label: string; Icon: LucideIcon; mod?: string; grant?: string; roles?: string[] };
 /** `grant` (0140): the row is the owner's, and anyone the owner gave that grant — Connections is no module at all; Reports is a
  *  module *and* needs the grant (the ceilings still apply). `hasGrant` in lib/auth.ts is the same rule. */
 export const grantOpens = (role: string, grants: string[] | null | undefined, g: string) => role === "owner" || (grants ?? []).includes(g);
@@ -13,7 +13,7 @@ export const featureOpens = (key: string, features?: readonly string[] | null) =
 /** The module rows this person may open: the module (when the row has one), the grant (when it needs one), and the add-on
  *  (when the row is one — Connections, the Tables screen). */
 export const rowsFor = (mods: string[], role: string, grants: string[] | null | undefined, features?: readonly string[] | null) =>
-  ITEMS.filter((i) => (i.grant ? grantOpens(role, grants, i.grant) : true) && (i.key === "connections" ? true : mods.includes(modOf(i))) && featureOpens(i.key, features));
+  ITEMS.filter((i) => (i.grant ? grantOpens(role, grants, i.grant) : true) && (!i.roles || i.roles.includes(role)) && (i.key === "connections" ? true : mods.includes(modOf(i))) && featureOpens(i.key, features));
 
 /**
  * Every section of the app, in menu order — one list for the sidebar, the phone's More sheet and
@@ -55,6 +55,10 @@ export const ITEMS: Section[] = [
   { key: "tables", mod: "orders", href: "/tables", label: "Tables", Icon: Armchair },
   // 2026-10-24: every outside link in one place — the owner's, and a manager the owner gives it to (no module: a grant)
   { key: "connections", href: "/connections", label: "Connections", Icon: Plug, grant: "connections" },
+  // 2026-12-27 (the owner: "I do not know where to get the QR"): the codes guests order from, one tap from the menu — the owner's and
+  // a manager's only (`roles`). Their own route: /settings/table-qr sent a manager away, because Settings is the owner's module
+  { key: "table-qr", mod: "orders", href: "/qr/tables", label: "Table QR", Icon: QrCode, roles: ["owner", "manager"] },
+  { key: "room-qr", mod: "rooms", href: "/qr/rooms", label: "Room QR", Icon: QrCode, roles: ["owner", "manager"] },
 ];
 
 /**
@@ -153,7 +157,7 @@ export const myDayFor = (role: Role): Section | null => (role === "owner" || rol
  * `ITEMS`' own order is untouched — the phone bar fills from it.
  */
 export const MENU_GROUPS: { title: string | null; keys: string[] }[] = [
-  { title: null, keys: ["dashboard", "tomorrow", "scan"] },
+  { title: null, keys: ["dashboard", "tomorrow", "scan", "table-qr", "room-qr"] },
   { title: "Rooms & stays", keys: ["frontdesk", "rooms", "housekeeping", "guests", "facilities"] },
   { title: "Guests & tables", keys: ["tables", "reservations", "pulse", "pulse-qr", "customers"] },
   { title: "Orders & kitchen", keys: ["orders", "online-orders", "kitchen", "order-board", "bar", "billing"] },
@@ -198,8 +202,8 @@ export const isOn = (path: string, href: string) => under(path, href) && !HREFS.
  * A row's screens are the rows that live in its module (`mod`: Join by QR under Pulse, the Order board under Kitchen, the
  * Tables screen under Orders) and the pages under its route that have no row of their own. Only the Ember theme draws them
  * (Nav.tsx, `useEmber`); every other theme keeps the flat menu exactly as it was. Each page keeps its own gate: Night
- * audit is its add-on (featureOpens), Payouts the owner's and a manager's (the page sends anyone else back), the QR and
- * booking pages follow the rows the property has (Rooms → Room QR and the booking page; Orders → Table QR).
+ * audit is its add-on (featureOpens), Payouts the owner's and a manager's (the page sends anyone else back), the booking
+ * page follows the rows the property has. Table QR and Room QR are rows of their own (2026-12-27), under Orders and Rooms.
  */
 export type SubLink = { key: string; href: string; label: string };
 /** The first row of a drop-down names the section's own screen: "All orders", not "Orders" twice. */
@@ -215,8 +219,7 @@ export const subLinksFor = (parent: Section, rows: Section[], ctx: { role: strin
       { key: "settings-printers", href: "/settings/printers", label: "Printers" },
       { key: "settings-screens", href: "/settings/screens", label: "Screens" },
       ...(["owner", "manager"].includes(ctx.role) && featureOpens("signage", ctx.features) ? [{ key: "settings-signage", href: "/settings/signage", label: "TV signage" }] : []),
-      ...(has("orders") ? [{ key: "settings-table-qr", href: "/settings/table-qr", label: "Table QR" }] : []),
-      ...(has("rooms") ? [{ key: "settings-room-qr", href: "/settings/room-qr", label: "Room QR" }, { key: "settings-booking", href: "/settings/booking-page", label: "Booking page" }] : []),
+      ...(has("rooms") ? [{ key: "settings-booking", href: "/settings/booking-page", label: "Booking page" }] : []),
       { key: "settings-storefront", href: "/settings/storefront", label: "Storefront" },
     ],
   } as Record<string, SubLink[]>)[parent.key] ?? [];
