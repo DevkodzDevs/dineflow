@@ -5,6 +5,7 @@ import { Plus, Trash2, Sparkles, KeyRound, Server, Palette, Building2, CreditCar
 import { NotificationSettings } from "@/components/shell/Notifier";
 import { LogoUpload } from "./LogoUpload";
 import { AttendanceSettings } from "./AttendanceSettings";
+import { WorkArea } from "./WorkArea";
 import { LateCheckoutRule } from "./LateCheckoutRule";
 import { WhatsAppSettings, type WaProps } from "./WhatsAppSettings";
 import { WebsiteCard, type WebsiteProps } from "./WebsiteCard";
@@ -18,7 +19,7 @@ import { InstallApp } from "@/components/InstallApp";
 import { saveRestaurant, saveTable, deleteTable, loadDemoData, removeDemoData, issueBoxToken, savePayments, saveLoyalty } from "./actions";
 import { copyText } from "@/lib/clipboard";
 
-type Rest = { id: string; name: string; stock_block?: boolean; booking_slug?: string | null; loyalty_enabled?: boolean; loyalty_earn_pct?: number; loyalty_point_value?: number; loyalty_min_redeem?: number; kds_stations?: string[] | null; kds_warn_minutes?: number; kds_target_minutes?: number; hk_inspect_required?: boolean; late_checkout_on?: boolean; late_half_after_min?: number; late_full_after_min?: number; room_gst_rate_high?: number; room_gst_threshold?: number; facility_gst_rate?: number; promise_enabled?: boolean; promise_minutes?: number; promise_pct?: number; upi_vpa?: string | null; upi_payee?: string | null; logo_url?: string | null; brand_colour?: string | null; gstin: string | null; address: string | null; phone: string | null; gst_rate: number; service_charge_pct: number; plan: string; property_type: string; room_gst_rate: number; check_in_time: string; check_out_time: string; membership: string; membership_plan: string | null; membership_ends_at: string | null; trial_ends_at: string; prep_buffer_pct: number; brief_whatsapp: string | null; runs_on_box?: boolean; box_last_seen?: string | null; attendance_methods?: string[]; attend_lat?: number | null; attend_lng?: number | null; attend_radius_m?: number; stock_draw?: "ticket" | "cook"; manual_billing?: boolean;
+type Rest = { id: string; name: string; stock_block?: boolean; booking_slug?: string | null; loyalty_enabled?: boolean; loyalty_earn_pct?: number; loyalty_point_value?: number; loyalty_min_redeem?: number; kds_stations?: string[] | null; kds_warn_minutes?: number; kds_target_minutes?: number; hk_inspect_required?: boolean; late_checkout_on?: boolean; late_half_after_min?: number; late_full_after_min?: number; room_gst_rate_high?: number; room_gst_threshold?: number; facility_gst_rate?: number; promise_enabled?: boolean; promise_minutes?: number; promise_pct?: number; upi_vpa?: string | null; upi_payee?: string | null; logo_url?: string | null; brand_colour?: string | null; gstin: string | null; address: string | null; phone: string | null; gst_rate: number; service_charge_pct: number; plan: string; property_type: string; room_gst_rate: number; check_in_time: string; check_out_time: string; membership: string; membership_plan: string | null; membership_ends_at: string | null; trial_ends_at: string; prep_buffer_pct: number; brief_whatsapp: string | null; runs_on_box?: boolean; box_last_seen?: string | null; attendance_methods?: string[]; attend_lat?: number | null; attend_lng?: number | null; attend_radius_m?: number; work_lock?: "off" | "watch" | "on"; work_radius_m?: number; work_punch?: boolean; stock_draw?: "ticket" | "cook"; manual_billing?: boolean;
   /* 0221 (bar): the state VAT on liquor, added on top of the menu price (0 until set), and the VAT registration printed on a bill
      with liquor — owner only (guard_restaurant_update); absent until the migration */
   bar_vat_rate?: number; bar_vat_tin?: string | null };
@@ -517,7 +518,9 @@ export function SettingsClient({ restaurant, tables, gateway, signInId, contactE
       )}
 
       {/* ═══════ ADVANCED ═══════ */}
-      {tab === "attendance" && <AttendanceSettings owner={owner} phoneReady={phoneReady} initial={{ methods: restaurant.attendance_methods ?? ["manual", "qr"], lat: restaurant.attend_lat ?? null, lng: restaurant.attend_lng ?? null, radius: restaurant.attend_radius_m ?? 150 }} />}
+      {tab === "attendance" && <><AttendanceSettings key={`${restaurant.attend_lat},${restaurant.attend_lng}`} owner={owner} phoneReady={phoneReady} initial={{ methods: restaurant.attendance_methods ?? ["manual", "qr"], lat: restaurant.attend_lat ?? null, lng: restaurant.attend_lng ?? null, radius: restaurant.attend_radius_m ?? 150 }} />
+        <WorkArea owner={owner} initial={{ lock: restaurant.work_lock ?? "off", radius: restaurant.work_radius_m ?? 500, punch: !!restaurant.work_punch, ways: (restaurant.attendance_methods ?? ["manual", "qr"]).length,
+          place: restaurant.attend_lat != null && restaurant.attend_lng != null ? { lat: restaurant.attend_lat, lng: restaurant.attend_lng } : null }} /></>}
 
       {tab === "advanced" && (
         <div className="space-y-6">

@@ -4,6 +4,7 @@ import { allJobs, delJob, putJob, metaSet, type Job, type JobKind } from "./db";
 import { balanceDue } from "@dineflow/shared";
 import { reach, isSkewError } from "@/lib/reach";
 import { isDown, answerError, inTime, NO_SERVER } from "./down";
+import { isWorkLocked } from "@/lib/workLock";
 
 type State = { online: boolean; why?: "line" | "server" | null; pending: number; held: number; syncing: boolean; lastError: string | null; lastSyncAt: number | null; justSynced: number };
 type Listener = (s: State) => void;
@@ -355,6 +356,8 @@ export async function flush(): Promise<number> {
            keep its place, count no try, and wait for the probe. It used to back off and count, and after six tries (about a
            minute of outage) every job was held for a person. */
         if (isNetworkError(e) || isDown(e)) { markUnreachable(isNetworkError(e) ? "line" : "server"); set({ lastError: null }); break; }
+        /* 0256: outside the work area nothing is taken — the job waits, with no try counted, until the device is back inside */
+        if (isWorkLocked(msg)) { set({ lastError: msg }); break; }
         /* 0243: a posting answers done itself when its order is already on this stay; "order not found or already settled" then
            means the order went elsewhere (billed at the counter, or another stay) — a person sees it, it is not quietly dropped */
         if (alreadyDone(msg) && j.kind !== "room_post") { await delJob(j.id); await pushQueue(); }

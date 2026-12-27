@@ -70,3 +70,9 @@ pnpm test                  # positions.test.ts: staff land on My day, the owner 
 - My day's punch note (`[data-home-offline]`) starts **"DineFlow's server is not answering — …"** instead of "No internet — …" when the app is out because
   the database or the server is down and the internet is fine (`offLead(why)`, lib/offline/OfflineProvider.tsx; shell-and-nav.md,
   same date). The rest of the note is unchanged; with no line at all it still says "No internet". `pillshots.mjs` checks it.
+
+## 2026-12-27 — Open outside the work area (0256)
+
+My day, My attendance, Chat and My profile open anywhere; a manager, whose home is the control room, lands here while work is locked. Jobs and
+checklists read nothing then — they are the property's work. A night duty begun yesterday is today's duty (`dutyRow`).
+- **Attendance off altogether** (no way to mark it is on): My day and Staff say nothing about punching (`home.ways`, `attends`), and the punch rule is ignored.

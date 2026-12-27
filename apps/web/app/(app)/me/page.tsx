@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireSession, assistAllowed } from "@/lib/auth";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { todayIST } from "@/lib/format";
+import { dayBefore, dutyRow, type DutyRow } from "@/lib/duty";
 import { DEPARTMENTS, POSITIONS, ROLE_LABEL } from "@dineflow/shared";
 import { myDept } from "../tasks/dept";
 import { MeClient, type Me, type Day } from "./MeClient";
@@ -35,7 +36,7 @@ export default async function MePage() {
 
   const [boss, att, lists, runs, jobs] = await Promise.all([
     str("reports_to") ? s.from("profiles").select("full_name, position_title, role").eq("id", str("reports_to")!).maybeSingle() : Promise.resolve({ data: null }),
-    s.from("staff_attendance").select("in_at, out_at").eq("profile_id", session.profile.id).eq("work_date", today).order("in_at", { ascending: false }).limit(1),
+    s.from("staff_attendance").select("work_date, in_at, out_at, resumed_at").eq("profile_id", session.profile.id).gte("work_date", dayBefore(today)),
     s.from("checklists").select("id, items").eq("is_active", true),
     s.from("checklist_runs").select("checklist_id, completed_at").eq("run_date", today),
     s.from("jobs").select("id", { count: "exact", head: true }).in("status", ["pending", "in_progress"]).or(`assigned_to.eq.${session.profile.id},taken_by.eq.${session.profile.id}`),
@@ -60,7 +61,7 @@ export default async function MePage() {
       languages: (p.languages as string[] | null) ?? [], avatar_tone: str("avatar_tone"),
     },
   };
-  const a = (att.data ?? [])[0] as { in_at: string | null; out_at: string | null } | undefined;
+  const a = dutyRow((att.data ?? []) as DutyRow[], today);   // 0255: a night duty too
   const live = (lists.data ?? []).filter((l) => ((l.items as string[] | null) ?? []).length > 0);
   const day: Day = {
     attendance: role === "owner" ? null : { in_at: a?.in_at ?? null, out_at: a?.out_at ?? null },

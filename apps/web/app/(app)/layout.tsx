@@ -34,6 +34,8 @@ import { AutoAssign } from "@/components/shell/AutoAssign";
 import { UpdateNotice } from "@/components/shell/UpdateNotice";
 import { gateFor } from "@/lib/routeModule";
 import { ModuleGate } from "@/components/ModuleGate";
+import { WorkGuard } from "@/components/work/WorkGuard";
+import { isLockedLevel, WORK_COOKIE } from "@/lib/workLock";
 
 /**
  * There is deliberately no loading.tsx beside this file, and putting one back will make every
@@ -86,6 +88,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const gate = { mods, home, reports: reportsAllowed(s.profile), connections: connectionsAllowed(s.profile), features: s.features };
   const to = gateFor(path, gate);
   if (to) redirect(to);
+  /* The work area (0256): outside it, or not punched in where the owner asks for it, a person has their own pages and nothing
+     of the property's — the menu, the bell, the outbox and Assist follow `open`. Not for the owner, nor the master. */
+  const area = s.restaurant as unknown as { work_lock?: "off" | "watch" | "on"; work_punch?: boolean; work_radius_m?: number; attend_lat?: number | null; attend_lng?: number | null };
+  const shut = isLockedLevel(s.work), open = shut ? [] : mods;
+  const guard = s.profile.role !== "owner" && !s.actingAs && ((area.work_lock ?? "off") !== "off" || !!area.work_punch);
   // the profile avatar opens the property's Settings for whoever may open them, and everyone else's own settings (/me, 2026-10-20)
   const accountHref = mods.includes("settings") ? "/settings" : "/me";
   // 0213: Chat — the add-on on, and a person of this property (the master standing in a property is not one of its people)
@@ -98,6 +105,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const count = s.lateKots;
   const dl = s.membership === "trial" ? daysLeft(s.restaurant.trial_ends_at) : daysLeft(s.restaurant.membership_ends_at);
   const jar = await cookies();
+  const inArea = (page: React.ReactNode) => !guard ? page : (
+    <WorkGuard lock={area.work_lock ?? "off"} level={s.work} property={s.restaurant.name} phonePunch={attend} computer={!!jar.get(WORK_COOKIE)}
+      place={area.attend_lat != null && area.attend_lng != null ? { lat: area.attend_lat, lng: area.attend_lng, radius: area.work_radius_m ?? 500 } : null}>{page}</WorkGuard>);
   const lang = readLang(jar.get(LANG_COOKIE)?.value);
   /* Ember (0186) changes the menu's shape (drop-downs, a clock, a greeting), which React draws — so the first paint needs
      the cookie's answer here; the saved login theme (ThemeSync) or the theme menu correct it on the client (useEmber) */
@@ -119,17 +129,17 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
    /* realtime listeners ask the server for this outlet's rows only — not every property's (lib/liveScope.ts) */
    <LiveScopeProvider rid={s.restaurant.id}>
-   <OfflineProvider modules={mods} outlet={s.restaurant.id}>
+   <OfflineProvider modules={open} outlet={s.restaurant.id}>
    {/* the property's add-ons, for any client component that draws differently with one off (the receipt, the channel cards) */}
    <FeaturesProvider features={s.features}>
    <ToastProvider>
    {/* new orders, bookings and tickets: a tone, a toast and the bell's list, on every screen */}
-   <NotifierProvider modules={mods} propertyType={s.restaurant.property_type} me={s.profile.id} role={s.profile.role} dept={s.profile.department ?? null} position={s.profile.position ?? null} chat={chatOn}>
+   <NotifierProvider modules={open} propertyType={s.restaurant.property_type} me={s.profile.id} role={s.profile.role} dept={s.profile.department ?? null} position={s.profile.position ?? null} chat={chatOn}>
    <SayProvider initial={lang}>
     {/* the device and the login's saved theme are squared by settleTheme: the newest choice wins and is never put back */}
     <ThemeSync pref={s.theme} />
     <div className="flex min-h-dvh deck" style={s.restaurant.brand_colour ? { ["--color-tint" as string]: s.restaurant.brand_colour } : undefined}>
-      {!lock && <Sidebar home={`/${home}`} name={s.profile.full_name} role={s.profile.role} dept={dept} restaurant={s.restaurant.name} type={s.restaurant.property_type} membership={s.membership} daysLeft={dl} isAdmin={s.isAdmin} grants={s.profile.grants ?? null} features={s.features} enabled={s.restaurant.enabled_modules ?? null} allowed={s.profile.allowed_modules ?? null} logo={s.restaurant.logo_url ?? null} accountHref={accountHref} attend={attend} ember={ember} />}
+      {!lock && <Sidebar home={`/${home}`} name={s.profile.full_name} role={s.profile.role} dept={dept} restaurant={s.restaurant.name} type={s.restaurant.property_type} membership={s.membership} daysLeft={dl} isAdmin={s.isAdmin} grants={s.profile.grants ?? null} features={s.features} enabled={s.restaurant.enabled_modules ?? null} allowed={shut ? [] : s.profile.allowed_modules ?? null} logo={s.restaurant.logo_url ?? null} accountHref={accountHref} attend={attend} ember={ember} />}
       <main className="deck-card flex-1 min-w-0 px-4 md:px-8 2xl:px-12 pt-4 pb-[calc(var(--tabbar)+28px)] md:pb-0 md:my-3 md:mr-3"><div className="mx-auto max-w-[var(--page-max)]">
         {/* Master mode is for Master control credentials only: the person must be a platform
             admin AND be standing inside a property they opened from Master control. */}
@@ -140,19 +150,19 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
         {/* a new version is live: what changed, and Update (UpdateNotice.tsx, /api/version) */}
         {!lock && <UpdateNotice />}
-        <ModuleGate gate={gate}>{lock ? <div data-lock-area={lock.mode}>{children}</div> : children}</ModuleGate>
+        <ModuleGate gate={gate}>{inArea(lock ? <div data-lock-area={lock.mode}>{children}</div> : children)}</ModuleGate>
       </div>
       {/* the card's bottom edge: round, 12px in, the way its top bar starts — pinned to the frame's foot while the page scrolls under it (.deck-foot, globals.css). It carries the card's 40px bottom padding (md:pb-0 above), because a sticky box cannot leave its parent's content box */}
       <div className="deck-foot" aria-hidden="true" />
       </main>
-      {!lock && <BottomNav role={s.profile.role} type={s.restaurant.property_type} dept={dept} enabled={s.restaurant.enabled_modules ?? null} allowed={s.profile.allowed_modules ?? null}
+      {!lock && <BottomNav role={s.profile.role} type={s.restaurant.property_type} dept={dept} enabled={s.restaurant.enabled_modules ?? null} allowed={shut ? [] : s.profile.allowed_modules ?? null}
         name={s.profile.full_name} membership={s.membership} daysLeft={dl} isAdmin={s.isAdmin} accountHref={accountHref} lateKots={s.lateKots} attend={attend} grants={s.profile.grants ?? null} features={s.features} />}
       {/* food at the pass, brought to whoever takes it out: parcels, and the orders this person took (ReadyDock.tsx) */}
-      {mods.includes("orders") && (!lock || lock.mode === "work") && <ReadyDock me={s.profile.id} all={["owner", "manager", "supervisor", "supervisor_2"].includes(s.profile.role)} parcels={mods.includes("orders") || mods.includes("online-orders")} />}
+      {open.includes("orders") && (!lock || lock.mode === "work") && <ReadyDock me={s.profile.id} all={["owner", "manager", "supervisor", "supervisor_2"].includes(s.profile.role)} parcels={open.includes("orders") || open.includes("online-orders")} />}
       {/* tables and rooms nobody took in time go to a free cleaner (0158 — AutoAssign.tsx asks once a minute) */}
-      <AutoAssign />
+      {!shut && <AutoAssign />}
       {/* Assist only for whoever may use it (0138), and only while the property has the AI add-on (0175) */}
-      {!lock && assistAllowed(s.profile) && hasFeature(s.features, "ai") && <Assist />}
+      {!lock && !shut && assistAllowed(s.profile) && hasFeature(s.features, "ai") && <Assist />}
       {/* a locked device: the guard, the "Locked" pill and its unlock (DisplayLock.tsx); a lock no longer allowed is forgotten */}
       {lock && <DisplayLock lock={lock} />}
       {staleLock && <StaleLock />}
@@ -160,7 +170,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {/* the idle screen (2026-12-21, lib/idleScreen.ts): per device, off until chosen; never on a view-locked display */}
       {lock?.mode !== "view" && <IdleScreen stay={mods.includes("rooms")} />}
       {/* the pet robot (2026-12-23): only with the property's add-on and this device's switch; never on a view-locked display */}
-      {lock?.mode !== "view" && <PetRobot may={s.features?.includes("pet-robot") ? mayOpen({ modules: mods, role: s.profile.role, dept, grants: s.profile.grants ?? null, features: s.features }) : undefined} />}
+      {lock?.mode !== "view" && !shut && <PetRobot may={s.features?.includes("pet-robot") ? mayOpen({ modules: mods, role: s.profile.role, dept, grants: s.profile.grants ?? null, features: s.features }) : undefined} />}
       <Gestures />
       {/* on an iPad-size touch screen the frame scrolls, not the page: back/forward land where you were */}
       <DeckScroll />
@@ -170,7 +180,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {/* the next screen is fetched when a finger touches a menu link or a mouse rests on one, not on the click */}
       <IntentPrefetch />
       {/* the keyboard: Ctrl K go to, G + letter, N new order, ↑ ↓ Enter on lists, ? for the list (keymap.ts) */}
-      {!lock && <Keys modules={mods} role={s.profile.role} dept={dept} grants={s.profile.grants ?? null} features={s.features} manual={manualAllowed(s.restaurant as { manual_billing?: boolean }, s.profile.role)} />}
+      {!lock && !shut && <Keys modules={mods} role={s.profile.role} dept={dept} grants={s.profile.grants ?? null} features={s.features} manual={manualAllowed(s.restaurant as { manual_billing?: boolean }, s.profile.role)} />}
     </div>
    </SayProvider>
    </NotifierProvider>

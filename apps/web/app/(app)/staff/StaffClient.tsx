@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { Copy, UserPlus, KeyRound, Check, MailWarning, MailCheck, Mail, Hash, Users, Network, BookOpen, Briefcase, Search, Ticket, ShieldCheck, UserCheck, Building2, AlertCircle, Phone, CalendarDays, X, LayoutDashboard, LayoutGrid, Rows3, Clock3, ChevronLeft, ChevronRight } from "lucide-react";
+import { OutsideRight } from "@/components/work/OutsideRight";
 import { SlidersHorizontal as AccessIcon, Plug, BarChart3 } from "lucide-react";
 import { Button, Field, Sheet, cn, useToast, FlapShuffle, PhoneInput } from "@/components/ui";
 import { ViewSwitch, ViewSide, useViewPref } from "@/components/ui/ViewSwitch";
@@ -103,7 +104,7 @@ function Fact({ icon, tint, caption, title, className, children, ...rest }: { ic
 }
 
 const LAYOUT_KEY = "df-staff-layout";
-export function StaffClient({ me, myRole, myModules, type, enabled, staff, invites, loginDomain, onDuty = 0, duty = [], canIssue = false, lists = [] }: { me: string; myRole: Role; myModules: string[]; type: PropertyType; enabled: string[] | null; staff: Staff[]; invites: Invite[]; loginDomain: string; onDuty?: number; duty?: Duty[]; canIssue?: boolean; lists?: StaffList[] }) {
+export function StaffClient({ attends = true, me, myRole, myModules, type, enabled, staff, invites, loginDomain, onDuty = 0, duty = [], canIssue = false, lists = [] }: { attends?: boolean; me: string; myRole: Role; myModules: string[]; type: PropertyType; enabled: string[] | null; staff: Staff[]; invites: Invite[]; loginDomain: string; onDuty?: number; duty?: Duty[]; canIssue?: boolean; lists?: StaffList[] }) {
   /* the checklists each person handles (0162): the owner or a manager sets them, from the position by default */
   const canLists = myRole === "owner" || myRole === "manager";
   const [addLists, setAddLists] = useState<ListPick>(null); const [accLists, setAccLists] = useState<ListPick>(null);
@@ -384,7 +385,7 @@ export function StaffClient({ me, myRole, myModules, type, enabled, staff, invit
         <ViewSide of={lay} as="table">
           {staff.length === 0
             ? <p className="p-6 text-sm text-steel rounded-[24px] border border-[var(--color-separator)] bg-[var(--color-bg-2)]">No staff yet</p>
-            : <StaffGrid people={shown} everyone={staff} type={type} me={me} duty={duty} howOf={howOf} phoneOut={phoneOut} onOpen={(p) => setDetail(p)} />}
+            : <StaffGrid attends={attends} people={shown} everyone={staff} type={type} me={me} duty={duty} howOf={howOf} phoneOut={phoneOut} onOpen={(p) => setDetail(p)} />}
         </ViewSide>
 
         <div className="grid gap-3 md:grid-cols-2">
@@ -435,7 +436,7 @@ export function StaffClient({ me, myRole, myModules, type, enabled, staff, invit
               <div className={cn(box, "flex items-center gap-3")} data-staff-detail-today>
                 <span className="h-9 w-9 shrink-0 rounded-full grid place-items-center" style={{ background: `color-mix(in srgb, ${day?.in_at && !day.out_at ? "var(--color-green)" : "var(--color-label-3)"} 18%, transparent)`, color: day?.in_at && !day.out_at ? "var(--color-green)" : "var(--color-label-2)" }} aria-hidden><Clock3 size={17} /></span>
                 <span className="min-w-0 leading-tight"><span className="block text-[10.5px] font-bold uppercase tracking-[.06em] text-[var(--color-label-2)]">Today</span>
-                  <span className="block mt-0.5 text-[14px] font-semibold">{day?.in_at ? (day.out_at ? `Worked ${t(day.in_at)} – ${t(day.out_at)}` : `On duty since ${t(day.in_at)}`) : "Not in today"}</span></span>
+                  <span className="block mt-0.5 text-[14px] font-semibold">{day?.in_at ? (day.out_at ? `Worked ${t(day.in_at)} – ${t(day.out_at)}` : `On duty since ${t(day.in_at)}`) : attends ? "Not in today" : "—"}</span></span>
               </div>
               <div className={box} data-staff-detail-opens>
                 <div className="text-[10.5px] font-bold uppercase tracking-[.06em] text-[var(--color-label-2)] mb-2">Can open</div>
@@ -493,6 +494,7 @@ export function StaffClient({ me, myRole, myModules, type, enabled, staff, invit
               <SwitchRow title="Connections" hint="Swiggy, Zomato, payments" icon={<Plug size={18} />} on={grantsOf(acc).includes("connections")} data={{ "data-grant-switch": "connections" }} onToggle={() => flipGrant(acc, "connections")} />
               <SwitchRow title="Reports" hint="Money in and out" icon={<BarChart3 size={18} />} on={grantsOf(acc).includes("reports")} data={{ "data-grant-switch": "reports" }} onToggle={() => flipGrant(acc, "reports")} />
             </div>}
+            {myRole === "owner" && acc.role === "manager" && <OutsideRight id={acc.id} />}
             {myRole === "owner" && acc.role === "manager" && <div className={SWITCH_GROUP} data-password-right>
               <SwitchRow title="Temporary passwords" hint="Add staff, reset passwords" icon={<KeyRound size={18} />} on={issueOn(acc)} data={{ "data-password-right-switch": "" }}
                 onToggle={() => { const p = acc, on = !issueOn(p); setIssue((m) => ({ ...m, [p.id]: on })); start(async () => { const r = await setPasswordRight(p.id, on); if ("error" in r) { setIssue((m) => ({ ...m, [p.id]: !on })); setErr(r.error!); } else toast(on ? `${p.full_name} can now give temporary passwords` : "Only you give temporary passwords now"); }); }} />

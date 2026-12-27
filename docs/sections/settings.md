@@ -284,3 +284,10 @@ pnpm --filter @dineflow/web typecheck
   suits — pictures `public/robot/dress-*.webp`), size and lively (`[data-pet-size]`, `[data-pet-pace]`). Kept on this device only
   (`localStorage` `df-pet`). Without the add-on nothing is drawn. Same controls on My profile → This device. [pet-robot.md](pet-robot.md)
 - 2026-12-25: with the `pet-weather` add-on, *Feels the weather* below them (`RobotWeather`, `[data-pet-weather]`): a switch, the sky now, seven to try.
+
+## 2026-12-27 — Attendance → Work area (0256)
+
+`WorkArea.tsx` under the ways to mark attendance: the location (one tap, or a pasted Google Maps link — `placeFromText`), Off · List only · On,
+how far, *Staff must punch in to work* (off), the property's computers, who is allowed outside, and who opened the app outside. Each
+control saves at once. While the location is not set the owner's dashboard asks for it (`PlaceCard`; "not now" is kept 7 days) — never the
+master, whose device is not at the property. `AttendanceSettings` is keyed by the place, so its own copy is never saved over a newer one.

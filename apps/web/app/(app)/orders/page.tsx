@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { holdDue } from "@/lib/holdDue";
 import { requireSession, featureOn } from "@/lib/auth";
 import { todayIST } from "@/lib/format";
+import { dayBefore, isOnDuty } from "@/lib/duty";
 import { CLEAN_BOSSES, isCleaner, doesWork, crewOf } from "@/lib/notify";
 import { positionByKey } from "@dineflow/shared";
 import { SvcHead } from "@/components/ui/Service";
@@ -59,8 +60,8 @@ export default async function OrdersPage() {
   const cleaner = isCleaner(role, session.profile.department ?? null, session.profile.position ?? null, has);
   const onDuty = new Set<string>();
   if (boss && cleans?.length) {
-    const { data: att } = await s.from("staff_attendance").select("profile_id").eq("work_date", todayIST()).not("in_at", "is", null).is("out_at", null);
-    (att ?? []).forEach((a) => onDuty.add(a.profile_id as string));
+    const { data: att } = await s.from("staff_attendance").select("profile_id, work_date, in_at, out_at, resumed_at").gte("work_date", dayBefore(todayIST())).not("in_at", "is", null).is("out_at", null);
+    (att ?? []).forEach((a) => { if (isOnDuty(a, todayIST())) onDuty.add(a.profile_id as string); });   // 0255: a night duty too
   }
   // the people a table can be given to (2026-11-01, the owner: "only the cleaning people — never the owner, manager or
   // supervisor"): the cleaners, on duty first, then by name. A property with no cleaner at all gets everyone below the

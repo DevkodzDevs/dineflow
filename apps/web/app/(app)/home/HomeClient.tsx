@@ -7,16 +7,17 @@ import { formatINR } from "@/lib/format";
 import { tick } from "../tasks/actions";
 import { askLeave, cancelLeave } from "./actions";
 import { useOffline, offLead } from "@/lib/offline/OfflineProvider";
+import { dutyRow } from "@/lib/duty";
 
 type Job = { id: string; title: string; place: string | null; priority: number; due_at: string | null; status: string; assigned_at: string | null; assigned_to: string | null; taken_by: string | null; guest_impact: boolean | null; created_at: string };
 type Leave = { id: string; from_date: string; to_date: string; days: number; kind: string; reason: string | null; status: "requested" | "approved" | "rejected" | "cancelled"; decision_note: string | null; decided_at: string | null; created_at: string };
 type Slip = { id: string; month: string; basis: string; rate: number; days_in_month: number; days_present: number; paid_days: number; gross: number; bonus: number; pf_employee: number; esi_employee: number; advances: number; other_deduction: number; net: number; pf_employer: number; esi_employer: number; pf_wage: number; paid_at: string | null; paid_method: string | null; wage_rule: boolean };
 export type Home = {
-  me: string; today: string; locked: string | null; attend: boolean;
+  me: string; today: string; locked: string | null; attend: boolean; ways: boolean;
   name: string; fullName: string; title: string; team: string | null; teamKey: string | null; property: string;
   jobs: Job[]; doneToday: number;
   lists: { id: string; name: string; shift: string; items: string[]; done: Record<string, { name: string; at: string }> }[];
-  attendance: { work_date: string; in_at: string | null; out_at: string | null; hours: number | null }[];
+  attendance: { work_date: string; in_at: string | null; out_at: string | null; hours: number | null ; resumed_at?: string | null }[];
   leave: Leave[]; pay: { basis: string; amount: number } | null; advances: { amount: number; given_on: string; note: string | null }[];
   payslips: Slip[]; unread: number;
 };
@@ -65,11 +66,12 @@ export function HomeClient({ home }: { home: Home }) {
   useEffect(() => { setHour(Number(new Date().toLocaleString("en-GB", { hour: "2-digit", hour12: false, timeZone: "Asia/Kolkata" }))); }, []);
   const greet = hour == null ? "Hello" : hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   const GreetIcon = hour == null || hour < 12 ? Sunrise : hour < 17 ? Sun : Moon;
-  const todayRow = home.attendance.find((a) => a.work_date === today);
+  const todayRow = dutyRow(home.attendance, today);   // 0255: a night duty that began yesterday is still today's
   const onLeave = home.leave.find((l) => l.status === "approved" && l.from_date <= today && l.to_date >= today);
   const status = onLeave ? { label: "On leave today", cls: "bg-[var(--color-cyan-2)] text-[color-mix(in_srgb,var(--color-cyan)_80%,var(--color-label))]" }
     : todayRow?.in_at && !todayRow.out_at ? { label: `In since ${hm(todayRow.in_at)}`, cls: "bg-[var(--color-green-2)] text-[color-mix(in_srgb,var(--color-green)_80%,var(--color-label))]" }
     : todayRow?.out_at ? { label: `Out at ${hm(todayRow.out_at)}`, cls: "bg-[var(--color-fill)] text-steel" }
+    : !home.ways ? null   // attendance is off at this property: nobody is told they have not punched in
     : { label: "Not punched in yet", cls: "bg-[var(--color-orange-2)] text-[color-mix(in_srgb,var(--color-orange)_80%,var(--color-label))]" };
   const dateLine = new Date(`${today}T00:00:00`).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Kolkata" });
 
@@ -122,7 +124,7 @@ export function HomeClient({ home }: { home: Home }) {
         </div>
         <div className="flex flex-wrap items-center gap-2 sm:justify-end">
           {/* 2026-10-20: "In since" shows the time on small flap tiles (Flap.tsx); the words stay for a screen reader */}
-          {todayRow?.in_at && !todayRow.out_at && status.label.startsWith("In since")
+          {!status ? null : todayRow?.in_at && !todayRow.out_at && status.label.startsWith("In since")
             ? <span className={cn("inline-flex items-center gap-2 min-h-9 py-1 px-3.5 rounded-full text-[13px] font-bold", status.cls)} data-home-status><Clock size={14} aria-hidden /><span>In since</span><span className="sr-only">{hm(todayRow.in_at)}</span>
                 <FlapClock at={new Date(todayRow.in_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Kolkata" })} size="xs" tile="30px" bare /></span>
             : <span className={cn("inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full text-[13px] font-bold", status.cls)} data-home-status><Clock size={14} aria-hidden />{status.label}</span>}
@@ -154,7 +156,7 @@ export function HomeClient({ home }: { home: Home }) {
         </Tile>
 
         <Tile k="attendance" hue="var(--color-violet)" Icon={CalendarDays} title="Attendance" figure={<FlapShuffle value={present} pad={0} size="xs" tile="40px" bare say={`${present} days this month`} />} unit={`day${present === 1 ? "" : "s"} this month`}
-          sub={<>Today: {todayRow?.in_at ? <>in {hm(todayRow.in_at)}{todayRow.out_at ? <> · out {hm(todayRow.out_at)}</> : null}</> : onLeave ? "on leave" : "not punched in"}{hours ? <> · {Math.round(hours)} h this month</> : null}</>}
+          sub={!home.ways && !todayRow?.in_at ? "Not used here" : <>Today: {todayRow?.in_at ? <>in {hm(todayRow.in_at)}{todayRow.out_at ? <> · out {hm(todayRow.out_at)}</> : null}</> : onLeave ? "on leave" : "not punched in"}{hours ? <> · {Math.round(hours)} h this month</> : null}</>}
           onOpen={() => setOpen("attendance")}>
           <span className="flex gap-1.5" aria-label="The last seven days">
             {week.map((d) => (

@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { createClient } from "./supabase/server";
 import { featuresFor, hasFeature, type Role, type PropertyType, type Membership } from "@dineflow/shared";
+import type { WorkLevel } from "./workLock";
 
 export type Session = {
   userId: string;
@@ -9,6 +10,8 @@ export type Session = {
   actingAs?: string | null;
   /** the add-ons on for this property (0175): its own list, else its plan's, else the defaults — see features.ts */
   features: string[];
+  /** where this sign-in stands against the work area (0256): "all" for the owner, and wherever the lock is off */
+  work: WorkLevel;
   /** tickets over 15 minutes old, for the bell badge — carried here so the shell needs no second query */
   lateKots: number;
   membership: Membership | "none";
@@ -30,6 +33,7 @@ type Bundle = {
   user_id: string | null; user_name: string | null; is_admin: boolean; acting_as: string | null;
   profile: Session["profile"] | null; restaurant: Session["restaurant"] | null;
   membership: Membership | "none"; late_kots: number; theme?: "dark" | "paper" | "royal" | "ember" | "system" | null; outlets?: Outlet[];
+  work?: WorkLevel | null;           // 0256: asked only while the property's lock or its punch rule is on
   plan_features?: string[] | null;   // 0175: the plan's add-ons (null: the defaults)
 };
 
@@ -85,7 +89,7 @@ export const requireSession = cache(async function requireSession(opts: { allowL
   if (!opts.allowLocked && !b.acting_as && (membership === "expired" || membership === "suspended")) redirect("/membership");
   // the add-ons (0175): the property's own list, else its plan's (both ride in the bundle), else the defaults
   const features = featuresFor(b.restaurant.property_type, (b.restaurant.enabled_features as string[] | null | undefined) ?? null, b.plan_features ?? null);
-  return { userId: b.user_id, isAdmin: b.is_admin, membership, profile: prof, restaurant: b.restaurant, actingAs: b.acting_as, lateKots: b.late_kots ?? 0, theme: b.theme ?? null, outlets: b.outlets ?? [], features };
+  return { userId: b.user_id, isAdmin: b.is_admin, membership, profile: prof, restaurant: b.restaurant, actingAs: b.acting_as, lateKots: b.late_kots ?? 0, theme: b.theme ?? null, outlets: b.outlets ?? [], features, work: b.work ?? "all" };
 });
 
 /** Is this add-on on for the property the session stands in? (0175 — Master control's switch, per plan and per property.) */

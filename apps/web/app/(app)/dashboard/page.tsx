@@ -7,6 +7,7 @@ import { opensFor } from "@/lib/routeModule";
 import { formatINR, todayIST } from "@/lib/format";
 import { greetingAt, istHour } from "@/lib/greeting";
 import { Live } from "./Live";
+import { PlaceCard } from "@/components/work/PlaceCard";
 import { Sun } from "lucide-react";
 import { Overview, type Flap, type LiveRow, type Money, type Rank, type Tile, type Tx, type Who } from "./Overview";
 
@@ -140,6 +141,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   return (
     <Live>
       {(await searchParams)?.locked && <div className="feather p-4 mb-4 text-sm flex items-center gap-3"><span className="h-9 w-9 rounded-xl bg-[var(--color-fill)] grid place-items-center">🔒</span><div><b>That section isn&apos;t switched on for this property.</b> <span className="text-steel">Ask the master admin.</span></div></div>}
+      {session.profile.role === "owner" && !session.actingAs && session.restaurant.attend_lat == null && <PlaceCard rid={session.restaurant.id} property={session.restaurant.name} />}
       <Overview
         greet={greet}
         name={session.profile.full_name.split(" ")[0]}

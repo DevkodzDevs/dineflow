@@ -350,3 +350,26 @@ loop, 2.4 s a token (was 3.6 / 1.2). Still for reduced motion.
   (189 kB); it asks the database nothing. [pet-robot.md](pet-robot.md)
 - `SignedOutCleanup` keeps `/robot/` in the caches (`KEEP = /^\/(_next|fonts|robot)\//`): the robot's files are the same for
   everyone, and dropping them would fetch ~3 MB again after every sign-out.
+
+## 2026-12-27 — The work area: staff work near the property, the owner anywhere (0256)
+
+- **Rule (owner):** orders, bookings, the till, bills and the office open for staff only within 500 m of the property; the owner always; only
+  the owner lets a manager (a General Manager's role is manager) work, or look, from outside. **Punching in is not compulsory**:
+  `work_punch` is a separate switch, off to start, and works with the lock on or off; a manager is never asked (they open the day).
+- **Off for every property until its owner turns it on** (`restaurants.work_lock`: off · watch · on). *Watch* stops nobody and lists who
+  opened the app outside. It needs the property's location (`attend_lat/lng`, the one attendance uses).
+- **The lock is the database's.** `_work_level()` answers all · view · check · outside · punch for a session; `_request_gate` refuses with
+  **code PT403** — not 42501, which `lib/auth.ts` reads as "signed out" and sends to /login. `view` passes what runs in a
+  read-only transaction. `_work_open` lists what stays open anywhere (My day, attendance, leave, payslips, chat, profile,
+  password): **a new thing on those pages must be added there and, for a page, to `openWhenLocked` in `lib/workLock.ts`.**
+- `session_bundle.work` carries the level (asked only while a lock or a punch rule is on); the layout then gives the menu, bell, outbox,
+  Assist and robot no modules, and `WorkGuard` draws why. `WorkGuard` tells `/api/work/here` where the device is: on opening, on coming
+  back, every 5 minutes in view, never with the app closed. Only the **distance** is kept, one row a session (`work_presence`).
+- **No false locks:** the phone's doubt up to 150 m is given it; a reading too rough to tell changes nothing; a session seen inside in the last 30
+  minutes locks on the second reading outside, 45 s or more after the first. A look is good for an hour.
+- **It opens by itself:** on the locked page (not on My day) `WorkGuard` follows the GPS while the page is in view, moves the dot of
+  `RangeRing` (a drawing, no map is loaded) and asks the server only when the device reads itself inside. Settings draws the same ring.
+- **Computers have no GPS:** the owner marks one while sitting at it (cookie `df-work`, httpOnly; `work_devices` keeps the hash).
+- **Offline** the device judges by its own GPS and covers the page; the outbox waits, no try counted, until it is back inside.
+- **Known limits:** a browser cannot prove a GPS reading is real; Realtime and Storage do not pass the gate; `apps/mobile` does not report a
+  location, so its staff are refused at a property with the lock on.

@@ -1446,3 +1446,16 @@ What it checks and its numbers: [orders-and-till.md](orders-and-till.md), same d
   (rightly) taken for a browser that cannot listen. Speak only after Madz has finished.
 - Speed, old and new version side by side, 24 loads each in turn: first paint 240 → 188 ms, load 294 → 217 ms, layout shift 0 (it was not, until the card's
   height was kept). Restaurant working day 47/49 (11.2 is a wrong test; the last race had no free table). Gates: lint 0/0, typecheck, **1273 tests in 127 files**, build clean.
+
+## Work area and punch (0255/0256, 2026-12-27, local staging only)
+
+- Database over REST, 55 cases: each role × inside, outside, no location, not punched, marked computer, allowed manager; what stays open; who may
+  change it. Speed of a read with the lock off and on: 15.3 ms both.
+- Walk (15): owner sets the place, turns it on; a waiter 3.2 km away, then inside; punch asked, then switched off; location refused; look only; a
+  marked computer with no GPS; the owner 90 km away. Clicks (19): a pasted link, moving the place, a manager's right and its last day, Tamil, a duty
+  begun last night, no internet, the outbox. The ring (4): 3.2 km → 900 m → inside without a tap, and no request on the way. Attendance off altogether (3): no lock, no "not punched in".
+- Screens: five widths, four themes, restaurant, hotel, resort, 44 px.
+- Traps: `WorkGuard` takes a location up to 30 s old, so after moving a faked device wait 32 s; the service worker answers before a routed
+  request, so cut `/api/work/here` by replacing `window.fetch`; `.deck-foot` overflows `main` by 12 px — measure the scroller, not `main`;
+  a `.switch` is 31 px drawn with a 44 px target round it.
+- Not provable here: a real iPhone's permission question. Gates: lint 0/0, typecheck, **1299 tests in 130 files**, build clean.

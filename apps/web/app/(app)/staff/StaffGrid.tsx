@@ -33,8 +33,8 @@ const COLS: { key: Key; label: string; num?: boolean }[] = [
 ];
 const hm = (iso: string) => new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
 
-export function StaffGrid<P extends GridPerson>({ people, everyone, type, me, duty, howOf, phoneOut, onOpen }: {
-  people: P[]; everyone: P[]; type: PropertyType; me: string; duty: Duty[];
+export function StaffGrid<P extends GridPerson>({ attends = true, people, everyone, type, me, duty, howOf, phoneOut, onOpen }: {
+  attends?: boolean; people: P[]; everyone: P[]; type: PropertyType; me: string; duty: Duty[];
   howOf: (p: P) => string | null; phoneOut: (raw: string) => string; onOpen: (p: P) => void;
 }) {
   const [group, setGroup] = useState(false);   // off at first (2026-10-23, the owner); the toggle groups by job
@@ -49,6 +49,7 @@ export function StaffGrid<P extends GridPerson>({ people, everyone, type, me, du
     const d = dutyOf.get(p.id);
     if (d?.in_at && !d.out_at) return { word: `On duty · ${hm(d.in_at)}`, tint: "var(--color-green)", rank: 4 };
     if (d?.in_at && d.out_at) return { word: `Left · ${hm(d.out_at)}`, tint: "var(--color-blue)", rank: 3 };
+    if (!attends) return { word: "—", tint: "var(--color-label-3)", rank: 2 };   // attendance is off at this property
     return { word: "Not in today", tint: "var(--color-label-3)", rank: 2 };
   };
   const by: Record<Key, (a: P, b: P) => number> = {

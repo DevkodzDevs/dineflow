@@ -2128,3 +2128,13 @@ property, no direct write). Definer functions with a pinned `search_path`, each 
 `supply_view` / `supply_reply` are the service role's. Redefined, same signature: `menu_stock`, `_stock_short`, `leak_report`, `po_suggest`,
 `ingredient_prices`, `po_save`, `visitor_gate`. The order is **migrations first, then code**: the old screens do not read the new columns.
 What they do: inventory.md, same date.
+
+## 2026-12-27 — 0255 and 0256: one duty across midnight; the work area
+
+- **0255** `staff_attendance` / `labour_attendance` + `resumed_at`, `earlier_hours`; `_attend` rewritten; `_on_duty(uuid)`; three readers patched in
+  place by text, and the migration stops if any of them no longer reads as expected. [staff-and-labour.md](staff-and-labour.md)
+- **0256** `restaurants.work_lock / work_radius_m / work_punch` (a CHECK keeps a lock from being on with no place); tables `work_presence`,
+  `work_away`, `work_devices`, `work_outside` — RLS on, **no policy and no grant**: functions only. `_request_gate` and `session_bundle` are
+  the 0204 / 0175 text with one question added. Every change of place, lock or radius goes to the audit trail by a trigger, whichever
+  door it came through, and raises an alert while a lock is on. **Apply both before the code**: the screens select `resumed_at`.
+- Cost with no lock anywhere: one look at a partial index. Staging, 60 reads each: 15.5 ms off, 15.4 ms on.
