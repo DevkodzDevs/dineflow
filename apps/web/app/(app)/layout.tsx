@@ -160,7 +160,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {/* food at the pass, brought to whoever takes it out: parcels, and the orders this person took (ReadyDock.tsx) */}
       {open.includes("orders") && (!lock || lock.mode === "work") && <ReadyDock me={s.profile.id} all={["owner", "manager", "supervisor", "supervisor_2"].includes(s.profile.role)} parcels={open.includes("orders") || open.includes("online-orders")} />}
       {/* tables and rooms nobody took in time go to a free cleaner (0158 — AutoAssign.tsx asks once a minute) */}
-      {!shut && <AutoAssign />}
+      {!shut && <AutoAssign pilot={s.features?.includes("live")} />}
       {/* Assist only for whoever may use it (0138), and only while the property has the AI add-on (0175) */}
       {!lock && !shut && assistAllowed(s.profile) && hasFeature(s.features, "ai") && <Assist />}
       {/* a locked device: the guard, the "Locked" pill and its unlock (DisplayLock.tsx); a lock no longer allowed is forgotten */}

@@ -1,6 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { tellOwnerSoon } from "@/lib/ownerAlert";
 
 const bump = () => ["/expenses", "/controls", "/reports", "/tax"].forEach((p) => revalidatePath(p));
 
@@ -11,6 +12,7 @@ export async function addExpense(e: { spent_on: string; category: string; payee:
   const s = await createClient();
   const { data, error } = await s.rpc("expense_add", { p_spent_on: e.spent_on || null, p_category: e.category, p_payee: e.payee || null, p_amount: e.amount, p_gst: e.gst || 0, p_method: e.method, p_ref: e.ref || null, p_note: e.note || null, p_client_id: e.client_id && /^[0-9a-f-]{36}$/i.test(e.client_id) ? e.client_id : null });
   if (error) return { error: error.message };
+  if (e.method === "cash") tellOwnerSoon();   // 0258: cash that left the drawer
   bump(); return { ok: true as const, id: data as string };
 }
 

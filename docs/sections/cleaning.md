@@ -232,3 +232,7 @@ migration. Any property with even one person below the bosses is unchanged: neve
   database; put back → 2 again; *Already clean* → job `done` with the note, T1 Free. Four themes at 412 and the iPad at
   1194, the button 66 px; Orders, Cleaning and Room status open clean as the owner and as a Room Attendant. Live, read-only
   before applying: only the two Mano resorts change (tables 7 → 2, rooms 6 → 4).
+
+## 2026-12-28 — with Live on (0259)
+
+`AutoAssign` asks `autopilot_tick()`, which runs `clean_auto_assign()` unchanged and first. Live shows what was handed out and can take it back. [live.md](live.md)

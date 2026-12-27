@@ -1481,3 +1481,17 @@ What it checks and its numbers: [orders-and-till.md](orders-and-till.md), same d
 - **Traps:** the test properties are `is_listed = false`, so the online link is a 404 until the probe switches it on (and back). Do not run the guest order and the
   kitchen cards on one property at once: the *water* notice of the first lies over the card's button in the second. The call is in `service_calls`.
 - A till link names its table since 3b2614e (`?table=T3`): *Same again* is checked with the name and with the id.
+
+## Live and Owner alert (0258, 0259, 2026-12-28, local staging only)
+
+- Database (24): who may read and write, a job sent once, Undo, a table or room given back, a cancelled booking, limits, one alert per event, claim by the
+  service role only.
+- Screen (18): every table reads as on Orders (14 of 14), Send 0.5 s, Undo, Auto sends the prep for 20 by itself, one request a minute and not two, a tap with
+  no line loses nothing, a waiter is sent away. A dish cancelled with a real tap was claimed for the owner 0.3 s later.
+- Four themes, six widths, both kinds, `/live` and `/security`: 96 views; Tamil and Hindi 24. Tamil words were cut in the kitchen and room tiles: they wrap now.
+- Speed, the version before → this one, side by side: Orders 54 → 56 ms, Kitchen 81 → 71, Billing 84 → 84, New order 86 → 86 (37 runs), sign-in 31 → 32; the
+  pages' script size is the same (Orders 214 KB, Kitchen 217, Billing 192) and so are the requests. With both add-ons on it stays within the run's spread.
+- `/live` opened 15 times: no error; left open 75 s: 7.9 → 9.7 MB and two `autopilot_tick`.
+- **Traps:** a value exported from a `"use client"` file is empty in a server page (the limits looked all off): it lives in `lib/alertLimits.ts`. Copying a
+  worktree's `node_modules` with `cp -P` in Git Bash copies the files, not the links: make junctions with Node. An unread announcement stays over the top of the
+  screen by design and covers the first card's button: close it in the probe. The *cancel* button is `[data-cancel-line]`.

@@ -6,6 +6,7 @@ import { newOrderSchema } from "@dineflow/shared";
 import { z } from "zod/v4";
 import { askJson } from "@/lib/ai";
 import { requireSession, featureOn } from "@/lib/auth";
+import { tellOwnerSoon } from "@/lib/ownerAlert";
 
 const bump = () => ["/orders", "/kitchen", "/billing", "/dashboard", "/inventory"].forEach((p) => revalidatePath(p));
 
@@ -70,12 +71,12 @@ export async function recallKot(kotId: string) {
 /** Through cancel_order (0087): managers and cashiers, with a reason; one audit line; the table freed if nothing else runs on it. */
 export async function cancelOrder(id: string, reason: string) {
   const s = await createClient(); const { error } = await s.rpc("cancel_order", { p_order_id: id, p_reason: reason });
-  if (error) return { error: error.message }; bump(); return { ok: true };
+  if (error) return { error: error.message }; tellOwnerSoon(); bump(); return { ok: true };
 }
 /** One dish off an open order. Anyone while it is pending; once the kitchen has started it, a manager. */
 export async function cancelLine(id: string, reason: string) {
   const s = await createClient(); const { error } = await s.rpc("cancel_line", { p_item_id: id, p_reason: reason });
-  if (error) return { error: error.message }; bump(); return { ok: true };
+  if (error) return { error: error.message }; tellOwnerSoon(); bump(); return { ok: true };
 }
 /** The whole order goes to another table. */
 export async function moveOrder(orderId: string, tableId: string) {

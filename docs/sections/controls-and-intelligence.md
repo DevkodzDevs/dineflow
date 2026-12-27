@@ -163,3 +163,7 @@ pnpm test                 # lib/print/route.test.ts covers station routing (4)
 - The chips leave out what the row already says: the amount when it is the row's amount, a note that is the reason, the type of a
   cash in / out. `charge.add` (0150) is *Charge added* and `bill.refund` *Bill refunded*; an unknown action is spelled out
   ("Foo bar"), never shown raw. shots49: 16 events, 0 raw names, 0 spilling, no sideways scroll at 1920/1440/1194/834/412.
+
+## 2026-12-28 — Owner alert on /security (0258)
+
+With the add-on on, `/security` opens with one slim line, *Owner alert*: what the owner hears about and from how much. [live.md](live.md)

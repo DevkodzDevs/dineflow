@@ -196,3 +196,5 @@ key cut out) — before that the log was silent and a refused `ANTHROPIC_API_KEY
   full. Assist's billing facts and the health check's *bills unpaid > 1 h* read `payments(amount)` and give what is still to pay.
 
 **Web Push (2026-12-17):** `lib/pushEvents.ts` also runs from `app/(auth)/actions.ts` (after a failed sign-in), `api/version` (the Security Guard sweep), `api/webhooks/aggregator/[token]`, `api/ota/sync`, `lib/razorpay.ts` `prepaySettle`, `app/dine/actions.ts` and `app/book/[slug]/actions.ts` — each in `after()`, after the write, never failing it. shell-and-nav.md, *Web Push*.
+
+**Owner alert (2026-12-28):** `/api/version` also runs `sweepOwner()` after the answer (once a minute per server): untold alerts of properties with the add-on on go out by push, else email. [live.md](live.md)

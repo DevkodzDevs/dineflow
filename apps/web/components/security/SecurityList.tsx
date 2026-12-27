@@ -57,7 +57,7 @@ export function SecurityList({ alerts, showProperty = false }: { alerts: Alert[]
                 <div className="mt-1 text-[13px] text-[var(--color-label-2)] break-words">
                   {when(a.at)}{by ? ` · by ${by}` : ""}{showProperty ? ` · ${a.property ?? "Platform"}` : ""}
                 </div>
-                {detailLine(a) && <div className="mt-1 text-[12.5px] text-[var(--color-label-2)] break-words num">{detailLine(a)}</div>}
+                {detailLine(a) && <div className="mt-1 text-[12.5px] text-[var(--color-label-2)] break-words num !whitespace-normal">{detailLine(a)}</div>}
               </div>
             </li>
           );

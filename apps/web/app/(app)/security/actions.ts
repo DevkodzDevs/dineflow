@@ -12,3 +12,10 @@ export async function markAlertsSeen(ids: number[]) {
   revalidatePath("/security"); revalidatePath("/admin/security");
   return { ok: true as const, n: Number(data ?? 0) };
 }
+
+/** Owner alert (0258): what the owner hears about, from how much; null switches a line off. The owner's alone (alert_limits_set checks). */
+export async function saveAlertLimits(p: Record<string, number | null>) {
+  const s = await createClient(); const { error } = await s.rpc("alert_limits_set", { p });
+  if (error) return { error: /check constraint/.test(error.message) ? "That number is not right" : error.message };
+  revalidatePath("/security"); return { ok: true as const };
+}

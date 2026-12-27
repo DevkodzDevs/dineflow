@@ -51,6 +51,7 @@ const MORE: { path: string; name: string; words: RegExp }[] = [
   { path: "/controls", name: "Cash & controls", words: /\b(cash (?:and |& )?controls?|cash ?up)\b/ },
   { path: "/audit", name: "Audit trail", words: /\b(audit trail|audit)\b/ },
   { path: "/frontdesk/night-audit", name: "Night audit", words: /\bnight audit\b|நைட் ஆடிட்/ },
+  { path: "/live", name: "Live", words: /\blive (?:page|screen|board|view|floor)\b|\bopen live\b/ },
   { path: "/security", name: "Security", words: /\bsecurity\b/ },
   { path: "/chain", name: "Outlets", words: /\b(outlets|branches)\b/ },
   { path: "/payroll", name: "Payroll", words: /\b(payroll|salary|sambalam)\b|சம்பளம்/ },

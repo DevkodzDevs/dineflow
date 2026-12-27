@@ -1,4 +1,4 @@
-import { ShieldAlert, Plug, Armchair, HeartHandshake, Landmark, LayoutDashboard, ClipboardList, Flame, Receipt, UtensilsCrossed, Boxes, BarChart3, Users, Settings, BedDouble, ConciergeBell, Sparkles, Contact, Waves, ScanLine, FileText, HardHat, Bike, Radio, Sun, Users2, BadgeCheck, CalendarCheck, Activity, BrainCircuit, Wallet, ScrollText, IndianRupee, ListChecks, Store, HandCoins, SprayCan, ListTodo, ClipboardCheck, QrCode, Tv, MessagesSquare, MessageCircle, UserRoundCog, LifeBuoy, MonitorSmartphone, FolderOpen, Wine, Gamepad2, type LucideIcon } from "lucide-react";
+import { ShieldAlert, Plug, Armchair, HeartHandshake, Landmark, LayoutDashboard, ClipboardList, Flame, Receipt, UtensilsCrossed, Boxes, BarChart3, Users, Settings, BedDouble, ConciergeBell, Sparkles, Contact, Waves, ScanLine, FileText, HardHat, Bike, Radio, Sun, Users2, BadgeCheck, CalendarCheck, Activity, BrainCircuit, Wallet, ScrollText, IndianRupee, ListChecks, Store, HandCoins, SprayCan, ListTodo, ClipboardCheck, QrCode, Tv, MessagesSquare, MessageCircle, UserRoundCog, LifeBuoy, MonitorSmartphone, FolderOpen, Wine, Gamepad2, Radar, type LucideIcon } from "lucide-react";
 import { positionByKey, featureByKey, hasFeature, type Role } from "@dineflow/shared";
 
 /** A menu row. `key` names it (React, the phone bar's pins); `mod` is the module whose tick opens it when that is
@@ -83,6 +83,8 @@ const CLEANERS = ["service", "housekeeping"];
 /** The teams that work the bar (0222): the floor (Restaurant & bar service), the stores that buy for it, accounts, and management. */
 const BAR_TEAMS = ["service", "stores", "finance", "management"];
 const FRESH: Fresh[] = [
+  // 0259 (Live, 2026-12-28): the whole property in one picture — an add-on, off until Master control switches it on
+  { key: "live", href: "/live", label: "Live", Icon: Radar, roles: ["owner", "manager"] },
   { key: "intelligence", href: "/intelligence", label: "Intelligence", Icon: BrainCircuit, roles: ["owner", "manager"] },
   { key: "controls", href: "/controls", label: "Cash & controls", Icon: Wallet, roles: ["owner", "manager", "supervisor", "cashier"], depts: MONEY },
   { key: "audit", href: "/audit", label: "Audit trail", Icon: ScrollText, roles: ["owner", "manager"] },
@@ -157,7 +159,7 @@ export const myDayFor = (role: Role): Section | null => (role === "owner" || rol
  * `ITEMS`' own order is untouched — the phone bar fills from it.
  */
 export const MENU_GROUPS: { title: string | null; keys: string[] }[] = [
-  { title: null, keys: ["dashboard", "tomorrow", "scan", "table-qr", "room-qr"] },
+  { title: null, keys: ["dashboard", "live", "tomorrow", "scan", "table-qr", "room-qr"] },
   { title: "Rooms & stays", keys: ["frontdesk", "rooms", "housekeeping", "guests", "facilities"] },
   { title: "Guests & tables", keys: ["tables", "reservations", "pulse", "pulse-qr", "customers"] },
   { title: "Orders & kitchen", keys: ["orders", "online-orders", "kitchen", "order-board", "bar", "billing"] },

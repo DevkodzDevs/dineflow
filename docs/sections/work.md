@@ -167,3 +167,8 @@ Housekeeping `supervisor_2` — `_clean_fits`), and **still signs rooms off** (`
 - `WorkClient`: **New job** (`[data-new-job]`) shows only for `boss` (`can_assign`); the local `BOSS` list is gone — `isBoss`
   (the department filter's default and Today by person) reads `CLEAN_BOSSES`. A worker opens on their department's chip with
   I'll take it only. `job_add` itself still lets anyone raise a job (no screen offers it to a worker now).
+
+## 2026-12-28 — jobs the app raises (0259)
+
+`jobs.source = 'auto'`: a party's prep, its table, a room before check-in — sent from Live by a person or, on Auto, by the app (`created_by` null). They
+route, are taken and finished like any other job. [live.md](live.md)

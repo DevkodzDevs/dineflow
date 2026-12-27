@@ -2147,3 +2147,11 @@ What they do: inventory.md, same date.
   off (+3 ms). They are SECURITY DEFINER so the property is asked for once, not once per table; every read is held to that id. Inside the database, off / on:
   floor 0.24 / 0.57 ms, board 0.29 / 0.82 ms.
 - Additive: the old screens ignore `next`, so the migration goes first.
+
+## 2026-12-28 — 0258 owner alert, 0259 Live
+
+- 0258: `alert_limits` (read by the owner and managers; written only by `alert_limits_set`, the owner), `security_alerts.told_at`, the trigger
+  `zz_owner_alert` on `audit_events` (only the seven actions it watches), `owner_alerts_claim(rid)` — service role alone.
+- 0259: `autopilot` and `day_shape` (no grants: only the functions touch them), `jobs.ref` (unique per property) and source `auto`,
+  `_job_who()` re-created (one line), `live_board`, `ready_send`, `live_undo`, `autopilot_set`, `autopilot_tick`. **The next change to `_job_who` starts from 0259.**
+- [live.md](live.md)

@@ -446,6 +446,27 @@ async function send(to: string, mail: CodeMail, unconfigured?: string): Promise<
     };
   }
 
+  return post(to, subject, text, html);
+}
+
+/** The owner alert (0258): what happened, in plain lines, and one link. Not a code — nothing to type, nothing secret in it. */
+export async function sendNotice(to: string, n: { subject: string; heading: string; lines: [string, string][]; property: string; path: string }): Promise<SendResult> {
+  if (!emailConfigured()) return { ok: false, error: "Email is off" };
+  const url = `${SITE()}${n.path}`; const why = `You get this because Owner alert is on for ${n.property}. Change what it tells you on the Security page.`;
+  const text = [n.heading, n.property, "", ...n.lines.flatMap(([a, b]) => [a, b, ""]), `Open: ${url}`, "", why, "", "— DineFlow"].join("\n");
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(n.subject)}</title></head>
+<body style="margin:0;padding:0;background:#edf2ee"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" style="padding:28px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:480px;background:#ffffff;border:1px solid #dfe8e2;border-radius:20px;font-family:${FONT};color:#0f1a14"><tr><td style="padding:26px 24px">
+<div style="font-size:13px;font-weight:700;color:#4b5a52">${esc(n.property)}</div>
+<h1 style="margin:4px 0 14px;font-size:22px;line-height:1.25">${esc(n.heading)}</h1>
+${n.lines.map(([a, b]) => `<div style="padding:12px 0;border-top:1px solid #e6eee9"><div style="font-size:17px;font-weight:700;line-height:1.35">${esc(a)}</div><div style="margin-top:3px;font-size:14px;color:#4b5a52">${esc(b)}</div></div>`).join("\n")}
+<a href="${esc(url)}" style="display:inline-block;margin-top:16px;padding:13px 22px;border-radius:12px;background:#0b4a35;color:#ffffff;font-size:15px;font-weight:700;text-decoration:none">Open Security</a>
+</td></tr></table><p style="max-width:440px;margin:16px auto 0;font:12.5px/1.5 ${FONT};color:#66756d">${esc(why)}</p></td></tr></table></body></html>`;
+  return post(to, n.subject.replace(/[\r\n]+/g, " "), text, html);
+}
+
+/** Out by whichever way is set up (emailVia). */
+async function post(to: string, subject: string, text: string, html: string): Promise<SendResult> {
   if (emailVia() === "gmail") return sendGmail(to, subject, text, html);
 
   try {

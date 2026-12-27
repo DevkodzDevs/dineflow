@@ -6,6 +6,7 @@ import { z } from "zod";
 import { requireSession, featureOn } from "@/lib/auth";
 import { queueWhatsApp, publicBase } from "@/lib/whatsapp";
 import { waDate, firstName } from "@/lib/wa";
+import { tellOwnerSoon } from "@/lib/ownerAlert";
 
 const bump = () => ["/billing", "/orders", "/reports", "/dashboard"].forEach((p) => revalidatePath(p));
 
@@ -44,7 +45,7 @@ export async function generateBill(orderId: string, discountPct: number, discoun
     ...(serviceCharge === undefined ? {} : { p_service_charge: serviceCharge }),
   });
   if (error) return { error: error.message };
-  if (discountPct > 0 || discountAmount > 0 || guest?.coupon) await alertOwner(s, "discount", data as string);   // 0177: over the owner's line only
+  if (discountPct > 0 || discountAmount > 0 || guest?.coupon) { await alertOwner(s, "discount", data as string); tellOwnerSoon(); }   // 0177: over the owner's line only; 0258: the owner alert
   bump(); revalidatePath("/customers"); return { ok: true, billId: data as string };
 }
 export type Customer = { id: string; name: string | null; phone: string; visits: number; total_spend: number; points: number; last_visit_at: string | null; tags: string[]; notes: string | null; point_value: number; min_redeem: number; loyalty: boolean };
@@ -64,7 +65,7 @@ export async function checkCoupon(code: string, subtotal: number) {
 export async function voidBill(billId: string, reason: string) {
   const s = await createClient(); const { error } = await s.rpc("void_bill", { p_bill_id: billId, p_reason: reason });
   if (error) return { error: error.message };
-  await alertOwner(s, "void", billId, reason);   // 0177: every void, to the owner's brief number
+  await alertOwner(s, "void", billId, reason); tellOwnerSoon();   // 0177: every void, to the owner's brief number; 0258: the owner alert
   bump(); revalidatePath("/controls"); revalidatePath("/audit"); return { ok: true };
 }
 /** A refund on a paid bill (0146 issue_credit_note): a numbered credit note, its GST in proportion, cash refunds counted
@@ -73,6 +74,7 @@ export async function issueCreditNote(billId: string, amount: number, reason: st
   const s = await createClient();
   const { data, error } = await s.rpc("issue_credit_note", { p_bill_id: billId, p_amount: amount, p_reason: reason, p_method: method });
   if (error) return { error: error.message };
+  tellOwnerSoon();   // 0258
   bump(); revalidatePath("/controls"); revalidatePath("/audit"); revalidatePath("/tax"); revalidatePath("/invoices");
   return { ok: true as const, note: data as { id: string; cn_no: number; amount: number; cgst: number; sgst: number } };
 }
@@ -185,6 +187,7 @@ export async function shiftClose(countedCash: number, float: number, note: strin
   const { data, error } = await s.rpc("shift_close", { p_counted_cash: countedCash, p_float: float, p_note: note || null });
   if (error) return { error: error.message };
   const v = data as { id: string; variance: number; summary: string };
+  if (Number(v.variance ?? 0) < 0) tellOwnerSoon();   // 0258: the drawer is short
   // keeps the Reports day-close in step; the counted and expected cash ride along for the owner's WhatsApp (0177)
   await closeDay(date, note, { counted: countedCash, expected: countedCash - float - Number(v.variance ?? 0) });
   revalidatePath("/billing"); return { ok: true as const, ...(data as { id: string; variance: number; summary: string }) };

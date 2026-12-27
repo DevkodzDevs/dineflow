@@ -65,6 +65,9 @@ export const FEATURES: Feature[] = [
   // 0233 (Staff corner, 2026-12-17): a team scoreboard, short break games and music for every staff login. Off by default — the owner
   // switches it on per property in Master control. default_features() is untouched.
   { key: "corner", label: "Staff corner", hint: "Scoreboard, break games and music for the team", group: "Team screens", kind: "screen", on: false },
+  // 0259 (Live, 2026-12-28): every table, room and the kitchen in one picture, what to get ready and when, today's estimate, what will
+  // run out, and the small jobs the app gives out by itself. The owner's and managers'. Off by default; default_features() is untouched.
+  { key: "live", label: "Live", hint: "The whole property in one picture, what to get ready, today's estimate, and small jobs the app gives out itself", group: "Insight screens", kind: "screen", on: false },
   { key: "night-audit", label: "Night audit", hint: "The rooms side's daily close", group: "Hotel screens", kind: "screen", on: true, types: ["hotel", "resort"] },
   // ── pieces inside a screen ────────────────────────────────────────────────────────────────────────────────────────
   { key: "promise", label: "On-time promise", hint: "A fee the guest chooses; the food is free if late. On the till, the bill and the invoice", group: "Till & paper", kind: "feature", on: true },
@@ -86,6 +89,8 @@ export const FEATURES: Feature[] = [
   // wind, cold, snow and a clear night, and the cards catch the rain or the snow — for a short while, then it eases off. Needs the pet robot.
   { key: "pet-weather", label: "Weather on the robot", hint: "The robot dresses for the real weather outside, and rain or snow falls on the screen for a minute. Needs Pet robot and the property's location", group: "Extras", kind: "feature", on: false },
   // 0257 (2026-12-27, the owner: "one card for each job that says what to do now"): off by default, switched on per property.
+  // 0258 (2026-12-28, the owner: "money must not go anywhere while I am not in the shop"): off by default, switched on per property.
+  { key: "owner-alert", label: "Owner alert", hint: "A cancelled bill, a discount, a refund or a short drawer goes to the owner's phone or email at once", group: "Extras", kind: "feature", on: false },
   { key: "waiter-card", label: "Waiter card", hint: "Orders: the next thing to do at the tables. Till: Same again, and a guest's usual dishes", group: "Extras", kind: "feature", on: false },
   { key: "kitchen-card", label: "Kitchen card", hint: "Kitchen: what to cook together and what to start first. Learns this kitchen's own cooking times", group: "Extras", kind: "feature", on: false },
 ];
@@ -112,7 +117,7 @@ export const hasFeature = (features: readonly string[] | null | undefined, key: 
 export const FEATURE_ROUTES: Record<string, string> = {
   intelligence: "intelligence", controls: "controls", audit: "audit", chain: "chain", payroll: "payroll", expenses: "expenses",
   tasks: "tasks", "work-records": "work-records", voice: "voice", chat: "chat", cleaning: "cleaning", tables: "tables", lock: "lock", files: "files",
-  connections: "connections", "frontdesk/night-audit": "night-audit", "settings/signage": "signage", bar: "bar", corner: "corner",
+  connections: "connections", "frontdesk/night-audit": "night-audit", "settings/signage": "signage", bar: "bar", corner: "corner", live: "live",
 };
 /** The add-on a path needs, if any: the longest listed prefix wins ("/frontdesk/night-audit" before "/frontdesk"). */
 export function featureForPath(path: string): string | null {

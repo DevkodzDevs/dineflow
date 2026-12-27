@@ -804,3 +804,7 @@ No migration: the backup is a `manual` one with a fixed label.
 ## 2026-12-27 — add-ons Waiter card and Kitchen card (0257)
 `waiter-card` and `kitchen-card` (packages/shared/src/features.ts, Extras): off everywhere, not in `default_features()`, switched per property like the others.
 `_card_on()` reads the property's list, else its plan's. What they do: orders-and-till.md, kitchen.md.
+
+## 2026-12-28 — add-ons Live and Owner alert (0258, 0259)
+
+`live` (a screen, Insight screens) and `owner-alert` (Extras), both off by default; `default_features()` is untouched. [live.md](live.md)
