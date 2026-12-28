@@ -12,7 +12,7 @@ import { FlatCompat } from "@eslint/eslintrc";
 const compat = new FlatCompat({ baseDirectory: dirname(fileURLToPath(import.meta.url)) });
 
 const config = [
-  { ignores: [".next/**", ".next*/**",   /* every private build folder (.next-dev*, .next-build*, .next-sweep*…) — generated */ "node_modules/**", "public/sw.js", "next-env.d.ts", "*.tsbuildinfo"] },
+  { ignores: [".next/**", ".next*/**",   /* every private build folder (.next-dev*, .next-build*, .next-sweep*…) — generated */ "node_modules/**", "public/sw.js", "public/site7/**", /* the cinematic website look: built and minified files (website.md) */ "next-env.d.ts", "*.tsbuildinfo"] },
   ...compat.extends("next/core-web-vitals", "next/typescript"),
   {
     rules: {

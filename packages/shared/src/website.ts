@@ -271,8 +271,10 @@ export type WebsiteOptions = {
   offer_popup?: boolean;
   /** count opens and button taps — how many, never who */
   stats?: boolean;
-  /** the page's look: night (as built), calm (no curtain, bands or cursor ring — the quietest and lightest), day (paper throughout) */
-  look?: "night" | "calm" | "day";
+  /** the page's look: night (as built), calm (no curtain, bands or cursor ring — the quietest and lightest), day (paper throughout),
+   *  cinema (2026-12-28: a scroll film told with the property's own dishes — one of seven designs picked from the cuisines and
+   *  the menu), or `cinema-<design>` for one the owner chose */
+  look?: "night" | "calm" | "day" | "cinema" | `cinema-${CinemaDesign}`;
   /** a short silent film behind the first screen, on wide screens only (a file in the property's own folder) */
   video_url?: string;
   /** up to three Instagram posts or reels, each loaded only when it is tapped */
@@ -289,17 +291,35 @@ export const WEBSITE_EXTRAS: { key: WebsiteExtraKey; label: string; hint: string
   { key: "banner", label: "Announcement", hint: "One line on top, till a date", kind: "text" },
   { key: "offer_popup", label: "Offer pop-up", hint: "Your first offer, once a visit", kind: "switch" },
   { key: "stats", label: "Visitor count", hint: "Opens and taps — no tracking", kind: "switch" },
-  { key: "look", label: "Look", hint: "Night, calm or day", kind: "text" },
+  { key: "look", label: "Look", hint: "Night, calm, day or cinematic", kind: "text" },
   { key: "lang", label: "Tamil / Hindi", hint: "A language button on the page", kind: "text" },
   { key: "video", label: "First-screen video", hint: "Short, silent; wide screens only", kind: "text" },
   { key: "insta", label: "Instagram posts", hint: "Up to three; loaded on a tap", kind: "text" },
   { key: "model", label: "A dish in 3D", hint: "A .glb file; loaded on a tap", kind: "text" },
 ];
-export const WEBSITE_LOOKS: { key: NonNullable<WebsiteOptions["look"]>; label: string; hint: string }[] = [
+export const WEBSITE_LOOKS: { key: "night" | "calm" | "day" | "cinema"; label: string; hint: string }[] = [
   { key: "night", label: "Night", hint: "Dark room, full motion" },
   { key: "calm", label: "Calm", hint: "Dark, quiet, lightest" },
   { key: "day", label: "Day", hint: "Warm paper throughout" },
+  { key: "cinema", label: "Cinematic", hint: "A scroll film of your own dishes" },
 ];
+/** The seven designs of the cinematic look (public/site7) and what each suits; "auto" lets the page pick from the cuisines and menu. */
+export const CINEMA_DESIGNS = [
+  { key: "agni", label: "Agni", fits: "South Indian, meals, biryani" },
+  { key: "rosso", label: "Rosso", fits: "Italian, pizza, pasta" },
+  { key: "current", label: "Current", fits: "Chinese, noodles, Asian" },
+  { key: "ember", label: "Ember", fits: "Grill, tandoor, North Indian" },
+  { key: "char", label: "Char", fits: "Arabian, shawarma, burgers" },
+  { key: "berry", label: "Berry", fits: "Ice cream, desserts, shakes" },
+  { key: "melt", label: "Melt", fits: "Café, coffee, bakery" },
+] as const;
+export type CinemaDesign = (typeof CINEMA_DESIGNS)[number]["key"];
+/** "cinema" → "auto", "cinema-rosso" → "rosso", anything else → null (not the cinematic look). */
+export const cinemaDesign = (look: string | null | undefined): CinemaDesign | "auto" | null => {
+  if (look === "cinema") return "auto";
+  const m = typeof look === "string" ? /^cinema-([a-z]+)$/.exec(look) : null;
+  return m && CINEMA_DESIGNS.some((d) => d.key === m[1]) ? (m[1] as CinemaDesign) : null;
+};
 
 /** A file in a property's own folder of the `site` bucket (0185 `_site_file` says the same): our storage path, a plain name, one of these endings. */
 export const isSiteFile = (u: string | null | undefined, ext: string): u is string =>
@@ -333,6 +353,7 @@ export function websiteOptions(raw: { review_url?: string | null; enquiry?: bool
     if (until) { if (/^\d{4}-\d{2}-\d{2}$/.test(until) && !Number.isNaN(Date.parse(`${until}T00:00:00Z`))) options.banner_until = until; else errors.banner = "Pick the last day from the calendar"; }
   }
   if (raw.look === "calm" || raw.look === "day") options.look = raw.look;
+  else if (cinemaDesign(raw.look)) options.look = raw.look as WebsiteOptions["look"];
   if (raw.lang_ta) options.lang_ta = true;
   if (raw.lang_hi) options.lang_hi = true;
   const video = (raw.video_url ?? "").trim();
@@ -347,7 +368,7 @@ export function websiteOptions(raw: { review_url?: string | null; enquiry?: bool
   return { options, errors };
 }
 /** How many extras are on — for the card's line. */
-export const websiteExtrasOn = (o: WebsiteOptions | null | undefined): number => !o ? 0 : [isReviewUrl(o.review_url), !!o.enquiry, !!o.banner_text, !!o.offer_popup, !!o.stats, o.look === "calm" || o.look === "day", !!o.video_url, !!o.insta_1, !!o.model_url, !!(o.lang_ta || o.lang_hi)].filter(Boolean).length;
+export const websiteExtrasOn = (o: WebsiteOptions | null | undefined): number => !o ? 0 : [isReviewUrl(o.review_url), !!o.enquiry, !!o.banner_text, !!o.offer_popup, !!o.stats, o.look === "calm" || o.look === "day" || !!cinemaDesign(o.look), !!o.video_url, !!o.insta_1, !!o.model_url, !!(o.lang_ta || o.lang_hi)].filter(Boolean).length;
 
 /** What `website_stats()` answers: the last `days` days, by kind of thing done, and the opens day by day. */
 export type WebsiteStats = { days: number; total: Partial<Record<string, number>>; views: { day: string; n: number }[] };

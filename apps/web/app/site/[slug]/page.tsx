@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 import { site, origin } from "./data";
 import { siteMeta, siteHome } from "./meta";
 import { SiteView } from "./SiteView";
+import { CinemaView } from "./CinemaView";
+import { siteCinema } from "@/lib/website";
 import { siteLang } from "@/lib/siteWords";
 
 /**
@@ -30,6 +32,9 @@ export async function generateMetadata({ params, searchParams }: Props) {
 export default async function SitePage({ params, searchParams }: Props) {
   const { slug } = await params; const d = await site(slug);
   if (!d) notFound();
+  /* the cinematic look (2026-12-28): a whole other page, chosen in Settings → Website → Look */
+  const cinema = siteCinema(d);
+  if (cinema) return <CinemaView d={d} url={siteHome(d, await origin())} design={cinema} />;
   /* ?lang=ta / ?lang=hi — only a language this client switched on; anything else is English */
   return <SiteView d={d} url={siteHome(d, await origin())} lang={siteLang((await searchParams).lang, d.options)} />;
 }

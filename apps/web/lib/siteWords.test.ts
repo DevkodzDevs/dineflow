@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { instaEmbed, isSiteFile, websiteOptions, websiteExtrasOn } from "@dineflow/shared";
+import { instaEmbed, isSiteFile, websiteOptions, websiteExtrasOn, cinemaDesign, CINEMA_DESIGNS, WEBSITE_LOOKS } from "@dineflow/shared";
 import { siteT, sitePair, clientWords, siteLang, siteLangs, faqIn, sagaIn } from "./siteWords";
-import { siteFaq, siteLook, siteVideo, siteInsta, siteModel, roomPhotos, type SiteData } from "./website";
+import { siteFaq, siteLook, siteCinema, siteVideo, siteInsta, siteModel, roomPhotos, type SiteData } from "./website";
 
 const site = (over: Partial<SiteData> = {}): SiteData => ({
   slug: "anjappar", name: "Anjappar", type: "restaurant", demo: false, tagline: null, headline: null, about: null, logo_url: null, cuisines: ["Chettinad"], price_for_two: 600, rating: 4.4, rating_count: 20,
@@ -78,6 +78,17 @@ describe("more extras: the look, a film, Instagram, a dish in 3D, room photos", 
     const bad = websiteOptions({ video_url: "https://youtube.com/watch?v=1", insta: ["https://www.instagram.com/anjappar/"], model_url: "https://evil.test/m.glb" });
     expect(bad.options).toEqual({}); expect(Object.keys(bad.errors).sort()).toEqual(["insta", "model", "video"]);
     expect(siteLook(site())).toBe("night"); expect(siteLook(site({ options: { look: "calm" } }))).toBe("calm"); expect(siteLook(site({ options: { look: "neon" as "calm" } }))).toBe("night");
+  });
+
+  it("the cinematic look: auto or one of the seven designs; anything else is the usual page", () => {
+    expect(CINEMA_DESIGNS.map((c) => c.key)).toEqual(["agni", "rosso", "current", "ember", "char", "berry", "melt"]);
+    expect(WEBSITE_LOOKS.map((l) => l.key)).toEqual(["night", "calm", "day", "cinema"]);
+    expect(cinemaDesign("cinema")).toBe("auto"); expect(cinemaDesign("cinema-rosso")).toBe("rosso");
+    for (const bad of ["cinema-", "cinema-neon", "cinema-Rosso", "xcinema-agni", "cinema-agni ", "night", "", null, undefined]) expect(cinemaDesign(bad)).toBeNull();
+    expect(websiteOptions({ look: "cinema" }).options).toEqual({ look: "cinema" }); expect(websiteOptions({ look: "cinema-melt" }).options).toEqual({ look: "cinema-melt" });
+    expect(websiteOptions({ look: "cinema-neon" }).options).toEqual({}); expect(websiteExtrasOn({ look: "cinema-char" })).toBe(1);
+    expect(siteCinema(site())).toBeNull(); expect(siteCinema(site({ options: { look: "cinema" } }))).toBe("auto"); expect(siteCinema(site({ options: { look: "cinema-berry" } }))).toBe("berry");
+    expect(siteLook(site({ options: { look: "cinema-berry" } }))).toBe("night");
   });
 
   it("a room's own photos are https only, six at most", () => {

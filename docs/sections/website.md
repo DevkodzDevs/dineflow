@@ -441,6 +441,36 @@ links, buttons, prices and the checklist's sections are untouched. `SiteView.tsx
 - Verified with a temporary fixture page (no database) at five widths × three looks × three kinds, then on throwaway sandboxes; see the
   task report. The fixture is not committed.
 
+### Twelfth pass, 2026-12-28 — the cinematic look (a choice, not the default)
+
+The owner: the designs must not be fixed pictures — each property's site mixes the design with **its own dishes**; no lag, no cut
+photos, a proper ending. Seven scroll films were made and checked as an artifact first, then brought in as a **fourth look,
+"Cinematic"** (Settings → Website → Look; plan feature `look`, so premium / elite). The usual page stays the default and is untouched.
+
+- **Stored as `options.look`**: `"cinema"` (Auto — the design is picked from the cuisines, name and dishes) or `"cinema-<design>"`
+  (`agni` South Indian · `rosso` Italian · `current` Chinese · `ember` grill/tandoor · `char` Arabian/shawarma · `berry` ice cream ·
+  `melt` café). `CINEMA_DESIGNS` / `cinemaDesign()` in `packages/shared/src/website.ts`; `websiteOptions` keeps only those values.
+  **No migration**: 0185's `_website_options` already keeps any such string. `siteLook()` still answers `night` for them.
+- **Page**: `page.tsx` asks `siteCinema(d)` (lib/website.ts) and, when set, draws `CinemaView` instead of `SiteView` — the same
+  `website_public` data, the same head (meta.ts) and JSON-LD; one `<link>` to `/site7/site7.css`, the static body (`cinemaMarkup.ts`,
+  generated) and `CinemaBoot`, which after paint sets `window.DATA` / `window.LIVE` and loads `public/site7/` scripts one after another
+  (GSAP 3.13 + ScrollTrigger — Standard "no charge" licence, notices kept; Lenis 1.3.4 — MIT; then `designs.js`, `stages.js`, `app.js`).
+  Nothing is added to the app's own screens (build: Orders 214 KB, Kitchen 217, Billing 192, New order 239, login 190, shared 104 — as before).
+- **Doors**: `LIVE.order` → `/dine/<slug>?tab=order`, `LIVE.reserve` → `?tab=book`, `LIVE.book` → `/book/<slug>`, each only when the
+  property takes it (`d.can`); otherwise "Book a table" scrolls to Visit and room buttons are removed. The demo's floor plan, bag and
+  design switcher are not drawn (`body.c7-live`).
+- **Not on this look**: Tamil / Hindi, the banner and offer pop-up, the film, Instagram, the 3-D dish, the enquiry form. The Settings
+  chips say so. The page is drawn by script; search engines get the head and the JSON-LD.
+- **The files are built, not edited.** Sources and the build script are kept outside the repo
+  (`Documents\DineFlow\Website\site5-wip-2026-12-28`, `build-site7.cjs <out>`); it writes `site7.css`, the three scripts, `img/`,
+  `vendor/` and `markup.html` (→ `cinemaMarkup.ts`). `public/site7/**` is in ESLint's ignore list.
+- Things that broke on the way (keep them fixed in the build script): `app.js` is one `{ … }` block — live code must go **inside** it;
+  `.live` is already a class in the designs (the "open now" pill), so the body class is `c7-live`; the scripts arrive after `load`, so
+  the footer's `load` listener also runs when `document.readyState` is already `complete`; the scripts cannot run twice, so coming back
+  inside the app reloads the page; the site layout's paper wrapper and the app's body type are neutralised by `:has(.c7)` rules.
+- Checked locally on the live Mano data (read only, a dev-only switch that is not committed): 8 (Auto + 7) × 5 widths = 40/40 with no
+  page or console errors, no sideways overflow, "Order online" → `/dine/mano?tab=order`; the usual `/site/mano` loads no `site7` file.
+
 ## Before you edit
 
 - **A new fixed line on the page goes through `t("…")` (server) or `w("…")` (a client piece) and gets an entry in

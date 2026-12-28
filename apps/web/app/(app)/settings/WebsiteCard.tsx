@@ -3,7 +3,7 @@ import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { Globe, Check, Copy, ExternalLink, Pencil, Lock, AlertTriangle, ArrowUpRight, UtensilsCrossed, Building2, TreePalm, Sparkles, Megaphone, CircleDashed, Search, Eye, Crown } from "lucide-react";
 import { Button, Card, Sheet, Switch, cn } from "@/components/ui";
-import { websiteChecklist, websitePath, websiteReach, websitePosts, websiteExtrasOn, isReviewUrl, websiteCan, websitePlanWith, websitePlanLabel, websitePlanPrice, WEBSITE_KIND, WEBSITE_EXTRAS, WEBSITE_LOOKS, WEBSITE_PLAN_FEATURES, WEBSITE_PLAN_ALWAYS, type WebsitePlanFeature, WEBSITE_LINK, WEBSITE_LINK_KEYS, WEBSITE_REACH_GROUP, type WebsiteSetup, type WebsiteCheck, type WebsiteSectionKey, type WebsiteLinkKey, type WebsiteLinks, type WebsiteReachItem, type WebsiteOptions, type WebsiteStats } from "@dineflow/shared";
+import { websiteChecklist, websitePath, websiteReach, websitePosts, websiteExtrasOn, isReviewUrl, websiteCan, websitePlanWith, websitePlanLabel, websitePlanPrice, WEBSITE_KIND, WEBSITE_EXTRAS, WEBSITE_LOOKS, CINEMA_DESIGNS, cinemaDesign, WEBSITE_PLAN_FEATURES, WEBSITE_PLAN_ALWAYS, type WebsitePlanFeature, WEBSITE_LINK, WEBSITE_LINK_KEYS, WEBSITE_REACH_GROUP, type WebsiteSetup, type WebsiteCheck, type WebsiteSectionKey, type WebsiteLinkKey, type WebsiteLinks, type WebsiteReachItem, type WebsiteOptions, type WebsiteStats } from "@dineflow/shared";
 import { QR } from "@/components/QR";
 import { copyText } from "@/lib/clipboard";
 import { saveWebsite } from "./actions";
@@ -30,6 +30,8 @@ const STAT: [string, string, string][] = [["view", "open", "opens"], ["order", "
 
 const KIND_ICON = { restaurant: UtensilsCrossed, hotel: Building2, resort: TreePalm } as const;
 const HEADLINE_HINT = { restaurant: "Wood-fired dosas since 1998", hotel: "A quiet stay in the heart of the city", resort: "Wake up to the sea" } as const;
+/** The line under the cinematic designs: what the chosen one suits, or how "Auto" picks. */
+const c7Fits = (look: string): string => { const k = cinemaDesign(look); const c = CINEMA_DESIGNS.find((x) => x.key === k); return c ? `${c.label} suits ${c.fits}.` : "Auto picks the design from your cuisine and dishes; you can name one instead."; };
 
 export function WebsiteCard({ setup, available, base, owner, stats = null }: WebsiteProps & { owner: boolean }) {
   /* what was just saved here, so the card is right the moment the dialog closes */
@@ -350,14 +352,29 @@ function WebsiteDialog({ open, onClose, setup, base, onSaved }: { open: boolean;
                 {!can("look") ? <Locked feature="look" setup={setup} /> : (
                 <div data-website-extra="look">
                   <div className="text-[14px] font-semibold" id="ws-look">Look</div>
-                  <div className="mt-1.5 grid grid-cols-3 gap-2" role="radiogroup" aria-labelledby="ws-look">
-                    {WEBSITE_LOOKS.map((l) => (
-                      <button key={l.key} type="button" role="radio" aria-checked={extras.look === l.key} onClick={() => setExtras((x) => ({ ...x, look: l.key }))} data-website-look={l.key}
-                        className={cn("min-h-[60px] rounded-2xl border-2 px-3 py-2 text-left transition-colors", extras.look === l.key ? "border-[var(--color-tint)] bg-[var(--color-fill)]" : "border-[var(--color-separator)]")}>
+                  <div className="mt-1.5 grid grid-cols-2 sm:grid-cols-4 gap-2" role="radiogroup" aria-labelledby="ws-look">
+                    {WEBSITE_LOOKS.map((l) => { const on = l.key === "cinema" ? !!cinemaDesign(extras.look) : extras.look === l.key; return (
+                      <button key={l.key} type="button" role="radio" aria-checked={on} onClick={() => setExtras((x) => ({ ...x, look: l.key === "cinema" && cinemaDesign(x.look) ? x.look : l.key }))} data-website-look={l.key}
+                        className={cn("min-h-[60px] min-w-0 rounded-2xl border-2 px-3 py-2 text-left transition-colors", on ? "border-[var(--color-tint)] bg-[var(--color-fill)]" : "border-[var(--color-separator)]")}>
                         <span className="block text-[14.5px] font-bold">{l.label}</span><span className="block text-[11.5px] text-steel leading-tight mt-0.5">{l.hint}</span>
                       </button>
-                    ))}
+                    ); })}
                   </div>
+                  {/* the cinematic look: one of seven films, by the cuisine unless the owner names one (2026-12-28) */}
+                  {cinemaDesign(extras.look) && (
+                    <div className="mt-2" data-website-cinema>
+                      <div className="text-[12.5px] text-steel" id="ws-cinema">Design — your own dishes and photos fill it in. Languages, the offer pop-up, the film and the 3-D dish stay on the other looks.</div>
+                      <div className="mt-1.5 flex flex-wrap gap-2" role="radiogroup" aria-labelledby="ws-cinema">
+                        {[{ key: "cinema", label: "Auto", fits: "Picked from your cuisine" }, ...CINEMA_DESIGNS.map((c) => ({ key: `cinema-${c.key}`, label: c.label, fits: c.fits }))].map((c) => (
+                          <button key={c.key} type="button" role="radio" aria-checked={extras.look === c.key} title={c.fits} onClick={() => setExtras((x) => ({ ...x, look: c.key }))} data-website-cinema-design={c.key}
+                            className={cn("min-h-[44px] rounded-full border-2 px-3.5 text-[13.5px] font-semibold transition-colors", extras.look === c.key ? "border-[var(--color-tint)] bg-[var(--color-fill)]" : "border-[var(--color-separator)]")}>
+                            {c.label}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="mt-1 text-[11.5px] text-steel">{c7Fits(extras.look)}</div>
+                    </div>
+                  )}
                 </div>)}
                 {!can("lang") ? <Locked feature="lang" setup={setup} /> : (
                 <div data-website-extra="lang">

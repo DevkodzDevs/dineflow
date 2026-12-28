@@ -2,7 +2,7 @@
  * A property's public website, /site/<slug> (0185). What `website_public` answers, and the small pure pieces the page is
  * drawn with — kept here so they can be tested without a browser (lib/website.test.ts).
  */
-import { type WebsiteSectionKey, type WebsiteLinks, type WebsiteOptions, isReviewUrl, isSiteFile, instaEmbed } from "@dineflow/shared";
+import { type WebsiteSectionKey, type WebsiteLinks, type WebsiteOptions, isReviewUrl, isSiteFile, instaEmbed, cinemaDesign, type CinemaDesign } from "@dineflow/shared";
 
 export type SiteDish = { name: string; price: number; is_veg: boolean; description: string | null; image_url: string | null; image_credit: string | null; from: number | null };
 export type SiteData = {
@@ -289,6 +289,8 @@ export const reviewUrl = (d: Pick<SiteData, "options">): string | null => { cons
 /* ───────────────────────── more extras (ninth pass): the look, a film, Instagram, a dish in 3D ───────────────────────── */
 /** The page's look; anything but the two others is "night". */
 export const siteLook = (d: Pick<SiteData, "options">): "night" | "calm" | "day" => { const l = d.options?.look; return l === "calm" || l === "day" ? l : "night"; };
+/** The cinematic look (2026-12-28): a whole other page (CinemaView), picked by the cuisine ("auto") or named; null = the usual page. */
+export const siteCinema = (d: Pick<SiteData, "options">): CinemaDesign | "auto" | null => cinemaDesign(d.options?.look);
 /** The first screen's film: a file in the bucket, checked again here. */
 export const siteVideo = (d: Pick<SiteData, "options">): string | null => { const u = d.options?.video_url; return typeof u === "string" && isSiteFile(u, "mp4|webm") ? u : null; };
 /** The Instagram posts the page may frame: the post's own address, and the address its frame loads. */
