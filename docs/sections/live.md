@@ -42,3 +42,5 @@ their **confirmed** address, at most `MAILS_A_DAY` (30) per property. Push is of
 - `_job_who()` was re-created in 0259: a job with source `auto` keeps `created_by` null, else the device that asked would be named.
 - The alert trigger swallows its own errors: it must never stop a bill.
 - Alert emails go out by the same account as sign-in codes; do not raise the daily limit without looking at Gmail's.
+- **Tamil words are long.** "Nothing cut" is not enough: words were breaking in the middle in the room tiles, the times list and the 360 px alert rows
+  (2026-12-28). Check with a Range over each word that it stands on one line, 360 to 1920, in Tamil and Hindi.

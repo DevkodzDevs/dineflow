@@ -24,10 +24,10 @@ export function AlertLimits({ limits, may, goes }: { limits: Limits; may: boolea
       </button>
       {open && <div className="px-4 pb-3 divide-y divide-[var(--color-separator)] border-t border-[var(--color-separator)]">
         {ROWS.map(({ k, label, pct, min }) => (
-          <div key={k} className="flex items-center gap-3 min-h-[60px] py-2 min-w-0" data-alert-row={k}>
+          <div key={k} className="flex items-center gap-2 min-[400px]:gap-3 min-h-[60px] py-2 min-w-0" data-alert-row={k}>
             <span className="min-w-0 flex-1 text-[15px] leading-snug">{label}</span>
-            {v[k] != null && <label className="flex items-center gap-2 text-[13px] text-[var(--color-label-2)] shrink-0">{pct ? "from %" : "from ₹"}
-              <input key={String(v[k])} type="number" inputMode="numeric" min={min} disabled={!may} defaultValue={v[k] as number} aria-label={`${label} from`} className="!w-[92px] !min-h-[44px] text-center num"
+            {v[k] != null && <label className="flex items-center gap-1.5 min-[400px]:gap-2 text-[13px] text-[var(--color-label-2)] shrink-0">{pct ? "from %" : "from ₹"}
+              <input key={String(v[k])} type="number" inputMode="numeric" min={min} disabled={!may} defaultValue={v[k] as number} aria-label={`${label} from`} className="!w-[68px] min-[400px]:!w-[92px] !min-h-[44px] text-center num"
                 onBlur={(e) => { const n = Number(e.target.value); if (e.target.value === "" || !Number.isFinite(n) || n < min || n > (pct ? 100 : 1e7)) { e.target.value = String(v[k]); return; } save(k, n); }} /></label>}
             <span className="shrink-0 min-h-[44px] grid place-items-center"><Switch on={v[k] != null} name={label} onChange={(on) => { if (may) save(k, on ? LIMIT_DEFAULTS[k] : null); }} /></span>
           </div>))}

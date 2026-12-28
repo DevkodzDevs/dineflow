@@ -31,7 +31,7 @@ const ORDER: Record<string, string> = { today: "order-1", ready: "order-2", tabl
 const lasted = (m: number) => m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h ${m % 60} m` : `${Math.floor(m / 1440)} d`;
 
 function Panel({ title, right, children, name }: { title: string; right?: React.ReactNode; children: React.ReactNode; name: string }) {
-  return <section className={cn("card p-4 md:p-5 min-w-0 lg:order-none", ORDER[name])} data-live={name}><div className="flex items-center gap-3 mb-3 min-w-0"><h2 className="text-[17px] font-bold min-w-0 truncate">{title}</h2>{right && <div className="ml-auto shrink-0">{right}</div>}</div>{children}</section>;
+  return <section className={cn("card p-4 md:p-5 min-w-0 lg:order-none", ORDER[name])} data-live={name}><div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-3 min-w-0"><h2 className="text-[17px] font-bold max-w-full shrink-0">{title}</h2>{right && <div className="ml-auto shrink-0">{right}</div>}</div>{children}</section>;
 }
 
 /** The owner's and managers' one picture (0259). Colours and words are the floor's own (`.st-*`): a table reads here as it does on Orders. */
@@ -53,7 +53,7 @@ export function LiveClient({ floor, board, merged, at }: { floor: Floor; board: 
   const p = board.pilot; const giving = board.clean_min > 0;
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] items-start pb-6" data-live-page>
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] items-start pb-6" data-live-page>
       <div className="contents lg:grid gap-4 min-w-0">
         {f.length > 0 && <Panel title="Tables" name="tables" right={<Link href="/orders" className="btn btn-gray !min-h-[44px] text-sm">Orders <ArrowRight size={15} aria-hidden /></Link>}>
           <div className="flex flex-wrap gap-2 mb-4" data-live-count>
@@ -61,10 +61,10 @@ export function LiveClient({ floor, board, merged, at }: { floor: Floor; board: 
           </div>
           {zones.map((z) => <div key={z} className="mt-3 first:mt-0">
             {zones.length > 1 && <div className="eyebrow mb-2">{z}</div>}
-            <div className="grid gap-2 grid-cols-[repeat(auto-fill,minmax(84px,1fr))]">
+            <div className="grid gap-2 grid-cols-[repeat(auto-fill,minmax(92px,1fr))]">
               {f.filter((t) => t.zone === z).map((t) => (
                 <Link key={t.id} href={t.order ? `/orders/${t.order}` : t.svc === "clean" ? "/cleaning" : `/orders/new?table=${tableParam(t.id, floor.tables)}`} prefetch={false}
-                  className={cn("rounded-2xl border-[1.5px] px-2 py-2 min-h-[64px] min-w-0 flex flex-col justify-center text-center", t.late ? "st-late" : `st-${t.svc}`, t.svc === "free" && "border-dashed")}
+                  className={cn("rounded-2xl border-[1.5px] px-0.5 py-2 min-h-[64px] min-w-0 flex flex-col justify-center text-center", t.late ? "st-late" : `st-${t.svc}`, t.svc === "free" && "border-dashed")}
                   style={{ borderColor: t.svc === "free" ? "var(--color-line-2)" : "var(--st)", background: t.svc === "free" ? undefined : "var(--st-2)" }} data-live-table={t.name} data-state={t.svc} data-late={t.late || undefined}>
                   <span className="font-bold text-[16px] truncate">{t.name}</span>
                   <span className="text-[12px] font-semibold leading-tight break-words max-w-full" style={{ color: "var(--st-ink)" }}>{t.late ? "Late" : WORD[t.svc]}</span>
@@ -91,7 +91,7 @@ export function LiveClient({ floor, board, merged, at }: { floor: Floor; board: 
             {floors.length > 1 && <div className="eyebrow mb-2">{`Floor ${fl}`}</div>}
             <div className="grid gap-2 grid-cols-[repeat(auto-fill,minmax(92px,1fr))]">
               {board.rooms.filter((r) => (r.floor ?? 0) === fl).map((r) => { const s = roomState(r); const L = ROOM_LOOK[s]; return (
-                <div key={r.id} className={cn("rounded-2xl border-[1.5px] px-1.5 py-2 min-h-[54px] text-center min-w-0", L.cls, s === "ready" && "border-dashed")} style={{ borderColor: s === "ready" ? "var(--color-line-2)" : "var(--st)", background: s === "ready" ? undefined : "var(--st-2)" }} data-live-room={r.number} data-state={s}>
+                <div key={r.id} className={cn("rounded-2xl border-[1.5px] px-0.5 py-2 min-h-[54px] text-center min-w-0", L.cls, s === "ready" && "border-dashed")} style={{ borderColor: s === "ready" ? "var(--color-line-2)" : "var(--st)", background: s === "ready" ? undefined : "var(--st-2)" }} data-live-room={r.number} data-state={s}>
                   <div className="font-bold num truncate">{r.number}</div><div className="text-[12px] font-semibold leading-tight break-words" style={{ color: "var(--st-ink)" }}>{L.word}</div>
                 </div>); })}
             </div>
@@ -102,7 +102,7 @@ export function LiveClient({ floor, board, merged, at }: { floor: Floor; board: 
       <div className="contents lg:grid gap-4 min-w-0">
         <Panel title="Today" name="today">
           {fc ? <>
-            <div className="text-[28px] md:text-[32px] font-bold num leading-tight" data-live-range>{fc.done || fc.low === fc.high ? inr(fc.mid) : <>{inr(fc.low)} – {inr(fc.high)}</>}</div>
+            <div className="text-[28px] lg:text-[24px] xl:text-[32px] font-bold num leading-tight" data-live-range>{fc.done || fc.low === fc.high ? inr(fc.mid) : <>{inr(fc.low)} – {inr(fc.high)}</>}</div>
             <div className="mt-1 text-[13px] text-[var(--color-label-2)]">Bills by closing, an estimate</div>
           </> : <div className="text-[15px] text-[var(--color-label-2)]" data-live-learning>{`Needs ${MIN_DAYS} days of bills to estimate`}</div>}
           <div className="mt-3 flex items-baseline justify-between gap-3 border-t border-[var(--color-separator)] pt-3 text-[15px]"><span className="text-[var(--color-label-2)]">So far</span><b className="num" data-live-sofar>{inr(Number(board.sofar))}</b></div>
@@ -160,5 +160,5 @@ function Times({ p, rooms, save }: { p: Pilot; rooms: boolean; save: (v: Partial
     <label key={k} className="flex items-center gap-3 min-h-[44px] text-[15px]"><span className="min-w-0 flex-1">{l}</span>
       <input type="number" inputMode="numeric" min={min} max={max} defaultValue={p[k]} aria-label={l} className="!w-[84px] !min-h-[44px] text-center num" data-live-time={k}
         onBlur={(e) => { const n = Math.round(Number(e.target.value)); if (!Number.isFinite(n) || n < min || n > max) { e.target.value = String(p[k]); return; } if (n !== p[k]) save({ [k]: n }); }} />
-      <span className="w-[84px] shrink-0 text-[13px] text-[var(--color-label-2)]">{u}</span></label>))}</div>;
+      <span className="w-[96px] shrink-0 text-[13px] text-[var(--color-label-2)]">{u}</span></label>))}</div>;
 }
