@@ -431,7 +431,7 @@ export function BottomNav({ role, type, dept = null, enabled, allowed: personal,
                     const on = pinned.includes(key);
                     return (
                       <button key={key} type="button" onClick={() => togglePin(key)} aria-pressed={on}
-                        className={cn("relative min-w-0 min-h-[76px] rounded-2xl p-2.5 flex flex-col items-center justify-center gap-1.5 text-center text-[12px] font-semibold leading-tight transition-colors",
+                        className={cn("menu-tile relative min-w-0 min-h-[76px] rounded-2xl p-2.5 flex flex-col items-center justify-center gap-1.5 text-center text-[12px] font-semibold leading-tight transition-colors",
                           on ? "bg-[color-mix(in_srgb,var(--color-tint)_14%,transparent)] text-[var(--color-tint)] ring-2 ring-[var(--color-tint)]" : "bg-[var(--color-fill)] text-[var(--color-label)] border border-dashed border-[var(--color-label-3)]")}>
                         <span className={cn("absolute top-1.5 right-1.5 h-5 w-5 rounded-full grid place-items-center text-[10px] font-bold num", on ? "bg-[var(--color-tint)] text-[var(--color-on-tint)]" : "bg-[var(--color-bg-2)] text-[var(--color-label-3)]")}>{on ? pinned.indexOf(key) + 1 : "+"}</span>
                         <Icon size={20} /><span className="line-clamp-2">{label}</span>
@@ -440,7 +440,7 @@ export function BottomNav({ role, type, dept = null, enabled, allowed: personal,
                   }
                   return (
                     <Link prefetch={false} key={key} href={href} aria-current={active ? "page" : undefined}
-                      className={cn("min-w-0 min-h-[76px] rounded-2xl p-2.5 flex flex-col items-center justify-center gap-1.5 text-center text-[12px] font-semibold leading-tight transition-colors",
+                      className={cn("menu-tile min-w-0 min-h-[76px] rounded-2xl p-2.5 flex flex-col items-center justify-center gap-1.5 text-center text-[12px] font-semibold leading-tight transition-colors",
                         active ? "bg-[color-mix(in_srgb,var(--color-tint)_14%,transparent)] text-[var(--color-tint)] ring-1 ring-[color-mix(in_srgb,var(--color-tint)_40%,transparent)]" : "bg-[var(--color-fill)] text-[var(--color-label)] hover:bg-[var(--color-fill-2)]")}>
                       <span className="relative"><Icon size={20} strokeWidth={active ? 2.3 : 1.9} />{count(badge(key))}</span><span className="line-clamp-2">{label}</span>
                     </Link>

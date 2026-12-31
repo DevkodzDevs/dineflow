@@ -1735,3 +1735,8 @@ in the first group beside Scan, and on a phone two buttons held at the top of th
 `QrBoard.tsx` gets both lists in one read (the Tables | Rooms switch asks nothing); a tap on a card shows that code large
 with Share, Save (a 1080 × 1440 picture, `picture.ts`), Print and Open menu; Print all lays out six cards to an A4 page in
 `[data-print-root]`. The old `/settings/table-qr` and `/settings/room-qr` redirect here.
+
+## 2026-12-31 — the phone menu in Tamil
+
+"வாடிக்கையாளர்கள்" (Customers) was 140px wide in a 101–119px tile. It is "கஸ்டமர்கள்" now, and Tamil tiles (`.menu-tile`) are 11px with 4px at the
+sides. A new section's Tamil name must fit 97px at 11px: about ten letters a word.

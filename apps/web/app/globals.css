@@ -2960,3 +2960,6 @@ html[data-palette="ember"] .deck { --deck-bg: #0a0a0c; }
   background: linear-gradient(var(--color-bg-2), var(--color-bg-2)) padding-box, linear-gradient(120deg, var(--madz-a), var(--madz-c)) border-box; }
 .link-chip:hover { background: linear-gradient(color-mix(in srgb, var(--madz-a) 10%, var(--color-bg-2)), color-mix(in srgb, var(--madz-a) 10%, var(--color-bg-2))) padding-box, linear-gradient(120deg, var(--madz-a), var(--madz-c)) border-box; }
 @media (prefers-reduced-motion: reduce) { .link-orbit, .link-orbit i { animation: none !important; } }
+
+/* The phone menu's tiles in Tamil (2026-12-31): its words are long and must not break inside, so they are a size smaller there. */
+html[lang="ta"] [role="dialog"] .menu-tile { font-size: 11px; padding-inline: 4px; }
