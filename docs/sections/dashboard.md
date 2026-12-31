@@ -206,3 +206,11 @@ Tomorrow's-brief card needs Tomorrow, and the "Reports →", "Billing →", "Sta
 
 It was every table not marked occupied, so reserved, booked and unclean ones were counted. `dashboard_board` (0249) sends `free` with each table and the tile counts
 those; until 0249 is in, the table's own mark (orders-and-till.md, same date).
+
+## 2026-12-31 — "taken today" is money taken (0261)
+
+The hotel's figure was paid bills **plus tonight's room rates** — money still to come was in it, and what the front desk had
+really taken was not. `dashboard_figures()` now also gives `desk_today`: the stay's payment lines (`booking_charges.pay_method`
+set, stored negative) on the day they were paid, the same rule as the cash-up (0208). The dial shows **Dining · Front desk · Online**, the
+total is bills + front desk, and the week's curve counts both. A dish charged to a room has no paid bill, so nothing is counted twice.
+`sales_today` is still paid bills only. A hotel's Online was inside Dining as well; it is taken out, as for a restaurant.

@@ -53,10 +53,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
      modules, and its board linked to Online orders and Room status: a click showed them, a reload sent the visitor back) */
   const mods = modulesFor(session.restaurant.property_type, session.profile.role, session.restaurant.enabled_modules ?? null, session.profile.allowed_modules ?? null);
   const opens = (href: string) => opensFor(mods, href);
-  const fig = (figs ?? null) as { sales_today: number; week: { day: string; total: number }[]; top: { name: string; qty: number }[] } | null;
+  const fig = (figs ?? null) as { sales_today: number; desk_today?: number; week: { day: string; total: number }[]; top: { name: string; qty: number }[] } | null;
   const sales = Number(fig?.sales_today ?? 0);
+  const desk = Number(fig?.desk_today ?? 0);   // stay payments and advances the front desk took today (0261)
   const inHouse = (bookings ?? []).filter((b: { status: string }) => b.status === "checked_in");
-  const roomRevenue = inHouse.reduce((t: number, b: { rate: number }) => t + Number(b.rate), 0);
   const arrivals = (bookings ?? []).filter((b: { status: string; check_in: string }) => b.status === "reserved" && b.check_in <= today);
   const departures = inHouse.filter((b: { check_out: string }) => b.check_out <= today);
   const occ = rooms?.length ? Math.round((rooms.filter((r) => r.status === "occupied").length / rooms.length) * 100) : 0;
@@ -82,8 +82,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     return { day: d.toLocaleDateString("en-IN", { weekday: "short", timeZone: "UTC" }).slice(0, 2), value: byDay.get(key) ?? 0 };
   });
 
+  /* money taken, not money to come: the front desk's own line instead of tonight's rates (F8); online is inside the paid bills */
   const parts: Money[] = hotel
-    ? [{ label: "Dining", value: sales, tone: "mint" }, { label: "Rooms tonight", value: roomRevenue, tone: "amber" }, { label: "Online", value: onlineGross, tone: "sky" }]
+    ? [{ label: "Dining", value: sales - onlineGross > 0 ? sales - onlineGross : sales, tone: "mint" }, { label: "Front desk", value: desk, tone: "amber" }, { label: "Online", value: onlineGross, tone: "sky" }]
     : [{ label: "Dining", value: sales - onlineGross > 0 ? sales - onlineGross : sales, tone: "mint" }, { label: "Online", value: onlineGross, tone: "amber" }, { label: "On the floor", value: onFloor, tone: "sky" }];
 
   /* A helper only so each branch of the ternaries below is typed as it is written: without a
@@ -147,7 +148,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         name={session.profile.full_name.split(" ")[0]}
         property={session.restaurant.name}
         owner={session.profile.full_name}
-        money={sales + roomRevenue}
+        money={sales + desk}
         parts={parts}
         tiles={tiles}
         flaps={flaps}
