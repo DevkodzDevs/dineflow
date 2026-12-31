@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { lockRedirect, LOCK_COOKIE } from "@/lib/displayLock";
 import { NextResponse, type NextRequest } from "next/server";
 import { isOwnHost, siteForHost, domainRewrite } from "@/lib/siteDomain";
+import { secureCookie } from "@/lib/supabase/secure";
 import { DEAD_SESSION, authOutcome, isSessionCookie, reconnectingHtml, timedFetch, wantsPage } from "@/lib/authGate";
 
 const PUBLIC = ["/", "/login", "/signup", "/join", "/forgot", "/membership", "/offline", "/get"];
@@ -113,8 +114,10 @@ async function gate(req: NextRequest): Promise<NextResponse> {
    */
   const pending: { name: string; value: string; options?: Record<string, unknown> }[] = [];
   const supabase = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+    ...secureCookie(req.headers.get("x-forwarded-proto") ?? req.nextUrl.protocol),
     // a hung auth server ends in 8 s as a passing failure (the Reconnecting page), not Vercel's 25 s stop (lib/authGate.ts)
     global: { fetch: timedFetch(8000) },
+    db: { retry: false },   // as in lib/supabase/server.ts: a database that is down is not asked four times
     cookies: {
       getAll: () => req.cookies.getAll(),
       setAll: (all: { name: string; value: string; options?: Record<string, unknown> }[]) => { pending.push(...all); all.forEach(({ name, value }) => req.cookies.set(name, value)); res = NextResponse.next({ request: req }); all.forEach(({ name, value, options }) => res.cookies.set(name, value, options as never)); },
@@ -212,7 +215,19 @@ async function gate(req: NextRequest): Promise<NextResponse> {
     // But NOT if they are on a page they must always be able to reach (password change, sign out).
     const reachable = ALWAYS_REACHABLE.some((p) => path.startsWith(p));
     if (!reachable && (path === "/login" || path === "/signup" || path === "/")) {
-      const { data: master } = await supabase.rpc("is_master");
+      /* 0260: a sign-in that was ended elsewhere (Sign out, on this or another copy of it) still has a valid token for up to
+         an hour. The database says it is gone: the cookie goes too and the page they asked for shows — sending them on
+         would only bring them back here. A database without 0260: the old question. One that is down: on to the dashboard,
+         as before, without asking it twice. */
+      const home = await supabase.rpc("session_home");
+      if (!home.error && home.data === "gone") {
+        const names = req.cookies.getAll().map((c) => c.name).filter(isSessionCookie);
+        for (const n of names) req.cookies.delete(n);       // the page is drawn as for a stranger
+        const gone = path === "/" ? NextResponse.redirect(new URL("/login", req.url)) : NextResponse.next({ request: req });
+        for (const n of names) gone.cookies.set(n, "", { path: "/", maxAge: 0 });
+        return gone;
+      }
+      const master = !home.error ? home.data === "admin" : home.status >= 400 && home.status < 500 ? (await supabase.rpc("is_master")).data : false;
       return finish(NextResponse.redirect(new URL(master ? "/admin" : "/dashboard", req.url)));
     }
   }

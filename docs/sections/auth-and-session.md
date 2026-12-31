@@ -373,3 +373,17 @@ loop, 2.4 s a token (was 3.6 / 1.2). Still for reduced motion.
 - **Offline** the device judges by its own GPS and covers the page; the outbox waits, no try counted, until it is back inside.
 - **Known limits:** a browser cannot prove a GPS reading is real; Realtime and Storage do not pass the gate; `apps/mobile` does not report a
   location, so its staff are refused at a property with the lock on.
+
+## 2026-12-31 — signed out means signed out, on every copy (0260, launch.md B24)
+
+- `session_bundle()` answers null when the token's session is no longer in `auth.sessions` (`_session_alive()`, one primary-key
+  look). `requireSession` already reads null as "sign in again", so a copied cookie stops at the next screen, not an hour later.
+- **The gate must know it too.** On `/login` the token still verifies, so the middleware asks `session_home()` (`gone` / `admin` /
+  `dashboard` — it took the place of `is_master()` there, still one request). `gone` drops the cookie and shows the form. Without
+  it `/login` and the screen send the browser back and forth.
+- **The code goes live first, then 0260.** The code asks `is_master()` when `session_home` is missing; the other way round loops.
+- "Sign out" ends every device of that login (Supabase's global sign-out, as before) — they now leave at their next screen
+  instead of within the hour. Two people on one login therefore sign each other out: give each their own.
+- The sign-in cookie is `Secure` on https (`lib/supabase/secure.ts`), not on plain http (this computer, a Cloud Box).
+- Still open: the database API itself honours a copied token until it expires; a shorter JWT expiry narrows that. The check is
+  not in `auth_restaurant_id()` on purpose: every table read and every live update would pay for it.

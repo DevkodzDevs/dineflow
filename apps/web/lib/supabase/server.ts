@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { secureCookie } from "./secure";
 
 import { cache } from "react";
 /** One client per request, shared by every server component that asks.
@@ -11,8 +12,9 @@ import { cache } from "react";
  *  shows the card that reloads itself (ErrorRecovery). The timeout only frees the server from a database that hangs — the
  *  device has stopped waiting long before (12 s for a page, 15 s for a write). */
 export const createClient = cache(async function createClient() {
-  const store = await cookies();
+  const [store, h] = await Promise.all([cookies(), headers()]);
   return createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+    ...secureCookie(h.get("x-forwarded-proto")),
     db: { retry: false, timeout: 40000 },
     cookies: {
       getAll: () => store.getAll(),
