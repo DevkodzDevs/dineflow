@@ -15,7 +15,7 @@ export default async function Guests({ searchParams }: { searchParams: Promise<{
   let query = s
     .from("guests")
     .select("*, bookings(id, booking_no, check_in, check_out, status, rate, rooms(number))")
-    .order("created_at", { ascending: false })
+    .order("created_at", { ascending: false }).order("id")
     .limit(100);
   if (q) query = query.ilike("full_name", `%${q}%`);
   // the session travels with the rows, not in front of them: one trip, not two

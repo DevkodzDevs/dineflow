@@ -2155,3 +2155,14 @@ What they do: inventory.md, same date.
 - 0259: `autopilot` and `day_shape` (no grants: only the functions touch them), `jobs.ref` (unique per property) and source `auto`,
   `_job_who()` re-created (one line), `live_board`, `ready_send`, `live_undo`, `autopilot_set`, `autopilot_tick`. **The next change to `_job_who` starts from 0259.**
 - [live.md](live.md)
+
+## 2026-12-31 — 0260 session check, 0261 desk money, 0262 who may read bills and guests
+
+- **0262:** `bills`, `payments`, `credit_notes`, `invoices`, `customers`, `bookings`, `guests`, `booking_charges` had one read rule, "your
+  property", so a cleaner's own login could read them all through the API. Each now has a restrictive SELECT policy that asks
+  for the section showing it (`_opens(text[])` = `effective_modules` overlaps). Order takers see unpaid and two-day-old bills; room
+  care and order taking see the stays of now and their guests. **A new screen that reads one of these tables directly must have its
+  section in that table's policy**, or it shows an empty list.
+- `profiles` is still read by the whole property (names are on many screens; the phone column goes with them).
+- 0260 / 0261: [auth-and-session.md](auth-and-session.md), [dashboard.md](dashboard.md). **The next change to `session_bundle` and `_work_open`
+  starts from 0260, to `dashboard_figures` from 0261.** 0260 goes in after its code is live.
