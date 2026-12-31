@@ -1124,7 +1124,7 @@ against the live site after the deploy. Put the key in `apps/web/.env.local` (ne
   failed that pass alone (a photo in flight measured at 160 ms, a photo not yet loaded).
   **Tenth pass: `card13probe.mjs` 211** (website plans). Two harness pages now: `app/pay/zz-card/page.tsx` takes
   `?plan=basic|standard|premium|elite` (elite unless asked, so the earlier card probes see everything open), and
-  `app/pay/zz-plans/page.tsx` renders Master control's two plan pieces. **Saving there is expected to be refused** — no
+  `app/pay/zz-plans/page.tsx` rendered Master control's two plan pieces (it had been committed by mistake; removed 2026-12-31). **Saving there is expected to be refused** — no
   master is signed in on a harness — and the probe checks the screen says so and changes nothing; the acceptance path is
   `dry185.mjs`'s (a master made inside the rolled-back transaction). A tick row is 44px on touch widths and 40 with a
   mouse: a 44px check must follow the width.
