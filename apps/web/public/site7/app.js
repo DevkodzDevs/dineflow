@@ -15,6 +15,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const pad2 = n => String(n).padStart(2, '0');
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const MOTION = !!(window.gsap && window.ScrollTrigger) && !reduce;
+const TOUCH = matchMedia('(pointer: coarse)').matches; // a finger (iPad, phone): the browser's own scrolling, nothing heavy per frame
 const roll = t => `<span class="r"><span>${esc(t)}</span><span aria-hidden="true">${esc(t)}</span></span>`;
 const lum = hex => { const h = hex.replace('#', ''); const v = [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16) / 255); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
 const LIGHT = lum(DS.pal.base.bg) > 0.5;
@@ -73,7 +74,8 @@ const wa = D.links?.whatsapp ? 'https://wa.me/' + ('91' + D.links.whatsapp.repla
 if (wa) $('[data-wa]').href = wa; else $('[data-wa]').remove();
 if (D.email) $('[data-mail]').href = 'mailto:' + D.email; else $('[data-mail]').remove();
 const SOC = { instagram: 'Instagram', facebook: 'Facebook', youtube: 'YouTube', google: 'Google reviews' };
-$('[data-social]').innerHTML = Object.keys(SOC).filter(k => D.links?.[k]).map(k => `<a class="roll" href="${esc(D.links[k])}" target="_blank" rel="noopener">${roll(SOC[k] + ' ↗')}</a>`).join('') || '<span class="roll">—</span>';
+$('[data-social]').innerHTML = Object.keys(SOC).filter(k => D.links?.[k]).map(k => `<a class="roll" href="${esc(D.links[k])}" target="_blank" rel="noopener">${roll(SOC[k] + ' ↗')}</a>`).join('');
+if (!$('[data-social]').innerHTML) { const fc = $('[data-social]').parentElement; fc.parentElement.classList.add('no-soc'); fc.remove(); } // no links: no empty Follow box
 $('[data-copy]').textContent = `© ${istNow().getUTCFullYear()} ${D.name}` + (D.fssai_no ? ` · FSSAI ${D.fssai_no}` : '');
 $('[data-word]').innerHTML = [...D.name].map(c => c === '&' ? '<span class="amp">&amp;</span>' : c === ' ' ? '<span class="gap" aria-hidden="true"></span>' : `<span>${esc(c)}</span>`).join('');
 $('[data-checkin]').innerHTML = D.check_in_time ? `Check-in ${esc(clock(D.check_in_time))}<br>Check-out ${esc(clock(D.check_out_time))}` : '';
@@ -268,13 +270,13 @@ $('#book').addEventListener('submit', e => {
 } else $('#tables')?.remove();
 
 /* ---------- rooms ---------- */
-if (HAS_ROOMS) $('#rtrack').innerHTML = D.rooms.map((r, i) => `<article class="rcard"><div class="rim">${r.photos?.[0] ? `<img src="${esc(r.photos[0])}" alt="${esc(r.name)}" loading="lazy">` : ''}<span class="rn">${pad2(i + 1)} / ${pad2(D.rooms.length)}</span></div><div class="rinfo"><div><h3>${esc(r.name)}</h3><p class="cap">Sleeps ${r.capacity}</p><ul class="am">${(r.amenities || []).map(a => `<li>${esc(a)}</li>`).join('')}</ul></div><div class="rate"><small>from, a night</small><b data-to="${r.base_rate}">${inr(r.base_rate)}</b><br><a class="btn dark" href="#rooms">${roll('Book this room')}</a></div></div></article>`).join('') + `<div class="rend"><p>${D.rooms.length === 1 ? 'One room,' : esc(['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'][D.rooms.length] || D.rooms.length) + ' ways'} <em>to stay the night.</em></p><a class="btn dark mag" href="#rooms">${roll('Check availability')}</a></div>`;
+if (HAS_ROOMS) $('#rtrack').innerHTML = D.rooms.map((r, i) => `<article class="rcard${r.photos?.[0] ? '' : ' nop'}"><div class="rim${r.photos?.[0] ? '' : ' none'}">${r.photos?.[0] ? `<img src="${esc(r.photos[0])}" alt="${esc(r.name)}" loading="lazy">` : `<span class="rbig" aria-hidden="true">${pad2(i + 1)}</span><p class="rsub">Sleeps ${r.capacity}${r.amenities?.length ? ' · ' + esc(r.amenities.slice(0, 2).join(' · ')) : ''}</p><h3 class="rnm">${esc(r.name)}</h3>`}<span class="rn">${pad2(i + 1)} / ${pad2(D.rooms.length)}</span></div><div class="rinfo"><div><h3>${esc(r.name)}</h3><p class="cap">Sleeps ${r.capacity}</p><ul class="am">${(r.amenities || []).map(a => `<li>${esc(a)}</li>`).join('')}</ul></div><div class="rate"><small>from, a night</small><b data-to="${r.base_rate}">${inr(r.base_rate)}</b><br><a class="btn dark" href="#rooms">${roll('Book this room')}</a></div></div></article>`).join('') + `<div class="rend"><p>${D.rooms.length === 1 ? 'One room,' : esc(['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'][D.rooms.length] || D.rooms.length) + ' ways'} <em>to stay the night.</em></p><a class="btn dark mag" href="#rooms">${roll('Check availability')}</a></div>`;
 
 /* ---------- mobile menu ---------- */
 const mb = $('.mbtn'), over = $('#over');
 let overOpen = false;
 const setOver = o => {
-  overOpen = o; mb.setAttribute('aria-expanded', o); mb.textContent = o ? 'Close' : 'Menu';
+  overOpen = o; body.classList.toggle('overon', o); mb.setAttribute('aria-expanded', o); mb.textContent = o ? 'Close' : 'Menu';
   if (MOTION) { if (o) { gsap.set(over, { visibility: 'visible' }); gsap.to(over, { clipPath: 'inset(0 0 0% 0)', duration: 0.7, ease: 'expo.inOut' }); gsap.fromTo('.over a span', { yPercent: 110 }, { yPercent: 0, stagger: 0.06, duration: 0.8, ease: 'expo.out', delay: 0.25 }); } else gsap.to(over, { clipPath: 'inset(0 0 100% 0)', duration: 0.6, ease: 'expo.inOut', onComplete: () => gsap.set(over, { visibility: 'hidden' }) }); }
   else { over.style.visibility = o ? 'visible' : 'hidden'; over.style.clipPath = o ? 'none' : ''; }
 };
@@ -308,12 +310,38 @@ fitM(); addEventListener('resize', fitM); document.fonts && document.fonts.ready
 const fitFoot = () => { const fw = $('.fword'); fitWord(fw, fw.clientWidth || innerWidth * 0.9, innerWidth * 0.28); };
 fitFoot(); addEventListener('resize', fitFoot); document.fonts && document.fonts.ready.then(fitFoot);
 
+/* ---------- back to top: the floating button and the ring in the footer ---------- */
+let toTop = () => scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+$$('.totop, .toptop').forEach(b => b.addEventListener('click', () => toTop()));
+{
+  const btn = $('.toptop'), foot = $('footer');
+  const fc = getComputedStyle(foot); // the design's footer colours, whatever the design made of them
+  for (const k of ['--bg', '--fg', '--ac']) { const v = fc.getPropertyValue(k).trim(); if (v) btn.style.setProperty(k, v); }
+  let docH = 0, footH = 0, ringH = 0, sceneEnd = 0;
+  const size = () => { btn.style.setProperty('--nr', document.documentElement.clientWidth - $('.nright').getBoundingClientRect().left + 8 + 'px'); const st = $('.stage'), w = st.parentElement.classList.contains('pin-spacer') ? st.parentElement : st; sceneEnd = w.offsetTop + w.offsetHeight; docH = document.documentElement.scrollHeight; footH = foot.offsetHeight; ringH = $('.fbot').offsetHeight + 40; upd(); };
+  const upd = () => {
+    const y = scrollY, end = docH - y - innerHeight; // px left to the bottom
+    const past = y > innerHeight * (btn.classList.contains('show') ? 0.6 : 0.9);
+    btn.classList.toggle('show', past && end > ringH); // at the very bottom the footer's own ring takes over
+    body.classList.toggle('hastop', btn.classList.contains('show'));
+    btn.classList.toggle('up', y < sceneEnd - innerHeight * 0.5);
+    foot.classList.toggle('zz-still', end > footH);
+  };
+  addEventListener('scroll', upd, { passive: true }); addEventListener('resize', size);
+  new ResizeObserver(size).observe(body); size();
+}
+/* loops rest when nobody can see them */
+{
+  const io = new IntersectionObserver(es => es.forEach(e => e.target.classList.toggle('zz-still', !e.isIntersecting)));
+  $$('main > section, main > .band').forEach(s => io.observe(s));
+  document.addEventListener('visibilitychange', () => document.documentElement.classList.toggle('zz-hidden', document.hidden));
+}
+
 if (!MOTION) {
   body.classList.add('static');
   $('#loader').remove();
   S.still && S.still(K);
   $$('a[href^="#"]').forEach(a => a.addEventListener('click', e => { const h = a.getAttribute('href'); const t = h.length > 1 && document.getElementById(h.slice(1)); if (!t) return; e.preventDefault(); t.scrollIntoView({ behavior: 'smooth' }); }));
-  $('.totop').addEventListener('click', () => scrollTo({ top: 0, behavior: 'smooth' }));
   $('.chips').addEventListener('click', e => { const b = e.target.closest('.chip'); if (b) { activeCat = +b.dataset.c; movePill(); $('#cat-' + b.dataset.c).scrollIntoView({ behavior: 'smooth' }); } });
 } else {
   body.classList.add('motion');
@@ -325,11 +353,11 @@ if (!MOTION) {
   /* footer reveal: the page lifts off a fixed footer, when the footer fits the screen */
   const foot = $('footer'), mainEl = $('main');
   const sizeFoot = () => { const fh = foot.offsetHeight; const ok = fh < innerHeight * 0.98 && innerWidth > 620; body.classList.toggle('reveal', ok); mainEl.style.marginBottom = ok ? foot.offsetHeight + 'px' : ''; };
-  sizeFoot(); addEventListener('resize', sizeFoot);
+  sizeFoot(); addEventListener('resize', sizeFoot); new ResizeObserver(sizeFoot).observe(foot); // the footer grows when fonts and the wordmark land
 
   /* smooth scroll */
   let lenis = null;
-  if (window.Lenis) {
+  if (window.Lenis && !TOUCH) { // wheel smoothing only: a finger scrolls natively
     lenis = new Lenis({ lerp: 0.12, wheelMultiplier: 1 }); // quick to follow: a long trail reads as lag
     lenis.on('scroll', ScrollTrigger.update);
     gsap.ticker.add(t => lenis.raf(t * 1000));
@@ -342,7 +370,7 @@ if (!MOTION) {
     const h = a.getAttribute('href'); const t = h.length > 1 && document.getElementById(h.slice(1)); if (!t) return; e.preventDefault();
     goTo(h === '#top' ? 0 : h === '#visit' ? document.documentElement.scrollHeight : posOf(t));
   }); });
-  $('.totop').addEventListener('click', () => goTo(0));
+  toTop = () => lenis ? lenis.scrollTo(0, { duration: 1.2, force: true }) : scrollTo({ top: 0, behavior: 'smooth' });
   $('.chips').addEventListener('click', e => { const b = e.target.closest('.chip'); if (b) goTo(posOf($('#cat-' + b.dataset.c)) - 140); });
 
   /* split headings into masked words */
@@ -376,7 +404,7 @@ if (!MOTION) {
 
   /* ---------- particles: glowing embers on dark scenes, drawn shapes on light ones ---------- */
   const cv = $('#fx'), ctx = cv.getContext('2d');
-  let CW = 0, CH = 0; const dpr = Math.min(devicePixelRatio || 1, matchMedia('(pointer: coarse)').matches ? 1.25 : 2); // glow dots need no retina detail on a phone
+  let CW = 0, CH = 0; const dpr = 1; // soft glow dots need no retina detail; a 2x canvas cleared every frame was a quarter of the frame on a laptop
   const sizeCv = () => { CW = innerWidth; CH = innerHeight; cv.width = CW * dpr; cv.height = CH * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); };
   sizeCv(); addEventListener('resize', sizeCv);
   const sprite = (core, inner, outer) => { const s = document.createElement('canvas'); s.width = s.height = 64; const g = s.getContext('2d'); const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, core); r.addColorStop(0.2, inner); r.addColorStop(0.5, outer); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return s; };
@@ -406,9 +434,9 @@ if (!MOTION) {
   };
   gsap.ticker.add(() => {
     const want = fx.heat * 1.8;
-    for (let i = 0; i < Math.ceil(want); i++) if (R() < want / Math.ceil(want || 1) && P.length < 220) spawn();
-    ctx.clearRect(0, 0, CW, CH);
-    if (!P.length) return;
+    for (let i = 0; i < Math.ceil(want); i++) if (R() < want / Math.ceil(want || 1) && P.length < (TOUCH ? 80 : 220)) spawn();
+    if (!P.length) { if (cv._dirty) { ctx.clearRect(0, 0, CW, CH); cv._dirty = false; } return; }
+    ctx.clearRect(0, 0, CW, CH); cv._dirty = true;
     for (let i = P.length - 1; i >= 0; i--) {
       const p = P[i]; p.ph += 0.05; p.x += p.vx + Math.sin(p.ph) * 0.45; p.y += p.vy; p.life -= p.decay; if (p.vr) p.rot += p.vr;
       const dx = p.x - pmx, dy = p.y - pmy; if (dx * dx + dy * dy < 14000) { p.x += dx / 40; p.y += dy / 40; }
@@ -431,7 +459,8 @@ if (!MOTION) {
   gsap.set($$('.bb, .ri', pin), { xPercent: -50, yPercent: -50 });
   const G = S.init(K);
   measure(); addEventListener('resize', measure);
-  document.fonts && document.fonts.ready.then(() => { measure(); movePill(); sizeFoot(); fitFoot(); ScrollTrigger.refresh(); });
+  ScrollTrigger.addEventListener('refresh', measure); // a pinned stage keeps its old width until the refresh after a resize
+  document.fonts && document.fonts.ready.then(() => { measure(); movePill(); fitFoot(); sizeFoot(); ScrollTrigger.refresh(); });
   if (G.tick) gsap.ticker.add(() => { if (K.on) G.tick(); });
   const tl = G.tl, LB = G.labels, NM = G.names, HEAT = G.heat;
   const at = LB.map(l => tl.labels[l]);
@@ -446,9 +475,13 @@ if (!MOTION) {
     fx.mode = HEAT[i][1]; gsap.to(fx, { heat: HEAT[i][0], duration: 0.8, overwrite: true });
     G.onChapter && G.onChapter(i);
   };
+  { // the chapter follows the timeline itself: the scrub trails the scroll, so reading it in the trigger's update lagged a chapter
+    const prev = tl.eventCallback('onUpdate');
+    tl.eventCallback('onUpdate', function () { if (prev) prev.apply(this, arguments); const t = tl.time(); let i = 0; while (i < bounds.length && t >= bounds[i]) i++; setChapter(i); });
+  }
   const st = ScrollTrigger.create({
-    trigger: '.stage', start: 'top top', end: () => '+=' + Math.round(innerHeight * tl.duration() * 0.66), pin: true, scrub: 0.7, anticipatePin: 1, invalidateOnRefresh: true, animation: tl,
-    onUpdate: s => { gsap.set('.prog i', { scaleX: s.progress }); const t = tl.time(); let i = 0; while (i < bounds.length && t >= bounds[i]) i++; setChapter(i); },
+    trigger: '.stage', start: 'top top', end: () => '+=' + Math.round(innerHeight * tl.duration() * 0.66), pin: true, scrub: 0.35, anticipatePin: 1, invalidateOnRefresh: true, animation: tl,
+    onUpdate: s => { gsap.set('.prog i', { scaleX: s.progress }); },
     onToggle: s => { K.on = s.isActive || s.progress < 1; if (!s.isActive && s.progress >= 1) gsap.to(fx, { heat: 0, duration: 0.6, overwrite: true }); else if (s.isActive) { const i = chapter; chapter = -1; setChapter(Math.max(0, i)); } }
   });
   $$('.cnt .dots button').forEach(b => b.addEventListener('click', () => goTo(st.start + (st.end - st.start) * (tl.labels[b.dataset.l] / tl.duration()))));
@@ -462,10 +495,21 @@ if (!MOTION) {
   gsap.set('.c0 .fade, .cnt, .prog', { autoAlpha: 0, y: 24 });
   G.preIntro && G.preIntro();
   gsap.from('#loader .lg span', { yPercent: 120, autoAlpha: 0, stagger: 0.05, duration: 0.9, ease: 'power4.out' });
-  Promise.race([loaded.then(() => Promise.all(imgs.map(i => i.decode ? i.decode().catch(() => 0) : 0))), new Promise(r => setTimeout(r, 5000))]).then(() => { // decoded up front: no stall on the first scroll
+  // the opening starts only when every picture of the scene (img and background) is decoded and the fonts and page are in
+  const decode = i => i.decode ? i.decode().catch(() => 0) : 0;
+  const wait = i => i.complete ? 1 : new Promise(r => { i.addEventListener('load', r, { once: true }); i.addEventListener('error', r, { once: true }); });
+  const ready = loaded.then(() => {
+    const rest = $$('img', pin).filter(i => !imgs.includes(i) && i.getAttribute('src') && i.loading !== 'lazy');
+    const bg = new Set();
+    [pin, ...pin.querySelectorAll('*')].forEach(e => { const m = getComputedStyle(e).backgroundImage.match(/url\("([^"]+)"\)/); if (m && !m[1].startsWith('data:')) bg.add(m[1]); });
+    const more = [...rest, ...[...bg].map(u => { const i = new Image(); i.src = u; return i; })];
+    return Promise.all([...imgs, ...more].map(i => Promise.resolve(wait(i)).then(() => decode(i))));
+  });
+  const page = new Promise(r => document.readyState === 'complete' ? r() : addEventListener('load', r, { once: true }));
+  Promise.race([Promise.all([ready, page, document.fonts ? document.fonts.ready : 0]), new Promise(r => setTimeout(r, 5000))]).then(() => {
     const it = gsap.timeline({ delay: 0.25, onComplete: () => { $('#loader').remove(); lenis && lenis.start(); measure(); ScrollTrigger.refresh(); } })
       .to('#loader .lg span', { yPercent: -120, autoAlpha: 0, stagger: 0.03, duration: 0.6, ease: 'power3.in' })
-      .to('#loader', { clipPath: 'inset(0 0 100% 0)', duration: 1.1, ease: 'expo.inOut' }, '-=0.1')
+      .to('#loader', { yPercent: -100, duration: 1.1, ease: 'expo.inOut' }, '-=0.1')
       .addLabel('in', '-=0.55');
     if (G.intro) it.add(G.intro(), 'in');
     it.to('.c0 h1 .w > span', { yPercent: 0, stagger: 0.07, duration: 1.2, ease: 'expo.out' }, 'in+=0.15')
@@ -475,11 +519,13 @@ if (!MOTION) {
   /* ---------- band: moves with the page, faster when you scroll fast ---------- */
   const band = $('.band .tr');
   let bx = 0, bv = 0;
-  gsap.ticker.add(() => { const half = band.scrollWidth / 4; bx -= 0.6 + Math.min(Math.abs(bv), 40) * 0.25; if (-bx >= half) bx += half; band.style.transform = `translate3d(${bx}px,0,0) skewX(${Math.max(-8, Math.min(8, -bv * 0.25))}deg)`; bv *= 0.9; });
+  let half = band.scrollWidth / 4, bandOn = true; new ResizeObserver(() => { half = band.scrollWidth / 4; }).observe(band);
+  new IntersectionObserver(([e]) => { bandOn = e.isIntersecting; }).observe(band.parentElement);
+  gsap.ticker.add(() => { if (!bandOn) return; bx -= 0.6 + Math.min(Math.abs(bv), 40) * 0.25; if (-bx >= half) bx += half; band.style.transform = `translate3d(${bx}px,0,0) skewX(${Math.max(-8, Math.min(8, -bv * 0.25))}deg)`; bv *= 0.9; });
   lenis && lenis.on('scroll', e => { bv = e.velocity || 0; });
 
   /* ---------- every section opens like a card ---------- */
-  const card = !/melt/.test(ID);
+  const card = !/melt/.test(ID) && !TOUCH; // clip-path on a whole section repaints it on every finger move
   $$('.sec').forEach(s => {
     if (card) gsap.fromTo(s, { clipPath: K.mob ? 'inset(3% 2% 0% 2% round 26px)' : 'inset(6% 3% 0% 3% round 40px)' }, { clipPath: 'inset(0% 0% 0% 0% round 0px)', ease: 'none', scrollTrigger: { trigger: s, start: 'top bottom', end: 'top 25%', scrub: true } });
     const hd = s.querySelector('.shd, .rhead');
@@ -492,10 +538,12 @@ if (!MOTION) {
   /* ---------- signature motion ---------- */
   if (SIG.length) {
     let idle = null;
+    let seen = false; // the idle float runs only while the dish is on screen
+    new IntersectionObserver(([e]) => { seen = e.isIntersecting; idle && idle.paused(!seen); }).observe($('.mstage'));
     const runIdle = () => {
       idle && idle.kill();
       const im = $('#mimg'); gsap.set(im, { rotation: 0, y: 0 });
-      const go = () => { const r = im.naturalWidth / (im.naturalHeight || 1); idle = (r > 0.9 && r < 1.12 && /plate|pizza|marg|bbowl|cbowl|etandoor/.test(im.src)) ? gsap.to(im, { rotation: 360, duration: 40, ease: 'none', repeat: -1 }) : gsap.to(im, { y: -12, rotation: 2, duration: 2.6, ease: 'sine.inOut', yoyo: true, repeat: -1 }); };
+      const go = () => { const r = im.naturalWidth / (im.naturalHeight || 1); idle = (r > 0.9 && r < 1.12 && /plate|pizza|marg|bbowl|cbowl|etandoor/.test(im.src)) ? gsap.to(im, { rotation: 360, duration: 40, ease: 'none', repeat: -1 }) : gsap.to(im, { y: -12, rotation: 2, duration: 2.6, ease: 'sine.inOut', yoyo: true, repeat: -1 }); idle.paused(!seen); };
       im.complete ? go() : im.addEventListener('load', go, { once: true });
     };
     let busy = null;
@@ -549,10 +597,10 @@ if (!MOTION) {
     mmq.add('(min-width: 901px)', () => {
       const tr = $('#rtrack');
       const dist = () => Math.max(0, tr.scrollWidth - innerWidth);
-      const hs = gsap.to(tr, { x: () => -dist(), ease: 'none', scrollTrigger: { trigger: '.rpin', start: 'top top', end: () => '+=' + dist(), pin: true, scrub: 1, anticipatePin: 1, invalidateOnRefresh: true, onUpdate: s => gsap.set('.rprog i', { scaleX: s.progress }) } });
+      const hs = gsap.to(tr, { x: () => -dist(), ease: 'none', scrollTrigger: { trigger: '.rpin', start: 'top top', end: () => '+=' + dist(), pin: true, scrub: TOUCH ? true : 0.5, anticipatePin: 1, invalidateOnRefresh: true, onUpdate: s => gsap.set('.rprog i', { scaleX: s.progress }) } });
       $$('.rcard').forEach(c => {
-        gsap.fromTo(c.querySelector('.rim img'), { xPercent: -6 }, { xPercent: 6, ease: 'none', scrollTrigger: { trigger: c, containerAnimation: hs, start: 'left right', end: 'right left', scrub: true } });
-        gsap.from(c.querySelector('.rim'), { clipPath: 'inset(12% 8% 12% 8% round 28px)', ease: 'none', scrollTrigger: { trigger: c, containerAnimation: hs, start: 'left right', end: 'left 45%', scrub: true } });
+        const ri = c.querySelector('.rim img'); if (ri) gsap.fromTo(ri, { xPercent: -6 }, { xPercent: 6, ease: 'none', scrollTrigger: { trigger: c, containerAnimation: hs, start: 'left right', end: 'right left', scrub: true } });
+        if (!TOUCH) gsap.from(c.querySelector('.rim'), { clipPath: 'inset(12% 8% 12% 8% round 28px)', ease: 'none', scrollTrigger: { trigger: c, containerAnimation: hs, start: 'left right', end: 'left 45%', scrub: true } });
       });
     });
     $$('.rate b').forEach(b => { const to = +b.dataset.to, o = { v: 0 }; gsap.to(o, { v: to, duration: 1.6, ease: 'power3.out', onUpdate: () => { b.textContent = inr(Math.round(o.v / 50) * 50); }, scrollTrigger: { trigger: b.closest('.rcard'), start: 'top 85%' } }); });
@@ -595,7 +643,7 @@ if (!MOTION) {
   ['#menu', '#tables', '#rooms'].filter(s => $(s)).forEach(h => ScrollTrigger.create({ trigger: h, start: 'top 50%', end: 'bottom 50%', onToggle: t => { if (t.isActive) setNav(h); else if (!$$('.links a.on').some(x => x.getAttribute('href') !== h)) setNav(null); } }));
   ScrollTrigger.create({ trigger: mainEl, start: 'bottom 60%', onEnter: () => setNav('#visit'), onLeaveBack: () => setNav(null) });
 
-  { const onLoad = () => { sizeFoot(); fitFoot(); ScrollTrigger.refresh(); }; document.readyState === 'complete' ? setTimeout(onLoad, 0) : addEventListener('load', onLoad); }
+  { const onLoad = () => { fitFoot(); sizeFoot(); ScrollTrigger.refresh(); }; document.readyState === 'complete' ? setTimeout(onLoad, 0) : addEventListener('load', onLoad); }
 }
 
 /* ---------- live: the real doors. Ordering and booking are the property's own pages (/dine, /book), never rebuilt here ---------- */

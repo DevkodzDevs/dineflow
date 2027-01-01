@@ -242,7 +242,7 @@ const DESIGNS = {
 
   berry: {
     label: 'Berry', fits: 'ice cream, desserts, shakes, juice bars', ref: 'blush pink that deepens to berry red, chunky lettering, a syrup ribbon and a fruit burst',
-    fonts: 'https://fonts.googleapis.com/css2?family=Chonburi&family=DM+Serif+Display:ital@0;1&family=Outfit:wght@300..700&display=swap',
+    fonts: 'https://fonts.googleapis.com/css2?family=Anton&family=Lilita+One&family=Chonburi&family=DM+Serif+Display:ital@0;1&family=Outfit:wght@300..700&display=swap',
     font: { disp: 'Chonburi,Georgia,serif', body: 'Outfit,system-ui,sans-serif', em: '"DM Serif Display",Georgia,serif', mono: 'Outfit,system-ui,sans-serif' },
     type: { w: 400, tt: 'uppercase', ls: '-.01em', lh: '.98', st: '100%', emSt: 'normal', emW: 400, axes: null },
     shape: { rad: '28px', btn: '999px' },

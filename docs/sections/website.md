@@ -462,7 +462,7 @@ photos, a proper ending. Seven scroll films were made and checked as an artifact
 - **Not on this look**: Tamil / Hindi, the banner and offer pop-up, the film, Instagram, the 3-D dish, the enquiry form. The Settings
   chips say so. The page is drawn by script; search engines get the head and the JSON-LD.
 - **The files are built, not edited.** Sources and the build script are kept outside the repo
-  (`Documents\DineFlow\Website\site5-wip-2026-12-28`, `build-site7.cjs <out>`); it writes `site7.css`, the three scripts, `img/`,
+  (now `Documents\DineFlow\Website\site5-pass3-2026-12-31`, the first cut in `site5-wip-2026-12-28`; `build-site7.cjs <out>`); it writes `site7.css`, the three scripts, `img/`,
   `vendor/` and `markup.html` (→ `cinemaMarkup.ts`). `public/site7/**` is in ESLint's ignore list.
 - Things that broke on the way (keep them fixed in the build script): `app.js` is one `{ … }` block — live code must go **inside** it;
   `.live` is already a class in the designs (the "open now" pill), so the body class is `c7-live`; the scripts arrive after `load`, so
@@ -470,6 +470,52 @@ photos, a proper ending. Seven scroll films were made and checked as an artifact
   inside the app reloads the page; the site layout's paper wrapper and the app's body type are neutralised by `:has(.c7)` rules.
 - Checked locally on the live Mano data (read only, a dev-only switch that is not committed): 8 (Auto + 7) × 5 widths = 40/40 with no
   page or console errors, no sideways overflow, "Order online" → `/dine/mano?tab=order`; the usual `/site/mano` loads no `site7` file.
+
+### Thirteenth pass, 2026-12-31 — the seven cinematic designs redone, then rebuilt on the owner's reference videos
+
+The owner, on the first cut: plain, badly spaced, half-empty transitions, dishes too small, lag. All seven scenes (`stages/<id>.js|css`
+in the sources, now `Documents\DineFlow\Website\site5-pass3-2026-12-31`) were rewritten on real property data (a test-only
+`?data=real` switch in the sources; the build strips it and refuses to finish if it is still there). Only `public/site7/` changed —
+no app code, no migration, the markup (`cinemaMarkup.ts`) came out the same.
+
+- **Then each design was rebuilt on one of ten new reference videos the owner sent** (style, layout, spacing and motion only — no
+  names, logos or photos from them; the words and dishes are the property's own). Each design also restyles the sections below the
+  scene with CSS scoped under `[data-d=<id>]` (no markup change):
+  agni — numbered dish ("02 Butter naan"), the dish over a huge gold 3-D word, an open-book menu on green cloth, the name in embers ·
+  rosso — colour field per dish, giant chunky word, a turning wooden board of plates, gold candle-lit ending ·
+  current — near-black, dish tabs, the vessel fills, a fire burst on each switch, "The <dish>" block with price and Add to order ·
+  ember — the day turns to night (stone, gold, candles), a two-column price list, a coals chapter, a clock booking, the name in embers ·
+  char — a top-down plate with music-player controls (prev / play / next, progress bar), "Up next" list ·
+  berry — flat bold colour blocks, chunky condensed words, a "make it a spread" plate builder, chunky 3-D name at the end ·
+  melt — puffy 3-D name, a pour and a coffee swirl, cream / brown split panels, the drink in a tall glass at the end.
+  Extra fonts (Fraunces, Anton, Schibsted Grotesk, Lilita One) come from Google Fonts like the rest: a design's font goes in its
+  `fonts` URL in `designs.js` or is added by its scene script — **never `@import` in a stage css** (the build joins all css into one
+  file and an `@import` that is not first is ignored).
+- **Shared fixes (app.js / page CSS)**: an ordinary photo is zoom-cropped (`--phz`) so its own plate edge never shows; the signature dish
+  sits in a round plate and the outline word behind it is hidden; a room with no photo gets a designed card (number, "Sleeps N ·
+  amenities", name) instead of an empty box; with no social links the Follow cell is dropped (three-column footer); the footer wordmark
+  is centred; the chapter counter follows the timeline, and sizes are measured again on every ScrollTrigger refresh.
+- **Lag**: one pinned ScrollTrigger per design with `scrub: 0.35`; particle canvas at dpr 1 and skipped when empty; no
+  `mix-blend-mode` on the effects layer; still grain. Measured after the rebuild (Chrome, real data, a quiet machine): phone 412 at
+  4× CPU slow-down 58–60 fps on all seven, slow frames ≤ 1 %; desktop 58–60 fps.
+- **Build script**: a scene may build an image name in code (`img/${src}.webp`), so a bare quoted name counts as used; `plate` / `bowl`
+  are frame kinds, not files. A stage css may write `url(../img/…)` (relative to `stages/`): the build rewrites it to `/site7/img/` too
+  — it once did not, and coals / embers were 404 in the app only — and it now stops if a `../img/` path is left or a named image was
+  not copied. 20 images, 4.09 MB.
+- Checked: in the sources 7 × 5 widths, sample and real data, no page errors or sideways overflow; in the app (dev-only switch, not
+  committed) 8 × 5 = 40/40 with no page or console errors, no overflow, "Order online" → `/dine/mano?tab=order`.
+- **Pass 4 (same day, the owner's iPad review, a wide short window ~1000×630 inside the Claude app):** melt rebuilt calm
+  (the pour lands in the cup; dish, words and cream card each in their own column; the ending stream reaches the drink);
+  current: no lone plate in a void — every dish state shows its name, price and controls, the ending title has its own
+  column; ember: sauces in a row under the plate (nothing clipped by the card), clock numbers inside the ring, a one-column
+  booking form with 44 px controls. The old outline word over the dish (`.mword.b` faint behind, `.mword.f` outline in
+  front) is back in all seven. A floating back-to-top (48 px, after the first screen; on a phone over the opening scene
+  it sits in the top bar) beside the footer ring. Smoothness for Safari: no standing `will-change`, no `backdrop-filter`
+  or `filter` on moving things, loops pause off screen, the opening waits for the hero images to decode, no Lenis on touch.
+  The build script's app.js patch follows the new `load` line (`fitFoot(); sizeFoot();`). Measured (Chrome 6× CPU,
+  1194×834 @2×, touch, finger-like scroll): slow frames while scrolling 10–19 % → 3–10 % in all seven, agni's 1.4 s
+  scroll stall gone; in the app 8 × 4 widths (1440/1000/834/412) = 32/32 ok. WebKit on Windows has no GPU compositing
+  and reads 3–9 fps for every design — useless as a Safari stand-in; a real iPad is the check.
 
 ## Before you edit
 
