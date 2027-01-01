@@ -1,3 +1,4 @@
+import { staffContacts } from "@/lib/staffContacts";
 import { createClient } from "@/lib/supabase/server";
 import { requireSession, featureOn } from "@/lib/auth";
 import { headers } from "next/headers";
@@ -11,12 +12,13 @@ export default async function SettingsPage() {
   const s = await createClient(); const session = await requireSession();
   // 0185: Settings → Website — the checklist behind Create website (owner and managers, with the add-on on)
   const webOn = ["owner", "manager"].includes(session.profile.role) && featureOn(session, "website");
-  const [{ data: tables }, { data: gw }, { data: me }, web] = await Promise.all([
+  const [{ data: tables }, { data: gw }, known, web] = await Promise.all([
     s.from("dining_tables").select("*").order("sort_order"),
     s.from("payment_gateways").select("key_id, key_secret, webhook_secret").eq("restaurant_id", session.restaurant.id).maybeSingle(),
-    s.from("profiles").select("email, contact_email").eq("id", session.profile.id).maybeSingle(),
+    staffContacts(s),
     webOn ? s.rpc("website_setup") : Promise.resolve(null),
   ]);
+  const me = known.get(session.profile.id);
   // only the owner can read that row, and even the owner's browser gets booleans, never the secrets
   const gateway = { key_id: gw?.key_id ?? "", hasSecret: !!gw?.key_secret, hasWebhook: !!gw?.webhook_secret };
   // 0177: Settings → WhatsApp — the owner only, with the add-on on. The token never leaves the database (wa_settings_get says has_token).

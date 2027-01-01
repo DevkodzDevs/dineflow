@@ -2163,6 +2163,20 @@ What they do: inventory.md, same date.
   for the section showing it (`_opens(text[])` = `effective_modules` overlaps). Order takers see unpaid and two-day-old bills; room
   care and order taking see the stays of now and their guests. **A new screen that reads one of these tables directly must have its
   section in that table's policy**, or it shows an empty list.
-- `profiles` is still read by the whole property (names are on many screens; the phone column goes with them).
+- `profiles` is still read by the whole property (names are on many screens); its phone and email columns are closed since 0264 (below).
 - 0260 / 0261: [auth-and-session.md](auth-and-session.md), [dashboard.md](dashboard.md). **The next change to `session_bundle` and `_work_open`
   starts from 0260, to `dashboard_figures` from 0261.** 0260 goes in after its code is live.
+
+## 2027-01-01 — 0263, 0264: a colleague's phone and email come from `staff_contacts()`, not from the table
+
+- `profiles` has one read rule, "your property" (names are on many screens), so any login — a gardener's — read every colleague's
+  phone, emails and emergency contact through the API. **0264** takes those six columns (`email`, `phone`, `contact_email`,
+  `contact_verified_at`, `emergency_name`, `emergency_phone`) off the table for people; **0263** `staff_contacts()` gives them back:
+  your own row whole; the team's phones and emails to the owner, managers and whoever has the Staff screen; riders' phones to Online
+  orders and Connections. Nobody reads another person's emergency contact.
+- **A query that names a closed column is refused whole (42501), and so is `select *` on profiles.** Use `lib/staffContacts.ts`; its test
+  reads the source and fails on a slip. **A new column on `profiles` is closed until it is granted** (the line is in 0264).
+- The app calls it with **GET** (`{ get: true }`). 0201's gate takes every POST for a write, so with an ended plan a POST was refused and the
+  password screen lost its "code goes to" address.
+- `staff_contacts` is on `_work_open`'s list: My profile and the password screen open off duty too. The next change to `_work_open`
+  starts from 0263. Order: 0263, then the code, then 0264.

@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { staffContacts } from "@/lib/staffContacts";
 import { PasswordClient } from "./PasswordClient";
 
 export const metadata = { title: "Your password" };
@@ -14,8 +15,8 @@ export default async function PasswordPage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
-  const { data: profile } = await supabase
-    .from("profiles").select("must_change_password, contact_email").eq("id", user.id).maybeSingle();
-  return <PasswordClient email={user.email ?? ""} contactEmail={profile?.contact_email ?? null}
+  const [{ data: profile }, known] = await Promise.all([
+    supabase.from("profiles").select("must_change_password").eq("id", user.id).maybeSingle(), staffContacts(supabase)]);
+  return <PasswordClient email={user.email ?? ""} contactEmail={known.get(user.id)?.contact_email ?? null}
     forced={!!profile?.must_change_password} />;
 }

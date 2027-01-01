@@ -1,4 +1,5 @@
 import "server-only";
+import { staffContacts } from "@/lib/staffContacts";
 import { formatINR, modulesFor, type Role } from "@dineflow/shared";
 import type { createClient } from "@/lib/supabase/server";
 import type { Session } from "@/lib/auth";
@@ -129,11 +130,13 @@ export const TOPICS = {
     label: "Staff", about: "the team: names, roles, departments, phone, joining date, attendance and leave in the period (no pay — that is payroll)",
     may: any("staff"),
     run: async ({ s, rid, r }) => {
-      const [team, att, leave] = await Promise.all([
-        rows(s.from("profiles").select("id, full_name, display_name, role, position_title, department, phone, joined_on, is_active, staff_code").eq("restaurant_id", rid).order("full_name").limit(MAX)),
+      const [people, known, att, leave] = await Promise.all([
+        rows(s.from("profiles").select("id, full_name, display_name, role, position_title, department, joined_on, is_active, staff_code").eq("restaurant_id", rid).order("full_name").limit(MAX)),
+        staffContacts(s),
         rows(s.from("staff_attendance").select("profile_id, work_date, hours").eq("restaurant_id", rid).gte("work_date", r.from).lte("work_date", r.to).limit(MAX * 4)),
         rows(s.from("staff_leave").select("profile_id, from_date, to_date, days, kind, status").eq("restaurant_id", rid).eq("status", "approved").lte("from_date", r.to).gte("to_date", r.from).limit(MAX)),
       ]);
+      const team: R[] = people.map((t) => ({ ...t, phone: known.get(str(t.id))?.phone ?? null }));
       const present = new Map<string, Set<string>>(), hours = new Map<string, number>(), off = new Map<string, number>();
       for (const a of att) { const k = str(a.profile_id); (present.get(k) ?? present.set(k, new Set()).get(k)!).add(str(a.work_date)); hours.set(k, (hours.get(k) ?? 0) + num(a.hours)); }
       for (const l of leave) off.set(str(l.profile_id), (off.get(str(l.profile_id)) ?? 0) + num(l.days));

@@ -6,12 +6,13 @@ import { todayIST } from "@/lib/format";
 import { dayBefore, dutyRow, type DutyRow } from "@/lib/duty";
 import { DEPARTMENTS, POSITIONS, ROLE_LABEL } from "@dineflow/shared";
 import { myDept } from "../tasks/dept";
+import { staffContacts } from "@/lib/staffContacts";
 import { MeClient, type Me, type Day } from "./MeClient";
 export const metadata = { title: "My profile" };
 export const dynamic = "force-dynamic";
 
-const BASE = "id, full_name, email, phone, contact_email, contact_verified_at, role, position, position_title, department, staff_code, joined_on, reports_to";
-const SELF = ", display_name, emergency_name, emergency_phone, about, languages, avatar_tone";   // 0125
+const BASE = "id, full_name, role, position, position_title, department, staff_code, joined_on, reports_to";
+const SELF = ", display_name, about, languages, avatar_tone";   // 0125
 
 /**
  * The person's own page (2026-10-20): what the property knows about them — role, position, team, staff code, joined,
@@ -28,10 +29,12 @@ export default async function MePage() {
 
   const today = todayIST();
   // 0125's columns; before it is applied the page still opens, with only the fields that already exist
-  const first = await s.from("profiles").select(BASE + SELF).eq("id", session.profile.id).maybeSingle();
+  const [first, known] = await Promise.all([s.from("profiles").select(BASE + SELF).eq("id", session.profile.id).maybeSingle(), staffContacts(s)]);
+  // not read (the line dropped): try again, never a form with an empty phone that could be saved over the real one
+  if (!known.has(session.profile.id)) throw new Error("staff_contacts: own row not read");
   const ready = !first.error;
   const row = ready ? first.data : (await s.from("profiles").select(BASE).eq("id", session.profile.id).maybeSingle()).data;
-  const p = (row ?? {}) as Record<string, unknown>;
+  const p = { ...(row ?? {}) as object, ...known.get(session.profile.id) } as Record<string, unknown>;   // their phone, email and emergency contact (0263)
   const str = (k: string) => (p[k] as string | null) ?? null;
 
   const [boss, att, lists, runs, jobs] = await Promise.all([

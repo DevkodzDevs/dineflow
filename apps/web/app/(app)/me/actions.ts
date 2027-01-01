@@ -76,8 +76,9 @@ export async function myCard(): Promise<{ card?: MyCard; error?: string }> {
   const { myDept } = await import("../tasks/dept");
   const session = await requireSession(); const s = await createClient();
   if (session.actingAs) return { error: "Master control has no staff profile here." };
-  const { data } = await s.from("profiles").select("full_name, display_name, phone, contact_email, contact_verified_at, role, position, position_title, department, staff_code, joined_on, reports_to, emergency_name, emergency_phone, about, languages, avatar_tone").eq("id", session.profile.id).maybeSingle();
-  const p = (data ?? {}) as Record<string, unknown>; const str = (k: string) => (p[k] as string | null) ?? null;
+  const { staffContacts } = await import("@/lib/staffContacts");
+  const [{ data }, known] = await Promise.all([s.from("profiles").select("full_name, display_name, role, position, position_title, department, staff_code, joined_on, reports_to, about, languages, avatar_tone").eq("id", session.profile.id).maybeSingle(), staffContacts(s)]);
+  const p = { ...(data ?? {}) as object, ...known.get(session.profile.id) } as Record<string, unknown>; const str = (k: string) => (p[k] as string | null) ?? null;
   const role = (str("role") ?? session.profile.role) as keyof typeof ROLE_LABEL;
   const pos = POSITIONS.find((x) => x.key === str("position"));
   const dept = myDept(role, str("department") ?? pos?.dept ?? null);

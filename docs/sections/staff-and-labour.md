@@ -417,3 +417,8 @@ year. See [my-day.md](my-day.md).
   night duty at midnight. Labourers follow the same rule in `_attend`; the Labour page's own list still reads by date.
 - **The owner's permission for a manager outside the work area** is in Access (`components/work/OutsideRight.tsx`): No · Look only ·
   All work, and until a day. The owner alone sees it; `work_away_set` checks it. [auth-and-session.md](auth-and-session.md)
+
+## 2027-01-01 — Phones and emails come from `staff_contacts()` (0263, 0264)
+
+The Staff screen looks the same. Its phones and emails no longer sit in the `profiles` query: `lib/staffContacts.ts` reads them beside it and
+puts them on each person. Supervisors with the Staff screen keep them (the owner, 2027-01-01); other staff get none, from the API either.

@@ -7,16 +7,18 @@ import { StaffAttendance } from "./StaffAttendance";
 import { StaffLeave, type LeaveRow } from "./StaffLeave";
 import { todayIST } from "@/lib/format";
 import { dayBefore, dutyRow } from "@/lib/duty";
+import { staffContacts, withContacts } from "@/lib/staffContacts";
 export const metadata = { title: "Staff" };
 export const dynamic = "force-dynamic";
 export default async function StaffPage() {
   const s = await createClient(); const session = await requireSession(); const today = todayIST();
   // 0127: who decides leave — the owner, managers, and a supervisor for their own team (RLS narrows them)
   const decides = ["owner", "manager", "supervisor", "supervisor_2"].includes(session.profile.role);
-  const [{ data: staff }, { data: invites }, { data: dom }, { data: marks }, leave, { data: away }, { data: listRows }] = await Promise.all([
+  const [{ data: people }, known, { data: invites }, { data: dom }, { data: marks }, leave, { data: away }, { data: listRows }] = await Promise.all([
     // filtered as well as trusted to RLS: a screen that lists people should say which people it means
-    s.from("profiles").select("id, full_name, email, phone, contact_email, contact_verified_at, staff_code, role, is_active, created_at, allowed_modules, must_change_password, position, position_title, department, reports_to, joined_on, can_issue_passwords, assist_access, grants")
+    s.from("profiles").select("id, full_name, staff_code, role, is_active, created_at, allowed_modules, must_change_password, position, position_title, department, reports_to, joined_on, can_issue_passwords, assist_access, grants")
       .eq("restaurant_id", session.profile.restaurant_id).order("created_at"),
+    staffContacts(s),   // phones and emails (0263)
     s.from("invites").select("code, role, expires_at, used_by").is("used_by", null).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }),
     // stored on the property, so a rename never strands the logins already issued
     s.rpc("staff_login_domain", { p_rid: session.profile.restaurant_id }),
@@ -29,6 +31,7 @@ export default async function StaffPage() {
       ? s.from("checklists").select("id, name, shift, items, departments, jobs, positions, people, people_off").eq("is_active", true).order("sort_order")
       : Promise.resolve({ data: null }),
   ]);
+  const staff = withContacts(people, known, ["email", "phone", "contact_email", "contact_verified_at"]);
   // one row a person: the duty they are on (0255: a night one began yesterday), else today's
   const att = [...new Set((marks ?? []).map((a) => a.profile_id as string))].flatMap((id) => dutyRow((marks ?? []).filter((a) => a.profile_id === id), today) ?? []);
   const lists = (listRows ?? []).map((l) => ({ ...l, items: ((l.items as string[] | null) ?? []).length })) as StaffList[];
