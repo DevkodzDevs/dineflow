@@ -1740,3 +1740,25 @@ with Share, Save (a 1080 × 1440 picture, `picture.ts`), Print and Open menu; Pr
 
 "வாடிக்கையாளர்கள்" (Customers) was 140px wide in a 101–119px tile. It is "கஸ்டமர்கள்" now, and Tamil tiles (`.menu-tile`) are 11px with 4px at the
 sides. A new section's Tamil name must fit 97px at 11px: about ten letters a word.
+## The rare React #418 on a full load — fixed (2026-12-31, A-to-Z finding F5)
+
+A whole-page redraw on a fresh load, about 1 in 7 (live: 3 of 20 sign-in loads on 2026-12-25; also seen on `/`, `/orders`, the
+room page, the chat probe). React #418 `args[]=HTML`. **Cause:** React's server writes at most 3,200 bytes of a row and sends
+every element after that as a deferred row (`"$L1e"`…). The root layout's `<head>` was ~10 KB of the page's data (six inline
+boot scripts, seventeen splash links), so from the thirteenth splash link on, head's children were deferred. `<head>` is the
+one element React hydrates as a *scope*: entering it saves the place in `<body>`, leaving restores it. When a deferred child was
+not ready as React read head's children, React paused and ran `<head>` again, the second entry saved a place *inside* head, and
+`<body>`'s first piece (`div.nav-progress`) met `<meta charset>` — the development build's message said exactly that.
+**Fix:** everything in `<head>` is drawn by one client component, `components/HeadTags.tsx`; the server sends only
+`<HeadTags nonce=…/>`, nothing in head is deferred, and a not-yet-loaded HeadTags is waited on as one child (head is not run
+again). The HTML of `<head>` is byte-for-byte what it was (10,348 characters, nonce and chunk tags aside). **Add a tag to
+`<head>` in HeadTags, not in app/layout.tsx.**
+- Measured on a local production build (`next start`, Chrome, CPU 4× slower, 150 ms / 1.6 Mbps): 11 of 85 sign-in loads before,
+  **0 of 85** after; slow script files only: 4 of 12 before, **0 of 25** after; `/` and `/signup` 0 of 20 each. Slow CSS or fonts
+  alone never caused it (0 of 15, 0 of 12) — the script files arriving late are the trigger.
+- Not the cause, though it looked like it (12-25): webpack's chunk loader removes the server's `<script src=…chunks…>` tags from
+  `<head>` once they load. Stopping that (tried, then dropped) left #418 as common as before; the removal happens on every load.
+- Four themes still settle before the first paint (`df-theme` dark/paper/royal/ember → `data-theme` + `data-palette` by the time
+  `<body>` is parsed), no CSP report, manifest + 19 splash links + 6 inline scripts in `<head>`, none in `<body>`; widths 1440,
+  1194, 834, 412. Probes (scratchpad, not committed): `race.cjs` (count), `split2.cjs` (which file kind), `func.cjs`
+  (themes/CSP/nav). Signed-in screens were not walked (staging was off); they share this `<head>` unchanged.

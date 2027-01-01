@@ -519,7 +519,7 @@ Confirm by hand: `/legal/terms` and `/get` return 200 with **no** auth round tri
   five in half an hour (`rate_hits` bucket `roompass:<booking>`) send the room to reception. `placeOrder` (app/dine/actions.ts)
   returns `{ error, verify }` for it. With the website channel on auto-accept the kitchen has it at once; otherwise it waits in
   Online orders like a table order.
-- Seen, not solved: React #418 (a hydration mismatch, recovered by React) twice in five full probe runs, on the second room page
+- Seen, then solved 2026-12-31 (shell-and-nav.md, "The rare React #418"): React #418 (a hydration mismatch, recovered by React) twice in five full probe runs, on the second room page
   opened in the same tab at 834; not seen in 18 targeted loads (fresh demo, both timezones, plain/table/room). Every check passed.
 
 ## 2026-11-30 — a guest never reads the database's own words (launch list B3)

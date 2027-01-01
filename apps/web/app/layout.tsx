@@ -2,13 +2,9 @@ import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import localFont from "next/font/local";
 import "./globals.css";
-import { THEME_BOOT, ThemeKeeper } from "@/components/ui/Theme";
+import { ThemeKeeper } from "@/components/ui/Theme";
 import { FullLanguage } from "@/components/ui/FullLanguage";
-import { LANG_BOOT } from "@/lib/i18n/scope";
-import { SIDEBAR_BOOT } from "@/lib/sidebar";
-import { SPLASH_BOOT, LAUNCH_IMAGES } from "@/lib/splash";
-import { INSTALL_CAPTURE } from "@/lib/install";
-import { STALE_BOOT } from "@/components/shell/staleBoot";
+import { HeadTags } from "@/components/HeadTags";
 import { ServiceWorker } from "@/components/ServiceWorker";
 import { FirstPaint } from "@/components/FirstPaint";
 import { NavProgress, ConfirmHost } from "@/components/ui";
@@ -88,21 +84,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // hydration mismatch on every page — suppressHydrationWarning on each nonce script (that element only), 2026-12-12.
   return (
     <html lang="en" data-theme="dark" suppressHydrationWarning className={`${oswald.variable} ${manrope.variable} ${jet.variable} deck`}>
-      <head>
-        {/* first in <head>: a build file that is gone (a tab older than the last deploy) reloads the page once onto the new
-            build, instead of Next's bare "Application error" — components/shell/staleBoot.ts */}
-        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: STALE_BOOT }} />
-        {/* installing: Chrome/Edge (Android, Windows, Mac) read the manifest; Safari (iPhone, iPad) reads
-            these apple-* tags. Both only from <head> — see the metadata note above. The original
-            apple-mobile-web-app-capable spelling is kept for iPads older than iOS 16.4. */}
-        <link rel="manifest" href="/manifest.json" />
-        <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
-        <meta name="mobile-web-app-capable" content="yes" />
-        <meta name="apple-mobile-web-app-capable" content="yes" />
-        <meta name="apple-mobile-web-app-title" content="DineFlow" />
-        <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-        {LAUNCH_IMAGES.map(([f, m]) => <link key={f} rel="apple-touch-startup-image" href={`/splash/${f}`} media={`screen and ${m}`} />)}
-        {process.env.NEXT_PUBLIC_SUPABASE_URL && <><link rel="preconnect" href={process.env.NEXT_PUBLIC_SUPABASE_URL} crossOrigin="anonymous" /><link rel="dns-prefetch" href={process.env.NEXT_PUBLIC_SUPABASE_URL} /></>}<script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: THEME_BOOT }} /><script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: LANG_BOOT }} /><script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: SIDEBAR_BOOT }} /><script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: SPLASH_BOOT }} /><script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: INSTALL_CAPTURE }} /></head>
+      {/* everything in <head> is drawn by one client component, so none of it reaches the browser as a deferred piece
+          that can make React lose its place in <body> (React #418, 2026-12-31) — components/HeadTags.tsx */}
+      <head><HeadTags nonce={nonce} /></head>
       <body><NavProgress /><ThemeKeeper /><FullLanguage /><FirstPaint>{children}</FirstPaint><ServiceWorker /><ConfirmHost /></body>
     </html>
   );
