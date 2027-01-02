@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { RefreshCw, AlertTriangle, LifeBuoy, WifiOff } from "lucide-react";
 import { isNetworkError, isSkewError } from "@/lib/reach";
+import { whenBack } from "@/lib/offline/whenBack";
 import { isStaleBuild, mayReloadStale, reloadFresh, reportCrash, RETRY } from "@/components/shell/recover";
 
 /**
@@ -30,7 +31,8 @@ import { isStaleBuild, mayReloadStale, reloadFresh, reportCrash, RETRY } from "@
    page that answered but could not be drawn lands here. Ask /api/health?deep=1; when the database is what is missing, the
    app goes to working on the device (lib/offline/sync.ts markUnreachable, which tells the worker) and the page reloads once —
    the worker then opens the device's whole copy of it, and the app brings the live page back when the database answers.
-   At most once in 20 s (DOWN), so a screen with no copy on the device falls to this card as before. */
+   At most once in 20 s (DOWN), so a screen with no copy on the device falls to this card as before — and the card then waits
+   for the server and opens the screen again by itself (whenBack, 2027-01-01); the app sends what was kept once it is up. */
 const DOWN = "df-down-reload";
 const NET = "df-net-retry";   // { n: attempts so far, t: last attempt } — the back-off survives the boundary remounting
 const WAITS = [2000, 4000, 8000, 15000, 30000];
@@ -60,14 +62,17 @@ export function ErrorRecovery({ error, reset, inline = false }: { error: Error &
 
   useEffect(() => {
     if (offline || isStaleBuild(error)) return;
-    let gone = false;
+    let gone = false, stop: (() => void) | undefined;
     void import("@/lib/offline/sync").then(async (m) => {
-      if ((await m.serverDown()) !== "server" || gone) return;
+      const why = await m.serverDown();
+      if (!why || gone) return;
+      stop = whenBack(m.serverDown, () => { m.tellWorker("up"); location.reload(); });
+      if (why !== "server") return;
       try { if (Date.now() - (Number(sessionStorage.getItem(DOWN)) || 0) < 20000) return; sessionStorage.setItem(DOWN, String(Date.now())); } catch { return; }
       m.markUnreachable("server"); setRetrying(true);
       setTimeout(() => location.reload(), 300);   // the worker has the message before the reload asks it for the page
     }).catch(() => { /* the card stays */ });
-    return () => { gone = true; };
+    return () => { gone = true; stop?.(); };
   }, [error, offline]);
 
   /* What broke is recorded (0149, Master control → Testing): once a visit for the same error on the same page, never a

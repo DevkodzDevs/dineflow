@@ -1634,7 +1634,10 @@ minute, and every job was held for a person. sw.js turned every 502/503/504 into
   40 s on the loader while its server hung on the database). **Reverses** "a copy would hide that the server is back in a
   moment" — decisions.md, same date.
 - **`ErrorRecovery`**: a page that answered 200 and then failed (the error card) asks `?deep=1`; when the database is down it
-  marks the app out and reloads once (at most once in 20 s) — the worker then opens the device's copy.
+  marks the app out and reloads once (at most once in 20 s) — the worker then opens the device's copy. **With no copy the card stays
+  and waits (2027-01-01, `lib/offline/whenBack.ts`):** it asks every 15 s and opens the screen again once the server answers. The
+  root card replaces the app, so nothing there was sending the outbox and kept entries sat until another screen was opened. The
+  card must not send them itself: it does not know the device's outlet, and a send could land in the wrong one.
 - **`lib/supabase/server.ts`: `db: { retry: false, timeout: 40000 }`.** supabase-js retries every read that gets a 503 three
   times, 1 + 2 + 4 s apart; a page reads several things in turn. A 503 now fails at once (a kept screen opens from the device,
   another gets the card that reloads itself); the timeout only frees the server from a database that hangs. The browser client is

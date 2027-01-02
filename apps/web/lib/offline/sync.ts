@@ -56,7 +56,7 @@ export const isNetworkError = (e: unknown) => {
 export const markUnreachable = (why: "line" | "server" = "line") => { if (state.online || state.why !== why) set({ online: false, why }); tellWorker("down"); };
 /** The worker serves the device's copy of a page at once while the server is down (sw.js), and asks the server again once
  *  the app says it is back (2026-12-20). */
-const tellWorker = (m: "down" | "up") => { try { navigator.serviceWorker?.controller?.postMessage({ df: m }); } catch { /* no worker */ } };
+export const tellWorker = (m: "down" | "up") => { try { navigator.serviceWorker?.controller?.postMessage({ df: m }); } catch { /* no worker */ } };
 /** Is the server or its database down right now? `/api/health?deep=1` answers 503 when the database does not answer; no
  *  answer at all is the line. Asked only after a failure that does not say which it was. */
 export async function serverDown(): Promise<"line" | "server" | null> {
