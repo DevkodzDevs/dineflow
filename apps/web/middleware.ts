@@ -9,6 +9,8 @@ const PUBLIC = ["/", "/login", "/signup", "/join", "/forgot", "/membership", "/o
 /* The legal pages must answer a stranger. A payment gateway's reviewer, a regulator and someone
    deciding whether to sign up all read them before there is any session to check. */
 const PUBLIC_PREFIX = ["/for/", "/blog", "/legal", "/queue/", "/checkin/", "/dine", "/book/", "/record/", "/pay/", "/supply/", "/track/", "/ride/", "/api/webhooks/", "/api/ical/", "/api/ota/", "/api/box/", "/attend/", "/screen/", "/feedback/", "/api/screen/",
+  // 0267: a team member's test page — no sign-in, the link is the key
+  "/test/",
   // 0185: a property's own website (/site/<slug>) — a stranger's page, like the storefront
   "/site/",
   // 0172: the nightly backup — the scheduler has no sign-in; the route checks CRON_SECRET itself and fails closed
@@ -95,7 +97,7 @@ async function gate(req: NextRequest): Promise<NextResponse> {
    * /login, /signup, / and /membership stay out of it — each one does read the session, to send a
    * signed-in person where they belong.
    */
-  const SESSION_FREE = ["/for/", "/blog", "/legal", "/dine", "/book/", "/queue/", "/checkin/", "/record/", "/pay/", "/supply/", "/track/", "/ride/", "/get", "/offline", "/attend/", "/screen/", "/feedback/", "/api/screen/", "/site/"];
+  const SESSION_FREE = ["/for/", "/blog", "/legal", "/dine", "/book/", "/queue/", "/checkin/", "/record/", "/pay/", "/supply/", "/track/", "/ride/", "/get", "/offline", "/attend/", "/screen/", "/feedback/", "/api/screen/", "/site/", "/test/"];
   if (SESSION_FREE.some((x) => path === x || path.startsWith(x))) return NextResponse.next({ request: req });
 
   /* Display lock (0141): a device pinned to one page goes back to it from anywhere else — a typed address, a bookmark,

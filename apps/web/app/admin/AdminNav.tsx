@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Building2, KeyRound, ShieldCheck, FlaskConical, LifeBuoy, PackageOpen, Workflow, Database, FolderOpen, ShieldAlert, ArrowUpCircle, LogOut, PanelLeftClose, PanelLeftOpen, Menu, X } from "lucide-react";
+import { Building2, KeyRound, ShieldCheck, FlaskConical, LifeBuoy, PackageOpen, Workflow, Database, FolderOpen, ShieldAlert, ClipboardCheck, ArrowUpCircle, LogOut, PanelLeftClose, PanelLeftOpen, Menu, X } from "lucide-react";
 import { cn } from "@/components/ui";
 import s from "./AdminNav.module.css";
 
@@ -18,7 +18,7 @@ import s from "./AdminNav.module.css";
  * 1280px they forced this rail to the app's 76px icon rail, so "open" could not open it on an iPad (caught by adminnav84.mjs).
  * Support carries a red count while a property's latest word is unread.
  */
-type Key = "properties" | "keys" | "compliance" | "support" | "testing" | "security" | "flow-tests" | "updates" | "app-files" | "data" | "files";
+type Key = "properties" | "keys" | "compliance" | "support" | "testing" | "security" | "flow-tests" | "team-tests" | "updates" | "app-files" | "data" | "files";
 type Item = { key: Key; href: string; label: string; Icon: typeof Building2 };
 const GROUPS: { title: string; items: Item[] }[] = [
   { title: "Estate", items: [
@@ -31,6 +31,8 @@ const GROUPS: { title: string; items: Item[] }[] = [
     { key: "testing", href: "/admin/testing", label: "Testing", Icon: FlaskConical },
     // 2026-11-02: the testing flow run by itself — the whole app, a menu heading, a flow or one page (lib/flowtest)
     { key: "flow-tests", href: "/admin/flow-tests", label: "Flow tests", Icon: Workflow },
+    // 0267: people test from a link (/test/<token>); what they find and the report come here
+    { key: "team-tests", href: "/admin/team-tests", label: "Team tests", Icon: ClipboardCheck },
     { key: "security", href: "/admin/security", label: "Security", Icon: ShieldAlert },
   ] },
   { title: "Storage", items: [
@@ -48,7 +50,7 @@ const ALL = GROUPS.flatMap((g) => g.items);
 const COOKIE = "df-admin-rail";
 
 function current(path: string, tab: string | null): Key | null {
-  for (const k of ["flow-tests", "support", "testing", "compliance", "updates", "app-files", "data", "files", "security"] as const) if (path.startsWith(`/admin/${k}`)) return k;
+  for (const k of ["flow-tests", "team-tests", "support", "testing", "compliance", "updates", "app-files", "data", "files", "security"] as const) if (path.startsWith(`/admin/${k}`)) return k;
   if (path === "/admin") return tab === "keys" ? "keys" : "properties";
   return null;
 }

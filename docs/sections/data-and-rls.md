@@ -2180,3 +2180,7 @@ What they do: inventory.md, same date.
   password screen lost its "code goes to" address.
 - `staff_contacts` is on `_work_open`'s list: My profile and the password screen open off duty too. The next change to `_work_open`
   starts from 0263. Order: 0263, then the code, then 0264.
+
+## 2027-01-02 — 0267: team tests (`qa_rounds`, `qa_testers`, `qa_results`, bucket `qa-shots`)
+Read by the master only, written by no one directly: the master's `qa_*` functions ask `is_master()`, the tester's (`qa_open`, `qa_save`,
+`qa_shot_slot`) are the service role's alone. Additive; nothing else reads them. [admin-and-membership.md](admin-and-membership.md)

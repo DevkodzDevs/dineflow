@@ -808,3 +808,20 @@ No migration: the backup is a `manual` one with a fixed label.
 ## 2026-12-28 — add-ons Live and Owner alert (0258, 0259)
 
 `live` (a screen, Insight screens) and `owner-alert` (Extras), both off by default; `default_features()` is untouched. [live.md](live.md)
+
+## Team tests (2027-01-02, 0267 — the owner: teammates without Claude test, the owner gets the results)
+- **Where:** Master control → **Team tests** (`/admin/team-tests`, `AdminNav`, under Checks); the tester's page is `/test/<token>`.
+  A *round* (name + the property to test in) has *people*; each has one link, 40 random characters, and one part or every part.
+- **The steps are code**, not rows: `lib/qa/steps.ts`, Tanglish and English side by side, button names as on the screen (between `*`).
+  A step's id (`1-07`) is what the answers are kept under: **never renumber one**; add at the end. `READY_PARTS` comes from what is written.
+- **The sums are `lib/qa/score.ts`** (tested), used by the page, the PDF and the Excel: one problem makes the step and its section
+  PROBLEM; a section is PASS only when every step passed. *Retest* keeps the note and the screenshots; passed after that, it is
+  listed under *Found and fixed* (`was_problem`).
+- **The link is the only key.** The public key cannot read or call anything of it: the page reads with the service-role key through
+  `qa_open`, writes through `qa_save` and `qa_shot_slot` (counted per link). A closed link, person or round answers the same as a wrong one.
+  Without `SUPABASE_SERVICE_ROLE_KEY` the page says it is closed.
+- **Screenshots** go from the phone straight to the private bucket `qa-shots` by a signed address (shrunk on the phone first, four a
+  step, 200 a person); the owner sees them by an address good for a day. Deleting a round deletes its files: the function answers their paths.
+- **Offline:** an answer stays on the phone (`localStorage`) until the server has it; the last steps of Part 1 turn the internet off on purpose.
+- The owner's page asks for news every 30 s, only while an open round is on the screen. Nothing of this loads on a property's screens.
+- jsPDF's fonts are Latin-1: a note in Tamil or Hindi is drawn as a picture (`report.ts`, `words`).
